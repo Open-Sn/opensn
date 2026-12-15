@@ -70,6 +70,22 @@ MakeMappings(const Mesh& grid)
   return mappings;
 }
 
+struct FaceFixture
+{
+  std::shared_ptr<Mesh> grid;
+  std::shared_ptr<const SPDSFaceNeighborInfoVec> info;
+  std::vector<CellFaceNodalMapping> mappings;
+};
+
+FaceFixture
+MakeFaceFixture(const std::vector<int>& owners, const std::vector<Edge>& edges)
+{
+  const auto grid = MakeFaceMesh(owners, edges);
+  return {grid,
+          std::make_shared<const SPDSFaceNeighborInfoVec>(BuildSPDSFaceNeighborInfo(*grid)),
+          MakeMappings(*grid)};
+}
+
 void
 CheckPeerIndices(const CBC_FLUDSCommonData& common)
 {
@@ -153,11 +169,8 @@ TEST(CBCFaceSlotSetup, MixedSuccessorIndicesAndRebuiltCommonData)
 {
   if (mpi_comm.size() < 3)
     GTEST_SKIP() << "Mixed ordinary and delayed successor locations require at least three ranks";
-  const auto grid = MakeFaceMesh({0, 1, 2}, {{0, 1}, {0, 2}, {2, 0}});
-  const auto info =
-    std::make_shared<const SPDSFaceNeighborInfoVec>(BuildSPDSFaceNeighborInfo(*grid));
+  const auto [grid, info, mappings] = MakeFaceFixture({0, 1, 2}, {{0, 1}, {0, 2}, {2, 0}});
   CuttableCBCSPDS spds(0, Vector3{1, 0, 0}, grid, info, true, CBC_SPDS::TaskStorage::HOST_CSR);
-  const auto mappings = MakeMappings(*grid);
   // Location 2 is the first delayed successor of rank 0.
   for (const auto& fas : std::vector<std::vector<int>>{{0, 2}, {2, 0}, {0, 2}})
   {
@@ -185,13 +198,11 @@ TEST(CBCFaceSlotSetup, MixedSuccessorIndicesAndRebuiltCommonData)
 
 TEST(CBCFaceSlotSetup, ReusesOneSlotAcrossCellsWithDifferentFaceCounts)
 {
-  const auto grid = MakeFaceMesh(std::vector<int>(3, mpi_comm.rank()), {{0, 1}, {1, 2}});
-  const auto info =
-    std::make_shared<const SPDSFaceNeighborInfoVec>(BuildSPDSFaceNeighborInfo(*grid));
+  const auto [grid, info, mappings] =
+    MakeFaceFixture(std::vector<int>(3, mpi_comm.rank()), {{0, 1}, {1, 2}});
   for (const auto storage : {CBC_SPDS::TaskStorage::HOST_CSR, CBC_SPDS::TaskStorage::DEVICE_TASKS})
   {
     CBC_SPDS spds(0, Vector3{1, 0, 0}, grid, info, false, storage);
-    const auto mappings = MakeMappings(*grid);
     auto common = CBC_FLUDSCommonData::MakeAlpha(spds, mappings);
     common->FinalizeBeta();
 
@@ -204,27 +215,6 @@ TEST(CBCFaceSlotSetup, ReusesOneSlotAcrossCellsWithDifferentFaceCounts)
   }
 }
 
-TEST(CBCFaceSlotSetup, LocalOnlyCyclesHaveNoNonlocalPeers)
-{
-  const auto grid = MakeFaceMesh(std::vector<int>(3, mpi_comm.rank()), {{0, 1}, {1, 2}, {2, 0}});
-  const auto info =
-    std::make_shared<const SPDSFaceNeighborInfoVec>(BuildSPDSFaceNeighborInfo(*grid));
-  CBC_SPDS spds(0, Vector3{1, 0, 0}, grid, info, true, CBC_SPDS::TaskStorage::HOST_CSR);
-  const auto mappings = MakeMappings(*grid);
-  // Use a nonfatal check so that every rank gets to the collective setup in FinalizeBeta.
-  EXPECT_FALSE(spds.GetLocalSweepFAS().empty());
-  EXPECT_TRUE(spds.GetRemoteCycleFaces().empty());
-  for (int repeat = 0; repeat < 2; ++repeat)
-  {
-    auto common = CBC_FLUDSCommonData::MakeAlpha(spds, mappings);
-    common->FinalizeBeta();
-    for (const auto& cell : grid->GetLocalCells())
-      for (unsigned int f = 0; f < cell->faces.size(); ++f)
-        EXPECT_EQ(common->OutgoingPeerIndex(cell->local_id, f),
-                  CBC_FLUDSCommonData::INVALID_PEER_INDEX);
-  }
-}
-
 TEST(CBCFaceSlotSetup, OppositeOrderingReusesTheReversedPlan)
 {
   // Without the dependency from cell 1 to cell 2, the two middle faces are live together.
@@ -233,10 +223,8 @@ TEST(CBCFaceSlotSetup, OppositeOrderingReusesTheReversedPlan)
     std::vector<Edge> edges{{0, 1}, {0, 2}, {1, 3}, {2, 3}};
     if (chord)
       edges.emplace_back(1, 2);
-    const auto grid = MakeFaceMesh(std::vector<int>(4, mpi_comm.rank()), edges);
-    const auto info =
-      std::make_shared<const SPDSFaceNeighborInfoVec>(BuildSPDSFaceNeighborInfo(*grid));
-    const auto mappings = MakeMappings(*grid);
+    const auto [grid, info, mappings] =
+      MakeFaceFixture(std::vector<int>(4, mpi_comm.rank()), edges);
     CBC_SPDS forward(0, Vector3{1, 0, 0}, grid, info, false, CBC_SPDS::TaskStorage::HOST_CSR);
     CBC_SPDS backward(1, Vector3{-1, 0, 0}, grid, info, false, CBC_SPDS::TaskStorage::HOST_CSR);
     const std::vector<const CBC_SPDS*> orderings{&forward, &backward};
@@ -259,16 +247,25 @@ TEST(CBCFaceSlotSetup, OppositeOrderingReusesTheReversedPlan)
 TEST(CBCFaceSlotSetup, OppositeOrderingWithDifferentCutsSolvesItsOwnPlan)
 {
   // Cycle cuts can leave different ordinary faces in the two directions.
-  const auto grid =
-    MakeFaceMesh(std::vector<int>(4, mpi_comm.rank()), {{0, 1}, {1, 2}, {2, 0}, {2, 3}, {0, 3}});
-  const auto info =
-    std::make_shared<const SPDSFaceNeighborInfoVec>(BuildSPDSFaceNeighborInfo(*grid));
-  const auto mappings = MakeMappings(*grid);
+  const auto [grid, info, mappings] =
+    MakeFaceFixture(std::vector<int>(4, mpi_comm.rank()), {{0, 1}, {1, 2}, {2, 0}, {2, 3}, {0, 3}});
   CBC_SPDS forward(0, Vector3{1, 0, 0}, grid, info, true, CBC_SPDS::TaskStorage::HOST_CSR);
   CBC_SPDS backward(1, Vector3{-1, 0, 0}, grid, info, true, CBC_SPDS::TaskStorage::HOST_CSR);
+  EXPECT_FALSE(forward.GetLocalSweepFAS().empty());
+  EXPECT_FALSE(backward.GetLocalSweepFAS().empty());
+  EXPECT_TRUE(forward.GetRemoteCycleFaces().empty());
+  EXPECT_TRUE(backward.GetRemoteCycleFaces().empty());
   const auto first = CBC_FLUDSCommonData::MakeAlpha(forward, mappings);
   const auto second = CBC_FLUDSCommonData::MakeAlpha(backward, mappings, first.get());
   const auto solved = CBC_FLUDSCommonData::MakeAlpha(backward, mappings);
+  first->FinalizeBeta();
+  second->FinalizeBeta();
+  solved->FinalizeBeta();
+  for (const auto* common : {first.get(), second.get(), solved.get()})
+    for (const auto& cell : grid->GetLocalCells())
+      for (unsigned int f = 0; f < cell->faces.size(); ++f)
+        EXPECT_EQ(common->OutgoingPeerIndex(cell->local_id, f),
+                  CBC_FLUDSCommonData::INVALID_PEER_INDEX);
   CheckOrdinarySlotChains(*second);
   EXPECT_EQ(second->GetTotalOrdinaryFaceSlotNodes(), solved->GetTotalOrdinaryFaceSlotNodes());
 }
@@ -310,10 +307,7 @@ TEST(CBCFaceSlotSetup, OppositeOrderingWithReceivesSolvesItsOwnPlan)
   if (mpi_comm.size() < 2)
     GTEST_SKIP() << "Receives require at least two ranks";
   // Rank 1 receives face 1-3 while face 2-3 is live in the forward ordering.
-  const auto grid = MakeFaceMesh({0, 0, 1, 1}, {{0, 1}, {1, 3}, {2, 3}});
-  const auto info =
-    std::make_shared<const SPDSFaceNeighborInfoVec>(BuildSPDSFaceNeighborInfo(*grid));
-  const auto mappings = MakeMappings(*grid);
+  const auto [grid, info, mappings] = MakeFaceFixture({0, 0, 1, 1}, {{0, 1}, {1, 3}, {2, 3}});
   CBC_SPDS forward(0, Vector3{1, 0, 0}, grid, info, false, CBC_SPDS::TaskStorage::HOST_CSR);
   CBC_SPDS backward(1, Vector3{-1, 0, 0}, grid, info, false, CBC_SPDS::TaskStorage::HOST_CSR);
   const std::vector<const CBC_SPDS*> orderings{&forward, &backward};
@@ -386,19 +380,22 @@ TEST(CBCBreakCycles, KeepsEarlierRemoteCuts)
   EXPECT_TRUE(std::ranges::equal(spds->GetRemoteCycleFaces(), cuts));
 }
 
-TEST(CBCFaceSlotSetup, RejectDuplicateRemoteCut)
+TEST(CBCFaceSlotSetup, RejectInvalidRemoteCuts)
 {
   if (mpi_comm.size() < 2)
     GTEST_SKIP() << "This test requires a remote receiving cell.";
   if (mpi_comm.rank() != 0)
     return;
-  // Flat face 0 is the remote face from cell 0 to cell 1. Only the duplicate is invalid.
+  // Flat face 0 is the remote face from cell 0 to cell 1.
   const auto grid = MakeFaceMesh({0, 1}, {{0, 1}});
   const auto info =
     std::make_shared<const SPDSFaceNeighborInfoVec>(BuildSPDSFaceNeighborInfo(*grid));
   CuttableCBCSPDS spds(0, Vector3{1, 0, 0}, grid, info, true, CBC_SPDS::TaskStorage::HOST_CSR);
   EXPECT_NO_THROW(spds.ApplyRemoteCycleFaces({0}));
   EXPECT_THROW(spds.ApplyRemoteCycleFaces({0, 0}), std::logic_error);
+
+  EXPECT_NO_THROW(spds.ApplyRemoteCycleFaces({}));
+  EXPECT_THROW(spds.ApplyRemoteCycleFaces({1}), std::logic_error);
 }
 
 namespace

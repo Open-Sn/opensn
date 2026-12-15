@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
+# The pass flag compares initialization from restart with the steady solution. The flag must match
+# exactly.
+
 import os
 import sys
 import numpy as np
@@ -39,6 +42,7 @@ def build_problem_options(grid, xs, source, quadrature, options, time_dependent=
         ],
         "options": options,
         "time_dependent": time_dependent,
+        "sweep_type": globals().get("sweep_type", "AAH"),
     }
 
 

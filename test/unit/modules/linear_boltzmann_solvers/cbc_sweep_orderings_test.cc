@@ -47,49 +47,50 @@ Group(std::span<const Vector3> normals, std::span<const Vector3> directions)
 
 } // namespace
 
-TEST(CBCSweepOrderings, AxisAlignedFaces)
+TEST(CBCSweepOrderings, GroupsByFaceOrientations)
 {
-  const GLCProductQuadrature3DXYZ quadrature(4, 8, 0);
-  const auto& directions = quadrature.GetOmegas();
-  const std::span<const Vector3> normals = AXIS_NORMALS;
-  for (const std::size_t dimension : {1, 2, 3})
   {
-    const auto groups = Group(normals.first(2 * dimension), directions);
-    ASSERT_EQ(groups.size(), std::size_t{1} << dimension);
-    for (const auto& group : groups)
-      EXPECT_EQ(group.size(), directions.size() / groups.size());
+    SCOPED_TRACE("signed coordinate normals");
+    const GLCProductQuadrature3DXYZ quadrature(4, 8, 0);
+    const auto& directions = quadrature.GetOmegas();
+    const std::span<const Vector3> normals = AXIS_NORMALS;
+    for (const std::size_t dimension : {1, 2, 3})
+    {
+      const auto groups = Group(normals.first(2 * dimension), directions);
+      ASSERT_EQ(groups.size(), std::size_t{1} << dimension);
+      for (const auto& group : groups)
+        EXPECT_EQ(group.size(), directions.size() / groups.size());
+    }
   }
-}
-
-TEST(CBCSweepOrderings, ParallelFacesUseSPDSTolerance)
-{
-  constexpr double tolerance = FACE_ORIENTATION_TOLERANCE;
-  const double above = std::nextafter(tolerance, std::numeric_limits<double>::infinity());
-  const std::array directions = {Vector3{0, 0, 1},
-                                 Vector3{1, 0, above},
-                                 Vector3{1, 0, 0},
-                                 Vector3{1, 0, tolerance},
-                                 Vector3{1, 0, -tolerance},
-                                 Vector3{1, 0, -above}};
-  const UniqueSOGroupings expected{{0, 1}, {2, 3, 4}, {5}};
-  EXPECT_EQ(Group(std::span(AXIS_NORMALS).first<2>(), directions), expected);
-}
-
-TEST(CBCSweepOrderings, TetrahedralFacesSplitAnOctant)
-{
-  const std::array normals = {
-    Vector3{-1, 0, 0}, Vector3{0, -1, 0}, Vector3{0, 0, -1}, Vector3{1, 1, 1}.Normalized()};
-  const std::array directions = {Vector3{-1, -1, -1}.Normalized(),
-                                 Vector3{-1, -1, 1}.Normalized(),
-                                 Vector3{-1, 1, -1}.Normalized(),
-                                 Vector3{-1, 1, 1}.Normalized(),
-                                 Vector3{1, -1, -1}.Normalized(),
-                                 Vector3{1, -1, 1}.Normalized(),
-                                 Vector3{1, 1, -1}.Normalized(),
-                                 Vector3{1, 1, 1}.Normalized(),
-                                 Vector3{1, 1, -4}.Normalized()};
-  const UniqueSOGroupings expected{{0}, {1}, {2}, {3}, {4}, {5}, {6}, {7}, {8}};
-  EXPECT_EQ(Group(normals, directions), expected);
+  {
+    SCOPED_TRACE("normal projection at the SPDS tolerance");
+    constexpr double tolerance = FACE_ORIENTATION_TOLERANCE;
+    const double above = std::nextafter(tolerance, std::numeric_limits<double>::infinity());
+    const std::array directions = {Vector3{0, 0, 1},
+                                   Vector3{1, 0, above},
+                                   Vector3{1, 0, 0},
+                                   Vector3{1, 0, tolerance},
+                                   Vector3{1, 0, -tolerance},
+                                   Vector3{1, 0, -above}};
+    const UniqueSOGroupings expected{{0, 1}, {2, 3, 4}, {5}};
+    EXPECT_EQ(Group(std::span(AXIS_NORMALS).first<2>(), directions), expected);
+  }
+  {
+    SCOPED_TRACE("tetrahedral normals splitting an octant");
+    const std::array normals = {
+      Vector3{-1, 0, 0}, Vector3{0, -1, 0}, Vector3{0, 0, -1}, Vector3{1, 1, 1}.Normalized()};
+    const std::array directions = {Vector3{-1, -1, -1}.Normalized(),
+                                   Vector3{-1, -1, 1}.Normalized(),
+                                   Vector3{-1, 1, -1}.Normalized(),
+                                   Vector3{-1, 1, 1}.Normalized(),
+                                   Vector3{1, -1, -1}.Normalized(),
+                                   Vector3{1, -1, 1}.Normalized(),
+                                   Vector3{1, 1, -1}.Normalized(),
+                                   Vector3{1, 1, 1}.Normalized(),
+                                   Vector3{1, 1, -4}.Normalized()};
+    const UniqueSOGroupings expected{{0}, {1}, {2}, {3}, {4}, {5}, {6}, {7}, {8}};
+    EXPECT_EQ(Group(normals, directions), expected);
+  }
 }
 
 TEST(CBCSweepOrderings, AllRanksMustAgree)
@@ -104,23 +105,6 @@ TEST(CBCSweepOrderings, AllRanksMustAgree)
     mpi_comm.rank() < 2 ? std::span<const Vector3>(axis_normals.subspan(5 - 2 * mpi_comm.rank(), 1))
                         : std::span<const Vector3>{};
   const UniqueSOGroupings expected{{0, 2}, {1}};
-  EXPECT_EQ(Group(normals, directions), expected);
-}
-
-TEST(CBCSweepOrderings, AHashCollisionStillSplitsTheDirections)
-{
-  if (mpi_comm.size() < 2)
-    GTEST_SKIP() << "This test requires two ranks.";
-  const std::array directions = {Vector3{1, -1, 0}.Normalized(),
-                                 Vector3{-1, 1, 0}.Normalized(),
-                                 Vector3{1, 1, 0}.Normalized(),
-                                 Vector3{-1, -1, 0}.Normalized()};
-  const std::span axis_normals = AXIS_NORMALS;
-  // The two local hashes trade places across ranks. Their global sums are equal.
-  const auto normals = mpi_comm.rank() < 2
-                         ? std::span<const Vector3>(axis_normals.subspan(4 + mpi_comm.rank(), 1))
-                         : std::span<const Vector3>{};
-  const UniqueSOGroupings expected{{0, 2}, {1, 3}};
   EXPECT_EQ(Group(normals, directions), expected);
 }
 

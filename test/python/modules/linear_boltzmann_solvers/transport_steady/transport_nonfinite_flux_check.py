@@ -14,6 +14,8 @@ Checks:
   error was raised on every rank, 0 otherwise.
 """
 
+# The expected rejection follows from the input constraints. This check has no host AAH flux gold.
+
 import math
 import os
 import sys

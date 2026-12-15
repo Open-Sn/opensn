@@ -12,7 +12,11 @@ reactivity when vacuum BCs are used.
 
 TRANSIENT_OK requires step growth with vacuum BCs to be less than that under
 reflecting BCs.
+The option sweep_type selects "AAH" (default) or "CBC".
 """
+
+# The leakage trend after changing the boundary determines the pass flag. The flag must match
+# exactly.
 
 import os
 import sys
@@ -69,6 +73,7 @@ def run_case(bc_type, xs_crit, xs_super):
             "verbose_inner_iterations": False,
             "verbose_outer_iterations": False,
         },
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
     keigen = PowerIterationKEigenSolver(problem=phys)

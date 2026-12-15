@@ -13,6 +13,9 @@ diagnostic reports one coarse energy group, and that the accelerated solve
 preserves the expected k-eigenvalue.
 """
 
+# Energy aggregation preserves the qblock reference eigenvalue of 0.5028015. The host AAH
+# regression allows 5e-05 absolute error for iteration and rounding differences.
+
 import os
 import runpy
 

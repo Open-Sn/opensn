@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""First-collision source and total-flux test on an extruded prism mesh."""
+"""First-collision source and total-flux test on an extruded prism mesh.
+The option sweep_type selects "AAH" (default) or "CBC".
+"""
+
+# The unit point source balances absorption and leakage to 2e-5. The collided fraction of
+# 0.2988837 is a numerical reference.
 
 import importlib
 import os
@@ -97,6 +102,7 @@ if __name__ == "__main__":
         ],
         xs_map=[{"block_ids": [0], "xs": xs}],
         uncollided_flux=file_name,
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
     solver = SteadyStateSourceSolver(problem=problem, compute_balance=True)
     solver.Initialize()

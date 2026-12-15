@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 
+# The pass flag compares the precursor state with the steady restart. The flag must match exactly.
+
 import os
 import sys
 import numpy as np
@@ -36,6 +38,7 @@ def build_problem(grid, xs, sources, quadrature, options, time_dependent=False):
             {"name": "zmin", "type": "reflecting"},
             {"name": "zmax", "type": "reflecting"},
         ],
+        sweep_type=globals().get("sweep_type", "AAH"),
         options=options,
         time_dependent=time_dependent,
     )

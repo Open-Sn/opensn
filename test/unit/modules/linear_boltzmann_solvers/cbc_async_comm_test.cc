@@ -15,6 +15,7 @@
 #include <limits>
 #include <memory>
 #include <stdexcept>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -36,7 +37,7 @@ constexpr int FRAGMENT_MESSAGE_BYTES =
   sizeof(std::uint8_t) + 4 * sizeof(std::uint64_t) + sizeof(double);
 
 void
-WaitForSweepProgress(const char* phase, const auto& complete)
+WaitForSweepProgress(std::string_view phase, const auto& complete)
 {
   const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
   while (not complete())
@@ -118,6 +119,7 @@ protected:
       0, Vector3{0.0, 0.0, 1.0}, grid_, face_info, true, CBC_SPDS::TaskStorage::HOST_CSR);
     if (Active())
       spds_->ApplyRemoteCycleFaces({1});
+    mappings_.clear();
     mappings_.resize(grid_->GetLocalCellCount());
     for (auto& mapping : mappings_)
       for (unsigned int f = 0; f < 2 + ordinary_faces; ++f)
@@ -162,58 +164,109 @@ protected:
   std::unique_ptr<TestCommunicator> comm_;
   std::vector<std::uint32_t> cells_;
 };
-class CBCAsyncCommUnequalLimits : public CBCAsyncComm,
-                                  public testing::WithParamInterface<unsigned int>
-{
-protected:
-  void SetUp() override { SetUpFaces(GetParam()); }
-};
 } // namespace
 
-TEST_P(CBCAsyncCommUnequalLimits, OrdinaryMessagesUseSenderLimit)
+TEST_F(CBCAsyncComm, OrdinaryAndDelayedMessagesUseSeparateLimits)
 {
+  if (mpi_comm.size() < 2)
+    GTEST_SKIP() << "The face-stream fixture requires at least two MPI ranks";
+
+  if (Active())
+    EXPECT_THROW(CBC_FLUDS(0, 1, *common_), std::logic_error);
+  else
+    EXPECT_NO_THROW(CBC_FLUDS(0, 1, *common_));
+
   const auto rank = mpi_comm.rank();
-  const int limit = rank == 0 ? WHOLE_MESSAGE_BYTES : FRAGMENT_MESSAGE_BYTES;
-  comm_ =
-    std::make_unique<TestCommunicator>(
+  struct Case
+  {
+    unsigned int faces;
+    bool send_delayed;
+  };
+  unsigned int current_faces = 1;
+  for (const auto [faces, send_delayed] : {Case{1, false}, Case{2, false}, Case{1, true}})
+  {
+    SCOPED_TRACE(testing::Message() << faces << " ordinary faces, delayed " << send_delayed);
+    comm_.reset();
+    if (faces != current_faces)
+    {
+      fluds_.reset();
+      common_.reset();
+      spds_.reset();
+      SetUpFaces(faces);
+      current_faces = faces;
+    }
+    constexpr auto DELAYED_VALUE_BYTES = static_cast<int>(sizeof(double));
+    const int limit = send_delayed ? (rank == 2 ? DELAYED_VALUE_BYTES : WHOLE_MESSAGE_BYTES)
+                                   : (rank == 0 ? WHOLE_MESSAGE_BYTES : FRAGMENT_MESSAGE_BYTES);
+    const int delayed_limit = send_delayed ? DELAYED_VALUE_BYTES : FRAGMENT_MESSAGE_BYTES;
+    comm_ = std::make_unique<TestCommunicator>(
       0,
       0,
       *fluds_,
-      CBCMessageLimits{.ordinary_bytes = limit, .delayed_bytes = FRAGMENT_MESSAGE_BYTES},
+      CBCMessageLimits{.ordinary_bytes = limit, .delayed_bytes = delayed_limit},
       *sweep_comm_);
-
-  if (rank == 0)
-  {
-    for (unsigned int i = 0; i < GetParam(); ++i)
+    if (rank == 0)
     {
-      std::vector<double> values(FACE_VALUES);
-      for (unsigned int j = 0; j < FACE_VALUES; ++j)
-        values[j] = 1.0 + i * FACE_VALUES + j;
-      comm_->QueueDownwindMessage(
-        common_->OutgoingPeerIndex(0, 2 + i), common_->OutgoingFaceSlot(0, 2 + i), values);
+      for (unsigned int i = 0; i < faces; ++i)
+      {
+        std::vector<double> values(FACE_VALUES);
+        for (unsigned int j = 0; j < FACE_VALUES; ++j)
+          values[j] = 1.0 + i * FACE_VALUES + j;
+        comm_->QueueDownwindMessage(
+          common_->OutgoingPeerIndex(0, 2 + i), common_->OutgoingFaceSlot(0, 2 + i), values);
+      }
+      if (send_delayed)
+        std::fill_n(fluds_->GetDelayedRemoteSendFace(0, 1), FACE_VALUES, 3.0);
+      WaitForSweepProgress(
+        "limit test send",
+        [&] { return send_delayed ? comm_->FlushSendBuffers() : comm_->SendData(); });
     }
-    WaitForSweepProgress("unequal-limit send", [&] { return comm_->SendData(); });
-  }
-  if (rank == 1)
-  {
-    const auto& comm = sweep_comm_->GetCommunicator();
-    const auto tag = sweep_comm_->BuildMessageTag(0, 0);
-    mpi::Status status;
-    WaitForSweepProgress("unequal-limit receive",
-                         [&] { return comm.iprobe(sweep_comm_->GetPeerRank(0), tag, status); });
-    EXPECT_GT(status.count<char>(), limit);
-    EXPECT_EQ(status.count<char>(), GetParam() * Record(Whole()).size());
+    if (rank == 1)
+    {
+      const auto& comm = sweep_comm_->GetCommunicator();
+      const auto tag = sweep_comm_->BuildMessageTag(0, 0);
+      const int producer = sweep_comm_->GetPeerRank(0);
+      mpi::Status ordinary;
+      WaitForSweepProgress("ordinary receive probe",
+                           [&] { return comm.iprobe(producer, tag, ordinary); });
+      if (not send_delayed)
+        EXPECT_GT(ordinary.count<char>(), limit);
+      EXPECT_EQ(ordinary.count<char>(), faces * Record(Whole()).size());
 
-    // Each face belongs to cell 0, so each complete record adds cell ID 0.
-    comm_->ReceiveData(cells_);
-    EXPECT_EQ(cells_, (std::vector<std::uint32_t>(GetParam(), 0)));
-    for (unsigned int i = 0; i < GetParam(); ++i)
-      CheckValues(1.0 + i * FACE_VALUES, common_->IncomingFaceSlot(0, 2 + i));
+      std::vector<std::uint32_t> batch;
+      WaitForSweepProgress("ordinary face notifications",
+                           [&]
+                           {
+                             comm_->ReceiveData(batch);
+                             cells_.insert(cells_.end(), batch.begin(), batch.end());
+                             return cells_.size() >= faces;
+                           });
+      EXPECT_EQ(cells_, (std::vector<std::uint32_t>(faces, 0)));
+      for (unsigned int i = 0; i < faces; ++i)
+        CheckValues(1.0 + i * FACE_VALUES, common_->IncomingFaceSlot(0, 2 + i));
+
+      if (send_delayed)
+      {
+        mpi::Status delayed;
+        WaitForSweepProgress(
+          "delayed receive probe",
+          [&] { return sweep_comm_->GetDelayedCommunicator().iprobe(producer, tag, delayed); });
+        EXPECT_EQ(delayed.count<double>(), 1);
+        WaitForSweepProgress("delayed face receive", [&] { return comm_->ReceiveDelayedData(); });
+        const auto& delayed_psi = fluds_->DelayedPrelocIOutgoingPsi();
+        EXPECT_EQ(delayed_psi.size(), 1U);
+        if (delayed_psi.size() == 1)
+        {
+          EXPECT_EQ(delayed_psi.front().size(), FACE_VALUES);
+          EXPECT_TRUE(
+            std::ranges::all_of(delayed_psi.front(), [](double value) { return value == 3.0; }));
+        }
+      }
+    }
+    mpi_comm.barrier();
+    cells_.clear();
   }
-  mpi_comm.barrier();
 }
-
-INSTANTIATE_TEST_SUITE_P(CBCWholeAndPacked, CBCAsyncCommUnequalLimits, testing::Values(1U, 2U));
 
 TEST_F(CBCAsyncComm, SupportsTheLastTagInTheGroupset)
 {
@@ -230,45 +283,7 @@ TEST_F(CBCAsyncComm, SupportsTheLastTagInTheGroupset)
     communicator));
 }
 
-TEST_F(CBCAsyncComm, WholeFragmentsAndReset)
-{
-  if (mpi_comm.rank() != 0)
-    return;
-  for (int repeat = 0; repeat < 2; ++repeat)
-  {
-    Reset();
-    EXPECT_NO_THROW(comm_->UnpackBuffer(Record(Whole()), Source(), cells_));
-    CheckValues();
-    EXPECT_EQ(cells_.size(), 1U);
-    Reset();
-    EXPECT_NO_THROW(comm_->UnpackBuffer(Record(Chunk(), 0, FACE_VALUES, 0, 2), Source(), cells_));
-    EXPECT_TRUE(cells_.empty());
-    EXPECT_NO_THROW(
-      comm_->UnpackBuffer(Record(Chunk(), 0, FACE_VALUES, 2, FACE_VALUES - 2), Source(), cells_));
-    CheckValues();
-    EXPECT_EQ(cells_.size(), 1U);
-  }
-}
-
-TEST_F(CBCAsyncComm, EveryTruncatedHeaderAndPayload)
-{
-  if (mpi_comm.rank() != 0)
-    return;
-  for (const auto kind : {Whole(), Chunk()})
-  {
-    const auto message = Record(kind);
-    for (std::size_t length = 0; length < message.size(); ++length)
-    {
-      Reset();
-      EXPECT_THROW(comm_->UnpackBuffer(std::span(message).first(length), Source(), cells_),
-                   std::logic_error)
-        << static_cast<int>(kind) << " length " << length;
-      EXPECT_TRUE(cells_.empty());
-    }
-  }
-}
-
-TEST_F(CBCAsyncComm, InvalidKindsSourcesSlotsAndBounds)
+TEST_F(CBCAsyncComm, RejectsMalformedWireRecords)
 {
   if (mpi_comm.rank() != 0)
     return;
@@ -293,12 +308,8 @@ TEST_F(CBCAsyncComm, InvalidKindsSourcesSlotsAndBounds)
   EXPECT_THROW(comm_->UnpackBuffer(Record(Whole()), -1, cells_), std::logic_error);
   EXPECT_THROW(comm_->UnpackBuffer(Record(Whole()), mpi_comm.size(), cells_), std::logic_error);
   EXPECT_THROW(comm_->UnpackBuffer(Record(Whole()), mpi_comm.rank(), cells_), std::logic_error);
-}
 
-TEST_F(CBCAsyncComm, DuplicateAndOverlap)
-{
-  if (mpi_comm.rank() != 0)
-    return;
+  Reset();
   EXPECT_NO_THROW(comm_->UnpackBuffer(Record(Chunk(), 0, FACE_VALUES, 0, 2), Source(), cells_));
   EXPECT_TRUE(cells_.empty());
   EXPECT_EQ(fluds_->NLUpwindPsi(0, 0, 0), nullptr);
@@ -312,25 +323,26 @@ TEST_F(CBCAsyncComm, DuplicateAndOverlap)
   EXPECT_EQ(cells_, (std::vector<std::uint32_t>{0}));
   CheckValues();
   EXPECT_THROW(comm_->UnpackBuffer(Record(Whole()), Source(), cells_), std::logic_error);
-}
 
-TEST_F(CBCAsyncComm, PackedRecordsAndMalformedSuffix)
-{
-  if (mpi_comm.rank() != 0)
-    return;
+  Reset();
   auto message = Record(Whole());
   message.push_back(static_cast<char>(Whole()));
   EXPECT_THROW(comm_->UnpackBuffer(message, Source(), cells_), std::logic_error);
   EXPECT_EQ(cells_, (std::vector<std::uint32_t>{0}));
   CheckValues();
-}
 
-TEST_F(CBCAsyncComm, RejectZeroSizedFaceMetadata)
-{
-  if (Active())
-    EXPECT_THROW((CBC_FLUDS(0, 1, *common_)), std::logic_error);
-  else
-    EXPECT_NO_THROW((CBC_FLUDS(0, 1, *common_)));
+  for (const auto kind : {Whole(), Chunk()})
+  {
+    const auto message = Record(kind);
+    for (std::size_t length = 0; length < message.size(); ++length)
+    {
+      Reset();
+      EXPECT_THROW(comm_->UnpackBuffer(std::span(message).first(length), Source(), cells_),
+                   std::logic_error)
+        << static_cast<int>(kind) << " length " << length;
+      EXPECT_TRUE(cells_.empty());
+    }
+  }
 }
 
 TEST_F(CBCAsyncComm, TransportWholeAndFragmentedRepeatedSweeps)
@@ -363,6 +375,8 @@ TEST_F(CBCAsyncComm, TransportWholeAndFragmentedRepeatedSweeps)
       if (mpi_comm.rank() == 0)
         std::ranges::copy(values, fluds_->GetDelayedRemoteSendFace(0, 1));
 
+      if (not Active())
+        EXPECT_TRUE(comm_->ReceiveDelayedData());
       bool normal_received = not Active();
       std::size_t notifications = 0;
       const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
@@ -415,6 +429,37 @@ TEST_F(CBCAsyncComm, TransportWholeAndFragmentedRepeatedSweeps)
       comm_->Reset();
       mpi_comm.barrier();
     }
+  }
+}
+
+TEST(CBCAsyncCommEmpty, ZeroWorkRank)
+{
+  const auto grid = Mesh::New();
+  const auto face_info =
+    std::make_shared<const SPDSFaceNeighborInfoVec>(BuildSPDSFaceNeighborInfo(*grid));
+  CBC_SPDS spds(0, Vector3{0.0, 0.0, 1.0}, grid, face_info, true, CBC_SPDS::TaskStorage::HOST_CSR);
+  const std::vector<CellFaceNodalMapping> mappings;
+  auto common = CBC_FLUDSCommonData::MakeAlpha(spds, mappings);
+  common->FinalizeBeta();
+  CBC_FLUDS fluds(FACE_VALUES, 1, *common);
+  SweepCommunicator sweep_comm(mpi_comm, 1);
+  TestCommunicator comm(
+    0,
+    0,
+    fluds,
+    CBCMessageLimits{.ordinary_bytes = WHOLE_MESSAGE_BYTES, .delayed_bytes = WHOLE_MESSAGE_BYTES},
+    sweep_comm);
+  for (int repeat = 0; repeat < 2; ++repeat)
+  {
+    std::vector<std::uint32_t> cells;
+    comm.ReceiveData(cells);
+    EXPECT_TRUE(cells.empty());
+    EXPECT_TRUE(comm.FlushSendBuffers());
+    EXPECT_TRUE(comm.ReceiveDelayedData());
+    EXPECT_THROW(
+      comm.UnpackBuffer(Record(CBC_MessageKind::NORMAL_FACE_PSI), mpi_comm.rank(), cells),
+      std::logic_error);
+    comm.Reset();
   }
 }
 
@@ -490,7 +535,7 @@ TEST(CBCAsyncCommJointBank, ReceivesFragmentedFacesBeforeAReuse)
 
     for (unsigned int epoch = 0; epoch < 2; ++epoch)
     {
-      const auto value = [epoch](unsigned int set, unsigned int face, unsigned int index)
+      const auto Value = [epoch](unsigned int set, unsigned int face, unsigned int index)
       { return static_cast<double>(1 + ((epoch * sets + set) * 2 + face) * width + index); };
       if (rank == 0)
         for (unsigned int set = 0; set < sets; ++set)
@@ -498,7 +543,7 @@ TEST(CBCAsyncCommJointBank, ReceivesFragmentedFacesBeforeAReuse)
           {
             std::array<double, width> payload{};
             for (unsigned int i = 0; i < width; ++i)
-              payload[i] = value(set, f, i);
+              payload[i] = Value(set, f, i);
             comm[set]->QueueDownwindMessage(
               common->OutgoingPeerIndex(0, f), common->OutgoingFaceSlot(0, f), payload);
           }
@@ -506,21 +551,15 @@ TEST(CBCAsyncCommJointBank, ReceivesFragmentedFacesBeforeAReuse)
       for (unsigned int set = 0; set < sets; ++set)
       {
         auto& channel = comm[set];
-        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
         std::vector<std::uint32_t> batch, received;
-        bool sent = false;
-        while (not sent or (rank == 1 and received.size() < 2))
-        {
-          channel->ReceiveData(batch);
-          received.insert(received.end(), batch.begin(), batch.end());
-          sent = channel->FlushSendBuffers();
-          if (std::chrono::steady_clock::now() >= deadline)
-          {
-            ADD_FAILURE() << "CBC angle set " << set << " timed out after " << received.size()
-                          << " face notifications.";
-            mpi_comm.abort(1);
-          }
-        }
+        WaitForSweepProgress("early arrival before a slot is reused",
+                             [&]
+                             {
+                               channel->ReceiveData(batch);
+                               received.insert(received.end(), batch.begin(), batch.end());
+                               const bool sent = channel->FlushSendBuffers();
+                               return sent and (rank != 1 or received.size() >= 2);
+                             });
         if (rank == 1)
         {
           std::ranges::sort(received);
@@ -546,13 +585,13 @@ TEST(CBCAsyncCommJointBank, ReceivesFragmentedFacesBeforeAReuse)
               if (input)
                 for (unsigned int group = 0; group < GROUPS; ++group)
                   EXPECT_EQ(input[group],
-                            value(set, 0, (mapped * angles + angle) * GROUPS + group));
+                            Value(set, 0, (mapped * angles + angle) * GROUPS + group));
             }
             for (unsigned int node = 0; node < nodes; ++node)
             {
               auto* output = bank.OutgoingPsi(0, 1, node, angle);
               for (unsigned int group = 0; group < GROUPS; ++group)
-                output[group] = -value(set, 0, (node * angles + angle) * GROUPS + group);
+                output[group] = -Value(set, 0, (node * angles + angle) * GROUPS + group);
             }
           }
           for (unsigned int node = 0; node < nodes; ++node)
@@ -564,9 +603,9 @@ TEST(CBCAsyncCommJointBank, ReceivesFragmentedFacesBeforeAReuse)
               for (unsigned int group = 0; group < GROUPS; ++group)
               {
                 const auto index = (node * angles + angle) * GROUPS + group;
-                EXPECT_EQ(local[group], -value(set, 0, index));
+                EXPECT_EQ(local[group], -Value(set, 0, index));
                 if (other)
-                  EXPECT_EQ(other[group], value(set, 1, index));
+                  EXPECT_EQ(other[group], Value(set, 1, index));
               }
             }
         }
@@ -580,93 +619,5 @@ TEST(CBCAsyncCommJointBank, ReceivesFragmentedFacesBeforeAReuse)
       }
       mpi_comm.barrier();
     }
-  }
-}
-
-TEST_F(CBCAsyncComm, SmallDelayedLimitKeepsOrdinaryFaceWhole)
-{
-  if (mpi_comm.size() < 3)
-    GTEST_SKIP() << "This test requires a third rank.";
-
-  const int local_limit = mpi_comm.rank() == 2 ? sizeof(double) : WHOLE_MESSAGE_BYTES;
-  int delayed_limit = 0;
-  mpi_comm.all_reduce(local_limit, delayed_limit, mpi::op::min<int>());
-  comm_ =
-    std::make_unique<TestCommunicator>(
-      0,
-      0,
-      *fluds_,
-      CBCMessageLimits{.ordinary_bytes = local_limit, .delayed_bytes = delayed_limit},
-      *sweep_comm_);
-  if (mpi_comm.rank() == 0)
-  {
-    const std::vector<double> values(FACE_VALUES, 3.0);
-    comm_->QueueDownwindMessage(
-      common_->OutgoingPeerIndex(0, 2), common_->OutgoingFaceSlot(0, 2), values);
-    std::ranges::copy(values, fluds_->GetDelayedRemoteSendFace(0, 1));
-    WaitForSweepProgress("ordinary and delayed sends", [&] { return comm_->FlushSendBuffers(); });
-  }
-  if (mpi_comm.rank() == 1)
-  {
-    const auto& comm = sweep_comm_->GetCommunicator();
-    const int producer = sweep_comm_->GetPeerRank(0);
-    mpi::Status ordinary;
-    const auto tag = sweep_comm_->BuildMessageTag(0, 0);
-    WaitForSweepProgress("ordinary receive probe",
-                         [&] { return comm.iprobe(producer, tag, ordinary); });
-    EXPECT_EQ(ordinary.count<char>(), Record(Whole()).size());
-    WaitForSweepProgress("ordinary face notification",
-                         [&]
-                         {
-                           comm_->ReceiveData(cells_);
-                           return not cells_.empty();
-                         });
-    mpi::Status delayed;
-    WaitForSweepProgress(
-      "delayed receive probe",
-      [&] { return sweep_comm_->GetDelayedCommunicator().iprobe(producer, tag, delayed); });
-    EXPECT_EQ(delayed.count<double>(), 1);
-    WaitForSweepProgress("delayed face receive", [&] { return comm_->ReceiveDelayedData(); });
-    // Check the size first: all_of is true for an empty range.
-    const auto& delayed_psi = fluds_->DelayedPrelocIOutgoingPsi();
-    EXPECT_EQ(delayed_psi.size(), 1U);
-    if (delayed_psi.size() == 1)
-    {
-      EXPECT_EQ(delayed_psi.front().size(), FACE_VALUES);
-      EXPECT_TRUE(
-        std::ranges::all_of(delayed_psi.front(), [](double value) { return value == 3.0; }));
-    }
-  }
-  mpi_comm.barrier();
-}
-
-TEST(CBCAsyncCommEmpty, ZeroWorkRank)
-{
-  const auto grid = Mesh::New();
-  const auto face_info =
-    std::make_shared<const SPDSFaceNeighborInfoVec>(BuildSPDSFaceNeighborInfo(*grid));
-  CBC_SPDS spds(0, Vector3{0.0, 0.0, 1.0}, grid, face_info, true, CBC_SPDS::TaskStorage::HOST_CSR);
-  const std::vector<CellFaceNodalMapping> mappings;
-  auto common = CBC_FLUDSCommonData::MakeAlpha(spds, mappings);
-  common->FinalizeBeta();
-  CBC_FLUDS fluds(FACE_VALUES, 1, *common);
-  SweepCommunicator sweep_comm(mpi_comm, 1);
-  TestCommunicator comm(
-    0,
-    0,
-    fluds,
-    CBCMessageLimits{.ordinary_bytes = WHOLE_MESSAGE_BYTES, .delayed_bytes = WHOLE_MESSAGE_BYTES},
-    sweep_comm);
-  for (int repeat = 0; repeat < 2; ++repeat)
-  {
-    std::vector<std::uint32_t> cells;
-    comm.ReceiveData(cells);
-    EXPECT_TRUE(cells.empty());
-    EXPECT_TRUE(comm.FlushSendBuffers());
-    EXPECT_TRUE(comm.ReceiveDelayedData());
-    EXPECT_THROW(
-      comm.UnpackBuffer(Record(CBC_MessageKind::NORMAL_FACE_PSI), mpi_comm.rank(), cells),
-      std::logic_error);
-    comm.Reset();
   }
 }

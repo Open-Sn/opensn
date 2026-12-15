@@ -99,13 +99,6 @@ TEST(CBCCycleSelection, IndependentCellComponents)
   EXPECT_EQ(cuts[1].downwind, 2U);
 }
 
-TEST(CBCCycleSelection, RankCycleWithNoCellCycle)
-{
-  const std::unordered_map<std::uint64_t, int> owners{{0, 0}, {1, 1}, {2, 1}, {3, 0}};
-  const std::vector<CBC_SPDS::CellEdge> edges{{0, 1, 0, 0, 4}, {2, 3, 0, 0, 4}};
-  EXPECT_TRUE(CBC_SPDS::SelectRemoteCycleFaces(owners, edges, 2).empty());
-}
-
 TEST(CBCSPDSCycleRemovalTest, PeelsAnAlternatingRankPath)
 {
   if (mpi_comm.size() < 2)
@@ -151,4 +144,10 @@ TEST(CBCCycleSelection, CutOnlyFacesInCellCycles)
   EXPECT_EQ(cut.front().upwind, 0U);
   EXPECT_EQ(cut.front().downwind, 1U);
   EXPECT_EQ(cut.front().downwind_face, 1U);
+
+  {
+    const std::unordered_map<std::uint64_t, int> owners{{0, 0}, {1, 1}, {2, 1}, {3, 0}};
+    const std::vector<CBC_SPDS::CellEdge> edges{{0, 1, 0, 0, 4}, {2, 3, 0, 0, 4}};
+    EXPECT_TRUE(CBC_SPDS::SelectRemoteCycleFaces(owners, edges, 2).empty());
+  }
 }

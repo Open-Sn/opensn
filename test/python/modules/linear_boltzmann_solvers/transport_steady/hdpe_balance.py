@@ -3,6 +3,10 @@
 
 # Infinite 172-group problem
 
+# The unit source in a 10 cm cube produces 1000 particles/s. Reflection gives equal inflow and
+# outflow (12365.98 each) and absorption of 1000 particles/s, as in the gold. The 1e-06 limit
+# allows for iteration and roundoff errors.
+
 import os
 import sys
 import math
@@ -76,6 +80,7 @@ if __name__ == "__main__":
         options={
             "save_angular_flux": True,
         },
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
     # Initialize and execute solver
