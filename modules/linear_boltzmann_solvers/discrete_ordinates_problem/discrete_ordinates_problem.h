@@ -420,6 +420,17 @@ public:
    */
   const AAHCellSweepData& GetAAHCellSweepData();
 
+  /**
+   * Get the mass-weighted source storage shared by host sweep chunks.
+   *
+   * The problem creates the storage on the first call and sizes it for the largest groupset.
+   * Host sweeps of this problem run in sequence on the calling thread. See
+   * MassWeightedSourceStorage.
+   *
+   * \return Shared storage used by all groupsets of this problem.
+   */
+  std::shared_ptr<MassWeightedSourceStorage> GetMassWeightedSourceStorage();
+
 protected:
   /**
    * @name Construction and setup
@@ -638,6 +649,8 @@ protected:
 
   /// Cell data of the CPU AAH sweep kernels, see GetAAHCellSweepData().
   std::unique_ptr<AAHCellSweepData> aah_cell_sweep_data_;
+  /// Storage of the mass-weighted source, see GetMassWeightedSourceStorage().
+  std::shared_ptr<MassWeightedSourceStorage> mass_weighted_source_storage_;
 
   void InitializeFCS();
 

@@ -2637,6 +2637,25 @@
     ]
   },
   {
+    "file": "transient_bdf2_padded_restart.py",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "BDF2_PADDED_RESTART_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "BDF2_PADDED_BALANCE_ERROR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
     "file": "transient_bdf2_restart.py",
     "comment": "A BDF2 transient with precursors resumed from restart data after a shortened step reproduces the uninterrupted transient, also when the steps after a much shorter last step double back to dt, and a theta solver rejects the BDF2 restart data",
     "num_procs": 2,

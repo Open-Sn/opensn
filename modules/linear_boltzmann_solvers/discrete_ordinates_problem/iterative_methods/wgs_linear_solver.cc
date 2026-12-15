@@ -10,6 +10,7 @@
 #include "framework/math/petsc_utils/petsc_utils.h"
 #include "framework/logging/log.h"
 #include "framework/utils/caliper_scopes.h"
+#include "framework/utils/collective_error.h"
 #include "framework/utils/error.h"
 #include "framework/runtime.h"
 #include <petscksp.h>
@@ -133,39 +134,60 @@ WGSLinearSolver::SetSystem()
   // of phi_old and phi_new. The last block can also hold the delayed unknowns in the tail after it,
   // which the problem reserves when it builds the solvers. The owned phi_new block is free while
   // the right-hand side is needed: the Krylov operator redirects phi_new to its output, and
-  // phi_new is next written after the solve. The count of delayed unknowns is global and the block
-  // order is the same on every rank, so every rank takes the same branch.
+  // phi_new is next written after the solve.
+  // All ranks must take the same PETSc branch, even ranks with no local work.
   auto gs_context_ptr = std::dynamic_pointer_cast<WGSContext>(context_ptr_);
   auto& groupset = gs_context_ptr->groupset;
   auto& do_problem = gs_context_ptr->do_problem;
   auto& phi_old = do_problem.GetPhiOldLocal();
   auto& phi_new = do_problem.GetPhiNewLocal();
-  const auto block = do_problem.GetFluxBlock(groupset);
   const auto num_delayed_psi = groupset.angle_agg ? groupset.angle_agg->GetNumDelayedAngularDOFs()
                                                   : std::pair<std::size_t, std::size_t>{0, 0};
   device_krylov_ = UseDeviceKrylovVectors(do_problem.UseGPUs());
-  aliases_flux_ =
-    not device_krylov_ and (num_delayed_psi.second == 0 or block + 1 == phi_old.GetNumBlocks());
   const auto groupset_name = "WGSLinearSolver: groups [" + std::to_string(groupset.first_group) +
                              "-" + std::to_string(groupset.last_group) + "]";
+  bool aliases_flux = false;
+  std::span<double> x_storage;
+  std::span<double> b_storage;
+  RunWithCollectiveErrors(
+    [&]()
+    {
+      const auto& layout = do_problem.GetFluxMomentLayout();
+      OpenSnLogicalErrorIf(
+        groupset.first_group > groupset.last_group or
+          groupset.last_group >= do_problem.GetNumGroups() or
+          groupset.GetNumGroups() != groupset.last_group - groupset.first_group + 1 or
+          std::cmp_not_equal(layout.GetGroupBlock(groupset.first_group), groupset.id) or
+          std::cmp_not_equal(layout.GetGroupBlock(groupset.last_group), groupset.id),
+        groupset_name + " of groupset " + std::to_string(groupset.id) + " with " +
+          std::to_string(groupset.GetNumGroups()) + " groups on rank " +
+          std::to_string(opensn::mpi_comm.rank()) + " do not match flux block " +
+          std::to_string(groupset.id) + ".");
+      const auto block = do_problem.GetFluxBlock(groupset);
+      aliases_flux =
+        not device_krylov_ and (num_delayed_psi.second == 0 or block + 1 == phi_old.GetNumBlocks());
+      if (not aliases_flux)
+        return;
+      const auto tail_size = num_delayed_psi.first;
+      // The solver must not reallocate the flux storage, which others may be viewing.
+      OpenSnLogicalErrorIf(tail_size > phi_old.GetTailCapacity() or
+                             tail_size > phi_new.GetTailCapacity(),
+                           groupset_name + " on rank " + std::to_string(opensn::mpi_comm.rank()) +
+                             " require " + std::to_string(tail_size) +
+                             " entries for delayed angular unknowns in each flux vector. " +
+                             "phi_old has " + std::to_string(phi_old.GetTailCapacity()) +
+                             " and phi_new has " + std::to_string(phi_new.GetTailCapacity()) + ".");
+      x_storage = phi_old.OwnedBlockWithTail(block, tail_size);
+      b_storage = phi_new.OwnedBlockWithTail(block, tail_size);
+      OpenSnLogicalErrorIf(std::cmp_not_equal(x_storage.size(), num_local_dofs_),
+                           groupset_name + " have " + std::to_string(x_storage.size()) +
+                             " flux and delayed unknowns on rank " +
+                             std::to_string(opensn::mpi_comm.rank()) + ", but the system has " +
+                             std::to_string(num_local_dofs_) + ".");
+    });
+  aliases_flux_ = aliases_flux;
   if (aliases_flux_)
   {
-    const auto tail_size = num_delayed_psi.first;
-    // The solver must not reallocate the flux storage, which others may be viewing.
-    OpenSnLogicalErrorIf(tail_size > phi_old.GetTailCapacity() or
-                           tail_size > phi_new.GetTailCapacity(),
-                         groupset_name + " need " + std::to_string(tail_size) +
-                           " tail entries for delayed angular unknowns on rank " +
-                           std::to_string(opensn::mpi_comm.rank()) + ", but phi_old has " +
-                           std::to_string(phi_old.GetTailCapacity()) + " and phi_new has " +
-                           std::to_string(phi_new.GetTailCapacity()) + ".");
-    const auto x_storage = phi_old.OwnedBlockWithTail(block, tail_size);
-    const auto b_storage = phi_new.OwnedBlockWithTail(block, tail_size);
-    OpenSnLogicalErrorIf(std::cmp_not_equal(x_storage.size(), num_local_dofs_),
-                         groupset_name + " have " + std::to_string(x_storage.size()) +
-                           " flux and delayed unknowns on rank " +
-                           std::to_string(opensn::mpi_comm.rank()) + ", but the system has " +
-                           std::to_string(num_local_dofs_) + ".");
     OpenSnPETScCall(VecCreateMPIWithArray(
       opensn::mpi_comm, 1, num_local_dofs_, num_global_dofs_, x_storage.data(), &x_));
     OpenSnPETScCall(VecCreateMPIWithArray(
@@ -186,8 +208,9 @@ WGSLinearSolver::SetSystem()
     b_ = CreateDeviceVector(num_local_dofs_, num_global_dofs_);
     rhs_preconditioned_work_ = CreateDeviceVector(num_local_dofs_, num_global_dofs_);
     if (UseDeviceSourceMoments(do_problem.UseGPUs()))
-      rhs_sources_ =
-        CreateDeviceVector(static_cast<PetscInt>(phi_old.GetBlockSize(block)), PETSC_DETERMINE);
+      rhs_sources_ = CreateDeviceVector(
+        static_cast<PetscInt>(phi_old.GetBlockSize(do_problem.GetFluxBlock(groupset))),
+        PETSC_DETERMINE);
     gs_context_ptr->device_krylov = true;
     gs_context_ptr->delayed_staging.assign(num_delayed_psi.first, 0.0);
   }

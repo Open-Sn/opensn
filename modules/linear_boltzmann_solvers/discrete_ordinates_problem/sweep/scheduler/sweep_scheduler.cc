@@ -5,11 +5,13 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/spds/aah.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/aah_fluds.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/sweep_setup_error.h"
 #include "framework/math/quadratures/angular/product_quadrature.h"
 #include "framework/math/quadratures/angular/curvilinear_product_quadrature.h"
 #include "framework/logging/log.h"
 #include "framework/runtime.h"
 #include <algorithm>
+#include <string>
 #include <unordered_map>
 
 namespace opensn
@@ -271,22 +273,38 @@ SweepScheduler::Sweep()
 {
   // Fetch the flux blocks on this thread before any kernel runs, and before BeginSweep reads
   // them; a solver may have redirected them.
-  sweep_chunk_.FetchFluxBlocks();
-  sweep_chunk_.BeginSweep();
-  if (scheduler_type_ == SchedulingAlgorithm::ASYNC_FIFO)
-    ScheduleAlgoAsyncFIFO(sweep_chunk_);
-  else if (scheduler_type_ == SchedulingAlgorithm::FIRST_IN_FIRST_OUT)
-    ScheduleAlgoFIFO(sweep_chunk_);
-  else if (scheduler_type_ == SchedulingAlgorithm::ALL_AT_ONCE)
-    ScheduleAlgoAAO(sweep_chunk_);
-  else if (scheduler_type_ == SchedulingAlgorithm::ALL_AT_ONCE_FUSED)
-    ScheduleAlgoAAOFused(sweep_chunk_);
-  else if (scheduler_type_ == SchedulingAlgorithm::DEPTH_OF_GRAPH)
-    ScheduleAlgoDOG(sweep_chunk_);
-  sweep_chunk_.EndSweep();
-  // Every stream of the sweep has completed. A device chunk copies the angular flux of the
-  // groupset to the host in one transfer.
-  sweep_chunk_.CopyDestinationPsiToHost();
+  try
+  {
+    const auto prepare = [&]
+    {
+      sweep_chunk_.FetchFluxBlocks();
+      sweep_chunk_.BeginSweep();
+    };
+    // Finish local preparation on every rank before any scheduler can communicate.
+    if (mpi_comm.size() > 1)
+      detail::RunSweepSetupCollectively(prepare,
+                                        [] { return std::string("Sweep preparation failed"); });
+    else
+      prepare();
+
+    if (scheduler_type_ == SchedulingAlgorithm::ASYNC_FIFO)
+      ScheduleAlgoAsyncFIFO(sweep_chunk_);
+    else if (scheduler_type_ == SchedulingAlgorithm::FIRST_IN_FIRST_OUT)
+      ScheduleAlgoFIFO(sweep_chunk_);
+    else if (scheduler_type_ == SchedulingAlgorithm::ALL_AT_ONCE)
+      ScheduleAlgoAAO(sweep_chunk_);
+    else if (scheduler_type_ == SchedulingAlgorithm::ALL_AT_ONCE_FUSED)
+      ScheduleAlgoAAOFused(sweep_chunk_);
+    else if (scheduler_type_ == SchedulingAlgorithm::DEPTH_OF_GRAPH)
+      ScheduleAlgoDOG(sweep_chunk_);
+    sweep_chunk_.EndSweep();
+    sweep_chunk_.CopyDestinationPsiToHost();
+  }
+  catch (...)
+  {
+    sweep_chunk_.ReleaseMassWeightedSource();
+    throw;
+  }
 
   // Every scheduler has left the scalar flux moments, outflows, and angular flux on the host.
   if (deterministic_sweeps_)

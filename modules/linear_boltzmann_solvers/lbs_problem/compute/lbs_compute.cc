@@ -199,7 +199,7 @@ ComputeNormalizedCellFissionSources(const LBSProblem& lbs_problem,
 std::vector<double>
 ComputeNormalizedCellFissionSources(const LBSProblem& lbs_problem, std::span<const double> phi)
 {
-  OpenSnLogicalErrorIf(phi.size() != lbs_problem.GetFluxMomentLayout().GetNumLocalDOFs(),
+  OpenSnLogicalErrorIf(phi.size() != lbs_problem.GetFluxMomentLayout().GetStorageSize(),
                        "Fission-source flux vector size does not match the problem.");
   return ComputeNormalizedCellFissionSources(
     lbs_problem, GroupsetBlockedSpan<const double>(phi, lbs_problem.GetFluxMomentLayout()));
