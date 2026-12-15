@@ -64,33 +64,6 @@ DiscreteOrdinatesProblem::FinishDeviceSweep(const LBSGroupset& groupset)
     outflow_carrier_->CompleteSweep(groupset.first_group, groupset.last_group);
 }
 
-void
-DiscreteOrdinatesProblem::CopyPhiAndSrcToDevice(std::size_t flux_block)
-{
-  if (!use_gpus_)
-    return;
-  CaliperRegionScope cali_gpu_transfer_scope("GPUTransfer", CaliperGPUTransferScopeDepth());
-  auto* src = GetSourceMomentsPinner();
-  if (not TakeSourceBlockOnDevice(flux_block))
-    src->CopyBlockToDevice(flux_block);
-  // A sweep adds to the destination flux, which starts at zero. The destination is zeroed on the
-  // device, and CopyPhiAndOutflowBackToHost copies all of it to the host.
-  GetPhiPinner()->ZeroBlockOnDevice(flux_block);
-  outflow_carrier_->CopyToDevice();
-}
-
-void
-DiscreteOrdinatesProblem::CopyPhiAndOutflowBackToHost(std::size_t flux_block)
-{
-  if (!use_gpus_)
-    return;
-  CaliperRegionScope cali_gpu_transfer_scope("GPUTransfer", CaliperGPUTransferScopeDepth());
-  auto* phi = GetPhiPinner();
-  if (not IsSweepFluxOnDevice(flux_block))
-    phi->CopyBlockFromDevice(flux_block);
-  outflow_carrier_->CopyFromDevice();
-}
-
 double*
 DiscreteOrdinatesProblem::GetPhiBlockDevicePtr(std::size_t flux_block)
 {

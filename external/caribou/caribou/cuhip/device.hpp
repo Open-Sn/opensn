@@ -21,6 +21,16 @@ namespace caribou::impl {
 // Device
 // ------
 
+#if defined(__NVCC__)
+inline bool driver_supports_large_kernel_parameters(void) {
+    int version = 0;
+    if (const auto error = ::cudaDriverGetVersion(&version); error != cudaSuccess) {
+        throw std::runtime_error(std::string("cudaDriverGetVersion failed: ") + ::cudaGetErrorString(error));
+    }
+    return version >= 12010;
+}
+#endif
+
 inline std::uint32_t get_num_gpus(void) {
     int count = 0;
     const ::GPU_API(Error_t) status = ::GPU_API(GetDeviceCount)(&count);
@@ -89,6 +99,10 @@ inline std::uint32_t get_warp_size(std::uint32_t device_id = get_current_device(
         get_device_attribute(device_id, ::CUDA_OR_HIP(DevAttrWarpSize, DeviceAttributeWarpSize)));
 }
 
+inline bool supports_sub_group_size(std::uint32_t size, std::uint32_t device_id) {
+    return get_warp_size(device_id) == size;
+}
+
 inline std::uint32_t get_grid_stride_blocks(std::uint32_t device_id, std::uint32_t block_threads) {
     if (block_threads == 0) {
         throw std::invalid_argument("caribou: grid query requires a positive block-thread count.");
@@ -123,6 +137,8 @@ inline std::size_t get_shared_memory_per_compute_unit(std::uint32_t device_id) {
     return static_cast<std::size_t>(bytes);
 }
 
+inline bool supports_device_atomic_add_f64(std::uint32_t /*device_id*/) { return true; }
+
 inline bool is_integrated(std::uint32_t device_id) {
     return get_device_attribute(device_id, ::CUDA_OR_HIP(DevAttrIntegrated, DeviceAttributeIntegrated)) != 0;
 }
@@ -130,5 +146,15 @@ inline bool is_integrated(std::uint32_t device_id) {
 inline std::optional<std::string> try_get_pci_bus_id(std::uint32_t device_id) { return get_pci_bus_id(device_id); }
 
 inline std::optional<std::string> try_get_uuid(std::uint32_t device_id) { return get_uuid(device_id); }
+
+inline ::caribou::LaunchLimits get_launch_limits(std::uint32_t device_id) {
+    const auto max_threads = get_device_attribute(
+        device_id, ::CUDA_OR_HIP(DevAttrMaxThreadsPerBlock, DeviceAttributeMaxThreadsPerBlock));
+    const auto max_x = get_device_attribute(device_id, ::CUDA_OR_HIP(DevAttrMaxBlockDimX, DeviceAttributeMaxBlockDimX));
+    if (max_threads <= 0 or max_x <= 0) {
+        throw std::runtime_error("caribou: device reports invalid block-thread limits.");
+    }
+    return {static_cast<std::size_t>(max_threads), static_cast<std::size_t>(max_x), std::nullopt};
+}
 
 }  // namespace caribou::impl

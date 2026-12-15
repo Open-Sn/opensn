@@ -230,6 +230,30 @@ before the next starts, which serializes the small batches that form when angle
 sets become ready a few at a time on multiple ranks. More lanes help until the
 ready work no longer fills them. The option is ignored unless ``fused_aao_sweep=True``.
 
+GPU CBC sweep workers
+---------------------
+
+A GPU ``"CBC"`` sweep uses worker threads on each MPI rank. Each worker
+submits ready cells from its angle sets on its own GPU stream. The
+``gpu_cbc_sweep_workers`` option sets the worker limit for each groupset.
+
+Set ``options={"gpu_cbc_sweep_workers": 4}`` when constructing a
+``DiscreteOrdinatesProblem`` with ``sweep_type="CBC"`` and ``use_gpus=True``
+to limit each groupset to four workers.
+
+The default is 8, and the value must be at least 1. A groupset uses at most one
+worker for each angle set. ``OPENSN_NUM_THREADS`` does not change the number of
+workers. GPU CBC requires MPI initialized with ``MPI_THREAD_MULTIPLE``.
+Each groupset has its own worker pool on each rank. A groupset with ordinary
+sends or receives also uses one MPI progress thread on that rank. The calling
+thread exchanges lagged data after ordinary traffic finishes.
+The value must be the same on all MPI ranks. OpenSn ignores the option unless
+``sweep_type="CBC"`` and ``use_gpus=True``.
+
+The worker count changes how OpenSn assigns angle sets and batches ready cells.
+With ``deterministic_sweeps``, changing the worker count preserves the
+bitwise sweep result.
+
 ``time_dependent``
 ------------------
 
@@ -362,9 +386,8 @@ reproducible. After each sweep, OpenSn recomputes the flux moments and outflows
 on the host from the stored angular flux, in a fixed order: angle sets in
 aggregation order, then their directions. The option applies to every solver and
 to AAH and CBC sweeps. On CPUs this includes time-dependent, CSDA, and
-curvilinear problems. On GPUs it covers the configurations that GPU sweeps
-support: time-dependent problems with ``sweep_type="AAH"``, and neither CSDA nor
-curvilinear problems. It is meant for debugging and for
+curvilinear problems. On GPUs it covers steady and time-dependent Cartesian
+problems. It is meant for debugging and for
 comparisons that need identical iteration histories, not as a production
 setting.
 
@@ -398,14 +421,15 @@ Sweep setup threads
 -------------------
 
 Set ``sweep_setup_threads`` to limit host threads per rank for sweep ordering
-and FLUDS setup, including rebuilds. GPU CBC FLUDS setup is serial. The
+and FLUDS setup, including rebuilds. The
 number of independent setup tasks also limits the thread count.
 
 The default, ``0``, uses the OpenSn thread count set by ``OPENSN_NUM_THREADS``
 (default ``1``). Positive values are capped at that count. To use two setup
 threads, set ``OPENSN_NUM_THREADS=2`` and leave the option at zero.
-The calling thread handles MPI. The option preserves the sweep
-orderings and FLUDS data.
+The option applies to AAH and CBC ordering and flux-data setup on CPUs and GPUs.
+The calling thread handles MPI. The setting preserves sweep orderings, flux data,
+and results.
 
 Setting options after construction
 ----------------------------------
@@ -443,27 +467,17 @@ If omitted, the default is ``"AAH"``.
 
 Operationally, the two sweep types are different:
 
-* ``"AAH"`` is the more general aggregated sweeper and should be treated as the
-  default production choice.
-  AAH starts an angle set when its ordinary upstream messages and boundary
-  dependencies are ready. The CPU sweeps local cells in dependency order. Both
-  AAH GPU schedulers use dependency levels.
-* ``"CBC"`` is a cell-by-cell sweeper that preserves exact cell-to-cell
-  dependencies on ordinary upwind faces.
-
-The practical differences are:
-
-* ``AAH`` has explicit delayed-angular-flux machinery for cycle handling.
-* ``AAH`` can break both local and inter-partition sweep cycles by removing
-  feedback-arc-set edges and lagging the corresponding angular-flux
-  dependencies.
-* Host CBC starts angle sets in configured order and starts more when all
-  active sets have to wait. Each ready cell runs when its required face values
-  are available. The host queues ordinary outgoing values as cells finish.
-* Host CBC cuts local cell dependencies and selected nonlocal faces in cell
-  cycles with ``allow_cycles=True``. It uses delayed angular flux on cut faces.
-  With an acyclic global cell graph, CBC needs no spatial cuts even if rank
-  dependencies are cyclic.
+* ``"AAH"`` waits for its ordinary nonlocal dependencies. It then sweeps
+  the local cells in dependency levels.
+* ``"CBC"`` sweeps a cell when it can read all required face values.
+  It queues ordinary outgoing face values as each cell finishes.
+* Set ``allow_cycles=True`` in the groupset to permit cycle breaking on CPUs and GPUs.
+  AAH uses lagged angular flux for selected local dependencies and rank edges.
+  CBC uses a weighted feedback arc set to break local cell cycles.
+  For a cycle across ranks, CBC cuts selected faces within a strongly
+  connected component of the cell graph.
+  CBC uses the face-node count as the weight. The next sweep reads the
+  lagged angular flux on each cut face.
 
 .. note::
 
@@ -472,14 +486,13 @@ The practical differences are:
    incoming angular flux. It is not a general statement that all angular
    fluxes are always lagged.
 
-Practical recommendation:
+Device CBC keeps spatial lagged angular flux on the GPU. Without GPU-aware MPI, it
+uses pinned host memory to transfer lagged flux between ranks.
 
-* ``AAH`` remains the default production choice and is the safer option for
-  most users, particularly for problems with cyclic sweep dependencies.
-* Both ``AAH`` and ``CBC`` support time-dependent (transient) mode.
-* Both ``AAH`` and ``CBC`` are available for CPU curvilinear
-  :py:class:`pyopensn.solver.DiscreteOrdinatesCurvilinearProblem` solves.
-* GPU ``CBC`` requires an acyclic cell graph. GPU transient mode requires ``AAH``.
+On Cartesian meshes, both sweep types support transient mode on the CPU.
+GPU transient mode requires ``AAH``.
+For :py:class:`pyopensn.solver.DiscreteOrdinatesCurvilinearProblem`, both
+sweep types are available on the CPU in steady-state mode.
 
 Problem Modes
 =============
@@ -519,7 +532,6 @@ Current restrictions:
 
 * both ``"AAH"`` and ``"CBC"`` sweep types support GPU acceleration,
 * curvilinear problems do not support GPU acceleration,
-* time-dependent problems support GPU acceleration only with ``sweep_type="AAH"``,
 * ``options.fused_aao_sweep=True`` requires ``sweep_type="AAH"``.
 
 With ``sweep_type="AAH"`` and the default all-at-once GPU scheduler

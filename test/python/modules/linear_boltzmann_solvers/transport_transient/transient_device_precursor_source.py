@@ -32,16 +32,17 @@ def check():
     xs = MultiGroupXS()
     assets = Path(__file__).absolute().parents[4] / "assets" / "xs"
     xs.LoadFromOpenSn(str(assets / "xs1g_delayed_deep_sub_2p_decay_test.cxs"))
+    sweep_type = globals().get("sweep_type", "AAH")
     problem = DiscreteOrdinatesProblem(
         mesh=grid,
         num_groups=1,
         use_gpus=globals().get("use_gpus", True),
         time_dependent=True,
-        sweep_type="AAH",
+        sweep_type=sweep_type,
         groupsets=[
             dict(groups_from_to=(0, 0),
                  angular_quadrature=GLProductQuadrature1DSlab(n_polar=4, scattering_order=0),
-                 allow_cycles=True, inner_linear_method="petsc_gmres",
+                 allow_cycles=sweep_type == "AAH", inner_linear_method="petsc_gmres",
                  l_abs_tol=1e-13, l_max_its=100)
         ],
         xs_map=[dict(block_ids=[0], xs=xs)],

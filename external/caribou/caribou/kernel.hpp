@@ -105,4 +105,18 @@ class KernelLauncher : public impl::KernelLauncher<Kernel, SubGroupSize> {
     void set_shared_mem(std::size_t dynamic_shared_mem) { this->dynamic_shared_mem_ = dynamic_shared_mem; }
 };
 
+#if defined(__NVCC__) || defined(__HIPCC__)
+/** @brief Address of the by-value parameter following the execution index.*/
+template <typename T>
+__device__ inline const T * get_kernel_argument_base(const T * argument) {
+    #if defined(__HIP_DEVICE_COMPILE__) && defined(__AMDGCN__)
+    (void) argument;
+    return reinterpret_cast<const T *>(reinterpret_cast<const unsigned char *>(__builtin_amdgcn_kernarg_segment_ptr()) +
+                                       alignof(T));
+    #else
+    return argument;
+    #endif
+}
+#endif
+
 }  // namespace caribou

@@ -11,6 +11,7 @@
 #include "framework/logging/log.h"
 #include "framework/runtime.h"
 #include <algorithm>
+#include <cstdlib>
 #include <string>
 #include <unordered_map>
 
@@ -59,12 +60,20 @@ SweepScheduler::SweepScheduler(SchedulingAlgorithm scheduler_type,
     sweep_chunk_(sweep_chunk),
     deterministic_sweeps_(deterministic_sweeps)
 {
+#ifdef __OPENSN_WITH_GPU__
+  if (scheduler_type_ == SchedulingAlgorithm::ASYNC_FIFO)
+    detail::RunSweepSetupCollectively([&] { InitializeAlgoAsyncFIFO(); }, "Device CBC worker pool");
+#endif
+
   if (scheduler_type_ == SchedulingAlgorithm::DEPTH_OF_GRAPH)
     InitializeAlgoDOG();
 
   if (scheduler_type_ == SchedulingAlgorithm::ALL_AT_ONCE)
   {
-    pool_.Resize(angle_agg_.GetNumAngleSets());
+    std::size_t num_workers = angle_agg_.GetNumAngleSets();
+    if (std::getenv("OPENSN_NUM_THREADS") != nullptr) // NOLINT(concurrency-mt-unsafe)
+      num_workers = std::min<std::size_t>(num_workers, std::max(1U, opensn_num_threads));
+    pool_.Resize(num_workers);
     execution_order_.reserve(angle_agg_.GetNumAngleSets());
   }
 
@@ -257,21 +266,21 @@ SweepScheduler::ScheduleAlgoFIFO(SweepChunk& sweep_chunk)
 #ifndef __OPENSN_WITH_GPU__
 
 void
-SweepScheduler::ScheduleAlgoAAO(SweepChunk&)
+SweepScheduler::ScheduleAlgoAAO(SweepChunk& /*sweep_chunk*/)
 {
   throw std::runtime_error("SweepScheduler: AAO scheduling is only "
                            "available for builds with GPU support.");
 }
 
 void
-SweepScheduler::ScheduleAlgoAsyncFIFO(SweepChunk&)
+SweepScheduler::ScheduleAlgoAsyncFIFO(SweepChunk& /*sweep_chunk*/)
 {
   throw std::runtime_error("SweepScheduler: ASYNC_FIFO scheduling is only "
                            "available for builds with GPU support.");
 }
 
 void
-SweepScheduler::ScheduleAlgoAAOFused(SweepChunk&)
+SweepScheduler::ScheduleAlgoAAOFused(SweepChunk& /*sweep_chunk*/)
 {
   throw std::runtime_error("SweepScheduler: ALL_AT_ONCE_FUSED scheduling "
                            "is only available for builds with GPU support.");
@@ -317,7 +326,8 @@ SweepScheduler::Sweep()
     else if (scheduler_type_ == SchedulingAlgorithm::ALL_AT_ONCE)
       ScheduleAlgoAAO(sweep_chunk_);
     else if (scheduler_type_ == SchedulingAlgorithm::ALL_AT_ONCE_FUSED)
-      ScheduleAlgoAAOFused(sweep_chunk_);
+      detail::RunSweepStepOrAbort([&] { ScheduleAlgoAAOFused(sweep_chunk_); },
+                                  "Fused device AAH sweep");
     else if (scheduler_type_ == SchedulingAlgorithm::DEPTH_OF_GRAPH)
       ScheduleAlgoDOG(sweep_chunk_);
     sweep_chunk_.EndSweep();
@@ -328,7 +338,6 @@ SweepScheduler::Sweep()
     sweep_chunk_.ReleaseMassWeightedSource();
     throw;
   }
-
   // Deterministic sweeps have the angular flux and outflows available on the host.
   if (deterministic_sweeps_)
     sweep_chunk_.SetDestinationsFromAngularFlux(angle_agg_);
@@ -339,9 +348,18 @@ SweepScheduler::PrepareForSweep(bool use_boundary_source,
                                 bool zero_incoming_delayed_psi,
                                 bool zero_destination_phi)
 {
-  if (zero_incoming_delayed_psi)
-    angle_agg_.ZeroIncomingDelayedPsi();
-  angle_agg_.ZeroOutgoingDelayedPsi();
+  try
+  {
+    if (zero_incoming_delayed_psi)
+      angle_agg_.ZeroIncomingDelayedPsi();
+    angle_agg_.ZeroOutgoingDelayedPsi();
+  }
+  catch (...)
+  {
+    if (scheduler_type_ == SchedulingAlgorithm::ASYNC_FIFO)
+      detail::RunSweepStepOrAbort([] { throw; }, "Device CBC delayed flux clear");
+    throw;
+  }
   sweep_chunk_.ZeroDestinationPsi();
   const bool device_scheduler = scheduler_type_ == SchedulingAlgorithm::ASYNC_FIFO or
                                 scheduler_type_ == SchedulingAlgorithm::ALL_AT_ONCE or

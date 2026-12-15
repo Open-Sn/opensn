@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2024 The OpenSn Authors <https://open-sn.github.io/opensn/>
 // SPDX-License-Identifier: MIT
 
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_set/cbcd_ready_cell.h"
+#include "framework/utils/error.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/spds/cbc.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/sweep_setup_error.h"
 #include "framework/mesh/mesh/mesh.h"
@@ -36,7 +38,7 @@ std::uint32_t
 CheckedCBCTaskCount(std::uint32_t count, std::size_t increment)
 {
   if (increment > std::numeric_limits<std::uint32_t>::max() - count)
-    throw std::length_error("CBC host task count exceeds its 32-bit storage range.");
+    throw std::length_error("CBC task count exceeds its 32-bit storage range.");
   return count + static_cast<std::uint32_t>(increment);
 }
 
@@ -218,9 +220,9 @@ CBC_SPDS::CBC_SPDS(int id,
     }
     catch (const boost::not_a_dag&)
     {
-      throw std::logic_error("CBC_SPDS: Cyclic dependencies found in the local cell graph.\n"
-                             "Set allow_cycles=True to break cycles in host CBC. GPU CBC cannot "
-                             "break cycles.");
+      OpenSnLogicalError(
+        "CBC_SPDS: Cyclic dependencies found in the local cell graph.\n"
+        "Set allow_cycles=True in the groupset to lag the faces that close the cycles.");
     }
     std::reverse(spls_.begin(), spls_.end());
   }
@@ -230,7 +232,7 @@ CBC_SPDS::CBC_SPDS(int id,
   const auto reversed = faces | std::views::transform(ReverseFace);
   orientation_hash_ = boost::hash_range(faces.begin(), faces.end());
   reverse_orientation_hash_ = boost::hash_range(reversed.begin(), reversed.end());
-  PublishTasks(MakeTaskList(remote_cycle_faces_));
+  PublishTasks(MakeHostTaskGraph(remote_cycle_faces_));
 }
 
 std::vector<std::pair<std::uint32_t, std::uint32_t>>
@@ -269,91 +271,20 @@ CBC_SPDS::RemoveLocalCellCycles(Graph& graph, const std::vector<LocalFaceEdge>& 
 void
 CBC_SPDS::PublishTasks(PendingTasks pending) noexcept
 {
-  task_list_ = std::move(pending.tasks);
+  std::vector<std::uint32_t>().swap(device_successors_);
+  std::vector<std::uint32_t>().swap(device_initial_ready_tasks_);
+  std::vector<std::uint32_t>().swap(device_level_offsets_);
+  std::vector<std::uint32_t>().swap(device_level_cells_);
   host_task_graph_ = std::move(pending.host_graph);
   initial_task_dependency_counts_ = std::move(pending.dependency_counts);
   initial_ready_tasks_ = std::move(pending.ready_tasks);
 }
 
 CBC_SPDS::PendingTasks
-CBC_SPDS::MakeTaskList(std::span<const std::uint32_t> remote_cuts) const
+CBC_SPDS::MakeHostTaskGraph(std::span<const std::uint32_t> remote_cuts) const
 {
   CALI_CXX_MARK_SCOPE("CBC_SPDS::BuildTaskList");
 
-  if (task_storage_ == TaskStorage::HOST_CSR)
-    return MakeHostTaskGraph(remote_cuts);
-
-  PendingTasks pending;
-
-  const auto& grid = *grid_;
-  constexpr auto INCOMING = FaceOrientation::INCOMING;
-  constexpr auto OUTGOING = FaceOrientation::OUTGOING;
-
-  pending.tasks.assign(grid.GetLocalCellCount(), Task{});
-  pending.dependency_counts.assign(pending.tasks.size(), 0);
-  for (const auto& cell_ptr : grid.GetLocalCells())
-  {
-    const auto& cell = *cell_ptr;
-    const auto num_faces = cell.faces.size();
-    unsigned int num_dependencies = 0;
-    std::vector<std::uint32_t> successors;
-    successors.reserve(num_faces);
-
-    const auto& cell_neighbors = GetFaceNeighborInfo()[cell.local_id];
-    for (std::size_t f = 0; f < num_faces; ++f)
-    {
-      const auto& neighbor = cell_neighbors[f];
-      const auto& orientation = cell_face_orientations_[cell.local_id][f];
-
-      if (orientation == INCOMING)
-      {
-        if (neighbor.has_neighbor)
-        {
-          if (neighbor.neighbor_local)
-          {
-            const auto upwind_local_id = neighbor.neighbor_local_id;
-            if (allow_cycles_ and IsDelayedLocalDependency(upwind_local_id, cell.local_id))
-              continue;
-          }
-          else
-          {
-            if (std::ranges::binary_search(remote_cuts, GetCellFaceOffsets()[cell.local_id] + f))
-              continue;
-          }
-
-          ++num_dependencies;
-        }
-      }
-      else if (orientation == OUTGOING)
-      {
-        if (neighbor.neighbor_local)
-        {
-          const auto successor_local_id = neighbor.neighbor_local_id;
-          if (allow_cycles_ and IsDelayedLocalDependency(cell.local_id, successor_local_id))
-            continue;
-
-          successors.push_back(successor_local_id);
-        }
-      }
-    }
-
-    pending.tasks[cell.local_id] = {
-      num_dependencies, std::move(successors), cell.local_id, &cell, false};
-    pending.dependency_counts[cell.local_id] = num_dependencies;
-  }
-
-  for (std::uint32_t task = 0; task < pending.dependency_counts.size(); ++task)
-    if (pending.dependency_counts[task] == 0)
-      pending.ready_tasks.push_back(task);
-
-  if (not host_task_graph_.successor_offsets.empty())
-    pending.host_graph = MakeHostTaskGraphFromTasks(pending.tasks);
-  return pending;
-}
-
-CBC_SPDS::PendingTasks
-CBC_SPDS::MakeHostTaskGraph(std::span<const std::uint32_t> remote_cuts) const
-{
   const auto& grid = *grid_;
   const std::size_t num_cells = CheckedCBCTaskCount(0, grid.GetLocalCellCount());
   if (num_cells == std::numeric_limits<std::size_t>::max())
@@ -429,46 +360,65 @@ CBC_SPDS::MakeHostTaskGraph(std::span<const std::uint32_t> remote_cuts) const
   return pending;
 }
 
-const std::vector<Task>&
-CBC_SPDS::GetTaskList() const
+CBC_SPDS::DeviceTaskRows
+CBC_SPDS::PrepareDeviceTaskRows(bool local_levels) const
 {
-  if (task_storage_ != TaskStorage::DEVICE_TASKS)
-    throw std::logic_error(
-      "Build the CBC sweep ordering with DEVICE_TASKS before calling GetTaskList.");
-  return task_list_;
-}
+  if (grid_->GetLocalCellCount() > CBCD_REMOTE_FACE_BIT)
+    throw std::length_error("Device CBC: local cell IDs exceed the 31-bit task metadata range.");
 
-CBC_SPDS::HostTaskGraph
-CBC_SPDS::MakeHostTaskGraphFromTasks(std::span<const Task> tasks)
-{
-  const std::size_t num_cells = CheckedCBCTaskCount(0, tasks.size());
-  if (num_cells == std::numeric_limits<std::size_t>::max())
-    throw std::length_error("CBC host task offsets require a final sentinel entry.");
-  CBC_SPDS::HostTaskGraph graph;
-  graph.cells.resize(num_cells);
-  graph.successor_offsets.resize(num_cells + 1, 0);
-  std::uint32_t num_edges = 0;
-  for (std::size_t cell = 0; cell < num_cells; ++cell)
+  if (local_levels and not device_level_offsets_.empty())
+    return {device_level_offsets_, device_level_cells_};
+  if (not local_levels and device_successors_.size() == host_task_graph_.successors.size() and
+      device_initial_ready_tasks_.size() == initial_ready_tasks_.size())
+    return {host_task_graph_.successor_offsets, device_successors_};
+
+  std::vector<std::uint32_t> remote_bits(grid_->GetLocalCellCount());
+  for (const auto& cell : grid_->GetLocalCells())
+    for (const auto& face : GetFaceNeighborInfo()[cell->local_id])
+      if (face.has_neighbor and not face.neighbor_local)
+      {
+        remote_bits[cell->local_id] = CBCD_REMOTE_FACE_BIT;
+        break;
+      }
+  const auto Mark = [&remote_bits](std::uint32_t cell) { return cell | remote_bits[cell]; };
+
+  if (not local_levels)
   {
-    graph.cells[cell] = tasks[cell].cell_ptr;
-    num_edges = CheckedCBCTaskCount(num_edges, tasks[cell].successors.size());
-    graph.successor_offsets[cell + 1] = num_edges;
+    device_successors_.resize(host_task_graph_.successors.size());
+    std::ranges::transform(host_task_graph_.successors, device_successors_.begin(), Mark);
+    device_initial_ready_tasks_.resize(initial_ready_tasks_.size());
+    std::ranges::transform(initial_ready_tasks_, device_initial_ready_tasks_.begin(), Mark);
+    return {host_task_graph_.successor_offsets, device_successors_};
   }
-  graph.successors.resize(num_edges);
-  for (std::size_t cell = 0; cell < num_cells; ++cell)
-    if (not tasks[cell].successors.empty())
-      std::copy(tasks[cell].successors.begin(),
-                tasks[cell].successors.end(),
-                graph.successors.begin() + graph.successor_offsets[cell]);
-  return graph;
+
+  // Match the order in which the last predecessor releases each cell during a sweep.
+  auto dependencies = initial_task_dependency_counts_;
+  std::vector<std::uint32_t> offsets{0};
+  std::vector<std::uint32_t> cells;
+  cells.reserve(dependencies.size());
+  cells = initial_ready_tasks_;
+  for (std::size_t first = 0; first < cells.size();)
+  {
+    const auto end = cells.size();
+    offsets.push_back(static_cast<std::uint32_t>(end));
+    for (; first < end; ++first)
+      for (const auto cell : GetLocalSuccessors(cells[first]))
+        if (--dependencies[cell] == 0)
+          cells.push_back(cell);
+  }
+  OpenSnLogicalErrorIf(cells.size() != dependencies.size(),
+                       "Device CBC could not order every cell of a local angle set.");
+
+  std::ranges::transform(cells, cells.begin(), Mark);
+  device_level_offsets_ = std::move(offsets);
+  device_level_cells_ = std::move(cells);
+  return {device_level_offsets_, device_level_cells_};
 }
 
 const CBC_SPDS::HostTaskGraph&
 CBC_SPDS::PrepareHostTaskGraph() const
 {
-  if (host_task_graph_.successor_offsets.empty())
-    host_task_graph_ = MakeHostTaskGraphFromTasks(task_list_);
-  return host_task_graph_;
+  return GetHostTaskGraph();
 }
 
 const CBC_SPDS::HostTaskGraph&
@@ -490,8 +440,6 @@ CBC_SPDS::IsDelayedLocalDependency(const std::uint32_t upwind_local_id,
 std::span<const std::uint32_t>
 CBC_SPDS::GetLocalSuccessors(const std::uint32_t cell) const
 {
-  if (task_storage_ == TaskStorage::DEVICE_TASKS)
-    return task_list_.at(cell).successors;
   const auto first = host_task_graph_.successor_offsets.at(cell);
   const auto end = host_task_graph_.successor_offsets.at(static_cast<std::size_t>(cell) + 1);
   return std::span<const std::uint32_t>(host_task_graph_.successors).subspan(first, end - first);
@@ -524,7 +472,7 @@ CBC_SPDS::StageRemoteCycleFaces(std::vector<std::uint32_t> faces) const
         cell_face_orientations_[cell_id][face_id] == FaceOrientation::PARALLEL)
       throw std::logic_error("CBC remote cut must name a directed remote face.");
   }
-  auto tasks = MakeTaskList(faces);
+  auto tasks = MakeHostTaskGraph(faces);
   return {std::move(faces), std::move(tasks)};
 }
 

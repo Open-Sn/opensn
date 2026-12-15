@@ -136,9 +136,19 @@ public:
    */
   unsigned int GetSweepSetupThreads() const;
 
+  /**
+   * Return the requested number of sweep workers for each groupset of a GPU CBC sweep.
+   *
+   * \return The `gpu_cbc_sweep_workers` option. A groupset uses at most one worker per angle set.
+   */
+  unsigned int GetGPUCBCSweepWorkers() const { return options_.gpu_cbc_sweep_workers; }
+
   std::pair<std::uint64_t, std::uint64_t> GetNumPhiIterativeUnknowns() override;
 
   std::shared_ptr<AGSLinearSolver> GetAGSSolver();
+
+  /// Reject a sweep while the runtime needs a successful rebuild.
+  void CheckSweepRuntime() const;
 
   std::shared_ptr<LinearSolver> GetWGSSolver(size_t groupset_id);
   size_t GetNumWGSSolvers();
@@ -369,12 +379,6 @@ public:
   BoundaryCarrier* GetBoundaryCarrier() { return boundary_carrier_.get(); }
   const BoundaryCarrier* GetBoundaryCarrier() const { return boundary_carrier_.get(); }
 
-  /// Copies the source moments of block `flux_block` to the device, unless
-  /// BuildSourceMomentsOnDevice built them there, and zeroes the device destination flux of that
-  /// block.
-  void CopyPhiAndSrcToDevice(std::size_t flux_block);
-  void CopyPhiAndOutflowBackToHost(std::size_t flux_block);
-
   /**
    * Makes sweeps of scalar-flux block `flux_block` keep it in device memory: the sweep zeroes the
    * block on the device instead of on the host, and leaves the result only on the device, at
@@ -458,10 +462,7 @@ public:
   void WaitForDeviceSource(caribou::Stream& stream, std::uint64_t& waited);
 
   /// Deterministic sweeps reconstruct their tallies in a fixed order on the host.
-  bool TalliesOutflowOnDevice() const override
-  {
-    return sweep_type_ != "AAH" or not options_.deterministic_sweeps;
-  }
+  bool TalliesOutflowOnDevice() const override { return not options_.deterministic_sweeps; }
 
   /// Publish local outflow tallies and agree transfer errors before collective host work.
   void PublishOutflowForHost() const;
@@ -786,6 +787,9 @@ private:
                                unsigned int first_group,
                                std::span<double> destination) const;
 
+  struct PendingSweepRebuild;
+  std::unique_ptr<PendingSweepRebuild> pending_sweep_rebuild_;
+
   DeviceSource& GetOrCreateDeviceSource();
   bool TryDeviceSource(const LBSGroupset& groupset,
                        SourceFlags flags,
@@ -830,10 +834,7 @@ private:
 
   std::shared_ptr<FLUDS> CreateCBCD_FLUDS(std::size_t num_groups,
                                           std::size_t num_angles,
-                                          std::size_t num_local_cells,
-                                          const FLUDSCommonData& common_data,
-                                          const UnknownManager& psi_uk_man,
-                                          const SpatialDiscretization& sdm);
+                                          const FLUDSCommonData& common_data);
 
   std::shared_ptr<AngleSet>
   CreateCBCD_AngleSet(size_t id,
@@ -843,7 +844,7 @@ private:
                       std::vector<size_t>& angle_indices,
                       std::map<uint64_t, std::shared_ptr<SweepBoundary>>& boundaries,
                       const SweepCommunicator& sweep_communicator);
-  std::shared_ptr<SweepChunk> CreateCBCDSweepChunk(LBSGroupset& groupset);
+  std::shared_ptr<SweepChunk> CreateCBCDSweepChunk(LBSGroupset& groupset, bool time_dependent);
 
   /**
    * Configures the angular-flux storage for the current angle sets and allocates or releases each

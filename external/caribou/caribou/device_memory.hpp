@@ -305,12 +305,15 @@ class DeviceMemory {
         }
     }
 
-    /** @brief Zero-fill device memory with zeros.*/
-    void zero_fill(void) {
-        if (size_) {
-            impl::memset_device<T>(this->get(), size_);
+    /** @brief Zero-fill a device range and wait for completion.*/
+    static void zero_fill(T * ptr, std::size_t count) {
+        if (count) {
+            impl::memset_device(ptr, count);
         }
     }
+
+    /** @brief Zero-fill device memory with zeros.*/
+    void zero_fill(void) { zero_fill(this->get(), size_); }
     /// @}
 
   private:

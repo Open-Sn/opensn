@@ -84,4 +84,12 @@ inline void sync_block(const Index & idx) {
     }
 }
 
+inline constexpr bool sync_lanes_needs_sub_group = true;
+
+inline void sync_lanes(const Index & idx, std::uint32_t /*first_lane*/, std::uint32_t /*width*/) {
+    ::sycl::group_barrier(idx.value.get_sub_group());
+}
+
+inline void sync_sub_group(const Index & idx) { ::sycl::group_barrier(idx.value.get_sub_group()); }
+
 }  // namespace caribou::impl

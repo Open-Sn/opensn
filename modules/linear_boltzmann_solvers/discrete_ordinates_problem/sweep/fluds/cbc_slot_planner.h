@@ -3,7 +3,6 @@
 
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <span>
@@ -54,6 +53,20 @@ struct CBCOrdinaryFacePlan
  */
 std::vector<std::uint32_t> BuildCBCFaceSlotPredecessors(std::uint32_t num_tasks,
                                                         std::span<const CBCOrdinaryFace> faces);
+
+/**
+ * Link ordinary faces for device CBC with mixed face widths. A received face cannot hold a wider
+ * face. Each width has its own plan, from the widest to the narrowest, so the local faces in a
+ * chain have one width. A plan can also use the wider received faces that the earlier plans left.
+ * Dependency paths go through local faces of all widths.
+ *
+ * The slot count is the exact minimum for host CBC and for device CBC with one face width, but
+ * device CBC with mixed face widths can use more private slots than the minimum. The parameters,
+ * the return value and the exceptions are the same as for BuildCBCFaceSlotPredecessors.
+ */
+std::vector<std::uint32_t>
+BuildCBCFaceSlotPredecessorsByWidth(std::uint32_t num_tasks,
+                                    std::span<const CBCOrdinaryFace> faces);
 
 /**
  * Place the face chains in one bank of slots.

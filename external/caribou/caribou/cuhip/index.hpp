@@ -140,4 +140,27 @@ __device__ inline void sync_block(const Index & idx) {
     __syncthreads();
 }
 
+inline constexpr bool sync_lanes_needs_sub_group = false;
+
+__device__ inline void sync_sub_group(const Index &) {
+#if defined(__HIP_PLATFORM_AMD__)
+    __builtin_amdgcn_fence(__ATOMIC_RELEASE, "wavefront");
+    __builtin_amdgcn_wave_barrier();
+    __builtin_amdgcn_fence(__ATOMIC_ACQUIRE, "wavefront");
+#else
+    __syncwarp();
+#endif
+}
+
+__device__ inline void sync_lanes(const Index & idx, std::uint32_t first_lane, std::uint32_t width) {
+#if !defined(__HIP_PLATFORM_AMD__)
+    constexpr std::uint32_t cuda_warp_width = 32;
+    __syncwarp((~0U >> (cuda_warp_width - width)) << first_lane);
+#else
+    static_cast<void>(first_lane);
+    static_cast<void>(width);
+    sync_sub_group(idx);
+#endif
+}
+
 }  // namespace caribou::impl

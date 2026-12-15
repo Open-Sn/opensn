@@ -81,6 +81,9 @@ Communicating AAH ranks must use the same limit. Ordinary host CBC messages
 use the sending rank's limit. Delayed host CBC chunks use the smallest limit
 across all ranks, rounded down to whole doubles.
 
+All ranks must use the same limit for device CBC. It applies to each control
+message and each payload chunk.
+
 The ``max_mpi_outstanding_sends`` problem option limits how many sweep messages
 each rank may have posted and not yet completed in a CPU AAH or CBC sweep. Messages
 beyond the limit wait in a queue and are posted as earlier ones complete. With
@@ -126,16 +129,17 @@ Important restrictions:
 
 * OpenSn must be built with GPU support.
 * Curvilinear discrete ordinates problems do not support GPU acceleration.
-* Time-dependent problems support GPU acceleration only with ``sweep_type="AAH"``.
 * OpenSn uses one GPU per MPI rank.
+* Time-dependent Cartesian problems support GPU acceleration with either sweep type.
 
 Practical guidance:
 
 * First make the problem work on the CPU path.
 * Then enable ``use_gpus=True`` and keep the rest of the input as unchanged as
   possible.
-* If a GPU run fails immediately, check the build configuration, and whether the
-  problem is steady-state or transient.
+* If a GPU run fails immediately, check the build configuration.
+* See :doc:`discrete_ordinates_problems` for GPU AAH and CBC scheduling options.
+  See :ref:`gpu-aware-mpi` for MPI buffer support.
 
 Each MPI rank selects its GPU at startup:
 
@@ -178,12 +182,22 @@ Each MPI rank selects its GPU at startup:
    formulation. The same mesh, materials, groupsets, sources, and solver setup
    should usually be validated on CPU first.
 
+.. _gpu-aware-mpi:
+
 GPU-aware MPI
 -------------
 
-With ``-DOPENSN_USE_GPU_AWARE_MPI=ON``, AAH sweeps on the GPU pass device
-buffers directly to MPI instead of copying them through host memory. The MPI
-library must support the GPU backend. CMake checks the library when it can:
+With ``-DOPENSN_USE_GPU_AWARE_MPI=ON``, AAH and CBC sweeps on the GPU pass
+ordinary angular-flux buffers directly to MPI instead of copying them through
+host memory. The MPI library must support the GPU backend. With GPU-aware MPI,
+unfused and fused AAH receive lagged angular flux directly into device buffers
+on GPUs with integrated memory. On other GPUs, AAH receives lagged angular
+flux in host buffers and copies it to the device. CBC receives lagged angular
+flux directly into device buffers with GPU-aware MPI. AAH and CBC store
+spatial lagged flux on the device. With the option disabled, all three
+schedules stage MPI transfers through host buffers. Device CBC keeps
+ordinary control messages on the host in both modes. CMake checks the
+library when it can:
 
 * Cray MPICH: CMake links the GPU Transport Layer library (``libmpi_gtl_hsa``
   for HIP, ``libmpi_gtl_cuda`` for CUDA). Set ``MPICH_GPU_SUPPORT_ENABLED=1``

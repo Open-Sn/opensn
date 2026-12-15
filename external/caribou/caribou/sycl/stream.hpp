@@ -80,6 +80,15 @@ inline void synchronize(Stream & stream) {
     stream.rethrow_async_error();
 }
 
+inline bool try_synchronize(Stream & stream) noexcept {
+    try {
+        synchronize(stream);
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
+
 inline bool query(Stream & stream) {
 #if defined(SYCL_EXT_ONEAPI_QUEUE_EMPTY)
     return stream.ext_oneapi_empty();

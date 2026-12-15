@@ -683,7 +683,7 @@ LBSProblem::GetOptionsBlock()
                               4194304,
                               "The maximum size in bytes of one sweep MPI message. Larger "
                               "angular-flux transfers are split into messages of at most this "
-                              "size. Applies to CPU and GPU AAH sweeps and CPU CBC sweeps.");
+                              "size.");
   params.AddOptionalParameter(
     "max_mpi_outstanding_sends",
     0,
@@ -792,18 +792,24 @@ LBSProblem::GetOptionsBlock()
     "stream) that may be in flight at once on each rank. More lanes let angle sets that become "
     "ready while other runs are in flight, such as those waiting on other ranks, start without "
     "waiting. Ignored unless fused_aao_sweep is true.");
+  params.AddOptionalParameter("sweep_setup_threads",
+                              0,
+                              "Maximum host threads per rank for sweep ordering and FLUDS setup. "
+                              "Independent work limits the thread count. "
+                              "Zero uses the OpenSn thread count (OPENSN_NUM_THREADS, default 1). "
+                              "Larger values are capped at that count.");
   params.AddOptionalParameter(
-    "sweep_setup_threads",
-    0,
-    "Maximum host threads per rank for sweep ordering and FLUDS setup. "
-    "GPU CBC FLUDS setup is serial. Independent work limits the thread count. "
-    "Zero uses the OpenSn thread count (OPENSN_NUM_THREADS, default 1). Larger values are capped "
-    "at that count.");
+    "gpu_cbc_sweep_workers",
+    8,
+    "Number of sweep worker threads on each rank for each groupset of a GPU CBC sweep. The number "
+    "of angle sets limits it. Each worker uses its own GPU stream. Must have the same value on all "
+    "MPI ranks. OpenSn ignores it unless sweep_type is \"CBC\" and use_gpus is true.");
 
   params.ConstrainParameterRange("max_mpi_message_size", AllowableRangeLowLimit::New(1024));
   params.ConstrainParameterRange("max_mpi_outstanding_sends", AllowableRangeLowLimit::New(0));
   params.ConstrainParameterRange("fused_aao_lanes", AllowableRangeLowLimit::New(1));
   params.ConstrainParameterRange("sweep_setup_threads", AllowableRangeLowLimit::New(0));
+  params.ConstrainParameterRange("gpu_cbc_sweep_workers", AllowableRangeLowLimit::New(1));
   params.ConstrainParameterRange("write_restart_time_interval", AllowableRangeLowLimit::New(0));
   params.ConstrainParameterRange(
     "power_default_kappa",
@@ -909,6 +915,9 @@ LBSProblem::ParseOptions(const InputParameters& input)
     {"sweep_setup_threads",
      [this](const ParameterBlock& spec)
      { options_.sweep_setup_threads = static_cast<unsigned int>(spec.GetValue<int>()); }},
+    {"gpu_cbc_sweep_workers",
+     [this](const ParameterBlock& spec)
+     { options_.gpu_cbc_sweep_workers = static_cast<unsigned int>(spec.GetValue<int>()); }},
   };
 
   for (const auto& spec : specified_params.GetParameters())
@@ -1655,8 +1664,6 @@ LBSProblem::InitializeParrays()
   }
 
   sweep_communicator_ = std::make_shared<SweepCommunicator>(mpi_comm, groupsets_.size());
-
-  opensn::mpi_comm.barrier();
   log.Log() << "Done with parallel arrays" << std::endl;
 }
 

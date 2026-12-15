@@ -303,10 +303,9 @@ Allowing cycles
 
 ``allow_cycles`` controls whether the sweep construction is allowed to break
 cyclic dependencies where the chosen sweep path supports that behavior.
-The default is ``True``. Host CBC rejects cell cycles during setup when
+The default is ``True``. CBC rejects cell cycles during setup when
 ``allow_cycles=False``. With an acyclic global cell graph, it needs no spatial
-cuts even if rank dependencies are cyclic. GPU CBC requires an acyclic cell
-graph with either setting.
+cuts even if rank dependencies are cyclic.
 
 Most users will not need to set this field explicitly, but it belongs to the
 groupset because it is part of the transport-sweep behavior for that energy

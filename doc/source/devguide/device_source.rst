@@ -2,45 +2,43 @@ Device assembly of sweep sources
 ================================
 
 A ``DiscreteOrdinatesProblem`` with ``use_gpus=True`` assembles supported
-sources on the device. The same assembler serves ordinary and fused AAH sweeps.
+sources on the device for steady and transient Cartesian sweeps. One assembler
+serves unfused AAH, fused AAH, and CBC sweeps.
 
 Scope
 -----
 
-CUDA, HIP and SYCL use the same source assembler. The kernel supports
-steady within- and across-groupset scattering, including suppression of
-same-group scattering, and prompt and equilibrium delayed fission.
+CUDA, HIP and SYCL use the same source assembler. The kernels support
+within- and across-groupset scattering, including suppression of same-group
+scattering, and prompt fission. They also support equilibrium delayed
+fission in steady problems and the theta-method precursor source in transient
+problems.
 It accepts explicit source moments and numeric point and volumetric sources.
-Numeric source objects are projected on the host at the current problem time.
+The host projects numeric source objects at the current problem time.
 
-The problem adds the first-collision source to the fixed source moments during
-setup. For supported device sweeps, the device uses all these moments and
-iterates on the collided flux.
+For a steady fixed-source problem supplied with an uncollided-flux file,
+the first-collision source replaces external fixed sources. Supported
+device sweeps use these moments and iterate on the collided flux.
 
 The host assembles sources for user source and moment callbacks. Sweeps can
 also accept prescribed source moments from the host. Angular reconstruction
-uses host assembly when the caller needs source moments on the host. Boundary
-handling and the steady-state requirement follow the sweep configuration.
+uses host assembly when the caller needs source moments on the host.
 
 Data flow and ownership
 -----------------------
 
 The source kernel writes the active groupset in the problem's sweep source
-mirror. The transfer rows are packed once per cross-section revision with
-their source groups in increasing order. Setup splits each row into the
-entries that come from other groupsets, the entries that come from the
-groupset of the row, and the same-group entry. The kernels read each part in
-one loop without a test per entry, and skip the same-group entry when
-same-group scattering is suppressed. The sorted order changes the order of
+mirror. The assembler packs transfer rows when the cross sections, groupset ranges,
+or adjoint mode change. Each row has separate ranges for other groupsets,
+other groups in the same groupset, and the same group. Source group indices
+increase within each range. The kernels loop over each requested range and
+skip the same-group entry when the request suppresses same-group scattering. The sorted order changes the order of
 the sum, so results can differ from the host source by round-off.
 
-With explicit fixed moments, the kernel starts with
-the nodal fixed value. For numeric point and volumetric objects, it adds their
-projected sum after scattering and fission. It uses host assembly if the projected sum is
-nonfinite. Floating-point contraction and grouping of the projected fixed
-terms can change rounding. With cancellation, the relevant round-off scale
-is machine epsilon times the sum of the magnitudes of the contributing
-scattering, fission and fixed terms.
+The kernel adds explicit fixed moments before scattering and fission and
+adds projected point and volumetric sources last. A nonfinite projected sum
+uses host assembly. Floating-point contraction and grouping can change
+rounding. Cancellation can increase the relative error.
 
 The problem owns its device buffers and recreates the layout-dependent data
 on runtime rebuilds. Transfer-matrix revisions trigger scattering uploads
@@ -58,23 +56,17 @@ Only the active groups of the P0 projection are uploaded for numeric sources.
 The kernel indexes the flux and source moments through the problem's
 flux-moment layout. For each request, it sends the groupset blocks of the
 host flux iterate that the request reads and any needed fixed coefficients,
-when the device does not hold them already (see below). The caller passes
+when the device copy is out of date. The caller passes
 the result of source assembly directly to the immediately following sweep.
 Device assembly uploads existing host source moments only when the active
 groupset has a nonzero base.
 
-The device keeps a copy of the whole flux iterate ``phi_old`` with a content
-token for each groupset block. Each call that can write a block of a
-``GroupsetBlockedVector`` first gives the block a new token from one counter
-of the process, and ``CopyBlockFrom`` copies the token with the values. A
-redirected block has no token. The source sends a block only when the host
-token differs from the device token. After each device sweep, the device copy
-of the swept groupset takes the swept flux with a device-to-device copy and
-the token of the host ``phi_new`` block. Classic Richardson then copies
-``phi_new`` to ``phi_old`` with ``CopyBlockFrom``, so the next source sends
-no flux. Krylov methods redirect ``phi_old`` to the Krylov vector, so their
-source still sends the block. Builds without ``NDEBUG`` compare the device
-copy with the host block when they skip a send. Explicit source moments have
+The device can reuse a resident ``phi_old`` groupset block when its content
+token matches. Writes update the token, and ``CopyBlockFrom`` copies it with
+the values. After a sweep, the device retains the swept block with the
+``phi_new`` token. Classic Richardson can reuse it through ``CopyBlockFrom``.
+Krylov redirects ``phi_old`` to a Krylov vector, so redirected blocks have no
+token and are reread. Builds without ``NDEBUG`` compare values on reuse. Explicit source moments have
 a revision that each write gives a new value, and the device keeps the last
 block it received. Projected point and volumetric sources are compared with
 the last values sent. Each is sent only when it changed.
@@ -82,10 +74,10 @@ the last values sent. Each is sent only when it changed.
 The source kernels run on the null stream and the host does not wait for
 them. After its last kernel, the source records an event on the null stream.
 Each sweep stream waits for that event before its first launch after the
-source: each AAH angle set stream and each fused AAH lane stream. Each source
-evaluation has one event record and one
-stream wait per sweep stream that launches, and no host wait. A wait does
-not block the host. ``cudaStreamWaitEvent`` makes all later work on the
+source. These are the AAH angle set streams, the fused AAH lane streams,
+and the CBCD worker lane streams. A source evaluation that launches work
+records one event. Each active sweep stream adds one wait without blocking
+the host. ``cudaStreamWaitEvent`` makes all later work on the
 stream wait for the work captured by the event (CUDA Runtime API, stream
 management), and ``hipStreamWaitEvent`` does the same on HIP. On SYCL, the
 in-order sweep queue submits a barrier that depends on the event
@@ -97,16 +89,19 @@ host source scratch state when the solve exits.
 
 The assembler uses one production matrix ``F`` per locally used fissile
 cross section, with destination rows and source columns restricted to the
-represented groups. If delayed production is enabled, each row includes
-the yield-weighted equilibrium delayed spectrum times delayed nu-fission.
-In adjoint mode the assembler transposes the prompt and delayed terms.
+represented groups. With delayed production active, each steady row
+includes the yield-weighted equilibrium delayed spectrum times delayed
+nu-fission. In a transient solve, the assembler multiplies each family's
+emission spectrum by its fractional yield and by
+:math:`\lambda_j \theta \Delta t / (1 + \lambda_j \theta \Delta t)`, where
+:math:`\lambda_j` is the decay constant of family :math:`j`, :math:`\theta`
+is the stage weight, and :math:`\Delta t` is the time step. The assembler
+transposes both production terms in adjoint mode.
 Setup tests whether ``F[g][g'] = a[g] b[g']`` within a relative tolerance of
 ``16 u`` for each entry, with ``u = 2^-53``, and with exact zeros where ``F``
-is zero. Data with ``F = chi nu_sigma_f^T`` give at most three roundings per
-entry (product, scale and the prompt plus delayed sum). The factor adds two
-more rounding operations in the normal range. The bound in
-``ProductionFactorTolerance`` applies to coefficient reconstruction. The
-computed factors must pass that test even for rank-one data. A ratio that
+is zero. The bound in ``ProductionFactorTolerance`` applies to coefficient
+reconstruction. The computed factors must pass the test even for rank-one
+data. A ratio that
 underflows during setup can cause dense storage. The dot product and the
 subsequent scaling also round during source evaluation. The same factor test
 applies to the transposed matrix in adjoint mode. A factored material stores
@@ -115,9 +110,12 @@ one weighted sum ``b . phi``, then ``a[g]`` times the sum. Delayed production
 with the same spectrum as prompt production preserves rank one. With other
 spectra, the represented production matrix can still have rank one. The factor
 test selects the stored representation. The dense representation uses eight
-bytes per represented group pair. Precursor terms
-do not use these tables. The tables are refreshed after an XS revision or a
-change in the mode or delayed-production option.
+bytes per represented group pair. The source from the previous precursor
+inventory uses separate emission coefficients. It contributes to source
+requests that include this inventory, such as the right-hand side of a
+transient solve. OpenSn refreshes the production tables when the cross sections,
+adjoint mode, delayed-production option, or product
+:math:`\theta \Delta t` changes.
 
 Power iteration assembles the P0 fission source once per outer iteration,
 scales it by the current inverse eigenvalue, and reuses it in every sweep
@@ -128,9 +126,7 @@ upload. Each nonlinear residual uses the same input iterate for every
 groupset and scales only the fission term by the inverse eigenvalue. The
 eigenvalue update uses the flux already returned to the host.
 
-Every rank completes device source preparation through the same collective
-error check before sweep communication, including ranks with empty local
-layouts and ranks using host fallback. Host and device scattering and
+Host and device scattering and
 fission restrict input and output groups to those represented by the
 problem. For a truncated group system, balance counts scattering out of
 the represented groups as effective absorption and only counts fission
@@ -156,15 +152,48 @@ view remains valid until its bank layout is replaced.
 A runtime rebuild that retains the bank also retains its device tallies
 and completion state. A new layout starts with zero tallies. Restart files
 carry flux and angular state and leave outflow tallies to the sweep that
-produces them.
+produces them. Device CBC retains unlagged reflecting angular flux on the
+device after a sweep. A host reader requests the affected boundaries before it
+reads those values. The host owns incoming source data and the lagged
+reflecting data used by the next sweep. Spatial lagged faces follow the
+ordinary delayed-exchange path.
+
+Sweep completion
+----------------
+
+Unfused AAH starts ready angle sets on the host pool. Fused AAH services
+batches on the calling thread across the configured GPU lanes. Both wait for
+ordinary incoming data before launching the affected angle set. Stream
+completion, including any copies, precedes MPI publication and reflection
+readiness. Both use the same delayed exchange and copy boundary data and stored
+angular flux needed by the host after the schedule completes. A CBC worker records a
+completion event on its stream after each submission. The worker waits for
+completion before it publishes outgoing angular flux or releases reflecting
+dependencies. On HIP, the event uses a system-scope release.
+
+Unfused and fused AAH share device face mappings across angle sets with
+compatible sweep orderings. Each angle set keeps its own flux buffers.
+Fused AAH checks that its two-warp or two-wavefront linear block fits the
+compiled block limit.
+
+Device CBC shares ordinary face metadata across compatible angle sets and
+groupsets.
+Each angle set keeps its own local face flux. During setup, device CBC checks
+double-precision atomic addition, the block size, and the kernel-argument limits
+reported by the backend. Its variable-size kernel uses the smallest compiled
+node cap that covers the rank's largest cell. The caps are 4, 8, and 10 nodes.
+
+Sweep preparation
+-----------------
 
 Device source assembly and local sweep preparation share one collective
-error check before sweep communication. The source kernel clears the active
-outflow slice in the same launch and stream completion as source assembly.
-The same launch zeros the active groupset's device flux block. The sweep
-can skip its destination upload whether the groupset covers some or all
-energy groups. Inactive flux blocks retain their values and the host
-receives the finished active block.
+error check before sweep communication. Every rank participates, including
+ranks with empty local layouts and ranks using host assembly. With device
+assembly, the source
+launch clears the active outflow slice and device flux block when supplied
+as destinations. This can skip the destination upload for a partial or full
+groupset. Inactive flux blocks retain their values and the host receives the
+finished active block.
 A sweep with host-assembled or already supplied source moments completes
 its clear on the preparation stream before entering the collective. If preparation
 fails after a rank may have started clearing, the affected groups on
@@ -177,6 +206,6 @@ For ``B`` stored faces, ``G`` groups and ``g`` active groups, the clear
 writes ``8*B*g`` bytes per nondeterministic sweep. When a partial sweep
 follows host ownership, an upload of ``8*B*G`` bytes preserves the inactive
 groups. A sweep over the full bank can start from device zeroes. The first
-host read of new device tallies transfers ``8*B*G`` bytes back. Repeated sweeps between
-host observations have no further outflow copies. These are logical copy
+host read of new device tallies transfers ``8*B*G`` bytes back. With device
+ownership unchanged, repeated sweeps require no further outflow copies. These are logical copy
 sizes. An empty bank skips the clear and outflow copies.

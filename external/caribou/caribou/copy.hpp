@@ -39,6 +39,24 @@ void copy(std::span<std::type_identity_t<T>> dst, const T * src) {
     }
 }
 
+/** @brief Copy a host span to device memory on the given stream.*/
+template <typename T>
+requires std::is_trivially_copyable<T>::value
+void copy(T * dst, std::span<const std::type_identity_t<T>> src, Stream & stream) {
+    if (!src.empty()) {
+        impl::copy_h2d(dst, src.data(), src.size(), impl::get_handle(stream));
+    }
+}
+
+/** @brief Copy device memory to a host span on the given stream.*/
+template <typename T>
+requires std::is_trivially_copyable<T>::value
+void copy(std::span<std::type_identity_t<T>> dst, const T * src, Stream & stream) {
+    if (!dst.empty()) {
+        impl::copy_d2h(dst.data(), src, dst.size(), impl::get_handle(stream));
+    }
+}
+
 /** @brief Copy between disjoint device ranges on the given stream.*/
 template <typename T>
 requires std::is_trivially_copyable<T>::value

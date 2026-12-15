@@ -137,6 +137,12 @@ std::uint32_t get_warp_size(std::uint32_t device_id) {
     return warp_sizes[device_id];
 }
 
+bool supports_sub_group_size(std::uint32_t size, std::uint32_t device_id) {
+    check_device_id(device_id);
+    const auto & sizes = get_sub_group_sizes()[device_id];
+    return std::find(sizes.begin(), sizes.end(), std::size_t{size}) != sizes.end();
+}
+
 std::size_t get_shared_memory_per_block(std::uint32_t device_id) {
     check_device_id(device_id);
     return static_cast<std::size_t>(get_gpu_devices()[device_id].get_info<::sycl::info::device::local_mem_size>());
@@ -144,6 +150,16 @@ std::size_t get_shared_memory_per_block(std::uint32_t device_id) {
 
 std::size_t get_shared_memory_per_compute_unit(std::uint32_t device_id) {
     return get_shared_memory_per_block(device_id);
+}
+
+bool supports_device_atomic_add_f64(std::uint32_t device_id) {
+    check_device_id(device_id);
+    const ::sycl::device & gpu_device = get_gpu_devices()[device_id];
+    if (not gpu_device.has(::sycl::aspect::fp64) || not gpu_device.has(::sycl::aspect::atomic64)) {
+        return false;
+    }
+    const auto scopes = gpu_device.get_info<::sycl::info::device::atomic_memory_scope_capabilities>();
+    return std::find(scopes.begin(), scopes.end(), ::sycl::memory_scope::device) != scopes.end();
 }
 
 bool is_integrated(std::uint32_t device_id) {
@@ -182,6 +198,31 @@ std::uint32_t get_max_launch_blocks(std::uint32_t block_threads) {
     constexpr auto grid_limit = index_limit;
 #endif
     return grid_stride_block_limit(grid_limit, block_threads);
+}
+
+std::uint32_t get_grid_stride_blocks(std::uint32_t device_id, std::uint32_t block_threads) {
+    if (block_threads == 0) {
+        throw std::invalid_argument("caribou: grid query requires a positive block-thread count.");
+    }
+    const auto units = get_num_compute_units(device_id);
+    auto blocks = std::min(units, std::numeric_limits<std::uint32_t>::max() / block_threads);
+#if defined(SYCL_EXT_ONEAPI_MAX_WORK_GROUP_QUERY)
+    const auto max_groups =
+        get_gpu_devices()[device_id].get_info<::sycl::ext::oneapi::experimental::info::device::max_work_groups<3>>();
+    blocks = static_cast<std::uint32_t>(std::min<std::size_t>(blocks, max_groups[2]));
+#endif
+    if (blocks == 0) {
+        throw std::runtime_error("caribou: device reports no grid-stride work groups.");
+    }
+    return blocks;
+}
+
+::caribou::LaunchLimits get_launch_limits(std::uint32_t device_id) {
+    check_device_id(device_id);
+    const auto & device = get_gpu_devices()[device_id];
+    return {device.get_info<::sycl::info::device::max_work_group_size>(),
+            device.get_info<::sycl::info::device::max_work_item_sizes<3>>()[2],
+            device.get_info<::sycl::info::device::max_parameter_size>()};
 }
 
 }  // namespace caribou::impl

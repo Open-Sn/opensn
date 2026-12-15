@@ -109,6 +109,14 @@ class Stream : public impl::Stream {
     inline void synchronize(void) { impl::synchronize(*this); }
 
     /**
+     * @brief Synchronize the stream without throwing.
+     * @details Block the current thread until all work submitted to this stream is complete. Use this function in
+     * destructors and other places that must not throw.
+     * @return False if synchronization reports an error, true otherwise.
+     */
+    inline bool try_synchronize(void) noexcept { return impl::try_synchronize(*this); }
+
+    /**
      * @brief Query stream status.
      * @return True if all works submitted to this stream are completed, false otherwise.
      */

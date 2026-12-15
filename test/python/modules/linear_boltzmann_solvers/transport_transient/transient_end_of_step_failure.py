@@ -39,6 +39,10 @@ max |phi - phi_ref| / max |phi_ref| over all ranks, where phi_ref is one step fr
 Both runs take the same arithmetic, so the difference is round-off.
 """
 
+# The gold is the host AAH result with allow_cycles=True. AAH may lag at rank boundaries and CBC
+# only at face cycles, so differences within the iteration tolerance are expected. Recovery
+# preserves time and state. The four source builds follow from the prescribed sequence.
+
 import os
 import sys
 
@@ -59,6 +63,8 @@ if "opensn_console" not in globals():
 NUM_GROUPS = 2
 DT = 0.1
 BUILDS_PER_STEP = 4
+USE_GPU = globals().get("use_gpus", False)
+SWEEP_TYPE = globals().get("sweep_type", "AAH")
 
 
 class SourceFailure(Exception):
@@ -85,6 +91,7 @@ def make_problem(grid, xs, callback):
         {
             "groups_from_to": (g, g),
             "angular_quadrature": GLProductQuadrature1DSlab(n_polar=2, scattering_order=0),
+            "allow_cycles": SWEEP_TYPE == "AAH",
             "inner_linear_method": "classic_richardson",
             "l_abs_tol": 1.0e-10,
             "l_max_its": 1,
@@ -95,6 +102,8 @@ def make_problem(grid, xs, callback):
         mesh=grid,
         num_groups=NUM_GROUPS,
         time_dependent=True,
+        use_gpus=USE_GPU,
+        sweep_type=SWEEP_TYPE,
         groupsets=groupsets,
         xs_map=[{"block_ids": [0], "xs": xs}],
         volumetric_sources=[VolumetricSource(block_ids=[0], strength_function=callback)],
@@ -167,7 +176,7 @@ if __name__ == "__main__":
         solver.Initialize()
         source.calls = 0
         source.raise_at = (build - 1) * calls_per_build + 1
-        if build <= 2:
+        if build <= 2 and not USE_GPU:
             ok = raises(solver.Advance, SourceFailure) and ok
         else:
             ok = raises(solver.Advance, RuntimeError, "SourceFailure") and ok

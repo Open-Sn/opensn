@@ -15,4 +15,5 @@
 #include "caribou/host_vector.hpp"
 #include "caribou/index.hpp"
 #include "caribou/kernel.hpp"
+#include "caribou/occupancy.hpp"
 #include "caribou/stream.hpp"

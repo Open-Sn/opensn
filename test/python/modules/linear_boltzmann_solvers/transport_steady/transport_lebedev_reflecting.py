@@ -15,6 +15,10 @@ angle set. Two exact checks:
    half the full-domain rate and the peak scalar flux is identical.
 """
 
+# The gold is the host AAH result with allow_cycles=True. AAH may lag at rank boundaries and CBC
+# only at face cycles, so differences within the iteration tolerance are expected. The reflecting
+# limit gives the reference flux of 3.25.
+
 import os
 import sys
 
@@ -46,6 +50,8 @@ def solve(grid, quad, xs_map, bcs, sources):
     problem = DiscreteOrdinatesProblem(
         mesh=grid,
         num_groups=1,
+        use_gpus=globals().get("use_gpus", False),
+        sweep_type=globals().get("sweep_type", "AAH"),
         groupsets=[
             {
                 "groups_from_to": (0, 0),

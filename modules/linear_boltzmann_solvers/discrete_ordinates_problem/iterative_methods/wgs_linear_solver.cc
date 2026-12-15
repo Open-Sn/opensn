@@ -186,11 +186,11 @@ WGSLinearSolver::SetSystem()
       // The solver must not reallocate the flux storage, which others may be viewing.
       OpenSnLogicalErrorIf(tail_size > phi_old.GetTailCapacity() or
                              tail_size > phi_new.GetTailCapacity(),
-                           groupset_name + " need " + std::to_string(tail_size) +
-                             " tail entries for delayed angular unknowns on rank " +
-                             std::to_string(opensn::mpi_comm.rank()) + ", but phi_old has " +
-                             std::to_string(phi_old.GetTailCapacity()) + " and phi_new has " +
-                             std::to_string(phi_new.GetTailCapacity()) + ".");
+                           groupset_name + " on rank " + std::to_string(opensn::mpi_comm.rank()) +
+                             " require " + std::to_string(tail_size) +
+                             " entries for delayed angular unknowns in each flux vector. " +
+                             "phi_old has " + std::to_string(phi_old.GetTailCapacity()) +
+                             " and phi_new has " + std::to_string(phi_new.GetTailCapacity()) + ".");
       x_storage = phi_old.OwnedBlockWithTail(block, tail_size);
       b_storage = phi_new.OwnedBlockWithTail(block, tail_size);
       OpenSnLogicalErrorIf(std::cmp_not_equal(x_storage.size(), num_local_dofs_),

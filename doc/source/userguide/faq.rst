@@ -85,10 +85,9 @@ What is the safest default sweep type?
 
 It supports the delayed-angular-flux machinery used to break intra-partition
 cyclic sweep dependencies.
-Host CBC also breaks spatial cycles with ``allow_cycles=True``.
+CBC also breaks spatial cycles with ``allow_cycles=True``.
 
-Both ``AAH`` and ``CBC`` support time-dependent (transient) mode on the CPU.
-GPU ``CBC`` requires an acyclic cell graph.
+Both ``AAH`` and ``CBC`` support time-dependent (transient) mode.
 
 See :doc:`discrete_ordinates_problems` for sweep scheduling and GPU support.
 

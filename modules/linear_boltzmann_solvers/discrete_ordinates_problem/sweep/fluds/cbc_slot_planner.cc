@@ -9,13 +9,13 @@
 #include <boost/iterator/counting_iterator.hpp>
 #include <boost/property_map/property_map.hpp>
 #include <algorithm>
-#include <array>
 #include <cstddef>
 #include <cstdint>
-#include <cstdlib>
+#include <functional>
 #include <limits>
-#include <span>
 #include <numeric>
+#include <map>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -488,6 +488,50 @@ BuildCBCFaceSlotPredecessors(std::uint32_t num_tasks, std::span<const CBCOrdinar
     return std::vector<std::uint32_t>(faces.size(), CBC_NO_FACE);
   return LinkFaces(
     BuildTaskDependencies(num_tasks, faces.subspan(num_receives)), faces, num_receives);
+}
+
+std::vector<std::uint32_t>
+BuildCBCFaceSlotPredecessorsByWidth(std::uint32_t num_tasks, std::span<const CBCOrdinaryFace> faces)
+{
+  const auto num_receives = CheckFaces(num_tasks, faces);
+  const auto local_faces = faces.subspan(num_receives);
+  std::map<std::uint16_t, std::vector<std::uint32_t>, std::greater<>> ids_by_width;
+  for (auto id = num_receives; id < faces.size(); ++id)
+    ids_by_width[faces[id].nodes].push_back(id);
+  std::vector<std::uint32_t> predecessors(faces.size(), CBC_NO_FACE);
+  if (ids_by_width.empty())
+    return predecessors;
+
+  const auto dependencies = BuildTaskDependencies(num_tasks, local_faces);
+  std::vector<bool> used(num_receives, false);
+  std::vector<CBCOrdinaryFace> group;
+  std::vector<std::uint32_t> ids;
+  for (const auto& [width, local_ids] : ids_by_width)
+  {
+    group.clear();
+    ids.clear();
+    const auto Add = [&](std::uint32_t id)
+    {
+      group.push_back(faces[id]);
+      ids.push_back(id);
+    };
+    for (std::uint32_t id = 0; id < num_receives; ++id)
+      if (faces[id].nodes >= width and not used[id])
+        Add(id);
+    const auto num_group_receives = static_cast<std::uint32_t>(ids.size());
+    for (const auto id : local_ids)
+      Add(id);
+
+    const auto links = LinkFaces(dependencies, group, num_group_receives);
+    for (std::size_t i = num_group_receives; i < links.size(); ++i)
+      if (links[i] != CBC_NO_FACE)
+      {
+        const auto previous = predecessors[ids[i]] = ids[links[i]];
+        if (previous < num_receives)
+          used[previous] = true;
+      }
+  }
+  return predecessors;
 }
 
 CBCOrdinaryFacePlan

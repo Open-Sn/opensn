@@ -3,32 +3,11 @@
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/scheduler/spmd_threadpool.h"
 #include "framework/gpu/device_binding.h"
-#include "framework/runtime.h"
-#include <algorithm>
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/sweep_setup_error.h"
 #include <cassert>
-#include <cstdlib>
 
 namespace opensn
 {
-namespace
-{
-
-std::size_t
-ResolveWorkerCount(std::size_t requested_workers)
-{
-  if (requested_workers == 0)
-    return 0;
-
-  // Only cap when OPENSN_NUM_THREADS is explicitly set; otherwise use the
-  // requested count so callers that size the pool to their work item count
-  // are not silently throttled to one thread.
-  if (std::getenv("OPENSN_NUM_THREADS") == nullptr) // NOLINT(concurrency-mt-unsafe)
-    return requested_workers;
-
-  return std::min<std::size_t>(requested_workers, std::max(1U, opensn_num_threads));
-}
-
-} // namespace
 
 SPMD_ThreadPool::SPMD_ThreadPool(std::size_t n)
 {
@@ -43,7 +22,6 @@ SPMD_ThreadPool::~SPMD_ThreadPool()
 void
 SPMD_ThreadPool::Resize(std::size_t n)
 {
-  n = ResolveWorkerCount(n);
   if (worker_threads_.size() == n)
     return;
   Stop();
@@ -124,7 +102,7 @@ void
 SPMD_ThreadPool::InfiniteLoop(std::size_t thread_idx)
 {
   // Tasks may launch GPU work, which uses the calling thread's current device
-  UseBoundDevice();
+  detail::RunSweepStepOrAbort([] { UseBoundDevice(); }, "Sweep worker device binding");
   while (true)
   {
     {

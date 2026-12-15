@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_aggregation/flux_version.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_set/angle_set.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/boundary/sweep_boundary.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/spds/spds.h"
@@ -12,6 +13,7 @@
 #include <memory>
 #include <map>
 #include <set>
+#include <span>
 #include <vector>
 
 namespace opensn
@@ -89,7 +91,7 @@ public:
   /// Resets all the outgoing intra-location and inter-location cyclic interfaces.
   void ZeroOutgoingDelayedPsi();
 
-  /// Resets all the incoming intra-location and inter-location cyclic interfaces.
+  /// Zeros the incoming intra-location and inter-location cyclic angular flux.
   void ZeroIncomingDelayedPsi();
 
   /// Resets dependencies between anglesets.
@@ -116,6 +118,7 @@ public:
   /**
    * Returns a pair of numbers containing the number of delayed angular unknowns both locally and
    * globally, respectively.
+   * Call collectively to populate the cache after a change to the delayed layout.
    */
   std::pair<size_t, size_t> GetNumDelayedAngularDOFs();
 
@@ -140,7 +143,13 @@ public:
   /// Gets the current values of the angular unknowns as an STL vector.
   std::vector<double> GetOldDelayedAngularDOFsAsSTLVector();
 
-  /// Gets the current values of the angular unknowns as an STL vector.
+  /**
+   * Sets the previous delayed angular flux from a vector in the local delayed-DOF order.
+   *
+   * Validates the vector against the rank-local layout without a collective.
+   *
+   * \param stl_vector Previous delayed angular flux values for this rank.
+   */
   void SetOldDelayedAngularDOFsFromSTLVector(const std::vector<double>& stl_vector);
 
   /**
@@ -188,17 +197,72 @@ public:
   std::vector<double>
   MapNodalValuesToDelayedAngularDOFs(const FLUDS::DelayedFluxCorrection& nodal_value);
 
+  /// Interface to the device layout of lagged angular flux.
+  class DeviceDelayedFlux
+  {
+  public:
+    virtual std::size_t Count() const = 0;
+    virtual bool HasAngleSetValues(std::size_t angle_set) const = 0;
+    /// Clear the selected version.
+    virtual void Clear(FluxVersion version) = 0;
+    /// Copy the selected version to the first Count() entries of the host destination.
+    virtual void Read(FluxVersion version, std::span<double> destination) const = 0;
+    /// Overwrite the selected version from the first Count() entries of the host source.
+    virtual void Write(FluxVersion version, std::span<const double> source) = 0;
+    /// Copy the other version into the selected destination version.
+    virtual void CopyVersion(FluxVersion destination) = 0;
+    /// Apply the correction to NEW.
+    virtual void Correct(const FLUDS::DelayedFluxCorrection& correction) = 0;
+    /// Tally NEW, or the difference between NEW and OLD if `subtract_old` is true.
+    virtual void Tally(const AngularQuadrature& quadrature,
+                       bool subtract_old,
+                       const FLUDS::DelayedCurrentTally& tally) const = 0;
+    virtual ~DeviceDelayedFlux() = default;
+  };
+
+  /**
+   * Set the device storage and invalidate the delayed count.
+   * Call on every device CBC rank.
+   */
+  void SetDeviceDelayedFlux(std::unique_ptr<DeviceDelayedFlux> storage);
+
 private:
+  /**
+   * Count the lagged angular flux values owned by this rank.
+   * \return Local count across the active lagged flux layout.
+   */
+  std::size_t GetLocalNumDelayedAngularDOFs() const;
+
+  std::vector<double> GetDelayedVector(FluxVersion version);
+  void SetDelayedVector(FluxVersion version, const std::vector<double>& stl_vector);
+
+  void AppendDelayedToArray(FluxVersion version, int64_t& index, double* x_ref);
+  void SetDelayedFromArray(FluxVersion version, int64_t& index, const double* x_ref);
+
   int groupset_id_;
   bool num_ang_unknowns_avail_;
   std::pair<size_t, size_t> number_angular_unknowns_;
-  bool csda_enabled_;
+  /// Visit host FLUDS banks in restart order, after the reflecting boundaries.
+  template <class Visit>
+  void VisitHostDelayedFlux(FluxVersion version, const Visit& visit);
+
+  /// Storage layout for lagged angular flux.
+  enum class DelayedLayout : unsigned char
+  {
+    STANDARD,
+    CSDA,
+    DEVICE
+  };
+  /// Active storage layout for lagged angular flux.
+  DelayedLayout delayed_layout_;
   std::shared_ptr<Mesh> grid_;
   std::shared_ptr<AngularQuadrature> quadrature_;
   std::map<uint64_t, std::shared_ptr<SweepBoundary>>& boundaries_;
   std::vector<std::shared_ptr<AngleSet>> angle_set_groups_;
   std::map<std::uint32_t, AngleSet*> dir_to_angleset_;
   std::map<AngleSet*, std::set<AngleSet*>> following_angle_sets_map_;
+  /// Device-backed lagged flux implementation when present.
+  std::unique_ptr<DeviceDelayedFlux> device_delayed_flux_;
 };
 
 } // namespace opensn

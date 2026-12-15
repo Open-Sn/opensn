@@ -72,6 +72,7 @@ def make_problem(grid, xs, quad, exact, *, allow_cycles=True, read=False, write=
         mesh=grid,
         num_groups=2,
         time_dependent=True,
+        use_gpus=globals().get("use_gpus", False),
         sweep_type="CBC",
         groupsets=[
             dict(groups_from_to=(group, group), angular_quadrature=quad,
@@ -87,6 +88,7 @@ def make_problem(grid, xs, quad, exact, *, allow_cycles=True, read=False, write=
         ],
         options=dict(
             save_angular_flux=True, use_precursors=False,
+            gpu_cbc_sweep_workers=globals().get("gpu_cbc_sweep_workers", 1),
             read_restart_path=CHECKPOINT if read else "",
             restart_writes_enabled=write, write_restart_path=CHECKPOINT if write else "",
             verbose_inner_iterations=False, verbose_outer_iterations=False,

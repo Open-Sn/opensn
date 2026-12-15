@@ -477,7 +477,7 @@ Reasonable values:
 ``allow_cycles``
 ----------------
 
-``allow_cycles`` permits cycle breaking if the sweep type supports it.
+``allow_cycles`` controls whether sweep cycles are allowed in the groupset.
 
 For most users, this is not the first iterative-method parameter to tune, but it
 is part of the groupset solve setup and can matter on meshes whose sweep

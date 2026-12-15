@@ -34,11 +34,20 @@ public:
     std::vector<std::uint32_t> successors;
   };
 
-  /// Task representation that sweep setup selects.
+  /// Local successor rows or ready-cell levels for device CBC.
+  struct DeviceTaskRows
+  {
+    /// Offset of each row and the final end offset.
+    std::span<const std::uint32_t> offsets;
+    /// Local cell IDs and remote-face bits in sweep order.
+    std::span<const std::uint32_t> cells;
+  };
+
+  /// Selects the construction and tie order of the local sweep ordering.
   enum class TaskStorage
   {
-    DEVICE_TASKS, ///< Per-cell task objects for device sweeps and task-list callers.
-    HOST_CSR      ///< Host compressed sparse row task arrays.
+    DEVICE_TASKS, ///< Use the device sweep ordering.
+    HOST_CSR      ///< Use the host sweep ordering.
   };
 
   /// Dependency through a local face from the upwind cell to the downwind cell.
@@ -53,7 +62,7 @@ public:
   };
 
   /**
-   * Cell-by-cell sweep ordering for one direction and mesh.
+   * Cell-by-cell sweep ordering for a representative direction and mesh.
    *
    * \param id Process-independent CBC SPDS ordinal.
    * \param omega The angular direction vector.
@@ -185,16 +194,27 @@ public:
   bool AllowCycles() const noexcept { return allow_cycles_; }
 
   /**
-   * Return the per-cell task list.
+   * Prepare shared task rows during device angle set setup.
    *
-   * \return Reference to the task list that this SPDS owns. A task rebuild replaces the list.
-   * \throw std::logic_error If this SPDS uses HOST_CSR storage.
+   * Call after cycle cuts and before sweep workers start.
+   *
+   * \param local_levels True for ready-cell levels. Use them only for an angle set that has no
+   * ordinary MPI or reflecting inputs.
+   * \return Rows owned by this SPDS until its tasks rebuild.
+   * \throw std::logic_error If local levels omit a cell.
+   * \throw std::length_error If the row indices exceed their storage range.
    */
-  const std::vector<Task>& GetTaskList() const;
+  /// The returned views remain valid until task setup is rebuilt.
+  DeviceTaskRows PrepareDeviceTaskRows(bool local_levels) const;
+
+  /// Initially ready device tasks with their remote-face bits, valid after row setup.
+  std::span<const std::uint32_t> GetDeviceInitialReadyTasks() const
+  {
+    return device_initial_ready_tasks_;
+  }
 
   /**
-   * Prepare the host CSR graph during angle set construction.
-   * A device-task SPDS caches a CSR graph for host callers. Call only during setup.
+   * Access the shared CSR graph during angle set construction.
    * Keep task rebuilds and sweeps separate from this call.
    *
    * \return Read-only reference valid until the next task rebuild or SPDS destruction.
@@ -203,7 +223,7 @@ public:
 
   /**
    * Return the host task graph.
-   * Reset angle sets before a task rebuild. For DEVICE_TASKS, call PrepareHostTaskGraph first.
+   * Reset angle sets before a task rebuild.
    *
    * \return Read-only graph that the SPDS owns. A task rebuild replaces its arrays.
    * \throw std::logic_error If the host graph is unavailable.
@@ -281,12 +301,18 @@ protected:
   int id_ = 0;
   /// Flag that permits lagged angular flux to break cycles.
   bool allow_cycles_ = false;
-  /// Task representation for the lifetime of this SPDS.
+  /// Task ordering strategy for the lifetime of this SPDS.
   TaskStorage task_storage_;
-  /// Per-cell tasks. Host CSR uses no per-cell task list.
-  std::vector<Task> task_list_;
-  /// Host CSR arrays. A device ordering creates them only for host callers.
-  mutable HostTaskGraph host_task_graph_;
+  /// Marked device successor rows and initial tasks, built on first use.
+  mutable std::vector<std::uint32_t> device_successors_;
+  /// Initial ready cells prepared for the device scheduler.
+  mutable std::vector<std::uint32_t> device_initial_ready_tasks_;
+  /// Device ready-cell levels, built on first use.
+  mutable std::vector<std::uint32_t> device_level_offsets_;
+  /// Cells ordered by local sweep level for device scheduling.
+  mutable std::vector<std::uint32_t> device_level_cells_;
+  /// CSR arrays used by host and device sweeps.
+  HostTaskGraph host_task_graph_;
   /// Contiguous initial dependency counts for each angle set to copy at sweep reset.
   std::vector<unsigned int> initial_task_dependency_counts_;
   /// Initially ready tasks in local-cell order.
@@ -320,8 +346,6 @@ private:
   /// Replacement task state before publication.
   struct PendingTasks
   {
-    /// Device task list.
-    std::vector<Task> tasks;
     /// Compact host task graph.
     HostTaskGraph host_graph;
     /// Initial host dependency count of each task.
@@ -339,9 +363,7 @@ private:
     PendingTasks tasks;
   };
 
-  PendingTasks MakeTaskList(std::span<const std::uint32_t> remote_cuts) const;
   PendingTasks MakeHostTaskGraph(std::span<const std::uint32_t> remote_cuts) const;
-  static HostTaskGraph MakeHostTaskGraphFromTasks(std::span<const Task> tasks);
   void PublishTasks(PendingTasks pending) noexcept;
   PendingCuts StageRemoteCycleFaces(std::vector<std::uint32_t> faces) const;
   void PublishRemoteCycleFaces(PendingCuts pending) noexcept;

@@ -178,6 +178,9 @@ TEST(CaribouStream, ReportsAsynchronousErrorsAtExplicitWaits)
 
   const auto Fail = [] { throw std::runtime_error("Caribou host task failed"); };
   caribou::Stream stream;
+  stream.add_callback(Fail);
+  EXPECT_FALSE(stream.try_synchronize());
+  EXPECT_TRUE(stream.try_synchronize());
 
   caribou::Event event;
   stream.add_callback(Fail);

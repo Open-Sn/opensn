@@ -20,7 +20,7 @@ enum class SchedulingAlgorithm
   DEPTH_OF_GRAPH = 2,     ///< DOG
   ALL_AT_ONCE = 3,        ///< AAO
   ASYNC_FIFO = 4,         ///< ASYNC_FIFO
-  ALL_AT_ONCE_FUSED = 5   ///< AAO with several angle sets fused into each kernel launch.
+  ALL_AT_ONCE_FUSED = 5,  ///< AAO with several angle sets fused into each kernel launch.
 };
 
 struct RuleValues
@@ -83,6 +83,12 @@ private:
   /// Applies a first-in-first-out sweep scheduling on device.
   void ScheduleAlgoAsyncFIFO(SweepChunk& sweep_chunk);
 
+  /// Sizes the worker pool to the device CBC sweep chunk lanes and selects the lagged variant.
+  void InitializeAlgoAsyncFIFO();
+
+  template <bool lagged>
+  void ScheduleAlgoAsyncFIFOImpl(SweepChunk& sweep_chunk);
+
   /// Initializes the depth-of-graph algorithm.
   void InitializeAlgoDOG();
 
@@ -97,6 +103,8 @@ private:
 
 private:
   SchedulingAlgorithm scheduler_type_;
+  /// Whether the asynchronous sweep exchanges lagged flux.
+  bool async_fifo_lagged_ = false;
   AngleAggregation& angle_agg_;
   /// FIFO angle sets that have been admitted but have yet to finish.
   std::vector<AngleSet*> fifo_active_angle_sets_;

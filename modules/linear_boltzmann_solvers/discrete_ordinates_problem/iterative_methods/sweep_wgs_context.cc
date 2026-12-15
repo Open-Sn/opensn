@@ -101,6 +101,7 @@ SweepWGSContext::AdvanceAngularFlux()
       RunWithCollectiveErrors(
         [&]
         {
+          do_problem.CheckSweepRuntime();
           RedirectSourceMoments(false, q_override);
           do_problem.AssembleSourceForSweep(
             groupset, scope, set_source_function, false, false, {}, false);
@@ -191,7 +192,8 @@ SweepWGSContext::AssembleAndSweep(SourceFlags scope,
 void
 SweepWGSContext::RunSweep(const SweepRequest& request)
 {
-  const bool device_aah = do_problem.UseGPUs() and do_problem.GetSweepType() == "AAH";
+  do_problem.CheckSweepRuntime();
+  const bool use_gpus = do_problem.UseGPUs();
   const auto PrepareSweepScheduler = [&]()
   {
     if (request.rhs_time_term)
@@ -222,7 +224,7 @@ SweepWGSContext::RunSweep(const SweepRequest& request)
                                       assembly.zero_base,
                                       assembly.fission_scale);
   }
-  else if (device_aah)
+  else if (use_gpus)
     RunWithCollectiveErrors(
       [&]()
       {
@@ -230,7 +232,7 @@ SweepWGSContext::RunSweep(const SweepRequest& request)
         PrepareDevice(false);
       });
 
-  if (not device_aah)
+  if (not use_gpus)
     PrepareSweepScheduler();
   RunPreparedSweep(upload_time);
 }
@@ -240,7 +242,7 @@ SweepWGSContext::PrepareScheduler(SourceFlags scope)
 {
   const bool use_boundary_source =
     (scope & APPLY_FIXED_SOURCES) and (not do_problem.GetOptions().use_src_moments);
-  if (not do_problem.UseGPUs() or do_problem.GetSweepType() != "AAH")
+  if (not do_problem.UseGPUs())
     do_problem.ZeroOutflowBalanceVars(groupset);
   sweep_scheduler.PrepareForSweep(
     use_boundary_source,

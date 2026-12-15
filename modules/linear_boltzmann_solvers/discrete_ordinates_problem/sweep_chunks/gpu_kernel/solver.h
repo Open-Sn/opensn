@@ -3,11 +3,15 @@
 
 #pragma once
 
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbcd_face_rows.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/arguments.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/buffer.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/device/view/mesh_view.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/device/view/quadrature_view.h"
 #include "caribou/main.hpp"
+#include <array>
+#include <cstdint>
+#include <type_traits>
 
 namespace crb = caribou;
 
@@ -17,9 +21,9 @@ namespace opensn::gpu_kernel
 // NOLINTBEGIN(cppcoreguidelines-pro-type-reinterpret-cast, modernize-use-auto)
 
 /**
- * Largest cell DOF count whose local system is kept in registers (see AddAtIndex).
- * Larger systems do not fit in registers. For them the extra code only adds register pressure, so
- * they keep run-time indexing.
+ * Default DOF limit for register-resident local systems.
+ * One system of four DOFs covers tetrahedra and quadrilaterals.
+ * Larger fixed-DOF kernels can opt in explicitly.
  */
 constexpr std::size_t max_register_resident_dofs = 4;
 
@@ -54,18 +58,19 @@ AddAtIndex(double* array, std::uint32_t index, double value)
  * Return an array entry whose index is known only at run time (see AddAtIndex).
  *
  * \tparam n Array length.
- * \tparam ndofs Cell DOF count.
+ * \tparam register_resident Whether the array is kept in registers (compile-time indices only).
+ * \tparam T Entry type.
  * \param array Array to read.
  * \param index Index of the entry.
  * \return Value of the entry.
  */
-template <std::size_t n, std::size_t ndofs = n>
-__CRB_DEVICE_FUNC__ double
-ValueAtIndex(const double* array, std::uint32_t index)
+template <std::size_t n, bool register_resident = (n <= max_register_resident_dofs), typename T>
+__CRB_DEVICE_FUNC__ T
+ValueAtIndex(const T* array, std::uint32_t index)
 {
-  if constexpr (ndofs <= max_register_resident_dofs)
+  if constexpr (register_resident)
   {
-    double value = 0.0;
+    T value{};
     _Pragma("unroll") for (std::uint32_t k = 0; k < n; ++k)
     {
       if (k == index)
@@ -91,20 +96,59 @@ AngularFluxOffset(const CellView& cell,
 }
 
 /**
- * Compute the sweep matrix from gradient, mass, and the source term.
- * For a time-dependent sweep, group g's time absorption tau = inv_velocity[g] / (theta * dt) is
- * added to sigma_t and, with the right-hand-side time term, tau * psi_old to the source.
+ * Get the source of each cell node in one direction and group from the source moments.
+ * Each node sums its moments in moment order.
+ *
+ * \tparam ndofs Cell DOF count.
+ * \param args Sweep arguments.
+ * \param cell Cell view.
+ * \param direction Direction view.
+ * \param group_idx Group index in the groupset.
+ * \param num_moments Number of flux moments.
+ * \return Source of each cell node.
  */
+template <std::size_t ndofs, SweepKind k>
+__CRB_DEVICE_FUNC__ std::array<double, ndofs>
+LoadCellSource(const Arguments<k>& args,
+               const CellView& cell,
+               const DirectionView& direction,
+               unsigned int group_idx,
+               std::uint32_t num_moments)
+{
+  std::array<double, ndofs> s{};
+  const double* src_moment = args.src_moment + args.phi_groupset_base +
+                             cell.phi_node_moment_offset * args.phi_moment_stride + group_idx;
+  _Pragma("unroll") for (std::uint32_t i = 0; i < ndofs; ++i)
+  {
+    double src_per_moment = 0.0;
+    for (std::uint32_t m = 0; m < num_moments; ++m)
+    {
+      src_per_moment += direction.m2d[m] * (*src_moment);
+      src_moment += args.phi_moment_stride;
+    }
+    s[i] = src_per_moment;
+  }
+  return s;
+}
+
+/// Get the direction cosine of a face: the dot product of the direction and the face normal.
+__CRB_DEVICE_FUNC__ double
+DirectionCosine(const DirectionView& direction, const FaceView& face)
+{
+  return direction.omega[0] * face.normal[0] + direction.omega[1] * face.normal[1] +
+         direction.omega[2] * face.normal[2];
+}
+
+/// Compute the sweep matrix from gradient, mass, and the source term.
 template <std::size_t ndofs, SweepKind k, bool time_dependent = false>
 __CRB_DEVICE_FUNC__ void
 ComputeGMS(double* sweep_matrix,
            double* psi,
-           double* s,
            CellView& cell,
            DirectionView& direction,
-           const unsigned int& angle_group_idx,
-           const unsigned int& group_idx,
-           const std::uint32_t& num_moments,
+           unsigned int angle_group_idx,
+           unsigned int group_idx,
+           std::uint32_t num_moments,
            const Arguments<k>& args)
 {
   // get sigmaT
@@ -118,18 +162,7 @@ ComputeGMS(double* sweep_matrix,
     sigma_t += tau;
   }
   // compute source term
-  const double* src_moment = args.src_moment + args.phi_groupset_base +
-                             cell.phi_node_moment_offset * args.phi_moment_stride + group_idx;
-  _Pragma("unroll") for (std::uint32_t i = 0; i < ndofs; ++i)
-  {
-    double src_per_moment = 0.0;
-    for (std::uint32_t m = 0; m < num_moments; ++m)
-    {
-      src_per_moment += direction.m2d[m] * (*src_moment);
-      src_moment += args.phi_moment_stride;
-    }
-    s[i] = src_per_moment;
-  }
+  auto s = LoadCellSource<ndofs>(args, cell, direction, group_idx, num_moments);
   if constexpr (time_dependent)
   {
     if (args.include_rhs_time_term and args.psi_old != nullptr)
@@ -162,16 +195,214 @@ ComputeGMS(double* sweep_matrix,
   }
 }
 
-/// Compute the sweep matrix from surface integral
+/**
+ * Compute the direction cosine.
+ * With fused multiply-add, round the y product separately to match run-time-indexed assembly.
+ */
+__CRB_DEVICE_FUNC__ double
+CosineRoundingSecondProduct(const DirectionView& direction, const FaceView& face)
+{
+  if constexpr (crb::device_fuses_multiply_add)
+    return fma(direction.omega[2],
+               face.normal[2],
+               fma(direction.omega[0], face.normal[0], direction.omega[1] * face.normal[1]));
+  else
+    return DirectionCosine(direction, face);
+}
+
+/**
+ * Match run-time-indexed matrix assembly.
+ * If the device contracts products and sums, fuse -mu * N with the sum. Otherwise add
+ * the separately rounded product mu_Nij.
+ */
+__CRB_DEVICE_FUNC__ double
+AddFaceCouplingToEntry(double a, double mu, double N, double mu_Nij)
+{
+  if constexpr (crb::device_fuses_multiply_add)
+    return fma(N, -mu, a);
+  else
+    return crb::add_rn(a, mu_Nij);
+}
+
+/// Get the incoming flux in compile-time slots for register-resident assembly.
+template <std::size_t ndofs>
+__CRB_DEVICE_FUNC__ std::array<double, ndofs>
+ReadPackedCBCFace(const cbcd_rows::ResolvedFace& resolved,
+                  cbcd_rows::Word permutation,
+                  std::uint32_t width)
+{
+  using namespace cbcd_rows;
+  static_assert(ndofs <= positions_per_word);
+  std::array<double, ndofs> flux{};
+  _Pragma("unroll") for (std::uint32_t j = 0; j < ndofs; ++j) if (j < width) flux[j] =
+    *Node(resolved, (permutation >> (j * position_bits)) & position_mask);
+  return flux;
+}
+
+/**
+ * Get the incoming flux of each AAH face node in compile-time slots.
+ * The function decodes and reads each upwind value once per face.
+ */
+template <std::size_t ndofs>
+__CRB_DEVICE_FUNC__ std::array<double, ndofs>
+ReadAAHFace(const Arguments<SweepKind::AAH>& args,
+            const std::uint64_t* face_nodes,
+            std::uint32_t width,
+            unsigned int angle_group_idx,
+            unsigned int group_idx)
+{
+  std::array<double, ndofs> flux{};
+  _Pragma("unroll") for (std::uint32_t fj = 0; fj < ndofs; ++fj) if (fj < width) flux[fj] =
+    *args.flud_data.GetIncomingFluxPointer(face_nodes[fj],
+                                           angle_group_idx,
+                                           group_idx,
+                                           args.boundary,
+                                           args.boundary_offset,
+                                           args.is_surface_source_active);
+  return flux;
+}
+
+/// AAH stores one index per face node and encodes the face direction in the first index.
+struct AAHFaceFluxIndex
+{
+  const std::uint64_t* nodes = nullptr;
+  AAHD_NodeIndex first;
+};
+
+template <SweepKind k>
+using FaceFluxIndex = std::conditional_t<k == SweepKind::AAH, AAHFaceFluxIndex, std::uint64_t>;
+
+/// Locate the face in the AAH node stream or the CBC face table.
+template <SweepKind k>
+__CRB_DEVICE_FUNC__ FaceFluxIndex<k>
+GetFaceFluxIndex(const std::uint64_t* cell_edge_data,
+                 std::uint32_t face,
+                 std::uint32_t aah_node_offset)
+{
+  if constexpr (k == SweepKind::AAH)
+  {
+    const auto* nodes = cell_edge_data + aah_node_offset;
+    return {nodes, AAHD_NodeIndex(*nodes)};
+  }
+  else
+    return cell_edge_data[face];
+}
+
+template <bool outgoing, SweepKind k>
+__CRB_DEVICE_FUNC__ bool
+MatchesFaceDirection(FaceFluxIndex<k> index)
+{
+  if constexpr (k == SweepKind::AAH)
+    return not index.first.IsUndefined() and index.first.IsOutgoing() == outgoing;
+  else
+    return cbcd_rows::MatchesDirection<outgoing>(index);
+}
+
+template <bool outgoing>
+__CRB_DEVICE_FUNC__ cbcd_rows::ResolvedFace
+ResolveCBCFace(const Arguments<SweepKind::CBC>& args,
+               std::uint64_t index,
+               std::uint32_t width,
+               unsigned int angle_group_idx,
+               unsigned int group_idx)
+{
+  return cbcd_rows::Resolve<outgoing>(index,
+                                      args.flud_data,
+                                      width,
+                                      angle_group_idx,
+                                      group_idx,
+                                      args.GetChainAddresses(),
+                                      args.boundary,
+                                      not outgoing and args.is_surface_source_active);
+}
+
+/// Read the incoming flux in face-node order.
 template <std::size_t ndofs, SweepKind k>
+__CRB_DEVICE_FUNC__ std::array<double, ndofs>
+ReadIncomingFace(const Arguments<k>& args,
+                 FaceFluxIndex<k> index,
+                 std::uint32_t face,
+                 std::uint32_t width,
+                 unsigned int angle_group_idx,
+                 unsigned int group_idx)
+{
+  if constexpr (k == SweepKind::AAH)
+    return ReadAAHFace<ndofs>(args, index.nodes, width, angle_group_idx, group_idx);
+  else
+    return ReadPackedCBCFace<ndofs>(
+      ResolveCBCFace<false>(args, index, width, angle_group_idx, group_idx),
+      cbcd_rows::IncomingPermutation(index, args.flud_data.permutations[face]),
+      width);
+}
+
+/// Assemble an incoming face for a register-resident system above the default DOF limit (AAH and
+/// CBC). Face nodes must map to distinct cell nodes, so each matrix entry has at most one
+/// contribution per face. Apply right-hand-side contributions in face-node order. The rounding
+/// helpers give the same values as the run-time-indexed assembly.
+template <std::size_t ndofs>
+__CRB_DEVICE_FUNC__ void
+AddIncomingFaceRegisterResident(double* sweep_matrix,
+                                double* psi,
+                                const FaceView& face,
+                                const double mu,
+                                const std::array<double, ndofs>& upwind_psi)
+{
+  static_assert(ndofs > max_register_resident_dofs);
+  const std::uint32_t num_face_nodes = face.num_face_nodes;
+  std::array<std::uint32_t, ndofs> node{};
+  _Pragma("unroll") for (std::uint32_t fj = 0; fj < ndofs; ++fj) if (fj < num_face_nodes) node[fj] =
+    face.cell_mapping_data[fj];
+  std::array<std::uint32_t, ndofs> face_node_of{};
+  _Pragma("unroll") for (std::uint32_t c = 0; c < ndofs; ++c)
+  {
+    face_node_of[c] = num_face_nodes;
+    _Pragma("unroll") for (std::uint32_t fj = 0; fj < ndofs; ++fj)
+    {
+      if (fj < num_face_nodes and node[fj] == c)
+        face_node_of[c] = fj;
+    }
+  }
+  _Pragma("unroll") for (std::uint32_t i = 0; i < ndofs; ++i)
+  {
+    const std::uint32_t fi = face_node_of[i];
+    if (fi == num_face_nodes)
+      continue;
+    const double* M_surf_row = face.M_surf_data + static_cast<std::size_t>(fi * num_face_nodes);
+    std::array<double, ndofs> M_surf{};
+    _Pragma("unroll") for (std::uint32_t fj = 0; fj < ndofs; ++fj)
+    {
+      if (fj < num_face_nodes)
+        M_surf[fj] = M_surf_row[fj];
+    }
+    double* Ai = sweep_matrix + i * ndofs;
+    _Pragma("unroll") for (std::uint32_t c = 0; c < ndofs; ++c)
+    {
+      const std::uint32_t fj = face_node_of[c];
+      double N = M_surf[0];
+      _Pragma("unroll") for (std::uint32_t q = 1; q < ndofs; ++q) N = fj == q ? M_surf[q] : N;
+      const double a = AddFaceCouplingToEntry(Ai[c], mu, N, -mu * N);
+      Ai[c] = fj < num_face_nodes ? a : Ai[c];
+    }
+    _Pragma("unroll") for (std::uint32_t fj = 0; fj < ndofs; ++fj)
+    {
+      const double b = fma(upwind_psi[fj], -mu * M_surf[fj], psi[i]);
+      psi[i] = fj < num_face_nodes ? b : psi[i];
+    }
+  }
+}
+
+/// Compute the sweep matrix from surface integral
+template <std::size_t ndofs,
+          SweepKind k,
+          bool register_resident = (ndofs <= max_register_resident_dofs)>
 __CRB_DEVICE_FUNC__ void
 ComputeSurfaceIntegral(double* sweep_matrix,
                        double* psi,
                        CellView& cell,
                        DirectionView& direction,
                        const std::uint64_t* cell_edge_data,
-                       const unsigned int& angle_group_idx,
-                       const unsigned int& group_idx,
+                       unsigned int angle_group_idx,
+                       unsigned int group_idx,
                        const Arguments<k>& args)
 {
   // loop over each face
@@ -181,68 +412,143 @@ ComputeSurfaceIntegral(double* sweep_matrix,
     // get face view
     FaceView face;
     cell.GetFaceView(face, f);
-    // determine if this face is incoming
-    NodeIndexType<k> idx(cell_edge_data[face_node_counter]);
-    if (not idx.IsUndefined() and not idx.IsOutgoing())
+    const auto index = GetFaceFluxIndex<k>(cell_edge_data, f, face_node_counter);
+    if (MatchesFaceDirection<false, k>(index))
     {
-      double mu = direction.omega[0] * face.normal[0] + direction.omega[1] * face.normal[1] +
-                  direction.omega[2] * face.normal[2];
-      // Add the face coupling of face node `fi` to cell row `Ai` and right-hand side `psi_i`.
-      auto add_face_row = [&](std::uint32_t fi, double* Ai, double& psi_i)
+      const auto width = face.num_face_nodes;
+      if constexpr (register_resident and ndofs > max_register_resident_dofs)
+        AddIncomingFaceRegisterResident<ndofs>(
+          sweep_matrix,
+          psi,
+          face,
+          CosineRoundingSecondProduct(direction, face),
+          ReadIncomingFace<ndofs>(args, index, f, width, angle_group_idx, group_idx));
+      else if constexpr (k == SweepKind::CBC)
       {
-        for (std::uint32_t fj = 0; fj < face.num_face_nodes; ++fj)
+        const double mu = DirectionCosine(direction, face);
+        const auto resolved = ResolveCBCFace<false>(args, index, width, angle_group_idx, group_idx);
+        auto permutation = cbcd_rows::IncomingPermutation(index, args.flud_data.permutations[f]);
+        for (std::uint32_t fj = 0; fj < width; ++fj)
         {
-          std::uint32_t j = face.cell_mapping_data[fj];
-          double mu_Nij = -mu * face.M_surf_data[fi * face.num_face_nodes + fj];
-          AddAtIndex<ndofs>(Ai, j, mu_Nij);
-          double* upwind_psi;
-          if constexpr (k == SweepKind::AAH)
-            upwind_psi =
-              args.flud_data.GetIncomingFluxPointer(cell_edge_data[face_node_counter + fj],
-                                                    angle_group_idx,
-                                                    group_idx,
-                                                    args.boundary,
-                                                    args.boundary_offset,
-                                                    args.is_surface_source_active);
-          else
-            upwind_psi = args.flud_data.GetIncomingFluxPointer(
-              cell_edge_data[face_node_counter + fj], angle_group_idx);
-          psi_i += *upwind_psi * mu_Nij;
-        }
-      };
-      if constexpr (ndofs <= max_register_resident_dofs)
-      {
-        // Rows are visited with compile-time indices so the local system stays in registers. Each
-        // row's face node is found at run time. Every row still receives its contributions in
-        // face-node order.
-        _Pragma("unroll") for (std::uint32_t i = 0; i < ndofs; ++i)
-        {
-          for (std::uint32_t fi = 0; fi < face.num_face_nodes; ++fi)
+          const auto j = face.cell_mapping_data[fj];
+          const double flux = *Node(resolved, permutation & cbcd_rows::position_mask);
+          permutation >>= cbcd_rows::position_bits;
+          for (std::uint32_t fi = 0; fi < width; ++fi)
           {
-            if (face.cell_mapping_data[fi] == i)
-              add_face_row(fi, sweep_matrix + i * ndofs, psi[i]);
+            const auto i = face.cell_mapping_data[fi];
+            const double mu_Nij = -mu * face.M_surf_data[fi * width + fj];
+            if constexpr (register_resident)
+            {
+              AddAtIndex<ndofs * ndofs, ndofs>(sweep_matrix, i * ndofs + j, mu_Nij);
+              AddAtIndex<ndofs>(psi, i, flux * mu_Nij);
+            }
+            else
+            {
+              sweep_matrix[i * ndofs + j] += mu_Nij;
+              psi[i] += flux * mu_Nij;
+            }
           }
         }
       }
       else
       {
-        for (std::uint32_t fi = 0; fi < face.num_face_nodes; ++fi)
+        const double mu = DirectionCosine(direction, face);
+        const auto upwind_psi =
+          ReadIncomingFace<ndofs>(args, index, f, width, angle_group_idx, group_idx);
+        auto AddFaceRow = [&](std::uint32_t fi, double* Ai, double& psi_i)
         {
-          std::uint32_t i = face.cell_mapping_data[fi];
-          add_face_row(fi, sweep_matrix + i * ndofs, psi[i]);
+          _Pragma("unroll") for (std::uint32_t fj = 0; fj < ndofs; ++fj)
+          {
+            if (fj >= face.num_face_nodes)
+              break;
+            std::uint32_t j = face.cell_mapping_data[fj];
+            double mu_Nij = -mu * face.M_surf_data[fi * face.num_face_nodes + fj];
+            AddAtIndex<ndofs>(Ai, j, mu_Nij);
+            psi_i += upwind_psi[fj] * mu_Nij;
+          }
+        };
+        if constexpr (ndofs <= max_register_resident_dofs)
+        {
+          _Pragma("unroll") for (std::uint32_t i = 0; i < ndofs; ++i)
+          {
+            for (std::uint32_t fi = 0; fi < face.num_face_nodes; ++fi)
+            {
+              if (face.cell_mapping_data[fi] == i)
+                AddFaceRow(fi, sweep_matrix + i * ndofs, psi[i]);
+            }
+          }
+        }
+        else
+        {
+          for (std::uint32_t fi = 0; fi < face.num_face_nodes; ++fi)
+          {
+            std::uint32_t i = face.cell_mapping_data[fi];
+            AddFaceRow(fi, sweep_matrix + i * ndofs, psi[i]);
+          }
         }
       }
     }
     // update face node counter
-    face_node_counter += face.num_face_nodes;
+    if constexpr (k == SweepKind::AAH)
+      face_node_counter += face.num_face_nodes;
+  }
+}
+
+/// Call the same device callable as an lvalue with compile-time indices in [begin, end).
+template <std::uint32_t begin, std::uint32_t end, class F>
+__CRB_DEVICE_FUNC__ void
+StaticFor(F&& f) // NOLINT(cppcoreguidelines-missing-std-forward)
+{
+  if constexpr (begin < end)
+  {
+    f(std::integral_constant<std::uint32_t, begin>{});
+    StaticFor<begin + 1, end>(f);
   }
 }
 
 /// Gaussian elimination
-template <std::size_t ndofs>
+template <std::size_t ndofs, bool register_resident = (ndofs <= max_register_resident_dofs)>
 __CRB_DEVICE_FUNC__ void
 GaussianElimination(double* sweep_matrix, double* psi)
 {
+  if constexpr (register_resident and ndofs > max_register_resident_dofs)
+  {
+    constexpr std::uint32_t n = ndofs;
+    double* A = sweep_matrix;
+    StaticFor<0, n>(
+      [&](auto ic)
+      {
+        constexpr std::uint32_t i = decltype(ic)::value;
+        double inv_diag = 1.0 / A[i * n + i];
+        StaticFor<i, n>([&](auto jc) { A[i * n + decltype(jc)::value] *= inv_diag; });
+        psi[i] *= inv_diag;
+        StaticFor<i + 1, n>(
+          [&](auto kc)
+          {
+            constexpr std::uint32_t r = decltype(kc)::value;
+            double factor = -A[r * n + i];
+            StaticFor<i, n>(
+              [&](auto jc)
+              {
+                constexpr std::uint32_t j = decltype(jc)::value;
+                A[r * n + j] += factor * A[i * n + j];
+              });
+            psi[r] += factor * psi[i];
+          });
+      });
+    StaticFor<0, n - 1>(
+      [&](auto rc)
+      {
+        constexpr std::uint32_t j = n - 2 - decltype(rc)::value;
+        StaticFor<j + 1, n>(
+          [&](auto ic)
+          {
+            constexpr std::uint32_t i = decltype(ic)::value;
+            psi[j] -= A[j * n + i] * psi[i];
+          });
+      });
+    return;
+  }
   // forward elimination
   double* A_i = sweep_matrix;
   _Pragma("unroll") for (std::uint32_t i = 0; i < ndofs; ++i)
@@ -283,14 +589,16 @@ GaussianElimination(double* sweep_matrix, double* psi)
 }
 
 /// Record angular flux to downwind and compute outflow for boundary faces.
-template <std::size_t ndofs, SweepKind k>
+template <std::size_t ndofs,
+          SweepKind k,
+          bool register_resident = (ndofs <= max_register_resident_dofs)>
 __CRB_DEVICE_FUNC__ void
 WritePsiToFludsAndOutflow(const double* psi,
                           CellView& cell,
                           DirectionView& direction,
                           const std::uint64_t* cell_edge_data,
-                          const unsigned int& angle_group_idx,
-                          const unsigned int& group_idx,
+                          unsigned int angle_group_idx,
+                          unsigned int group_idx,
                           const Arguments<k>& args)
 {
   // loop over each face
@@ -300,51 +608,68 @@ WritePsiToFludsAndOutflow(const double* psi,
     // get face view
     FaceView face;
     cell.GetFaceView(face, f);
-    // determine if this face is outgoing
-    NodeIndexType<k> idx(cell_edge_data[face_node_counter]);
-    if (not idx.IsUndefined() and idx.IsOutgoing())
+    const auto index = GetFaceFluxIndex<k>(cell_edge_data, f, face_node_counter);
+    if (MatchesFaceDirection<true, k>(index))
     {
       // compute outflow for boundary faces
       if (face.outflow != nullptr)
       {
-        const double mu = direction.omega[0] * face.normal[0] +
-                          direction.omega[1] * face.normal[1] + direction.omega[2] * face.normal[2];
+        double mu;
+        if constexpr (register_resident and ndofs > max_register_resident_dofs)
+          mu = CosineRoundingSecondProduct(direction, face);
+        else
+          mu = DirectionCosine(direction, face);
         for (std::uint32_t fi = 0; fi < face.num_face_nodes; ++fi)
         {
           const std::uint32_t i = face.cell_mapping_data[fi];
-          const double outflow =
-            direction.weight * mu * face.IntS_shapeI_data[fi] * ValueAtIndex<ndofs>(psi, i);
+          const double outflow = direction.weight * mu * face.IntS_shapeI_data[fi] *
+                                 ValueAtIndex<ndofs, register_resident>(psi, i);
           crb::atomic_add(face.outflow + args.groupset_start + group_idx, outflow);
         }
       }
-      // skip for non reflecting boundary
-      bool write_downwind_psi = true;
-      if constexpr (k == SweepKind::AAH)
+      if constexpr (k == SweepKind::CBC)
       {
-        if (idx.IsBoundary() && !idx.IsReflecting())
+        const auto resolved =
+          ResolveCBCFace<true>(args, index, face.num_face_nodes, angle_group_idx, group_idx);
+        if (resolved.address != nullptr)
         {
-          write_downwind_psi = false;
+          const auto Write = [&](std::uint32_t node, cbcd_rows::Word mapped)
+          {
+            *Node(resolved, mapped) =
+              ValueAtIndex<ndofs, register_resident>(psi, face.cell_mapping_data[node]);
+          };
+          // A same-cell writer uses a receive address but writes in local node order.
+          const auto kind = static_cast<cbcd_rows::FaceKind>((index ^ cbcd_rows::outgoing_bit) >>
+                                                             cbcd_rows::kind_shift);
+          if (kind == cbcd_rows::FaceKind::RECEIVED_OR_SENT and
+              (index & cbcd_rows::same_cell_bit) == 0)
+          {
+            auto permutation = args.flud_data.permutations[f];
+            for (std::uint32_t node = 0; node < face.num_face_nodes; ++node)
+            {
+              Write(node, permutation & cbcd_rows::position_mask);
+              permutation >>= cbcd_rows::position_bits;
+            }
+          }
+          else
+            for (std::uint32_t node = 0; node < face.num_face_nodes; ++node)
+              Write(node, node);
         }
       }
-      // write downwind psi
-      if (write_downwind_psi)
+      else if (not index.first.IsBoundary() or index.first.IsReflecting())
       {
         for (std::uint32_t fi = 0; fi < face.num_face_nodes; ++fi)
         {
           std::uint32_t i = face.cell_mapping_data[fi];
-          NodeIndexType<k> node_index(cell_edge_data[face_node_counter + fi]);
-          // put copy psi to FLUDS
-          double* downwind_psi;
-          if constexpr (k == SweepKind::AAH)
-            downwind_psi = args.flud_data.GetOutgoingFluxPointer(
-              node_index, angle_group_idx, args.boundary, args.boundary_offset);
-          else
-            downwind_psi = args.flud_data.GetOutgoingFluxPointer(node_index, angle_group_idx);
-          *downwind_psi = ValueAtIndex<ndofs>(psi, i);
+          const AAHD_NodeIndex node_index(index.nodes[fi]);
+          auto* downwind_psi = args.flud_data.GetOutgoingFluxPointer(
+            node_index, angle_group_idx, args.boundary, args.boundary_offset);
+          *downwind_psi = ValueAtIndex<ndofs, register_resident>(psi, i);
         }
       }
     }
-    face_node_counter += face.num_face_nodes;
+    if constexpr (k == SweepKind::AAH)
+      face_node_counter += face.num_face_nodes;
   }
 }
 
@@ -354,19 +679,19 @@ __CRB_DEVICE_FUNC__ void
 ComputePhi(const double* psi,
            CellView& cell,
            DirectionView& direction,
-           const unsigned int& group_idx,
-           const std::uint32_t& num_moments,
+           unsigned int group_idx,
+           std::uint32_t num_moments,
            const Arguments<k>& args)
 {
   double* phi = args.phi + args.phi_groupset_base +
                 cell.phi_node_moment_offset * args.phi_moment_stride + group_idx;
-  _Pragma("unroll") for (std::uint32_t i = 0; i < ndofs; ++i)
+  const auto node_stride = num_moments * args.phi_moment_stride;
+  for (std::uint32_t m = 0; m < num_moments; ++m)
   {
-    for (std::uint32_t m = 0; m < num_moments; ++m)
-    {
-      crb::atomic_add(phi, direction.d2m[m] * psi[i]);
-      phi += args.phi_moment_stride;
-    }
+    const double coefficient = direction.d2m[m];
+    _Pragma("unroll") for (std::uint32_t i = 0; i < ndofs; ++i)
+      crb::atomic_add(phi + i * node_stride, coefficient * psi[i]);
+    phi += args.phi_moment_stride;
   }
 }
 
@@ -404,8 +729,12 @@ SaveAngularFlux(const double* psi,
   }
 }
 
-/// Template device function performing the sweep
-template <std::size_t ndofs, SweepKind k, bool time_dependent = false>
+/// Use compile-time indexing for register-resident local systems, including fixed-DOF CBC.
+
+template <std::size_t ndofs,
+          SweepKind k,
+          bool time_dependent = false,
+          bool register_resident = (ndofs <= max_register_resident_dofs)>
 __CRB_DEVICE_FUNC__ void
 Sweep(const Arguments<k>& args,
       CellView& cell,
@@ -418,21 +747,13 @@ Sweep(const Arguments<k>& args,
   // initialize buffer
   Buffer<ndofs> buffer;
   // prepare linear system to solve
-  ComputeGMS<ndofs, k, time_dependent>(buffer.A(),
-                                       buffer.b(),
-                                       buffer.s(),
-                                       cell,
-                                       direction,
-                                       angle_group_idx,
-                                       group_idx,
-                                       num_moments,
-                                       args);
-  ComputeSurfaceIntegral<ndofs, k>(
+  ComputeGMS<ndofs, k, time_dependent>(
+    buffer.A(), buffer.b(), cell, direction, angle_group_idx, group_idx, num_moments, args);
+  ComputeSurfaceIntegral<ndofs, k, register_resident>(
     buffer.A(), buffer.b(), cell, direction, cell_edge_data, angle_group_idx, group_idx, args);
   // solve for the angular flux
-  GaussianElimination<ndofs>(buffer.A(), buffer.b());
-  // save the result: the downwind flux, outflow, and scalar flux use psi at t^{n+theta}
-  WritePsiToFludsAndOutflow<ndofs, k>(
+  GaussianElimination<ndofs, register_resident>(buffer.A(), buffer.b());
+  WritePsiToFludsAndOutflow<ndofs, k, register_resident>(
     buffer.b(), cell, direction, cell_edge_data, angle_group_idx, group_idx, args);
   ComputePhi<ndofs, k>(buffer.b(), cell, direction, group_idx, num_moments, args);
   if (args.saved_psi != nullptr)

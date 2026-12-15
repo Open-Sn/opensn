@@ -42,7 +42,8 @@ LBSProblem::InitializeLocalGPUExtras()
   CaliperRegionScope cali_gpu_setup_scope("GPUSetup", CaliperGPUSetupScopeDepth());
   // initialize carriers
   total_xs_carrier_ = std::make_shared<TotalXSCarrier>(*this);
-  outflow_carrier_ = std::make_shared<OutflowCarrier>(*this);
+  if (not outflow_carrier_)
+    outflow_carrier_ = std::make_shared<OutflowCarrier>(*this);
   mesh_carrier_ = std::make_shared<MeshCarrier>(*this, *total_xs_carrier_, *outflow_carrier_);
   material_source_carrier_ = std::make_shared<MaterialSourceCarrier>(*this);
   source_block_on_device_.reset();

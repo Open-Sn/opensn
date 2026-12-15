@@ -56,6 +56,8 @@ DiscreteOrdinatesProblem::InitializeSweepDataStructures()
                                          grid_,
                                          sweep_type_,
                                          use_gpus_,
+                                         options_.max_mpi_message_size,
+                                         options_.gpu_cbc_sweep_workers,
                                          *discretization_,
                                          grid_nodal_mappings_,
                                          GetSweepSetupThreads());
@@ -111,10 +113,7 @@ DiscreteOrdinatesProblem::CreateAAHD_SweepChunk(LBSGroupset& groupset, bool time
 std::shared_ptr<FLUDS>
 DiscreteOrdinatesProblem::CreateCBCD_FLUDS(std::size_t num_groups,
                                            std::size_t num_angles,
-                                           std::size_t num_local_cells,
-                                           const FLUDSCommonData& common_data,
-                                           const UnknownManager& psi_uk_man,
-                                           const SpatialDiscretization& sdm)
+                                           const FLUDSCommonData& common_data)
 {
   throw std::runtime_error(
     "GPU sweeps require OpenSn built with a GPU backend (OPENSN_WITH_CUDA, OPENSN_WITH_HIP, or "
@@ -139,7 +138,7 @@ DiscreteOrdinatesProblem::CreateCBCD_AngleSet(
 }
 
 std::shared_ptr<SweepChunk>
-DiscreteOrdinatesProblem::CreateCBCDSweepChunk(LBSGroupset& groupset)
+DiscreteOrdinatesProblem::CreateCBCDSweepChunk(LBSGroupset& groupset, bool time_dependent)
 {
   throw std::runtime_error(
     "GPU sweeps require OpenSn built with a GPU backend (OPENSN_WITH_CUDA, OPENSN_WITH_HIP, or "
@@ -161,10 +160,10 @@ DiscreteOrdinatesProblem::InitFluxDataStructures(LBSGroupset& groupset)
   const size_t gs_num_grps = groupset.GetNumGroups();
 
   const auto sweep_kind = ParseSweepKind(sweep_type_, GetName());
-  const bool host_cbc = sweep_kind == SweepKind::CBC and not use_gpus_;
+  const bool cbc = sweep_kind == SweepKind::CBC;
   const int message_size = options_.max_mpi_message_size;
   int delayed_message_size = message_size;
-  if (host_cbc)
+  if (cbc and not use_gpus_)
   {
     mpi_comm.all_reduce(message_size, delayed_message_size, mpi::op::min<int>());
   }
@@ -175,7 +174,7 @@ DiscreteOrdinatesProblem::InitFluxDataStructures(LBSGroupset& groupset)
       groupset, sweep_boundaries_, groupset.quadrature, grid_, options_.csda_enabled);
     send_window = std::make_shared<SweepSendWindow>(options_.max_mpi_outstanding_sends);
   };
-  if (host_cbc)
+  if (cbc)
     detail::RunSweepSetupCollectively(build_aggregation, "CBC");
   else
     build_aggregation();
@@ -241,12 +240,7 @@ DiscreteOrdinatesProblem::InitFluxDataStructures(LBSGroupset& groupset)
           std::shared_ptr<FLUDS> fluds;
           if (use_gpus_)
           {
-            fluds = CreateCBCD_FLUDS(gs_num_grps,
-                                     angle_indices.size(),
-                                     grid_->GetLocalCellCount(),
-                                     fluds_common_data,
-                                     groupset.psi_uk_man_,
-                                     *discretization_);
+            fluds = CreateCBCD_FLUDS(gs_num_grps, angle_indices.size(), fluds_common_data);
           }
           else
           {
@@ -288,7 +282,7 @@ DiscreteOrdinatesProblem::InitFluxDataStructures(LBSGroupset& groupset)
       }
     };
 
-    if (host_cbc and groupset.angleagg_method == AngleAggregationType::SINGLE and
+    if (cbc and groupset.angleagg_method == AngleAggregationType::SINGLE and
         unique_so_groupings.size() < groupset.quadrature->GetNumAngles())
     {
       for (std::size_t direction = 0; direction < groupset.quadrature->GetNumAngles(); ++direction)
@@ -300,7 +294,7 @@ DiscreteOrdinatesProblem::InitFluxDataStructures(LBSGroupset& groupset)
 
     groupset.angle_agg->BuildDirnumToAnglesetMap();
   };
-  if (host_cbc)
+  if (cbc)
     detail::RunSweepSetupCollectively(build_angle_sets, "CBC");
   else
     build_angle_sets();
@@ -327,10 +321,10 @@ DiscreteOrdinatesProblem::SetSweepChunk(LBSGroupset& groupset)
         return std::make_shared<AAHSweepChunkTD>(*this, groupset);
       return std::make_shared<AAHSweepChunk>(*this, groupset);
     case SweepKind::CBC:
+      if (use_gpus_)
+        return CreateCBCDSweepChunk(groupset, use_time_dependent_chunk);
       if (use_time_dependent_chunk)
         return std::make_shared<CBCSweepChunkTD>(*this, groupset);
-      if (use_gpus_)
-        return CreateCBCDSweepChunk(groupset);
       return std::make_shared<CBCSweepChunk>(*this, groupset);
   }
   OpenSnLogicalError("Unreachable: unknown SweepKind.");

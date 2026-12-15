@@ -4896,6 +4896,7 @@
     "file": "uncollided_adjoint_transpose.py",
     "comment": "An adjoint problem with an adjoint uncollided file and P1 scattering and fission equals, with the P1 moments negated, the forward problem with transposed scattering and production matrices.",
     "num_procs": 1,
+    "weight_class": "short",
     "checks": [
       {
         "type": "KeyValuePair",
@@ -5729,6 +5730,72 @@
     ]
   },
   {
+    "file": "uncollided_adjoint_transpose.py",
+    "comment": "GPU CBC with 3 sweep workers checks adjoint uncollided flux with P1 scattering and fission against transposed forward operators and sign-reversed P1 moments.",
+    "num_procs": 1,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedAdjointTransposeMaxRelDiff=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedAdjointTransposeSensitive=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ],
+    "outfileprefix": "uncollided_adjoint_transpose_cbc_gpu_workers3",
+    "requires_gpu": true,
+    "weight_class": "short",
+    "env": {
+      "OPENSN_NUM_THREADS": "4"
+    },
+    "args": [
+      "sweep_type=\"CBC\"",
+      "use_gpus=True",
+      "gpu_cbc_sweep_workers=3"
+    ]
+  },
+  {
+    "file": "uncollided_adjoint_reciprocity.py",
+    "comment": "GPU CBC with 3 sweep workers checks forward and adjoint reciprocity against an independent first-collision integral.",
+    "num_procs": 1,
+    "weight_class": "intermediate",
+    "env": {
+      "OPENSN_NUM_THREADS": "4"
+    },
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedReciprocityForwardError=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.03
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedReciprocityAdjointError=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.03
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UncollidedReciprocityDifference=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.01
+      }
+    ],
+    "outfileprefix": "uncollided_adjoint_reciprocity_cbc_gpu_workers3",
+    "requires_gpu": true,
+    "args": [
+      "sweep_type=\"CBC\"",
+      "use_gpus=True",
+      "gpu_cbc_sweep_workers=3"
+    ]
+  },
+  {
     "file": "uncollided_3d_prism_analytic.py",
     "comment": "Device AAH on the zero-scatter analytic prism",
     "num_procs": 1,
@@ -6060,6 +6127,27 @@
         "key": "UncollidedParallelFileGenerated=",
         "goldvalue": 1.0,
         "abs_tol": 0.0
+      }
+    ],
+    "weight_class": "short",
+    "requires_gpu": true
+  },
+  {
+    "file": "uncollided_parallel.py",
+    "comment": "Two-rank device CBC reads the serial uncollided file",
+    "num_procs": 2,
+    "args": [
+      "use_gpu=True",
+      "sweep=\"CBC\""
+    ],
+    "outfileprefix": "uncollided_parallel_cbc_gpu_2",
+    "dependency": "uncollided_parallel_generate_gpu_input.py",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "ParallelEquivalentIntegral=",
+        "goldvalue": 1.115364082,
+        "abs_tol": 1e-08
       }
     ],
     "weight_class": "short",
