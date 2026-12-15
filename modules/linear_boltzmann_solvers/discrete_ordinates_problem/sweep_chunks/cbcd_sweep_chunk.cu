@@ -258,28 +258,7 @@ CBCDSweepChunk::SelectKernels(const LBSGroupset& groupset)
   }
 #endif
   const auto groups = groupset.GetNumGroups();
-  const auto rows = SelectRowKernel(
-    problem,
-    groups,
-    ndofs,
-    [&](bool row_streamed, bool packed_rows, unsigned int tile_width, CellType shape)
-    {
-#if defined(__NVCC__) || defined(__HIPCC__)
-      return std::uint64_t{threshold} *
-             CBCDSweepResidentBlocks(ndofs,
-                                     row_streamed ? shape : CellType::GHOST,
-                                     packed_rows,
-                                     tile_width,
-                                     time_dependent_);
-#else
-      static_cast<void>(ndofs);
-      static_cast<void>(row_streamed);
-      static_cast<void>(packed_rows);
-      static_cast<void>(tile_width);
-      static_cast<void>(shape);
-      return std::uint64_t{threshold};
-#endif
-    });
+  const auto rows = SelectRowKernel(problem, groups, ndofs);
   const char* row_kernel_name = nullptr;
   if (rows.tile_width != 0)
   {
@@ -366,10 +345,10 @@ CBCDSweepChunk::SetDestinationsFromAngularFlux(const AngleAggregation& angle_agg
 }
 
 void
-CBCDSweepChunk::CopyDestinationPsiToHost()
+CBCDSweepChunk::MarkDestinationPsiChanged()
 {
   if (auto* store = GetAngularFluxStore())
-    store->CopyToHost(groupset_.id);
+    store->MarkDeviceValuesChanged(groupset_.id);
 }
 
 void

@@ -397,6 +397,7 @@ public:
   /// Device address of scalar-flux block `flux_block`, which a sweep writes.
   double* GetPhiBlockDevicePtr(std::size_t flux_block);
 
+  /// Device flux destinations for the current groupset sweep.
   struct DeviceSweepDestination
   {
     DeviceOutflowSlice outflow;
@@ -430,7 +431,10 @@ public:
                               bool zero_base,
                               std::optional<double> fission_scale = std::nullopt);
 
-  /// Build a scaled, lagged PI source. The returned scope keeps the device base active.
+  /**
+   * Build a scaled, lagged PI source.
+   * The returned scope keeps the device base active.
+   */
   [[nodiscard]] ScopedRestore BeginPIFissionSource(std::span<const double> phi, double scale);
 
   /// End device reuse when an acceleration pre-hook has changed host Q.
@@ -618,13 +622,21 @@ protected:
 
   void InitializeBoundaryCarrier();
 
+  /**
+   * Copy the groupset's incident boundary sources to device storage.
+   * \param groupset_id ID of the groupset whose boundary sources are uploaded.
+   */
   void UploadDeviceBoundarySources(int groupset_id);
 
   /**
-   * Sort the angle indices within each angle set so that one set maps exactly to another under all
-   * reflected angle mappings.
+   * Sort the angle indices within each angle set to match the reflected angle sets.
+   *
+   * A set can map to itself when all its directions are tangent to the boundary.
+   *
+   * \return Largest absolute cosine with a local face normal for a self-reflected direction.
+   *         Zero if the rank has no such faces or directions.
    */
-  void SortAngleSetsAngleIndices();
+  double SortAngleSetsAngleIndices();
 
   void ResetBoundaryCarrier();
 
@@ -788,18 +800,40 @@ private:
                                std::span<double> destination) const;
 
   struct PendingSweepRebuild;
+  /// Boundary types and delayed flux saved across a sweep rebuild.
   std::unique_ptr<PendingSweepRebuild> pending_sweep_rebuild_;
 
+  /**
+   * Get the problem-owned device source assembler, constructing it on first use.
+   * \return Reference to the assembler owned by this problem.
+   */
   DeviceSource& GetOrCreateDeviceSource();
+  /**
+   * Assemble supported source terms on the device.
+   * \param groupset Destination groupset.
+   * \param flags Source terms to assemble.
+   * \param source Source function that supplies the source representation and settings.
+   * \param prepare Callback that prepares sweep storage and returns the source destination.
+   * \param zero_base Whether to start with a zero source base.
+   * \param fission_scale Multiplier for fission production.
+   * \return True if assembly uses the device path.
+   */
   bool TryDeviceSource(const LBSGroupset& groupset,
                        SourceFlags flags,
                        SourceFunction& source,
                        const SweepPreparation& prepare,
                        bool zero_base,
                        double fission_scale);
+  /**
+   * Install the device fission base for a power iteration.
+   * \param phi Input flux moments for the fission base.
+   * \param scale Multiplier for the fission source.
+   * \return Guard that clears the active base on destruction.
+   */
   ScopedRestore BeginDevicePIFissionSource(std::span<const double> phi, double scale);
-  /// Copies the swept flux of the groupset to the device copy of phi_old (see GetDevicePhiOld).
+  /// Copy the swept flux of the groupset to the device copy of phi_old (see GetDevicePhiOld).
   void CaptureDeviceSweptFlux(const LBSGroupset& groupset);
+  /// Device source assembler and cached data for this problem.
   std::shared_ptr<DeviceSource> device_source_;
 
   /**
@@ -828,7 +862,7 @@ private:
                       std::vector<size_t>& angle_indices,
                       std::map<uint64_t, std::shared_ptr<SweepBoundary>>& boundaries,
                       int maximum_message_size,
-                      const SweepCommunicator& sweep_communicator);
+                      const SweepCommunicator& sweep_communicator) const;
   /// Creates the device AAH sweep chunk, the time-dependent one if `time_dependent`.
   std::shared_ptr<SweepChunk> CreateAAHD_SweepChunk(LBSGroupset& groupset, bool time_dependent);
 
@@ -844,6 +878,12 @@ private:
                       std::vector<size_t>& angle_indices,
                       std::map<uint64_t, std::shared_ptr<SweepBoundary>>& boundaries,
                       const SweepCommunicator& sweep_communicator);
+  /**
+   * Create the GPU cell-by-cell sweep chunk.
+   * \param groupset Groupset that owns the sweep.
+   * \param time_dependent Whether to use the time-dependent transport equation.
+   * \return Sweep chunk for the requested groupset and equation.
+   */
   std::shared_ptr<SweepChunk> CreateCBCDSweepChunk(LBSGroupset& groupset, bool time_dependent);
 
   /**

@@ -331,14 +331,13 @@ SweepScheduler::Sweep()
     else if (scheduler_type_ == SchedulingAlgorithm::DEPTH_OF_GRAPH)
       ScheduleAlgoDOG(sweep_chunk_);
     sweep_chunk_.EndSweep();
-    sweep_chunk_.CopyDestinationPsiToHost();
+    sweep_chunk_.MarkDestinationPsiChanged();
   }
   catch (...)
   {
     sweep_chunk_.ReleaseMassWeightedSource();
     throw;
   }
-  // Deterministic sweeps have the angular flux and outflows available on the host.
   if (deterministic_sweeps_)
     sweep_chunk_.SetDestinationsFromAngularFlux(angle_agg_);
 }

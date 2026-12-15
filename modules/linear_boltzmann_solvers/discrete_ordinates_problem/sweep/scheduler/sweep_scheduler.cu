@@ -72,55 +72,65 @@ SweepScheduler::ScheduleAlgoAAO(SweepChunk& sweep_chunk)
   pool_.AssignTask(
     [this, &sweep_chunk, &work_mutex, &work_cv, &work_queue, &all_dispatched](std::size_t)
     {
-      while (true)
-      {
-        std::size_t as_idx;
+      detail::RunSweepStepOrAbort(
+        [&]
         {
-          std::unique_lock<std::mutex> lk(work_mutex);
-          work_cv.wait(lk, [&] { return !work_queue.empty() || all_dispatched; });
-          if (work_queue.empty())
-            return;
-          as_idx = work_queue.back();
-          work_queue.pop_back();
-        }
-        auto* aahd = dynamic_cast<AAHD_AngleSet*>(angle_agg_[as_idx].get());
-        aahd->AngleSetAdvance(sweep_chunk, AngleSetStatus::EXECUTE);
-      }
+          while (true)
+          {
+            std::size_t as_idx;
+            {
+              std::unique_lock<std::mutex> lk(work_mutex);
+              work_cv.wait(lk, [&] { return not work_queue.empty() or all_dispatched; });
+              if (work_queue.empty())
+                return;
+              as_idx = work_queue.back();
+              work_queue.pop_back();
+            }
+            auto* aahd = dynamic_cast<AAHD_AngleSet*>(angle_agg_[as_idx].get());
+            aahd->AngleSetAdvance(sweep_chunk, AngleSetStatus::EXECUTE);
+          }
+        },
+        "Device AAH worker");
     });
 
-  const std::size_t pool_size = pool_.GetSize();
-  for (std::size_t i = 0; i < pool_size; ++i)
-    pool_.Run(i);
-
-  // Poll for readiness and stream work to the queue as angle sets become ready.
-  while (!execution_order_.empty())
-  {
-    for (auto it = execution_order_.begin(); it != execution_order_.end();)
+  detail::RunSweepStepOrAbort(
+    [&]
     {
-      auto* angle_set = dynamic_cast<AAHD_AngleSet*>(angle_agg_[*it].get());
-      if (angle_set->IsReady())
-      {
-        {
-          std::scoped_lock<std::mutex> lk(work_mutex);
-          work_queue.push_back(*it);
-        }
-        work_cv.notify_one();
-        std::swap(*it, execution_order_.back());
-        execution_order_.pop_back();
-      }
-      else
-      {
-        ++it;
-      }
-    }
-  }
+      const std::size_t pool_size = pool_.GetSize();
+      for (std::size_t i = 0; i < pool_size; ++i)
+        pool_.Run(i);
 
-  {
-    std::scoped_lock<std::mutex> lk(work_mutex);
-    all_dispatched = true;
-  }
-  work_cv.notify_all();
-  pool_.WaitAll();
+      while (not execution_order_.empty())
+      {
+        for (std::size_t pending = 0; pending < execution_order_.size();)
+        {
+          auto* angle_set =
+            dynamic_cast<AAHD_AngleSet*>(angle_agg_[execution_order_[pending]].get());
+          if (angle_set->IsReadyForThreadedSweep())
+          {
+            {
+              std::scoped_lock<std::mutex> lk(work_mutex);
+              work_queue.push_back(execution_order_[pending]);
+            }
+            work_cv.notify_one();
+            std::swap(execution_order_[pending], execution_order_.back());
+            execution_order_.pop_back();
+          }
+          else
+          {
+            ++pending;
+          }
+        }
+      }
+
+      {
+        std::scoped_lock<std::mutex> lk(work_mutex);
+        all_dispatched = true;
+      }
+      work_cv.notify_all();
+      pool_.WaitAll();
+    },
+    "Device AAH sweep");
 
   FinishAAHSweep(angle_agg_, aah_sweep_chunk);
 }
@@ -245,6 +255,11 @@ SweepScheduler::ScheduleAlgoAsyncFIFOImpl(SweepChunk& sweep_chunk)
     [num_workers, num_angle_sets, &angle_sets, &cbcd_sweep_chunk, &comm](std::size_t worker_id)
   {
     const char* operation = "initialize worker angle sets";
+    const auto Abort = [&comm]
+    {
+      comm.abort(EXIT_FAILURE);
+      std::terminate();
+    };
     try
     {
       std::vector<std::size_t> active_angle_set_ids;
@@ -292,9 +307,9 @@ SweepScheduler::ScheduleAlgoAsyncFIFOImpl(SweepChunk& sweep_chunk)
       }
       catch (...)
       {
+        Abort();
       }
-      comm.abort(EXIT_FAILURE);
-      std::terminate();
+      Abort();
     }
     catch (...)
     {
@@ -305,9 +320,9 @@ SweepScheduler::ScheduleAlgoAsyncFIFOImpl(SweepChunk& sweep_chunk)
       }
       catch (...)
       {
+        Abort();
       }
-      comm.abort(EXIT_FAILURE);
-      std::terminate();
+      Abort();
     }
   };
   detail::RunSweepStepOrAbort(

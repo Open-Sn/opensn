@@ -33,6 +33,12 @@ SlotArguments(const Arguments<SweepKind::AAH>& shared_args, const AAHD_BatchSlot
   return args;
 }
 
+// Two consecutive hardware warps per block in the fused linear mapping.
+inline constexpr unsigned int aahd_fused_linear_warps = 2;
+
+// Two warps of threshold lanes cover both linear and 2D mappings.
+inline constexpr unsigned int aahd_fused_max_block_threads = aahd_fused_linear_warps * threshold;
+
 /**
  * Sweep the current level of every batch slot, with one thread per cell and angle-group.
  * Each grid-z slice (block index along axis 2) is a different angle set's current level.
@@ -50,10 +56,11 @@ SlotArguments(const Arguments<SweepKind::AAH>& shared_args, const AAHD_BatchSlot
  */
 template <std::uint32_t fixed_ndofs, bool time_dependent>
 __CRB_GLOBAL_FUNC__ void
-AAHDFusedSweepKernel(crb::Index index,
-                     Arguments<SweepKind::AAH> shared_args,
-                     const AAHD_BatchSlot* batch_slots,
-                     bool linear_mapping)
+CRB_LAUNCH_BOUNDS(aahd_fused_max_block_threads)
+  AAHDFusedSweepKernel(crb::Index index,
+                       Arguments<SweepKind::AAH> shared_args,
+                       const AAHD_BatchSlot* batch_slots,
+                       bool linear_mapping)
 {
   // Blocks have a z extent of 1, so the grid-z block index is the slot index.
   unsigned int slot_idx = index.get_group<2>();
@@ -84,10 +91,42 @@ AAHDFusedSweepKernel(crb::Index index,
   }
   auto sweep = [&](auto dof_c)
   {
-    Sweep<decltype(dof_c)::value, SweepKind::AAH, time_dependent>(
+    CRB_INLINE_CALL
+    Sweep<decltype(dof_c)::value,
+          SweepKind::AAH,
+          time_dependent,
+          fixed_ndofs != 0 or decltype(dof_c)::value <= max_register_resident_dofs>(
       args, cell, direction, cell_edge_data, angle_group_idx, group_idx, num_moments);
   };
   DispatchCellDOFs<fixed_ndofs>(cell.num_nodes, sweep);
+}
+
+/**
+ * Sweep the current level of every batch slot with the row kernel. Each grid-z slice is one
+ * slot, as in AAHDFusedSweepKernel. x enumerates the row tiles of the slot (see GetRowTileLane).
+ * Every block has threshold threads.
+ *
+ * \param shared_args Launch data shared by every angle set of the launch.
+ * \param batch_slots Batch slots of the launch, one per grid-z slice.
+ * \param tile_width Lanes in one tile.
+ */
+template <std::uint32_t ndofs, bool packed_rows, bool quad, bool time_dependent>
+__CRB_GLOBAL_FUNC__ void
+CRB_LAUNCH_BOUNDS(threshold) AAHDFusedRowSweepKernel(crb::Index index,
+                                                     Arguments<SweepKind::AAH> shared_args,
+                                                     const AAHD_BatchSlot* batch_slots,
+                                                     unsigned int tile_width)
+{
+  const AAHD_BatchSlot& slot = batch_slots[index.get_group<2>()];
+  const Arguments<SweepKind::AAH> args = SlotArguments(shared_args, slot);
+  CRB_INLINE_CALL
+  SweepAAHRowLane<ndofs, packed_rows, quad, time_dependent>(index,
+                                                            args,
+                                                            slot.cells_to_sweep,
+                                                            slot.num_cells,
+                                                            index.get_group<0>(),
+                                                            index.get_local_id<0>(),
+                                                            tile_width);
 }
 
 } // namespace opensn::gpu_kernel

@@ -3,7 +3,6 @@
 
 #pragma once
 
-#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/row_tile_cost.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/sweep_rows.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
 #include "framework/mesh/mesh/mesh.h"
@@ -61,58 +60,37 @@ HasRowShape(const DiscreteOrdinatesProblem& problem, const RowShapeTraits& shape
 }
 
 /**
- * Get the tile width of the row kernel with the smallest estimated time, or zero if the fixed-DOF
- * kernel has a smaller estimate. The estimate is the operation count of all lanes, including
- * padding lanes, divided by the resident threads of the kernel that runs.
+ * Get the tile width of the row kernel. A tile spans one wave and holds one cell, so the tile
+ * width is the wave size and lanes past the group count stay idle. Return zero, for the fixed-DOF
+ * kernel, if the shared memory of a block cannot hold its tiles.
  *
- * \param groups Number of groups in the groupset.
  * \param shape Traits of the common local cell shape.
- * \param resident_threads Callable (bool rows, bool packed, unsigned int tile_width, CellType
- * shape). It gives the resident threads of a kernel on one compute unit. With rows equal to false,
- *        it gives the value for the fixed-DOF kernel.
- * \return Tile width, or zero for the fixed-DOF kernel.
+ * \return ROW_WAVE_SIZE, or zero for the fixed-DOF kernel.
  */
-template <class ResidentThreads>
-unsigned int
-GetRowTileWidth(unsigned int groups,
-                const RowShapeTraits& shape,
-                const ResidentThreads& resident_threads)
+inline unsigned int
+GetRowTileWidth(const RowShapeTraits& shape)
 {
   const auto shared_bytes = crb::get_shared_memory_per_block(crb::get_current_device());
   const auto bytes = DispatchRowShape(
     shape.type, []<unsigned int n, bool is_quad>() { return sizeof(WaveMatrices<n, is_quad>); });
-  const auto max_tiles = shared_bytes / bytes;
-  return EstimateRowTileWidth(
-    groups,
-    shape.nodes,
-    ROW_WAVE_SIZE,
-    threshold,
-    max_tiles,
-    GetRowSolveWork(shape.nodes),
-    [&](bool row_streamed, bool packed_rows, unsigned int width)
-    { return resident_threads(row_streamed, packed_rows, width, shape.type); });
+  return threshold / ROW_WAVE_SIZE <= shared_bytes / bytes ? ROW_WAVE_SIZE : 0U;
 }
 
 /**
- * Select the CBC row kernel for one groupset on this rank in steady or transient mode. A row
- * kernel needs a CUDA warp, a HIP wavefront, or a SYCL sub-group of ROW_WAVE_SIZE lanes and more
- * than one group. Each rank needs a uniform mesh of triangles, quadrilaterals, tetrahedra,
- * pyramids, wedges, or hexahedra. Deterministic sweeps use the same kernels: they sum the flux
- * moments and outflows on the host from the stored angular flux.
- * Device CBC uses rows for every launch that fits the device launch limit.
+ * Select the row kernel for one groupset on this rank in steady or transient mode.
+ * AAH and CBC use the same rules. A row kernel needs a group of ROW_WAVE_SIZE lanes that
+ * execute together, and more than one energy group. Each rank needs a uniform mesh of triangles,
+ * quadrilaterals, tetrahedra, pyramids, wedges, or hexahedra. Deterministic sweeps use the same
+ * kernels. They sum the flux moments and outflows on the host from the stored angular flux.
+ * Device AAH and device CBC use rows for every launch that fits the device launch limit.
  *
  * \param problem Problem.
  * \param groups Number of groups in the groupset.
  * \param ndofs DOF count of every local cell, or zero if the local cells have different counts.
- * \param resident_threads See GetRowTileWidth.
  * \return Selection. The tile width is zero if the groupset does not use a row kernel.
  */
-template <class ResidentThreads>
-RowKernelSelection
-SelectRowKernel(const DiscreteOrdinatesProblem& problem,
-                unsigned int groups,
-                std::uint32_t ndofs,
-                const ResidentThreads& resident_threads)
+inline RowKernelSelection
+SelectRowKernel(const DiscreteOrdinatesProblem& problem, unsigned int groups, std::uint32_t ndofs)
 {
   const auto& cells = problem.GetGrid()->GetLocalCells();
   if (cells.empty() or groups <= 1)
@@ -128,7 +106,7 @@ SelectRowKernel(const DiscreteOrdinatesProblem& problem,
   if (not HasRowShape(problem, *shape))
     return {};
 
-  const auto width = GetRowTileWidth(groups, *shape, resident_threads);
+  const auto width = GetRowTileWidth(*shape);
   if (width == 0)
     return {};
 

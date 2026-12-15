@@ -3511,6 +3511,76 @@
   },
   {
     "file": "transient_hex_row_theta.py",
+    "outfileprefix": "transient_hex_row_theta_aah",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": ["sweep_type=\"AAH\""],
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "row-streamed hex kernel for 8-DOF cells"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "TD_HEX_ROW_PHI_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "TD_HEX_ROW_PSI_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "TD_HEX_ROW_BALANCE_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "transient_hex_row_theta.py",
+    "outfileprefix": "transient_hex_row_theta_aah_fused",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": ["sweep_type=\"AAH\"", "fused_aao_sweep=True"],
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "row-streamed hex kernel for 8-DOF cells"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "TD_HEX_ROW_PHI_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "TD_HEX_ROW_PSI_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "TD_HEX_ROW_BALANCE_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "transient_hex_row_theta.py",
     "outfileprefix": "transient_hex_row_theta_cbc",
     "num_procs": 1,
     "weight_class": "short",
@@ -3538,6 +3608,168 @@
       {
         "type": "FloatCompare",
         "key": "TD_HEX_ROW_BALANCE_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "transport_new_row_shapes.py",
+    "outfileprefix": "gpu_row_triangle_aah_steady",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "shape=\"triangle\"",
+      "sweep_type=\"AAH\"",
+      "transient=False",
+      "groups=64"
+    ],
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "row-streamed triangle kernel for 3-DOF cells"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_64",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_63",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "transport_new_row_shapes.py",
+    "outfileprefix": "gpu_row_triangle_aah_theta",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "shape=\"triangle\"",
+      "sweep_type=\"AAH\"",
+      "transient=True",
+      "groups=63"
+    ],
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "row-streamed triangle kernel for 3-DOF cells"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_64",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_63",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "transport_new_row_shapes.py",
+    "outfileprefix": "gpu_row_triangle_aah_fused_steady",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "shape=\"triangle\"",
+      "sweep_type=\"AAH\"",
+      "transient=False",
+      "groups=64",
+      "fused_aao_sweep=True"
+    ],
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "row-streamed triangle kernel for 3-DOF cells"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_64",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_63",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "transport_new_row_shapes.py",
+    "outfileprefix": "gpu_row_triangle_aah_fused_theta",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "shape=\"triangle\"",
+      "sweep_type=\"AAH\"",
+      "transient=True",
+      "groups=63",
+      "fused_aao_sweep=True"
+    ],
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "row-streamed triangle kernel for 3-DOF cells"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_64",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_63",
         "wordnum": 3,
         "gold": 0.0,
         "abs_tol": 1e-10
@@ -3626,6 +3858,168 @@
   },
   {
     "file": "transport_new_row_shapes.py",
+    "outfileprefix": "gpu_row_wedge_aah_steady",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "shape=\"wedge\"",
+      "sweep_type=\"AAH\"",
+      "transient=False",
+      "groups=64"
+    ],
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "row-streamed wedge kernel for 6-DOF cells"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_64",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_63",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "transport_new_row_shapes.py",
+    "outfileprefix": "gpu_row_wedge_aah_theta",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "shape=\"wedge\"",
+      "sweep_type=\"AAH\"",
+      "transient=True",
+      "groups=63"
+    ],
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "row-streamed wedge kernel for 6-DOF cells"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_64",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_63",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "transport_new_row_shapes.py",
+    "outfileprefix": "gpu_row_wedge_aah_fused_steady",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "shape=\"wedge\"",
+      "sweep_type=\"AAH\"",
+      "transient=False",
+      "groups=64",
+      "fused_aao_sweep=True"
+    ],
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "row-streamed wedge kernel for 6-DOF cells"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_64",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_63",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "transport_new_row_shapes.py",
+    "outfileprefix": "gpu_row_wedge_aah_fused_theta",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "shape=\"wedge\"",
+      "sweep_type=\"AAH\"",
+      "transient=True",
+      "groups=63",
+      "fused_aao_sweep=True"
+    ],
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "row-streamed wedge kernel for 6-DOF cells"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_64",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_63",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "transport_new_row_shapes.py",
     "outfileprefix": "gpu_row_wedge_cbc_steady",
     "num_procs": 1,
     "weight_class": "short",
@@ -3680,6 +4074,168 @@
       {
         "type": "StrCompare",
         "key": "row-streamed wedge kernel for 6-DOF cells"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_64",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_63",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "transport_new_row_shapes.py",
+    "outfileprefix": "gpu_row_pyramid_aah_steady",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "shape=\"pyramid\"",
+      "sweep_type=\"AAH\"",
+      "transient=False",
+      "groups=64"
+    ],
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "row-streamed pyramid kernel for 5-DOF cells"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_64",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_63",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "transport_new_row_shapes.py",
+    "outfileprefix": "gpu_row_pyramid_aah_theta",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "shape=\"pyramid\"",
+      "sweep_type=\"AAH\"",
+      "transient=True",
+      "groups=63"
+    ],
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "row-streamed pyramid kernel for 5-DOF cells"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_64",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_63",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "transport_new_row_shapes.py",
+    "outfileprefix": "gpu_row_pyramid_aah_fused_steady",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "shape=\"pyramid\"",
+      "sweep_type=\"AAH\"",
+      "transient=False",
+      "groups=64",
+      "fused_aao_sweep=True"
+    ],
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "row-streamed pyramid kernel for 5-DOF cells"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_64",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_63",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "transport_new_row_shapes.py",
+    "outfileprefix": "gpu_row_pyramid_aah_fused_theta",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "shape=\"pyramid\"",
+      "sweep_type=\"AAH\"",
+      "transient=True",
+      "groups=63",
+      "fused_aao_sweep=True"
+    ],
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "row-streamed pyramid kernel for 5-DOF cells"
       },
       {
         "type": "FloatCompare",

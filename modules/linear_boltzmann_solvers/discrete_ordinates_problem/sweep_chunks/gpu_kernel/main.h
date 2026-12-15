@@ -17,6 +17,7 @@ namespace crb = caribou;
 
 namespace opensn::gpu_kernel
 {
+
 /// Select a compiled fixed-count specialization or return an empty result.
 template <typename Select>
 auto
@@ -40,7 +41,6 @@ DispatchFixedDOFs(std::uint32_t ndofs, Select select) -> decltype(select.templat
       return {};
   }
 }
-
 
 template <std::uint32_t... I, class F>
 __CRB_DEVICE_FUNC__ void
@@ -90,18 +90,28 @@ DispatchCellDOFs(std::uint32_t num_nodes, F& f)
 template <SweepKind k,
           std::uint32_t max_ndofs = LBSProblem::max_dofs_gpu,
           bool time_dependent = false,
+          std::uint32_t fixed_ndofs = 0,
           class... Args>
 __CRB_DEVICE_FUNC__ void
 SweepDispatch(std::uint32_t n, Args&... args)
 {
   auto SweepCell = [&](auto dof_c)
-  { gpu_kernel::Sweep<decltype(dof_c)::value, k, time_dependent>(args...); };
-  DispatchCellDOFs<0, max_ndofs>(n, SweepCell);
+  {
+    if constexpr (fixed_ndofs > 0)
+    {
+      CRB_INLINE_CALL
+      gpu_kernel::Sweep<decltype(dof_c)::value, k, time_dependent, true>(args...);
+    }
+    else
+      gpu_kernel::Sweep<decltype(dof_c)::value, k, time_dependent>(args...);
+  };
+  DispatchCellDOFs<fixed_ndofs, max_ndofs>(n, SweepCell);
 }
 
-/// Every launch uses at most threshold threads per block. The bound gives HIP Clang the register
-/// budget of that block size; without it, HIP Clang assumes 1024 threads per block.
-template <SweepKind k, bool time_dependent = false>
+/**
+ * Every launch uses at most threshold threads per block.
+ */
+template <SweepKind k, bool time_dependent = false, std::uint32_t fixed_ndofs = 0>
 __CRB_GLOBAL_FUNC__ void
 CRB_LAUNCH_BOUNDS(threshold) SweepKernel(crb::Index index,
                                          Arguments<k> args,
@@ -128,8 +138,84 @@ CRB_LAUNCH_BOUNDS(threshold) SweepKernel(crb::Index index,
     num_moments = quadrature.num_moments;
     quadrature.GetDirectionView(direction, direction_num);
   }
-  opensn::gpu_kernel::SweepDispatch<k, LBSProblem::max_dofs_gpu, time_dependent>(
+  opensn::gpu_kernel::SweepDispatch<k, LBSProblem::max_dofs_gpu, time_dependent, fixed_ndofs>(
     cell.num_nodes, args, cell, direction, cell_edge_data, angle_group_idx, group_idx, num_moments);
+}
+
+/**
+ * Sweep the row-tile lane of one thread in one AAH level (see GetRowTileLane and SweepRows).
+ * The fused and the non-fused AAH row kernels use this function.
+ *
+ * \tparam ndofs Cell DOF count from row_shapes (3, 4, 5, 6 or 8).
+ * \tparam packed_rows See SweepRows. If false, tile_width must be ROW_WAVE_SIZE.
+ * \tparam quad For four DOFs, true for quadrilaterals and false for tetrahedra. False otherwise.
+ * \param index Execution index of the thread.
+ * \param args Arguments of the angle set.
+ * \param cells_to_sweep Local cell indices of the level.
+ * \param num_cells Number of cells in the level.
+ * \param block Block index along x.
+ * \param thread Thread index in the block.
+ * \param tile_width Lanes in one tile.
+ */
+template <std::uint32_t ndofs, bool packed_rows, bool quad, bool time_dependent>
+__CRB_DEVICE_FUNC__ void
+SweepAAHRowLane(const crb::Index& index,
+                const Arguments<SweepKind::AAH>& args,
+                const std::uint32_t* cells_to_sweep,
+                unsigned int num_cells,
+                unsigned int block,
+                unsigned int thread,
+                unsigned int tile_width)
+{
+  RowTileLane lane =
+    GetRowTileLane(block, thread, tile_width, args.groupset_size, args.angleset_size);
+  if (not lane.SelectCell(num_cells, args.groupset_size, packed_rows and num_cells != 0))
+    return;
+  const std::uint32_t cell_local_idx = cells_to_sweep[lane.cell];
+  CellView cell;
+  MeshView(args.mesh_data).GetCellView(cell, cell_local_idx);
+  if (cell.num_nodes != ndofs)
+    return;
+  auto [cell_edge_data, _] = GetCellDataIndex(args.flud_index, cell_local_idx);
+  std::uint32_t num_moments;
+  DirectionView direction;
+  {
+    QuadratureView quadrature(args.quad_data);
+    num_moments = quadrature.num_moments;
+    quadrature.GetDirectionView(direction, args.directions[lane.angle]);
+  }
+  SweepRows<ndofs, SweepKind::AAH, packed_rows, quad, time_dependent>(
+    index,
+    args,
+    cell,
+    direction,
+    cell_edge_data,
+    lane.angle * args.groupset_size + lane.group,
+    lane.group,
+    num_moments,
+    tile_width);
+}
+
+/**
+ * Sweep one level of one AAH angle set with the row kernel. x enumerates row tiles (see
+ * GetRowTileLane). Every block has threshold threads.
+ */
+template <std::uint32_t ndofs, bool packed_rows, bool quad, bool time_dependent>
+__CRB_GLOBAL_FUNC__ void
+CRB_LAUNCH_BOUNDS(threshold) RowSweepKernel(crb::Index index,
+                                            Arguments<SweepKind::AAH> args,
+                                            const std::uint32_t* cells_to_sweep,
+                                            unsigned int num_cells,
+                                            unsigned int tile_width)
+{
+  CRB_INLINE_CALL
+  SweepAAHRowLane<ndofs, packed_rows, quad, time_dependent>(index,
+                                                            args,
+                                                            cells_to_sweep,
+                                                            num_cells,
+                                                            index.get_group<0>(),
+                                                            index.get_local_id<0>(),
+                                                            tile_width);
 }
 
 } // namespace opensn::gpu_kernel

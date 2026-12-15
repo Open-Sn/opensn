@@ -8,7 +8,7 @@ namespace opensn
 {
 
 AAHDSweepChunkTD::AAHDSweepChunkTD(DiscreteOrdinatesProblem& problem, LBSGroupset& groupset)
-  : AAHDSweepChunk(problem, groupset)
+  : AAHDSweepChunk(problem, groupset, true)
 {
   transient_angular_flux_.Initialize(problem, groupset.id);
 }

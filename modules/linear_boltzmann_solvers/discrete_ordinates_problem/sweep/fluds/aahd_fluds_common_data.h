@@ -48,8 +48,13 @@ public:
   /// Position of a face node.
   std::size_t GetIndex(const FaceNode& node) const
   {
-    return face_node_offsets_[cell_face_offsets_[node.GetCellIndex()] + node.GetFaceIndex()] +
-           node.GetFaceNodeIndex();
+    const auto first_face = cell_face_offsets_.at(node.GetCellIndex());
+    const auto face = first_face + node.GetFaceIndex();
+    const auto end = cell_face_offsets_.at(static_cast<std::size_t>(node.GetCellIndex()) + 1);
+    if (face >= end or
+        node.GetFaceNodeIndex() >= face_node_offsets_[face + 1] - face_node_offsets_[face])
+      throw std::out_of_range("AAHD face node is outside the cell layout.");
+    return face_node_offsets_[face] + node.GetFaceNodeIndex();
   }
 
 private:
@@ -215,7 +220,10 @@ protected:
    * can compile this header without caribou.
    */
   std::shared_ptr<void> device_node_indexes_memory_;
-  /// Device storage for node indexes. Non-owning pointer into device_node_indexes_memory_.
+  /**
+   * Device storage for node indexes.
+   * Non-owning pointer into device_node_indexes_memory_.
+   */
   std::uint64_t* device_node_indexes_ = nullptr;
   /// Copy the node indexes, with the offset and face node count of each cell, to device.
   void CopyFlattenNodeIndexToDevice();

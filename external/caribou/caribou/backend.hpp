@@ -82,6 +82,17 @@
     #define CRB_GRID_CONSTANT
 #endif
 
+/**
+ * @def CRB_INLINE_CALL
+ * @brief Statement attribute that requires the compiler to inline the calls in the statement.
+ * @details Clang-based compilers (HIP Clang, icpx for SYCL): ``[[clang::always_inline]]``. nvcc: empty; mark the
+ * callee ``__forceinline__`` where nvcc must inline it.
+ */
+#if (defined(__HIPCC__) || (defined(SYCL_LANGUAGE_VERSION) && defined(__INTEL_LLVM_COMPILER))) && defined(__clang__)
+    #define CRB_INLINE_CALL [[clang::always_inline]]
+#else
+    #define CRB_INLINE_CALL
+#endif
 // clang-format on
 
 // -------------

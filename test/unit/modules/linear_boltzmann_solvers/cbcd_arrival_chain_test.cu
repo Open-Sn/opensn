@@ -429,7 +429,7 @@ TEST(CBCDArrivalChain, SplitFacesArriveInBothOrders)
     if (mpi_comm.rank() == 1)
     {
       EXPECT_GT(early_receive_cells, 0U);
-      chunk.CopyDestinationPsiToHost();
+      chunk.MarkDestinationPsiChanged();
       const auto actual = psi.GetNodalVector(groupset.id);
       for (std::size_t a = 0; a < sets.size(); ++a)
       {

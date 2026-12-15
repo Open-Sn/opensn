@@ -88,13 +88,6 @@ CBCDRowSweepLaunches(CellType shape, bool packed, bool time_dependent);
 std::array<unsigned int, CBCD_NUM_LAUNCH_CLASSES> CBCDFixedResidentBlocks(std::uint32_t ndofs,
                                                                           bool time_dependent);
 
-/// Get the resident blocks per compute unit for the CBC block size.
-/// CellType::GHOST selects the fixed-DOF kernel.
-unsigned int CBCDSweepResidentBlocks(std::uint32_t ndofs,
-                                     CellType row_shape,
-                                     bool packed,
-                                     unsigned int tile_width,
-                                     bool time_dependent);
 #endif
 
 } // namespace opensn::gpu_kernel

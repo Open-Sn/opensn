@@ -71,7 +71,18 @@ def solve(sweep_type, use_gpus, fused_aao_sweep=False):
     leakage = None
     if use_gpus and sweep_type == "CBC":
         leakage = problem.ComputeLeakage(["ymin"])["ymin"][0]
-    return list(problem.GetPhiNewLocal()), solver.ComputeBalanceTable()["balance"], leakage
+    balance = solver.ComputeBalanceTable()
+    scale = sum(abs(balance[key]) for key in
+                ("production_rate", "absorption_rate", "inflow_rate", "outflow_rate"))
+    residual = balance["balance"]
+    # Summing the converged cell equations cancels interior and reflecting currents.
+    # Leave three orders of magnitude above the 1e-12 absolute GMRES tolerance
+    # for summing the nodal residuals and accumulating face currents.
+    if not math.isfinite(residual) or not math.isfinite(scale) or scale <= 0.0:
+        raise RuntimeError("Invalid particle balance or rate scale.")
+    if abs(residual) > 1.0e-9 * scale:
+        raise RuntimeError(f"Relative particle balance error {abs(residual) / scale:.3e}.")
+    return list(problem.GetPhiNewLocal()), residual, leakage
 
 
 def compare(reference, candidate):

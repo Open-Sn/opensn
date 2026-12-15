@@ -31,10 +31,17 @@ DiscreteOrdinatesProblem::CreateAAHD_AngleSet(
   std::vector<size_t>& angle_indices,
   std::map<uint64_t, std::shared_ptr<SweepBoundary>>& boundaries,
   int maximum_message_size,
-  const SweepCommunicator& sweep_communicator)
+  const SweepCommunicator& sweep_communicator) const
 {
-  return std::make_shared<AAHD_AngleSet>(
-    id, groupset, spds, fluds, angle_indices, boundaries, maximum_message_size, sweep_communicator);
+  return std::make_shared<AAHD_AngleSet>(id,
+                                         groupset,
+                                         spds,
+                                         fluds,
+                                         angle_indices,
+                                         boundaries,
+                                         maximum_message_size,
+                                         sweep_communicator,
+                                         UseFusedAAO());
 }
 
 std::shared_ptr<SweepChunk>
