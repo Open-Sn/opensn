@@ -92,8 +92,9 @@
 <li class="toctree-l4"><a class="reference internal" href="#why-the-ags-iterates">8.5.4. Why the AGS iterates</a></li>
 <li class="toctree-l4"><a class="reference internal" href="#designing-groupsets-for-a-single-pass">8.5.5. Designing groupsets for a single pass</a></li>
 <li class="toctree-l4"><a class="reference internal" href="#ags-convergence-check">8.5.6. <code class="docutils literal notranslate"><span class="pre">ags_convergence_check</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="#ags-tolerance">8.5.7. <code class="docutils literal notranslate"><span class="pre">ags_tolerance</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="#max-ags-iterations">8.5.8. <code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#the-convergence-rate-estimate-rho-est">8.5.7. The convergence-rate estimate rho_est</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#ags-tolerance">8.5.8. <code class="docutils literal notranslate"><span class="pre">ags_tolerance</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#max-ags-iterations">8.5.9. <code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="#dsa-options">8.6. DSA Options</a><ul>
@@ -224,7 +225,7 @@ while across-groupset controls are parameters of the solver.</p>
     <span class="n">problem</span><span class="o">=</span><span class="n">phys</span><span class="p">,</span>
     <span class="n">max_ags_iterations</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span>
     <span class="n">ags_tolerance</span><span class="o">=</span><span class="mf">1.0e-6</span><span class="p">,</span>
-    <span class="n">ags_convergence_check</span><span class="o">=</span><span class="s2">"pointwise"</span><span class="p">,</span>
+    <span class="n">ags_convergence_check</span><span class="o">=</span><span class="s2">"residual"</span><span class="p">,</span>
 <span class="p">)</span>
 </pre></div>
 </div>
@@ -511,8 +512,13 @@ the right-hand-side norm. Without a DSA preconditioner it behaves like
 <p>For PETSc-based groupset methods, the residual printed in the log is the scaled
 residual used by OpenSn’s custom convergence test for WGS solves.</p>
 <p>For <code class="docutils literal notranslate"><span class="pre">classic_richardson</span></code>, the convergence test is based on pointwise changes
-in the solution, together with a spectral-radius estimate. The change of each
-flux moment is measured relative to the scalar flux at the same node and group,
+in the solution, together with a spectral-radius estimate, which the log prints
+as <code class="docutils literal notranslate"><span class="pre">rho_est</span></code> (see <a class="reference internal" href="#the-convergence-rate-estimate-rho-est">The convergence-rate estimate rho_est</a>). The change must
+be below <span class="math notranslate nohighlight">\(1-\rho\)</span> times <code class="docutils literal notranslate"><span class="pre">l_abs_tol</span></code>. A solve that follows an earlier
+solve of the same groupset, in a later AGS pass, power iteration or time step,
+tests its first change at the latest rate that an earlier solve measured from
+a change above round-off, since one change alone does not measure the rate.
+The change of each flux moment is measured relative to the scalar flux at the same node and group,
 or to the moment itself when it is larger. The angular fluxes lagged at opposing
 reflecting boundaries and broken sweep cycles must also change by less than
 <code class="docutils literal notranslate"><span class="pre">l_abs_tol</span></code>, each measured relative to the scalar flux where the sweep reads
@@ -630,8 +636,9 @@ solution is consistent across groupset boundaries.</p>
 <p>In OpenSn, AGS:</p>
 <ul class="simple">
 <li><p>executes each WGS solver in sequence, in the order set by <code class="docutils literal notranslate"><span class="pre">ags_groupset_order</span></code></p></li>
-<li><p>compares the new and previous full <code class="docutils literal notranslate"><span class="pre">phi</span></code> iterate</p></li>
-<li><p>uses either an <code class="docutils literal notranslate"><span class="pre">l2</span></code> or <code class="docutils literal notranslate"><span class="pre">pointwise</span></code> convergence check</p></li>
+<li><p>tests the residual of the coupled system that the groupset solves measure
+(the default), or the change of the full <code class="docutils literal notranslate"><span class="pre">phi</span></code> iterate between passes (see
+<a class="reference internal" href="#ags-convergence-check">ags_convergence_check</a>)</p></li>
 <li><p>stops when the AGS tolerance is satisfied or the iteration limit is reached</p></li>
 <li><p>stops after the first pass when the cross sections make that pass exact (see
 <a class="reference internal" href="#when-one-pass-is-exact">When one pass is exact</a>), and otherwise logs why it iterates (see
@@ -863,12 +870,72 @@ one groupset. In fixed-source and time-dependent problems with fission, use one
 groupset.</p>
 </section>
 <section id="ags-convergence-check">
-<h3><span class="section-number">8.5.6. </span><code class="docutils literal notranslate"><span class="pre">ags_convergence_check</span></code><a class="headerlink" href="#ags-convergence-check" title="Link to this heading"></a></h3>
+<span id="iterative-ags-convergence-check"></span><h3><span class="section-number">8.5.6. </span><code class="docutils literal notranslate"><span class="pre">ags_convergence_check</span></code><a class="headerlink" href="#ags-convergence-check" title="Link to this heading"></a></h3>
 <p>Allowed values are:</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">&quot;pointwise&quot;</span></code> (the default)</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">&quot;l2&quot;</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;residual&quot;</span></code> (the default): the residual of the coupled multigroup system,
+in the measure of the groupset solves</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;pointwise&quot;</span></code>: the largest change of any flux moment between passes,
+relative to the local flux</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;l2&quot;</span></code>: the L2 norm of the change of all flux moments between passes, in
+the units of the flux</p></li>
 </ul>
+<p><code class="docutils literal notranslate"><span class="pre">residual</span></code> tests the residual of the coupled multigroup system. Each groupset
+solve starts from the latest flux of every groupset and first measures how far
+that iterate is from solving the equations of its groupset, in the measure of
+its own convergence test:</p>
+<ul class="simple">
+<li><p>for the PETSc inner methods, the relative residual that <code class="docutils literal notranslate"><span class="pre">l_abs_tol</span></code> bounds.
+When the norm of the right-hand side, or of the preconditioned right-hand
+side, is at most <span class="math notranslate nohighlight">\(10^{-25}\)</span>, the residual is not divided by it, as in
+the test of <code class="docutils literal notranslate"><span class="pre">l_abs_tol</span></code>.</p></li>
+<li><p>for <code class="docutils literal notranslate"><span class="pre">classic_richardson</span></code>, the larger of two changes of its first
+iteration, the pointwise change of the flux moments divided by
+<span class="math notranslate nohighlight">\(1-\rho\)</span>, and the unscaled pointwise change of the lagged angular
+fluxes, which its own test also requires to be below <code class="docutils literal notranslate"><span class="pre">l_abs_tol</span></code>. Here
+<span class="math notranslate nohighlight">\(\rho\)</span> is the convergence rate of its iterations, since its own test
+scales <code class="docutils literal notranslate"><span class="pre">l_abs_tol</span></code> by <span class="math notranslate nohighlight">\(1-\rho\)</span>. A solve that converges in too few
+iterations to estimate <span class="math notranslate nohighlight">\(\rho\)</span> uses the rate of an earlier solve of the
+same groupset, as its own test does. A groupset that has never measured a
+rate, such as one with <code class="docutils literal notranslate"><span class="pre">l_max_its</span> <span class="pre">=</span> <span class="pre">1</span></code>, reports the unscaled change, like a
+single PETSc Richardson iteration. When the latest rate estimate of a
+groupset is 1 and the change of the flux moments is above round-off, it
+reports an infinite residual, which stops the AGS iteration from converging
+on that pass. The estimate is the larger of the last two ratios, clamped to
+1, so it can be 1 while the latest change still falls. The infinite residual
+is then conservative: with a rate of 1 the change bounds no error. A change
+at round-off is not scaled.</p></li>
+<li><p>for a single PETSc Richardson iteration (<code class="docutils literal notranslate"><span class="pre">l_max_its</span> <span class="pre">=</span> <span class="pre">1</span></code>), the L2 norm of
+the change of its sweep divided by the L2 norm of the swept unknowns. The
+unknowns are the flux moments of the groupset and, when the sweep lags
+angular fluxes at reflecting boundaries or in sweep cycles, those angular
+fluxes, as in the vectors of the other PETSc methods. When the swept
+unknowns are zero, the residual is 0 if the starting unknowns are also zero
+and 1 otherwise.</p></li>
+</ul>
+<p>A <code class="docutils literal notranslate"><span class="pre">classic_richardson</span></code> groupset with <code class="docutils literal notranslate"><span class="pre">l_max_its</span> <span class="pre">=</span> <span class="pre">0</span></code> makes no iteration,
+measures nothing, and reports an infinite residual.</p>
+<p>The AGS iteration stops after a pass in which the largest of these residuals is
+below <code class="docutils literal notranslate"><span class="pre">ags_tolerance</span></code>, or below the round-off level
+<span class="math notranslate nohighlight">\(100\,\epsilon_{\text{machine}}\)</span> when <code class="docutils literal notranslate"><span class="pre">ags_tolerance</span></code> is smaller than
+that. <code class="docutils literal notranslate"><span class="pre">ags_tolerance</span></code> then bounds the residuals that the groupset solves start
+from, in the same measure in which <code class="docutils literal notranslate"><span class="pre">l_abs_tol</span></code> bounds the residual of one
+groupset, and the two tolerances compare directly. The groupsets are solved in
+turn, so each residual belongs to the iterate that its groupset starts from,
+with the flux that the groupsets before it already updated in the same pass.
+The residual of the iterate that the pass returns can differ from them by the
+coupling to those later updates. When the groupsets use
+different inner methods, each groupset is measured by its own method, so the
+test requires every groupset to meet <code class="docutils literal notranslate"><span class="pre">ags_tolerance</span></code> in the measure in which
+it meets <code class="docutils literal notranslate"><span class="pre">l_abs_tol</span></code>.</p>
+<p>A residual bounds the error only up to the conditioning of the system, as for
+<code class="docutils literal notranslate"><span class="pre">l_abs_tol</span></code>. When the groupsets are strongly coupled, the error relative to
+the flux can exceed the residual by a factor of order <span class="math notranslate nohighlight">\(1/(1-\varrho)\)</span>,
+where <span class="math notranslate nohighlight">\(\varrho\)</span> is the convergence rate of the AGS iteration that the log
+prints as <code class="docutils literal notranslate"><span class="pre">rho_est</span></code> (see <a class="reference internal" href="#the-convergence-rate-estimate-rho-est">The convergence-rate estimate rho_est</a>), and by
+more when several groupsets feed the same group. Tighten <code class="docutils literal notranslate"><span class="pre">ags_tolerance</span></code>
+accordingly when the error must be bounded.</p>
+<p><code class="docutils literal notranslate"><span class="pre">pointwise</span></code> and <code class="docutils literal notranslate"><span class="pre">l2</span></code> test the change of the flux between passes.</p>
 <p><code class="docutils literal notranslate"><span class="pre">pointwise</span></code> measures the largest change of any flux moment at any node and in
 any group, relative to the local scalar flux of that group or to the moment
 itself, whichever is larger. It is relative, so the test does not depend on how
@@ -881,23 +948,143 @@ passes, as described for <code class="docutils literal notranslate"><span class=
 unknowns. The norm is not normalized by the flux or weighted by volume, so
 <code class="docutils literal notranslate"><span class="pre">ags_tolerance</span></code> is in the units of the flux, the test tightens as the mesh is
 refined, and the groups with the most flux dominate it. Scaling the source down
-loosens it: a low-flux group can stop far from converged while the test passes.
-Use it only when the flux scale and the mesh are fixed and an absolute tolerance
-is wanted.</p>
-<p>Both checks stop when the change is below <span class="math notranslate nohighlight">\((1-\varrho)\,\)</span>
+loosens it: a low-flux group can stop far from converged while the test passes.</p>
+<p>Both change checks stop when the change is below <span class="math notranslate nohighlight">\((1-\varrho)\,\)</span>
 <code class="docutils literal notranslate"><span class="pre">ags_tolerance</span></code>, where <span class="math notranslate nohighlight">\(\varrho\)</span> is the estimated convergence rate, so
 that the remaining error, about <span class="math notranslate nohighlight">\(\varrho/(1-\varrho)\)</span> times the last
-change, stays near the tolerance even when the groupsets are strongly coupled.</p>
+change, stays near the tolerance even when the groupsets are strongly coupled.
+The change tested is the larger of the latest change and the change expected
+from the previous one, <span class="math notranslate nohighlight">\(\varrho\)</span> times the previous change, so that one
+unexpectedly small step of an accelerated iteration does not stop it. A change
+below the round-off level stops the iteration whatever the rate: for
+<code class="docutils literal notranslate"><span class="pre">pointwise</span></code> and <code class="docutils literal notranslate"><span class="pre">classic_richardson</span></code> that level is
+<span class="math notranslate nohighlight">\(100\,\epsilon_{\text{machine}}\)</span>, and for <code class="docutils literal notranslate"><span class="pre">l2</span></code> it is
+<span class="math notranslate nohighlight">\(100\,\epsilon_{\text{machine}}\)</span> times the L2 norm of the flux.</p>
+<p>The change between passes also includes the error that the groupset solves
+leave, and it measures that error differently from them. The PETSc inner
+methods bound a residual relative to the whole groupset, while <code class="docutils literal notranslate"><span class="pre">pointwise</span></code>
+measures the change relative to the local flux. Where the flux is many decades
+below its peak, the change can stay above <code class="docutils literal notranslate"><span class="pre">ags_tolerance</span></code> long after the
+coupling has converged (see <a class="reference internal" href="#ags-tolerance">ags_tolerance</a>). The <code class="docutils literal notranslate"><span class="pre">residual</span></code> check measures
+the same quantity as the groupset solves and does not stall this way.</p>
+<section id="choosing-a-check">
+<h4><span class="section-number">8.5.6.1. </span>Choosing a check<a class="headerlink" href="#choosing-a-check" title="Link to this heading"></a></h4>
+<p><code class="docutils literal notranslate"><span class="pre">residual</span></code> is the default because it measures the AGS iteration in the terms
+in which the groupset solves measure themselves:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">ags_tolerance</span></code> and <code class="docutils literal notranslate"><span class="pre">l_abs_tol</span></code> bound the same quantity, for every inner
+method and for groupsets that use different methods, so the two tolerances
+can be set consistently.</p></li>
+<li><p>It cannot stall on the error that the groupset solves leave, so it does not
+need an <code class="docutils literal notranslate"><span class="pre">l_abs_tol</span></code> tighter than <code class="docutils literal notranslate"><span class="pre">ags_tolerance</span></code>.</p></li>
+<li><p>It is relative, so it does not depend on how the source is normalized,
+unless a right-hand side norm is at most <span class="math notranslate nohighlight">\(10^{-25}\)</span> and the residual
+is left unscaled. The PETSc measure is a ratio of L2 norms over the
+unknowns, not weighted by volume, so refining the mesh can change it. It is
+unchanged only when refinement replicates every value of the residual and of
+the right-hand side equally, and uneven refinement shifts weight toward the
+refined region.</p></li>
+<li><p>The groupset solves measure the residuals anyway, so the test costs no extra
+sweeps and keeps no copy of the flux between passes. Only a single PETSc
+Richardson iteration does extra work: it copies its starting unknowns during
+the solve and computes one more global norm, of their change.</p></li>
+</ul>
+<p>Use <code class="docutils literal notranslate"><span class="pre">pointwise</span></code> when the flux must be converged relative to its local value
+everywhere, for example when a response is computed where the flux is many
+decades below its peak. The residual of a groupset is a norm over the whole
+groupset, so such regions contribute little to it. The <code class="docutils literal notranslate"><span class="pre">pointwise</span></code> check
+stops only when the error that the groupset solves leave is below its own test,
+so set <code class="docutils literal notranslate"><span class="pre">l_abs_tol</span></code> well below <code class="docutils literal notranslate"><span class="pre">ags_tolerance</span></code> (see <a class="reference internal" href="#ags-tolerance">ags_tolerance</a>).
+<code class="docutils literal notranslate"><span class="pre">classic_richardson</span></code> tests the same pointwise change within each groupset.
+<code class="docutils literal notranslate"><span class="pre">pointwise</span></code> was the default in earlier versions, so set it to reproduce their
+stopping behavior.</p>
+<p>Use <code class="docutils literal notranslate"><span class="pre">l2</span></code> only when the flux scale and the mesh are fixed and an absolute
+tolerance in the units of the flux is wanted.</p>
+</section>
+</section>
+<section id="the-convergence-rate-estimate-rho-est">
+<h3><span class="section-number">8.5.7. </span>The convergence-rate estimate rho_est<a class="headerlink" href="#the-convergence-rate-estimate-rho-est" title="Link to this heading"></a></h3>
+<p>With <code class="docutils literal notranslate"><span class="pre">verbose_inner_iterations</span></code> enabled, each AGS iteration line and each
+<code class="docutils literal notranslate"><span class="pre">classic_richardson</span></code> iteration line prints <code class="docutils literal notranslate"><span class="pre">rho_est</span></code>, an estimate of the
+rate at which the iteration converges:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>AGS iteration = 0, residual = 1.000000e+00, rho_est = 0.0000; WGS = converged
+AGS iteration = 1, residual = 4.873438e-01, rho_est = 0.4873; WGS = converged
+AGS iteration = 2, residual = 3.166044e-01, rho_est = 0.6497; WGS = converged
+...
+AGS iteration = 100, residual = 3.140345e-04, rho_est = 0.9504; WGS = converged
+</pre></div>
+</div>
+<p>Each line also prints the quantity that its iteration tests: <code class="docutils literal notranslate"><span class="pre">residual</span></code>,
+<code class="docutils literal notranslate"><span class="pre">pw_change</span></code> or <code class="docutils literal notranslate"><span class="pre">l2_change</span></code> for the AGS iteration, and <code class="docutils literal notranslate"><span class="pre">phi_change</span></code> for
+<code class="docutils literal notranslate"><span class="pre">classic_richardson</span></code>. <code class="docutils literal notranslate"><span class="pre">rho_est</span></code> is the ratio of that quantity to its value
+on the previous line, or the larger of the last two such ratios once there are
+two, limited to the range from 0 to 1. Taking the larger ratio keeps one
+unusually small ratio of an irregular iteration, such as one accelerated by
+DSA, from lowering the estimate. The first iteration has no previous value. It
+prints 0 on an AGS line. A <code class="docutils literal notranslate"><span class="pre">classic_richardson</span></code> solve starts from the latest
+rate that an earlier solve of the same groupset measured from a change above
+round-off. A solve that ended at round-off measured no new rate, so the next
+solve starts from the rate kept before it. A groupset with no such rate prints
+0. The summary printed when an iteration stops at its iteration limit or
+fails, and the warning printed when a solver does not converge, include the
+last <code class="docutils literal notranslate"><span class="pre">rho_est</span></code> that at least two iterations measured.</p>
+<p>Once the slowest mode of the iteration dominates, the tested quantity falls by
+a factor of <code class="docutils literal notranslate"><span class="pre">rho_est</span></code> per iteration, so <code class="docutils literal notranslate"><span class="pre">rho_est</span></code> estimates the spectral
+radius <span class="math notranslate nohighlight">\(\varrho\)</span> of the iteration. It approaches a constant after the
+first few iterations. Use it to judge:</p>
+<ul class="simple">
+<li><p>how many more iterations the solve needs: about
+<span class="math notranslate nohighlight">\(\ln(\texttt{tol}/r)/\ln\varrho\)</span> to reduce the current value
+<span class="math notranslate nohighlight">\(r\)</span> to the tolerance. A rate of 0.9 takes about 22 iterations per
+decade, and a rate of 0.99 about 230.</p></li>
+<li><p>how far the iterate is from the solution: the error is of order
+<span class="math notranslate nohighlight">\(r/(1-\varrho)\)</span> for a residual and <span class="math notranslate nohighlight">\(\varrho/(1-\varrho)\)</span> times
+the last change for a change</p></li>
+<li><p>whether the iteration converges at all: a <code class="docutils literal notranslate"><span class="pre">rho_est</span></code> that stays at 1.0000
+means very slow convergence or a recent step in which the tested quantity did
+not decrease. The printed value is rounded, so a rate of 0.99996 also prints
+as 1.0000, and the estimate keeps the larger of the last two ratios.</p></li>
+</ul>
+<p>With the change checks and in <code class="docutils literal notranslate"><span class="pre">classic_richardson</span></code>, the rate is part of the
+test: the change must be below <span class="math notranslate nohighlight">\(1-\varrho\)</span> times the tolerance, apart
+from the round-off exception above. With the
+<code class="docutils literal notranslate"><span class="pre">residual</span></code> check it is only a diagnostic. The AGS iteration stops when the
+residual meets <code class="docutils literal notranslate"><span class="pre">ags_tolerance</span></code>, whatever the rate.</p>
+<p>An AGS <code class="docutils literal notranslate"><span class="pre">rho_est</span></code> close to 1 has one of two causes:</p>
+<ul class="simple">
+<li><p>The groupsets are strongly coupled: groups that scatter strongly into each
+other are in different groupsets, as with upscatter among thermal groups, or
+fission couples the groupsets in a fixed-source or time-dependent problem
+close to critical. Put the coupled groups in one groupset, where the
+groupset solve and its acceleration resolve the coupling (see
+<a class="reference internal" href="#designing-groupsets-for-a-single-pass">Designing groupsets for a single pass</a>).</p></li>
+<li><p>The residuals have reached the tolerance of the groupset solves. A PETSc
+groupset solve that starts within its own tolerance stops after a single
+sweep, and a <code class="docutils literal notranslate"><span class="pre">classic_richardson</span></code> solve does when its first change passes
+its test at the rate kept from earlier solves. Each pass then advances such
+a groupset by one source iteration, and <code class="docutils literal notranslate"><span class="pre">rho_est</span></code> rises to the rate of
+source iteration. The groupset iteration lines then show solves that stop at
+iteration 0. The residual that a <code class="docutils literal notranslate"><span class="pre">classic_richardson</span></code> solve records uses
+its latest rate, so a recorded residual below its tolerance does not by
+itself mean that the solve took one sweep. Keep <code class="docutils literal notranslate"><span class="pre">ags_tolerance</span></code> at or
+above <code class="docutils literal notranslate"><span class="pre">l_abs_tol</span></code> (see <a class="reference internal" href="#ags-tolerance">ags_tolerance</a>).</p></li>
+</ul>
+<p>A <code class="docutils literal notranslate"><span class="pre">classic_richardson</span></code> <code class="docutils literal notranslate"><span class="pre">rho_est</span></code> close to 1 is the rate of the groupset
+iteration itself, set by the scattering that the iteration lags (see
+<a class="reference internal" href="#l-abs-tol">l_abs_tol</a>). WGDSA and TGDSA reduce it, or a Krylov method converges it
+faster.</p>
 </section>
 <section id="ags-tolerance">
-<span id="iterative-ags-tolerance"></span><h3><span class="section-number">8.5.7. </span><code class="docutils literal notranslate"><span class="pre">ags_tolerance</span></code><a class="headerlink" href="#ags-tolerance" title="Link to this heading"></a></h3>
+<span id="iterative-ags-tolerance"></span><h3><span class="section-number">8.5.8. </span><code class="docutils literal notranslate"><span class="pre">ags_tolerance</span></code><a class="headerlink" href="#ags-tolerance" title="Link to this heading"></a></h3>
 <p>This is the stopping tolerance for the AGS iteration.</p>
 <p>What it tests:</p>
 <ul class="simple">
-<li><p>the change between successive full multigroup <code class="docutils literal notranslate"><span class="pre">phi</span></code> iterates across AGS
-passes, using either the <code class="docutils literal notranslate"><span class="pre">l2</span></code> or <code class="docutils literal notranslate"><span class="pre">pointwise</span></code> check selected by
-<code class="docutils literal notranslate"><span class="pre">ags_convergence_check</span></code></p></li>
+<li><p>with the <code class="docutils literal notranslate"><span class="pre">residual</span></code> check, the largest residual of the coupled system that
+the groupset solves measure</p></li>
+<li><p>with the <code class="docutils literal notranslate"><span class="pre">pointwise</span></code> and <code class="docutils literal notranslate"><span class="pre">l2</span></code> checks, the change between successive full
+multigroup <code class="docutils literal notranslate"><span class="pre">phi</span></code> iterates across AGS passes</p></li>
 </ul>
+<p>The check is selected by <code class="docutils literal notranslate"><span class="pre">ags_convergence_check</span></code>.</p>
 <p>Reasonable values:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">1.0e-6</span></code> is a good default</p></li>
@@ -905,10 +1092,20 @@ passes, using either the <code class="docutils literal notranslate"><span class=
 <li><p><code class="docutils literal notranslate"><span class="pre">1.0e-7</span></code> to <code class="docutils literal notranslate"><span class="pre">1.0e-8</span></code> may be appropriate when strong cross-groupset
 coupling must be converged tightly</p></li>
 </ul>
-<p>In general, the groupset inner solves should be tighter than the AGS solve.
-The change between AGS iterates includes the error that the inner solves
-leave, so the AGS iteration cannot stop until that error is below its own test.
-Compare the two in the same terms:</p>
+<p>In general, the groupset inner solves should be at least as tight as the AGS
+solve.</p>
+<p>With the <code class="docutils literal notranslate"><span class="pre">residual</span></code> check, set <code class="docutils literal notranslate"><span class="pre">ags_tolerance</span></code> at or above <code class="docutils literal notranslate"><span class="pre">l_abs_tol</span></code> of
+the groupsets. A groupset solve that starts below <code class="docutils literal notranslate"><span class="pre">l_abs_tol</span></code> stops after a
+single sweep: a PETSc solve takes no iteration and only the sweep that rebuilds
+its angular flux follows, and <code class="docutils literal notranslate"><span class="pre">classic_richardson</span></code> stops after its first
+iteration when that change passes its test at the rate kept from earlier
+solves. That sweep reduces the residual by one source iteration per pass, so
+an <code class="docutils literal notranslate"><span class="pre">ags_tolerance</span></code> below <code class="docutils literal notranslate"><span class="pre">l_abs_tol</span></code> is met only at the rate of source
+iteration, which <code class="docutils literal notranslate"><span class="pre">rho_est</span></code> then shows (see
+<a class="reference internal" href="#the-convergence-rate-estimate-rho-est">The convergence-rate estimate rho_est</a>).</p>
+<p>With the <code class="docutils literal notranslate"><span class="pre">pointwise</span></code> and <code class="docutils literal notranslate"><span class="pre">l2</span></code> checks, the change between AGS iterates
+includes the error that the inner solves leave, so the AGS iteration cannot
+stop until that error is below its own test. Compare the two in the same terms:</p>
 <ul class="simple">
 <li><p>With the PETSc inner methods, <code class="docutils literal notranslate"><span class="pre">l_abs_tol</span></code> bounds the relative residual of a
 groupset solve, not its error. A groupset whose iteration converges at rate
@@ -929,8 +1126,9 @@ so compare it with that relative error times the L2 norm of the flux. The
 <p>When one pass is exact, the AGS iteration stops after that pass without testing
 the change between passes, and the accuracy is that of the groupset solves (see
 <a class="reference internal" href="#when-one-pass-is-exact">When one pass is exact</a>).</p>
-<p>When the groupsets are coupled and the inner error is above the AGS test, the
-AGS iteration does not stop at the inner tolerance. It runs slowly. A groupset
+<p>With the change checks, when the groupsets are coupled and the inner error is
+above the AGS test, the AGS iteration does not stop at the inner tolerance. It
+runs slowly. A groupset
 whose PETSc solve starts below <code class="docutils literal notranslate"><span class="pre">l_abs_tol</span></code> takes no Krylov iteration, but the
 sweep that rebuilds its angular flux after the solve still applies one source
 iteration to it. Each AGS pass
@@ -938,13 +1136,12 @@ then advances that groupset by one source iteration, and the AGS iteration can
 take tens of passes or reach <code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code>. The log shows this as
 groupsets that converge at iteration 0 while the AGS change decreases slowly.
 Tighten
-<code class="docutils literal notranslate"><span class="pre">l_abs_tol</span></code>, add DSA to the groupsets with strong scattering, or loosen
-<code class="docutils literal notranslate"><span class="pre">ags_tolerance</span></code>. Loosening <code class="docutils literal notranslate"><span class="pre">ags_tolerance</span></code> or switching to the
-<code class="docutils literal notranslate"><span class="pre">pointwise</span></code> check stops the iteration sooner, with the accuracy of the inner
-solves.</p>
+<code class="docutils literal notranslate"><span class="pre">l_abs_tol</span></code>, add DSA to the groupsets with strong scattering, loosen
+<code class="docutils literal notranslate"><span class="pre">ags_tolerance</span></code>, or use the <code class="docutils literal notranslate"><span class="pre">residual</span></code> check, which stops when the coupled
+system meets the tolerance of the inner solves.</p>
 </section>
 <section id="max-ags-iterations">
-<h3><span class="section-number">8.5.8. </span><code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code><a class="headerlink" href="#max-ags-iterations" title="Link to this heading"></a></h3>
+<h3><span class="section-number">8.5.9. </span><code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code><a class="headerlink" href="#max-ags-iterations" title="Link to this heading"></a></h3>
 <p>This is the hard cap on AGS passes in one transport solve.</p>
 <p>What it tests:</p>
 <ul class="simple">
@@ -970,7 +1167,7 @@ tighter inner solves</p></li>
     <span class="n">problem</span><span class="o">=</span><span class="n">phys</span><span class="p">,</span>
     <span class="n">max_ags_iterations</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span>
     <span class="n">ags_tolerance</span><span class="o">=</span><span class="mf">1.0e-6</span><span class="p">,</span>
-    <span class="n">ags_convergence_check</span><span class="o">=</span><span class="s2">"pointwise"</span><span class="p">,</span>
+    <span class="n">ags_convergence_check</span><span class="o">=</span><span class="s2">"residual"</span><span class="p">,</span>
 <span class="p">)</span>
 </pre></div>
 </div>
@@ -1411,7 +1608,7 @@ difficult, the best improvements usually come from:</p>
     <span class="n">problem</span><span class="o">=</span><span class="n">phys</span><span class="p">,</span>
     <span class="n">max_ags_iterations</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span>
     <span class="n">ags_tolerance</span><span class="o">=</span><span class="mf">1.0e-6</span><span class="p">,</span>
-    <span class="n">ags_convergence_check</span><span class="o">=</span><span class="s2">"pointwise"</span><span class="p">,</span>
+    <span class="n">ags_convergence_check</span><span class="o">=</span><span class="s2">"residual"</span><span class="p">,</span>
 <span class="p">)</span>
 </pre></div>
 </div>

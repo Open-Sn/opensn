@@ -293,7 +293,9 @@ is the mechanism by which the full multigroup problem is actually converged.</p>
 <li><p>if there is significant upscatter and you are free to choose the groupset
 split, strongly consider keeping the coupled groups in the same groupset</p></li>
 <li><p>if you do split them across groupsets, set the solver’s <code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code>
-and <code class="docutils literal notranslate"><span class="pre">ags_tolerance</span></code> deliberately and monitor convergence behavior</p></li>
+and <code class="docutils literal notranslate"><span class="pre">ags_tolerance</span></code> deliberately and monitor convergence behavior. The
+<code class="docutils literal notranslate"><span class="pre">rho_est</span></code> printed on each AGS iteration line estimates how fast the
+coupling converges (see <a class="reference internal" href="iterative_methods.html"><span class="doc">Iterative Methods</span></a>).</p></li>
 </ul>
 <div class="admonition note">
 <p class="admonition-title">Note</p>

@@ -222,6 +222,11 @@
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">log_info</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">true</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">size_t</span><span class="w"> </span><span class="n">counter_applications_of_inv_op</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
 <span class="w">  </span><span class="n">IterationSummary</span><span class="w"> </span><span class="n">last_solve</span><span class="p">;</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Residual of the iterate that the last solve started from, in the measure of the solve's own</span>
+<span class="cm">   * convergence test, or -1 when the solve has not measured it.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">initial_residual</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">-1.0</span><span class="p">;</span>
 
 <span class="k">private</span><span class="o">:</span>
 <span class="w">  </span><span class="c1">/// The scratch block of a source redirect: a copy of the owned block `block`, or zero.</span>

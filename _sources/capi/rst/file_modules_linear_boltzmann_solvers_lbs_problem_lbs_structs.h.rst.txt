@@ -93,6 +93,8 @@ Enums
 -----
 
 
+- :ref:`exhale_enum_namespaceopensn_1ab0d74bca31e8cba49d7663ff104d91bb`
+
 - :ref:`exhale_enum_namespaceopensn_1a2767f2b37a83e63a687ff660fa99c1d4`
 
 - :ref:`exhale_enum_namespaceopensn_1adbca6961a12788281ba4908a5ede2aa2`

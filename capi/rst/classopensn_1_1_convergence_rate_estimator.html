@@ -94,14 +94,26 @@
 <span class="target" id="classopensn_1_1_convergence_rate_estimator"></span><span class="k"><span class="pre">class</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ConvergenceRateEstimator</span></span></span><a class="headerlink" href="#_CPPv4N6opensn24ConvergenceRateEstimatorE" title="Link to this definition"></a><br /></dt>
 <dd><p>Convergence test for a linearly converging iteration that measures the change between successive iterates. </p>
 <p>For such an iteration the error is about change / (1 - rho), with rho the convergence rate, so a change passes a tolerance tol when change &lt; tol (1 - rho).</p>
-<p>The rate is estimated as the larger of the last two ratios of successive changes, so that one unusually small ratio of an irregularly converging (for example, accelerated) iteration does not end it early; it is zero for the first change. A relative change below the round-off level kRoundoffRelativeChange always passes.</p>
+<p>The rate is estimated as the larger of the last two ratios of successive changes, so that one unusually small ratio of an irregularly converging (for example, accelerated) iteration does not end it early. Before two changes measure it, the rate is the prior rate of the constructor, zero by default. A relative change below the round-off level kRoundoffRelativeChange always passes.</p>
 <p>An accelerated iteration can also take a single step that barely changes the iterate while its error is still large. <a class="reference internal" href="#classopensn_1_1_convergence_rate_estimator_1a18c92f1d3011366402453f20945cb3a1"><span class="std std-ref">Converged()</span></a> therefore tests the larger of the latest change and the change expected from the previous one, rho times the previous change. </p>
 <div class="breathe-sectiondef docutils container">
 <p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-functions">Public Functions</p>
 <dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn24ConvergenceRateEstimator24ConvergenceRateEstimatorEv">
+<span class="target" id="classopensn_1_1_convergence_rate_estimator_1aadd50343892cf8d6274eea549450463c"></span><span class="sig-name descname"><span class="n"><span class="pre">ConvergenceRateEstimator</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">default</span></span><a class="headerlink" href="#_CPPv4N6opensn24ConvergenceRateEstimator24ConvergenceRateEstimatorEv" title="Link to this definition"></a><br /></dt>
+<dd></dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn24ConvergenceRateEstimator24ConvergenceRateEstimatorEd">
+<span class="target" id="classopensn_1_1_convergence_rate_estimator_1af13828e77df51655f4eec3eb029965d3"></span><span class="k"><span class="pre">explicit</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ConvergenceRateEstimator</span></span></span><span class="sig-paren">(</span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">prior_rate</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24ConvergenceRateEstimator24ConvergenceRateEstimatorEd" title="Link to this definition"></a><br /></dt>
+<dd><p>An estimator whose rate is <code class="docutils literal notranslate"><span class="pre">prior_rate</span></code> until two changes measure it, for an iteration that continues a converging sequence whose rate is known, such as a later solve of the same system. </p>
+</dd></dl>
+
+<dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn24ConvergenceRateEstimator6UpdateEd">
 <span class="target" id="classopensn_1_1_convergence_rate_estimator_1a40d862ec3cac91001023f75e171055b0"></span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">Update</span></span></span><span class="sig-paren">(</span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">change</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24ConvergenceRateEstimator6UpdateEd" title="Link to this definition"></a><br /></dt>
 <dd><p>Records the change of the latest iteration and returns the rate estimate, in [0, 1]. </p>
+<p>A change that follows a zero or infinite change gives the ratio 1. </p>
 </dd></dl>
 
 <dl class="cpp function">
@@ -113,7 +125,8 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn24ConvergenceRateEstimator7HasRateEv">
 <span class="target" id="classopensn_1_1_convergence_rate_estimator_1aaaa7e434a23ccc2bf702b42098f86bfd"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">HasRate</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn24ConvergenceRateEstimator7HasRateEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Whether <a class="reference internal" href="#classopensn_1_1_convergence_rate_estimator_1adda3b694f98b64728cbceafeea109254"><span class="std std-ref">GetRate()</span></a> is measured: it needs two changes, and it is zero after fewer. </p>
+<dd><p>Whether <a class="reference internal" href="#classopensn_1_1_convergence_rate_estimator_1adda3b694f98b64728cbceafeea109254"><span class="std std-ref">GetRate()</span></a> is measured: it needs two changes. </p>
+<p>After fewer, <a class="reference internal" href="#classopensn_1_1_convergence_rate_estimator_1adda3b694f98b64728cbceafeea109254"><span class="std std-ref">GetRate()</span></a> is the prior rate given to the constructor, zero by default. </p>
 </dd></dl>
 
 <dl class="cpp function">

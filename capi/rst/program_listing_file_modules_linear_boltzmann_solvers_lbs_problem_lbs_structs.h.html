@@ -118,6 +118,14 @@
 <span class="w">  </span><span class="n">AUTO</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="w">        </span><span class="c1">///&lt; Ascending in forward mode and descending in adjoint mode.</span>
 <span class="p">};</span>
 
+<span class="c1">/// Convergence check of the across-groupset iteration.</span>
+<span class="k">enum</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">AGSConvergenceCheck</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="n">RESIDUAL</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w">  </span><span class="c1">///&lt; Largest residual of the iterate that a groupset solve starts from.</span>
+<span class="w">  </span><span class="n">POINTWISE</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="c1">///&lt; Largest change of any flux moment relative to the local flux.</span>
+<span class="w">  </span><span class="n">L2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="w">         </span><span class="c1">///&lt; Absolute L2 norm of the change of all flux moments.</span>
+<span class="p">};</span>
+
 <span class="k">enum</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">PhiSTLOption</span>
 <span class="p">{</span>
 <span class="w">  </span><span class="n">PHI_OLD</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
