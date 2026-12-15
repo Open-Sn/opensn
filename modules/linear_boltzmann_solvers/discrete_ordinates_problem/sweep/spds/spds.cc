@@ -117,8 +117,6 @@ SPDS::PopulateCellRelationships(
   std::vector<std::vector<std::pair<std::uint32_t, double>>>& cell_successors)
 {
 
-  constexpr double tolerance = FACE_ORIENTATION_TOLERANCE;
-
   constexpr auto FOPARALLEL = FaceOrientation::PARALLEL;
   constexpr auto FOINCOMING = FaceOrientation::INCOMING;
   constexpr auto FOOUTGOING = FaceOrientation::OUTGOING;
@@ -130,19 +128,12 @@ SPDS::PopulateCellRelationships(
     size_t f = 0;
     for (auto& face : cell->faces)
     {
-      // Determine if the face is incident
-      FaceOrientation orientation = FOPARALLEL;
-      const double mu = omega.Dot(face.normal);
-
       const auto& finfo = face_info[cell->local_id][f];
       const bool owns_face = finfo.owns_face;
 
       if (owns_face)
       {
-        if (mu > tolerance)
-          orientation = FOOUTGOING;
-        else if (mu < -tolerance)
-          orientation = FOINCOMING;
+        const auto orientation = ClassifyFaceOrientation(omega.Dot(face.normal));
 
         cell_face_orientations_[cell->local_id][f] = orientation;
 
@@ -174,13 +165,7 @@ SPDS::PopulateCellRelationships(
 
         auto& cur_face_ori = cell_face_orientations_[cell->local_id][f];
 
-        const double adj_mu = omega.Dot(adj_face.normal);
-        if (adj_mu > tolerance)
-          orientation = FOOUTGOING;
-        else if (adj_mu < -tolerance)
-          orientation = FOINCOMING;
-
-        switch (orientation)
+        switch (ClassifyFaceOrientation(omega.Dot(adj_face.normal)))
         {
           case FOPARALLEL:
             cur_face_ori = FOPARALLEL;
