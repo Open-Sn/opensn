@@ -1330,7 +1330,8 @@ LBSProblem::CheckParticleTypesCurrent() const
         throw std::invalid_argument(GetName() + ": the particle species map has " +
                                     std::to_string(particle_types_.size()) + " entries for " +
                                     std::to_string(num_groups_) +
-                                    " groups; the problem's materials are not initialized.");
+                                    " groups; the map is built when the problem's materials are "
+                                    "initialized.");
       std::vector<ParticleType> current;
       try
       {
