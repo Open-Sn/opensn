@@ -942,10 +942,13 @@ name to a dictionary with the keys ``absorption_rate``, ``production_rate``,
        print(name, rates["cross_species_transfer_rate"], rates["balance"])
 
 The problem resolves the species of its groups once, when it is initialized.
-If the particle types of a material change afterwards, for example by reloading
-its cross sections in place, :py:meth:`ComputeBalanceTable` raises an error
-(on every rank) until the problem is re-initialized, for example by calling
-:py:meth:`SetXSMap` again. A reload that keeps every species is accepted.
+If the materials change afterwards, for example by reloading cross sections in
+place, :py:meth:`ComputeBalanceTable` resolves the species again and raises an
+error (on every rank) when the resolved map differs from the one the problem
+fixed, or when the materials no longer resolve to a map; in the second case the
+error is the material's own. Re-initialize the problem, for example by calling
+:py:meth:`SetXSMap` again. A reload that leaves the resolved map unchanged is
+accepted.
 
 With ``compute_balance`` set, the log is printed at the end of :meth:`Execute`
 (and after each step of a transient). It shows the total block as before,

@@ -345,10 +345,12 @@ WrapLBS(py::module& slv)
     CSDA solve has converged.
 
     The CSDA charge-deposition fields use the species of the problem's groups, which are
-    fixed when it is initialized. If the particle types of a material changed afterwards
-    (for example by an in-place reload of its cross sections), creating one raises
-    ``ValueError`` until the problem is re-initialized, for example by setting its
-    cross-section map again. A reload that keeps the species is accepted.
+    fixed when it is initialized. If the materials changed afterwards (for example by an
+    in-place reload of their cross sections), creating one resolves the species again and
+    raises ``ValueError`` when the resolved map differs from the fixed one, or when the
+    materials no longer resolve to a map (the error is then the material's own), until the
+    problem is re-initialized, for example by setting its cross-section map again. A reload
+    that leaves the resolved map unchanged is accepted.
 
     If ``power_normalization_target > 0``, the returned field function is scaled using the power
     implied by the current scalar flux. This scaling affects only the returned field function;
@@ -2645,11 +2647,12 @@ WrapSteadyState(py::module& slv)
     Compute and return the global balance table using the solver's normalization.
     This is a collective operation and must be called on all ranks.
 
-    The species of the problem's groups are fixed when it is initialized. If the particle
-    types of a material changed afterwards (for example by an in-place reload of its
-    cross sections), this raises ``ValueError`` until the problem is re-initialized, for
-    example by setting its cross-section map again. A reload that keeps the species is
-    accepted.
+    The species of the problem's groups are fixed when it is initialized. If the materials
+    changed afterwards (for example by an in-place reload of their cross sections), this
+    resolves the species again and raises ``ValueError`` when the resolved map differs from
+    the fixed one, or when the materials no longer resolve to a map (the error is then the
+    material's own), until the problem is re-initialized, for example by setting its
+    cross-section map again. A reload that leaves the resolved map unchanged is accepted.
 
     Returns
     -------
@@ -2976,11 +2979,12 @@ WrapTransient(py::module& slv)
     Compute and return the global balance table using the solver's normalization.
     This is a collective operation and must be called on all ranks.
 
-    The species of the problem's groups are fixed when it is initialized. If the particle
-    types of a material changed afterwards (for example by an in-place reload of its
-    cross sections), this raises ``ValueError`` until the problem is re-initialized, for
-    example by setting its cross-section map again. A reload that keeps the species is
-    accepted.
+    The species of the problem's groups are fixed when it is initialized. If the materials
+    changed afterwards (for example by an in-place reload of their cross sections), this
+    resolves the species again and raises ``ValueError`` when the resolved map differs from
+    the fixed one, or when the materials no longer resolve to a map (the error is then the
+    material's own), until the problem is re-initialized, for example by setting its
+    cross-section map again. A reload that leaves the resolved map unchanged is accepted.
 
     Returns
     -------
@@ -3203,11 +3207,12 @@ WrapNLKEigen(py::module& slv)
     Compute and return the global balance table using the solver's normalization.
     This is a collective operation and must be called on all ranks.
 
-    The species of the problem's groups are fixed when it is initialized. If the particle
-    types of a material changed afterwards (for example by an in-place reload of its
-    cross sections), this raises ``ValueError`` until the problem is re-initialized, for
-    example by setting its cross-section map again. A reload that keeps the species is
-    accepted.
+    The species of the problem's groups are fixed when it is initialized. If the materials
+    changed afterwards (for example by an in-place reload of their cross sections), this
+    resolves the species again and raises ``ValueError`` when the resolved map differs from
+    the fixed one, or when the materials no longer resolve to a map (the error is then the
+    material's own), until the problem is re-initialized, for example by setting its
+    cross-section map again. A reload that leaves the resolved map unchanged is accepted.
 
     Returns
     -------
@@ -3411,11 +3416,12 @@ WrapPIteration(py::module& slv)
     Compute and return the global balance table using the solver's normalization.
     This is a collective operation and must be called on all ranks.
 
-    The species of the problem's groups are fixed when it is initialized. If the particle
-    types of a material changed afterwards (for example by an in-place reload of its
-    cross sections), this raises ``ValueError`` until the problem is re-initialized, for
-    example by setting its cross-section map again. A reload that keeps the species is
-    accepted.
+    The species of the problem's groups are fixed when it is initialized. If the materials
+    changed afterwards (for example by an in-place reload of their cross sections), this
+    resolves the species again and raises ``ValueError`` when the resolved map differs from
+    the fixed one, or when the materials no longer resolve to a map (the error is then the
+    material's own), until the problem is re-initialized, for example by setting its
+    cross-section map again. A reload that leaves the resolved map unchanged is accepted.
 
     Returns
     -------
