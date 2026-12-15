@@ -1461,8 +1461,9 @@ WrapLBS(py::module& slv)
 
           - groups_from_to: List[int] (required)
               Two-entry list with the first and last group id for the groupset, e.g. ``[0, 3]``.
-          - angular_quadrature: pyopensn.aquad.AngularQuadrature, optional
-              Handle to an angular quadrature.
+          - angular_quadrature: pyopensn.aquad.AngularQuadrature (required)
+              Set an angular quadrature for every groupset. Its dimension must match the mesh.
+              Its scattering order and ordered spherical harmonics must match groupset 0.
           - angle_aggregation_type: str, default='single'
               Angle aggregation method to use during sweeping: ``'polar'``, ``'single'``,
               ``'azimuthal'``, ``'quadrant'``, or ``'octant'``. ``'quadrant'`` (2D) and
@@ -2201,8 +2202,9 @@ WrapLBS(py::module& slv)
 
           - groups_from_to: List[int] (required)
               Two-entry list with the first and last group id for the groupset, e.g. ``[0, 3]``.
-          - angular_quadrature: pyopensn.aquad.AngularQuadrature, optional
-              Handle to an angular quadrature.
+          - angular_quadrature: pyopensn.aquad.AngularQuadrature (required)
+              Set an angular quadrature for every groupset. Its dimension must match the mesh.
+              Its scattering order and ordered spherical harmonics must match groupset 0.
           - angle_aggregation_type: {'single', 'azimuthal'}, default='single'
               Angle aggregation method to use during sweeping. Curvilinear problems do not
               support ``'polar'``.
