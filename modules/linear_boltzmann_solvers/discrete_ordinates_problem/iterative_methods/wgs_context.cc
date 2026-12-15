@@ -84,7 +84,10 @@ WGSContext::MatrixAction(Mat& matrix, Vec& action_vector, Vec& action)
   PetscScalar* av = nullptr;
   if (device_krylov)
   {
-    CopyVecToHost(action_vector, krylov_in.data(), krylov_in.size());
+    const auto size = block_size + delayed_staging.size();
+    krylov_in.resize(size);
+    krylov_out.resize(size);
+    CopyVecToHost(action_vector, krylov_in);
     v = krylov_in.data();
     av = krylov_out.data();
   }
@@ -111,12 +114,12 @@ WGSContext::MatrixAction(Mat& matrix, Vec& action_vector, Vec& action)
     }
 
     // Setting the source using updated phi_old. The redirected destination starts at zero, so the
-    // GPU may build it on the device.
+    // GPU, if it builds the sources, does not need its host values.
     {
       CALI_CXX_MARK_SCOPE("Source");
       SourceFlags scope = lhs_src_scope_;
-      if (UseDeviceSourceMoments(do_problem.UseGPUs()))
-        scope |= BUILD_SOURCE_MOMENTS_ON_DEVICE;
+      if (const auto device_flags = gs_context_ptr->DeviceSourceFlags(); not device_flags.Empty())
+        scope |= device_flags | ZERO_SOURCE_DESTINATION;
       set_source_function(groupset,
                           do_problem.GetQMomentsLocal().Blocks(),
                           do_problem.GetPhiOldLocal().ConstBlocks(),
@@ -138,7 +141,7 @@ WGSContext::MatrixAction(Mat& matrix, Vec& action_vector, Vec& action)
     }
   }
   if (device_krylov)
-    CopyHostToVec(krylov_out.data(), action, krylov_out.size());
+    CopyHostToVec(krylov_out, {}, action);
   else
   {
     av_checkout->Restore();
@@ -163,9 +166,7 @@ WGSContext::DeviceTransportAction(Vec action_vector, Vec action)
 
   const auto block = do_problem.GetFluxBlock(groupset);
   const auto block_size = do_problem.GetPhiOldLocal().GetBlockSize(block);
-  const auto num_delayed = krylov_in.size() - block_size;
-  // Index of the last flux entry; the delayed angular unknowns follow it.
-  const auto last_flux_index = static_cast<int64_t>(block_size) - 1;
+  const auto num_delayed = delayed_staging.size();
 
   // Input. The flux part stays on the device for the source kernel. The delayed unknowns are
   // host data of the angle aggregation.
@@ -182,9 +183,9 @@ WGSContext::DeviceTransportAction(Vec action_vector, Vec action)
     {
       if (groupset.angle_agg and num_delayed > 0)
       {
-        CopyDeviceToHostArray(krylov_in.data() + block_size, v + block_size, num_delayed);
-        auto index = last_flux_index;
-        groupset.angle_agg->SetOldDelayedAngularDOFsFromArray(index, krylov_in.data());
+        CopyDeviceToHostArray(delayed_staging.data(), v + block_size, num_delayed);
+        int64_t index = -1;
+        groupset.angle_agg->SetOldDelayedAngularDOFsFromArray(index, delayed_staging.data());
       }
       CALI_CXX_MARK_SCOPE("Source");
       const bool built = do_problem.BuildSourceMomentsOnDevice(
@@ -228,9 +229,9 @@ WGSContext::DeviceTransportAction(Vec action_vector, Vec action)
     CopyDeviceToDeviceArray(av, do_problem.GetPhiBlockDevicePtr(block), block_size);
     if (groupset.angle_agg and num_delayed > 0)
     {
-      auto index = last_flux_index;
-      groupset.angle_agg->AppendNewDelayedAngularDOFsToArray(index, krylov_out.data());
-      CopyHostToDeviceArray(av + block_size, krylov_out.data() + block_size, num_delayed);
+      int64_t index = -1;
+      groupset.angle_agg->AppendNewDelayedAngularDOFsToArray(index, delayed_staging.data());
+      CopyHostToDeviceArray(av + block_size, delayed_staging.data(), num_delayed);
     }
   }
   catch (...)
@@ -269,6 +270,14 @@ WGSContext::RedirectSourceMoments(bool zero,
   const auto block = do_problem.GetFluxBlock(groupset);
   const auto scratch = SourceRedirectTarget(block, zero);
   guard.emplace(do_problem.GetQMomentsLocal(), block, scratch);
+}
+
+SourceFlags
+WGSContext::DeviceSourceFlags() const
+{
+  if (UseDeviceSourceMoments(do_problem.UseGPUs()) and do_problem.GetQMomentsLocal().IsRedirected())
+    return BUILD_SOURCE_MOMENTS_ON_DEVICE;
+  return {};
 }
 
 std::span<double>

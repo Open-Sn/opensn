@@ -108,7 +108,7 @@ ClassicRichardson::Solve()
         gs_context_ptr->set_source_function(groupset,
                                             do_problem.GetQMomentsLocal().Blocks(),
                                             do_problem.GetPhiOldLocal().ConstBlocks(),
-                                            scope);
+                                            scope | gs_context_ptr->DeviceSourceFlags());
       }
       gs_context_ptr->ApplyInverseTransportOperator(scope);
     }

@@ -7,6 +7,7 @@
 #include "modules/linear_boltzmann_solvers/lbs_problem/compute/lbs_compute.h"
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/runtime.h"
+#include "framework/utils/error.h"
 #include "framework/logging/log.h"
 
 namespace opensn
@@ -26,13 +27,38 @@ SourceFunction::operator()(const LBSGroupset& groupset,
   if (source_flags.Empty())
     return;
 
-  // MatrixAction's destination block starts at zero, so the GPU can build the whole block.
+  // The GPU builds the scattering and fission terms on top of the destination block. Fixed sources
+  // are added to the host block first, and the GPU starts from it.
   if (source_flags & BUILD_SOURCE_MOMENTS_ON_DEVICE)
   {
-    auto terms = source_flags;
-    terms.Unset(BUILD_SOURCE_MOMENTS_ON_DEVICE);
-    if (lbs_problem_.BuildSourceMomentsOnDevice(groupset, phi, terms))
+    auto device_terms = source_flags;
+    for (const auto type : {BUILD_SOURCE_MOMENTS_ON_DEVICE,
+                            ZERO_SOURCE_DESTINATION,
+                            ZERO_INCOMING_DELAYED_PSI,
+                            APPLY_FIXED_SOURCES})
+      device_terms.Unset(type);
+    if (lbs_problem_.SupportsDeviceSourceMoments(device_terms))
+    {
+      const bool fixed = source_flags & APPLY_FIXED_SOURCES;
+      if (fixed)
+      {
+        if (lbs_problem_.GetOptions().use_src_moments)
+          (*this)(groupset, q, phi, APPLY_FIXED_SOURCES);
+        else
+          AddAdditionalSources(groupset, q, phi, APPLY_FIXED_SOURCES);
+      }
+      const bool zero = (source_flags & ZERO_SOURCE_DESTINATION) and not fixed;
+      const auto q_block =
+        q.Block(lbs_problem_.GetFluxMomentLayout().GetGroupBlock(groupset.first_group));
+      const bool built = lbs_problem_.BuildSourceMomentsOnDevice(
+        groupset,
+        phi,
+        device_terms,
+        nullptr,
+        zero ? std::span<const double>{} : std::span<const double>(q_block));
+      OpenSnLogicalErrorIf(not built, "SourceFunction: the GPU did not build the sources.");
       return;
+    }
   }
 
   apply_fixed_src_ = (source_flags & APPLY_FIXED_SOURCES);

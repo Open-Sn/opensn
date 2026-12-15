@@ -87,7 +87,7 @@ SweepWGSContext::SetRebuildSources(bool zero_incoming_delayed_psi)
   set_source_function(groupset,
                       do_problem.GetQMomentsLocal().Blocks(),
                       do_problem.GetPhiOldLocal().ConstBlocks(),
-                      scope);
+                      scope | DeviceSourceFlags());
   return scope;
 }
 

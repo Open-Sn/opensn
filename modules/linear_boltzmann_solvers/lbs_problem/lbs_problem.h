@@ -244,15 +244,17 @@ public:
   const MeshCarrier* GetMeshCarrier() const { return mesh_carrier_.get(); }
 
   /**
-   * Sets the groupset's block of the device copy of the source moments to the sources of `terms`
-   * computed from `phi` on the GPU, when the GPU supports them, and marks that block current on the
-   * device so the next sweep does not upload the host block. Returns false, changing nothing, when
-   * GPUs are not used or the GPU does not support `terms`.
+   * Sets the groupset's block of the device copy of the source moments to `initial_block` plus the
+   * sources of `terms` computed from `phi` on the GPU, when the GPU supports them, and marks that
+   * block current on the device so the next sweep does not upload the host block. An empty
+   * `initial_block` stands for zero. Returns false, changing nothing, when GPUs are not used or the
+   * GPU does not support `terms`.
    */
   bool BuildSourceMomentsOnDevice(const LBSGroupset& groupset,
                                   const GroupsetBlockedSpan<const double>& phi,
                                   SourceFlags terms,
-                                  const double* own_block_device = nullptr) const;
+                                  const double* own_block_device = nullptr,
+                                  std::span<const double> initial_block = {}) const;
 
   /// Whether BuildSourceMomentsOnDevice computes `terms` on the GPU.
   bool SupportsDeviceSourceMoments(SourceFlags terms) const;

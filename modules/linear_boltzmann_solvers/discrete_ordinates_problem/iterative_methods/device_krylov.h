@@ -6,6 +6,7 @@
 #include <petscmat.h>
 #include <petscvec.h>
 #include <cstddef>
+#include <span>
 
 namespace opensn
 {
@@ -31,11 +32,12 @@ Vec CreateDeviceVector(PetscInt local_size, PetscInt global_size);
 /// vectors.
 void SetDeviceVectorType(Mat A);
 
-/// Copies the first `n` local entries of `v` to the host array `dst`.
-void CopyVecToHost(Vec v, double* dst, std::size_t n);
+/// Copies the first local entries of `v` to the host: the first head.size() to `head`, and the
+/// next tail.size() to `tail`.
+void CopyVecToHost(Vec v, std::span<double> head, std::span<double> tail = {});
 
-/// Copies `n` entries of the host array `src` into the first `n` local entries of `v`.
-void CopyHostToVec(const double* src, Vec v, std::size_t n);
+/// Copies host arrays into the first local entries of `v`: `head` first, then `tail`.
+void CopyHostToVec(std::span<const double> head, std::span<const double> tail, Vec v);
 
 // GPU builds implement these in device_krylov.cu; CPU builds throw std::logic_error.
 /// Copies `n` doubles from device memory to host memory.

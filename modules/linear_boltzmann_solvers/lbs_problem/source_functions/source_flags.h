@@ -23,10 +23,13 @@ enum SourceType
   SUPPRESS_WG_SCATTER = (1 << 5),
   ZERO_INCOMING_DELAYED_PSI = (1 << 6),
   APPLY_PREVIOUS_PRECURSOR_SOURCES = (1 << 7),
-  /// The destination block starts at zero, and the sources may be built on the GPU into the device
-  /// copy of the source moments only, leaving the host block stale. Set only by
-  /// WGSContext::MatrixAction, whose destination is a zeroed scratch block.
-  BUILD_SOURCE_MOMENTS_ON_DEVICE = (1 << 8)
+  /// The sources may be built on the GPU into the device copy of the source moments only, starting
+  /// from the current values of the host destination block, which is left stale. Set only by
+  /// callers whose destination is a scratch block that they discard after the sweep.
+  BUILD_SOURCE_MOMENTS_ON_DEVICE = (1 << 8),
+  /// With BUILD_SOURCE_MOMENTS_ON_DEVICE, the destination block is zero, so the GPU does not need
+  /// its host values.
+  ZERO_SOURCE_DESTINATION = (1 << 9)
 };
 
 /**

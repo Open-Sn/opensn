@@ -41,9 +41,11 @@ CreateDeviceVector(PetscInt local_size, PetscInt global_size)
 {
   Vec v = nullptr;
 #if defined(PETSC_HAVE_CUDA)
-  OpenSnPETScCall(VecCreate(opensn::mpi_comm, &v));
-  OpenSnPETScCall(VecSetSizes(v, local_size, global_size));
-  OpenSnPETScCall(VecSetType(v, VECCUDA));
+  // Without arrays, PETSc allocates the device array on first device access and the host array
+  // only if host access is requested. VecSetType(VECCUDA) would allocate and zero a pinned host
+  // mirror of the whole vector, which the device solve never uses.
+  OpenSnPETScCall(
+    VecCreateMPICUDAWithArrays(opensn::mpi_comm, 1, local_size, global_size, nullptr, nullptr, &v));
   OpenSnPETScCall(VecSetOption(v, VEC_IGNORE_NEGATIVE_INDICES, PETSC_TRUE));
 #else
   OpenSnLogicalError("CreateDeviceVector: PETSc was built without CUDA.");
@@ -82,28 +84,44 @@ CopyDeviceToDeviceArray(double* /*dst*/, const double* /*src*/, std::size_t /*n*
 #endif
 
 void
-CopyVecToHost(Vec v, double* dst, std::size_t n)
+CopyVecToHost(Vec v, std::span<double> head, std::span<double> tail)
 {
   const PetscScalar* src = nullptr;
   PetscMemType mtype = PETSC_MEMTYPE_HOST;
   OpenSnPETScCall(VecGetArrayReadAndMemType(v, &src, &mtype));
-  if (PetscMemTypeDevice(mtype))
-    CopyDeviceToHostArray(dst, src, n);
-  else
-    std::copy_n(src, n, dst);
+  const bool on_device = PetscMemTypeDevice(mtype);
+  std::size_t offset = 0;
+  for (const auto part : {head, tail})
+  {
+    if (part.empty())
+      continue;
+    if (on_device)
+      CopyDeviceToHostArray(part.data(), src + offset, part.size());
+    else
+      std::copy_n(src + offset, part.size(), part.data());
+    offset += part.size();
+  }
   OpenSnPETScCall(VecRestoreArrayReadAndMemType(v, &src));
 }
 
 void
-CopyHostToVec(const double* src, Vec v, std::size_t n)
+CopyHostToVec(std::span<const double> head, std::span<const double> tail, Vec v)
 {
   PetscScalar* dst = nullptr;
   PetscMemType mtype = PETSC_MEMTYPE_HOST;
   OpenSnPETScCall(VecGetArrayWriteAndMemType(v, &dst, &mtype));
-  if (PetscMemTypeDevice(mtype))
-    CopyHostToDeviceArray(dst, src, n);
-  else
-    std::copy_n(src, n, dst);
+  const bool on_device = PetscMemTypeDevice(mtype);
+  std::size_t offset = 0;
+  for (const auto part : {head, tail})
+  {
+    if (part.empty())
+      continue;
+    if (on_device)
+      CopyHostToDeviceArray(dst + offset, part.data(), part.size());
+    else
+      std::copy_n(part.data(), part.size(), dst + offset);
+    offset += part.size();
+  }
   OpenSnPETScCall(VecRestoreArrayWriteAndMemType(v, &dst));
 }
 

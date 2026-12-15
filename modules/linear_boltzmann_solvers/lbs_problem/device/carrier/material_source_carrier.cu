@@ -48,6 +48,7 @@ struct MaterialSourceArguments
   bool apply_wgs_fission;
   bool apply_ags_fission;
   bool suppress_wg_scatter;
+  bool accumulate;
 };
 
 // Flux-moment index of local node-moment pair `node_moment` (node x moments + moment) in `group`.
@@ -59,7 +60,8 @@ MapDOF(const MaterialSourceArguments& args, std::uint64_t node_moment, std::uint
 
 // One thread per (cell, harmonic degree, group of the groupset) computes the source of that group
 // for every node of the cell and every moment of that degree, so each matrix entry it loads serves
-// several outputs. Every entry of the groupset's block is written exactly once.
+// several outputs. Every entry of the groupset's block is written exactly once, replacing its value
+// or adding to it.
 __CRB_GLOBAL_FUNC__ void
 MaterialSourceKernel(MaterialSourceArguments args)
 {
@@ -152,7 +154,10 @@ MaterialSourceKernel(MaterialSourceArguments args)
 #pragma unroll
     for (std::uint32_t k = 0; k < max_outputs_per_thread; ++k)
       if (k < count)
-        args.q[MapDOF(args, node_moment[k], group)] = rhs[k];
+      {
+        double& q = args.q[MapDOF(args, node_moment[k], group)];
+        q = args.accumulate ? q + rhs[k] : rhs[k];
+      }
   }
 }
 
@@ -239,6 +244,8 @@ MaterialSourceCarrier::MaterialSourceCarrier(const LBSProblem& lbs_problem)
   std::vector<double> production(xs_map.size() * num_groups_ * num_groups_, 0.0);
   std::vector<std::uint8_t> fissionable(xs_map.size(), 0);
 
+  const auto num_blocks = layout.GetNumBlocks();
+  scatter_couples_blocks_.assign(num_blocks * num_blocks, 0);
   material_index = 0;
   for (const auto& [block_id, xs] : xs_map)
   {
@@ -257,6 +264,8 @@ MaterialSourceCarrier::MaterialSourceCarrier(const LBSProblem& lbs_problem)
             static_cast<void>(unused_row);
             scatter_columns.push_back(static_cast<std::uint32_t>(source_group));
             scatter_values.push_back(value);
+            scatter_couples_blocks_[group_block_[group] * num_blocks + group_block_[source_group]] =
+              1;
           }
       }
       scatter_row_offsets[row_base + num_groups_] = scatter_values.size();
@@ -316,7 +325,8 @@ MaterialSourceCarrier::Apply(const LBSGroupset& groupset,
                              const GroupsetBlockedSpan<const double>& phi,
                              double* q_device,
                              SourceFlags terms,
-                             const double* own_block_device)
+                             const double* own_block_device,
+                             std::span<const double> initial_block)
 {
   const bool apply_wgs_scatter = terms & APPLY_WGS_SCATTER_SOURCES;
   const bool apply_ags_scatter = terms & APPLY_AGS_SCATTER_SOURCES;
@@ -352,17 +362,30 @@ MaterialSourceCarrier::Apply(const LBSGroupset& groupset,
   num_ells_ = ell_values.size();
 
   // Upload the blocks the terms read: the groupset's own block for within-groupset terms, and the
-  // other blocks for across-groupset terms.
+  // other blocks for across-groupset terms. The kernel reads a block for scattering only through
+  // stored transfer entries, and for fission at every group of a fissionable material.
   const auto own_block = group_block_[groupset.first_group];
-  const bool reads_own = apply_wgs_scatter or apply_wgs_fission;
-  const bool reads_others = apply_ags_scatter or apply_ags_fission;
+  const auto num_blocks = phi.GetNumBlocks();
+  const auto reads_block = [&](std::size_t b)
+  {
+    const bool scatter = b == own_block ? apply_wgs_scatter : apply_ags_scatter;
+    const bool fission = b == own_block ? apply_wgs_fission : apply_ags_fission;
+    return (scatter and scatter_couples_blocks_[own_block * num_blocks + b] != 0) or
+           (fission and any_fissionable_);
+  };
+  const auto own_offset = block_offsets_[own_block];
+  const auto own_size = block_offsets_[own_block + 1] - own_offset;
+  if (not initial_block.empty() and initial_block.size() != own_size)
+    throw std::invalid_argument("GPU material sources: the initial block has the wrong size.");
   {
     CaliperRegionScope transfer_scope("GPUTransfer", CaliperGPUTransferScopeDepth());
     crb::copy(ell_values_, ell_values, ell_values.size());
     crb::copy(ell_moment_offsets_, ell_moment_offsets, ell_moment_offsets.size());
     crb::copy(ell_moments_, ell_moments, ell_moments.size());
-    for (std::size_t b = 0; b < phi.GetNumBlocks(); ++b)
-      if (b == own_block ? reads_own : reads_others)
+    if (not initial_block.empty())
+      crb::impl::copy_h2d(q_device + own_offset, initial_block.data(), initial_block.size());
+    for (std::size_t b = 0; b < num_blocks; ++b)
+      if (reads_block(b))
       {
         const auto size = block_offsets_[b + 1] - block_offsets_[b];
         if (size == 0)
@@ -412,7 +435,8 @@ MaterialSourceCarrier::Apply(const LBSGroupset& groupset,
                                      apply_ags_scatter,
                                      apply_wgs_fission,
                                      apply_ags_fission,
-                                     suppress_wg_scatter};
+                                     suppress_wg_scatter,
+                                     not initial_block.empty()};
   auto stream = crb::Stream::get_null_stream();
 #if defined(__NVCC__) || defined(__HIPCC__)
   MaterialSourceKernel<<<grid, block>>>(args);

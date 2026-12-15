@@ -3,7 +3,8 @@
 
 #include "modules/linear_boltzmann_solvers/lbs_problem/postprocessors/volume_postprocessor.h"
 #include "framework/parameters/input_parameters.h"
-#include "framework/math/spatial_discretization/finite_element/finite_element_data.h"
+#include "framework/math/spatial_discretization/finite_element/unit_cell_matrices.h"
+#include "framework/math/spatial_weight_function.h"
 #include "framework/runtime.h"
 #include "framework/utils/error.h"
 #include <algorithm>
@@ -487,42 +488,33 @@ VolumePostprocessor::AccumulateLocalIntegral(const std::vector<uint32_t>& cell_l
                                              double* integral,
                                              double* volume)
 {
-  const auto& sdm = lbs_problem_->GetSpatialDiscretization();
-  const auto& grid = sdm.GetGrid();
+  // The flux is a combination of the shape functions, so its weighted integral over a cell is the
+  // sum of its nodal values times the integrals of the shape functions. Those integrals use the
+  // coordinate weight without the angular extent, which IntegralMeasureScale restores.
+  const auto& grid = lbs_problem_->GetGrid();
   const auto& transport_views = lbs_problem_->GetCellTransportViews();
+  const auto& unit_cell_matrices = lbs_problem_->GetUnitCellMatrices();
   const auto phi = std::as_const(lbs_problem_->GetPhiNewLocal()).Data();
-  auto coord = sdm.GetSpatialWeightingFunction();
+  const double measure_scale = IntegralMeasureScale(grid->GetCoordinateSystem());
 
   for (const auto cell_id : cell_local_ids)
   {
     const auto& cell = grid->GetLocalCell(cell_id);
-    const auto& cell_mapping = sdm.GetCellMapping(cell);
-    const auto num_nodes = cell_mapping.GetNumNodes();
-    const auto fe_vol_data = cell_mapping.MakeVolumetricFiniteElementData();
+    const auto& transport_view = transport_views[cell.local_id];
+    const auto& intV_shapeI = unit_cell_matrices[cell.local_id].intV_shapeI;
+    const auto num_nodes = transport_view.GetNumNodes();
     const auto& coeffs = GetCoefficients(cell);
 
     if (volume != nullptr)
-      for (const std::size_t qp : fe_vol_data.GetQuadraturePointIndices())
-        *volume += coord(fe_vol_data.QPointXYZ(qp)) * fe_vol_data.JxW(qp);
+      for (int i = 0; i < num_nodes; ++i)
+        *volume += measure_scale * intV_shapeI(i);
 
     for (std::size_t k = 0; k < groups_.size(); ++k)
     {
-      std::vector<double> nodal_value(num_nodes, 0.0);
-      for (std::size_t i = 0; i < num_nodes; ++i)
-      {
-        const auto imap = transport_views[cell.local_id].MapDOF(i, 0, groups_[k]);
-        nodal_value[i] = phi[imap];
-      }
-
-      for (const std::size_t qp : fe_vol_data.GetQuadraturePointIndices())
-      {
-        double phi_h = 0.0;
-        for (std::size_t j = 0; j < num_nodes; ++j)
-          phi_h += fe_vol_data.ShapeValue(j, qp) * nodal_value[j];
-
-        integral[k] +=
-          coeffs[groups_[k]] * phi_h * coord(fe_vol_data.QPointXYZ(qp)) * fe_vol_data.JxW(qp);
-      }
+      double cell_integral = 0.0;
+      for (int i = 0; i < num_nodes; ++i)
+        cell_integral += intV_shapeI(i) * phi[transport_view.MapDOF(i, 0, groups_[k])];
+      integral[k] += coeffs[groups_[k]] * measure_scale * cell_integral;
     }
   }
 }

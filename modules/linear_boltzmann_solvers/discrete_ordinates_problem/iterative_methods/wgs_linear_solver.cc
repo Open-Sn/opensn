@@ -72,6 +72,7 @@ WGSLinearSolver::ReleaseWorkspace()
   auto gs_context_ptr = std::dynamic_pointer_cast<WGSContext>(context_ptr_);
   gs_context_ptr->ReleaseSourceScratch();
   gs_context_ptr->device_krylov = false;
+  gs_context_ptr->delayed_staging = std::vector<double>();
   gs_context_ptr->krylov_in = std::vector<double>();
   gs_context_ptr->krylov_out = std::vector<double>();
   PETScLinearSolver::ReleaseWorkspace();
@@ -173,15 +174,15 @@ WGSLinearSolver::SetSystem()
   }
   else if (device_krylov_)
   {
-    // The vectors live in device memory. The host buffers of the context stage the operator input
-    // and output, the initial guess, the right-hand side, and the solution.
+    // The vectors live in device memory. Their flux parts are copied directly from and to the
+    // groupset's blocks of phi_old and phi_new, and their delayed angular unknowns pass through a
+    // host buffer of the context.
     x_ = CreateDeviceVector(num_local_dofs_, num_global_dofs_);
     OpenSnPETScCall(VecSet(x_, 0.0));
     OpenSnPETScCall(VecDuplicate(x_, &b_));
     OpenSnPETScCall(VecDuplicate(x_, &rhs_preconditioned_work_));
     gs_context_ptr->device_krylov = true;
-    gs_context_ptr->krylov_in.assign(static_cast<std::size_t>(num_local_dofs_), 0.0);
-    gs_context_ptr->krylov_out.assign(static_cast<std::size_t>(num_local_dofs_), 0.0);
+    gs_context_ptr->delayed_staging.assign(num_delayed_psi.first, 0.0);
   }
   else
   {
@@ -266,17 +267,14 @@ WGSLinearSolver::SetInitialGuess()
 
   if (device_krylov_)
   {
-    auto& staged = gs_context_ptr->krylov_in;
-    const auto block = do_problem.GetFluxBlock(groupset);
-    const auto& phi_old = std::as_const(do_problem.GetPhiOldLocal());
-    const auto block_size = phi_old.GetBlockSize(block);
-    std::copy_n(phi_old.Block(block).begin(), block_size, staged.begin());
+    auto& delayed = gs_context_ptr->delayed_staging;
     if (groupset.angle_agg)
     {
-      auto index = static_cast<int64_t>(block_size) - 1;
-      groupset.angle_agg->AppendOldDelayedAngularDOFsToArray(index, staged.data());
+      int64_t index = -1;
+      groupset.angle_agg->AppendOldDelayedAngularDOFsToArray(index, delayed.data());
     }
-    CopyHostToVec(staged.data(), x_, staged.size());
+    const auto& phi_old = std::as_const(do_problem.GetPhiOldLocal());
+    CopyHostToVec(phi_old.Block(do_problem.GetFluxBlock(groupset)), delayed, x_);
   }
   else if (aliases_flux_)
   {
@@ -350,7 +348,7 @@ WGSLinearSolver::SetRHS()
       gs_context_ptr->set_source_function(groupset,
                                           do_problem.GetQMomentsLocal().Blocks(),
                                           do_problem.GetPhiOldLocal().ConstBlocks(),
-                                          scope);
+                                          scope | gs_context_ptr->DeviceSourceFlags());
     }
 
     // Enable RHS time (tau*psi^n)
@@ -358,32 +356,38 @@ WGSLinearSolver::SetRHS()
     if (not single_richardson and sweep_ctx and sweep_ctx->sweep_chunk->IsTimeDependent())
       sweep_ctx->sweep_chunk->IncludeRHSTimeTerm(true);
 
-    // Apply transport operator. The guard restores the array if the sweep or the append throws;
-    // it outlives the override, which is released first.
-    std::optional<ScopedVecArray<false>> rhs_checkout;
-    PetscScalar* rhs_array = nullptr;
     if (device_krylov_)
-      rhs_array = gs_context_ptr->krylov_out.data();
-    else
     {
-      rhs_checkout.emplace(rhs);
-      rhs_array = rhs_checkout->Get();
-    }
-    {
-      const GroupsetBlockedVector::ScopedBlockOverride phi_new_override(
-        phi_new, block, std::span<double>(rhs_array, block_size));
+      // The sweep writes the flux part of the right-hand side into the owned phi_new block, which
+      // is free until the solution is copied into it after the solve.
       gs_context_ptr->ApplyInverseTransportOperator(scope);
+      auto& delayed = gs_context_ptr->delayed_staging;
+      if (groupset.angle_agg)
+      {
+        int64_t index = -1;
+        groupset.angle_agg->AppendNewDelayedAngularDOFsToArray(index, delayed.data());
+      }
+      CopyHostToVec(std::as_const(phi_new).Block(block), delayed, rhs);
     }
-
-    if (groupset.angle_agg)
-    {
-      auto index = static_cast<int64_t>(block_size) - 1;
-      groupset.angle_agg->AppendNewDelayedAngularDOFsToArray(index, rhs_array);
-    }
-    if (device_krylov_)
-      CopyHostToVec(rhs_array, rhs, gs_context_ptr->krylov_out.size());
     else
-      rhs_checkout->Restore();
+    {
+      // Apply transport operator. The guard restores the array if the sweep or the append throws;
+      // it outlives the override, which is released first.
+      ScopedVecArray<false> rhs_checkout(rhs);
+      PetscScalar* rhs_array = rhs_checkout.Get();
+      {
+        const GroupsetBlockedVector::ScopedBlockOverride phi_new_override(
+          phi_new, block, std::span<double>(rhs_array, block_size));
+        gs_context_ptr->ApplyInverseTransportOperator(scope);
+      }
+
+      if (groupset.angle_agg)
+      {
+        auto index = static_cast<int64_t>(block_size) - 1;
+        groupset.angle_agg->AppendNewDelayedAngularDOFsToArray(index, rhs_array);
+      }
+      rhs_checkout.Restore();
+    }
   }
 
   // Compute RHS norm
@@ -463,31 +467,39 @@ WGSLinearSolver::PostSolveCallback()
   // When b_ views phi_new, this copy overwrites the right-hand side, which is no longer needed.
   const auto block = do_problem.GetFluxBlock(groupset);
   const auto block_size = do_problem.GetPhiOldLocal().GetBlockSize(block);
-  std::optional<ScopedVecArray<true>> x_checkout;
-  const PetscScalar* x = nullptr;
   if (device_krylov_)
   {
-    CopyVecToHost(x_, gs_context_ptr->krylov_in.data(), gs_context_ptr->krylov_in.size());
-    x = gs_context_ptr->krylov_in.data();
+    const auto phi_old_block = do_problem.GetPhiOldLocal().Block(block);
+    auto& delayed = gs_context_ptr->delayed_staging;
+    CopyVecToHost(x_, phi_old_block, delayed);
+    if (not gs_context_ptr->RebuildsFluxAfterSolve())
+      std::copy_n(
+        phi_old_block.begin(), block_size, do_problem.GetPhiNewLocal().Block(block).begin());
+    if (groupset.angle_agg)
+    {
+      int64_t index = -1;
+      groupset.angle_agg->SetNewDelayedAngularDOFsFromArray(index, delayed.data());
+      index = -1;
+      groupset.angle_agg->SetOldDelayedAngularDOFsFromArray(index, delayed.data());
+    }
   }
   else
   {
-    x_checkout.emplace(x_);
-    x = x_checkout->Get();
+    ScopedVecArray<true> x_checkout(x_);
+    const PetscScalar* x = x_checkout.Get();
+    if (not aliases_flux_)
+      std::copy_n(x, block_size, do_problem.GetPhiOldLocal().Block(block).begin());
+    if (not gs_context_ptr->RebuildsFluxAfterSolve())
+      std::copy_n(x, block_size, do_problem.GetPhiNewLocal().Block(block).begin());
+    if (groupset.angle_agg)
+    {
+      auto index = static_cast<int64_t>(block_size) - 1;
+      groupset.angle_agg->SetNewDelayedAngularDOFsFromArray(index, x);
+      index = static_cast<int64_t>(block_size) - 1;
+      groupset.angle_agg->SetOldDelayedAngularDOFsFromArray(index, x);
+    }
+    x_checkout.Restore();
   }
-  if (not aliases_flux_)
-    std::copy_n(x, block_size, do_problem.GetPhiOldLocal().Block(block).begin());
-  if (not gs_context_ptr->RebuildsFluxAfterSolve())
-    std::copy_n(x, block_size, do_problem.GetPhiNewLocal().Block(block).begin());
-  if (groupset.angle_agg)
-  {
-    auto index = static_cast<int64_t>(block_size) - 1;
-    groupset.angle_agg->SetNewDelayedAngularDOFsFromArray(index, x);
-    index = static_cast<int64_t>(block_size) - 1;
-    groupset.angle_agg->SetOldDelayedAngularDOFsFromArray(index, x);
-  }
-  if (x_checkout)
-    x_checkout->Restore();
 
   // Context specific callback
   gs_context_ptr->PostSolveCallback();

@@ -1576,7 +1576,8 @@ bool
 LBSProblem::BuildSourceMomentsOnDevice(const LBSGroupset& /*groupset*/,
                                        const GroupsetBlockedSpan<const double>& /*phi*/,
                                        SourceFlags /*terms*/,
-                                       const double* /*own_block_device*/) const
+                                       const double* /*own_block_device*/,
+                                       std::span<const double> /*initial_block*/) const
 {
   return false;
 }

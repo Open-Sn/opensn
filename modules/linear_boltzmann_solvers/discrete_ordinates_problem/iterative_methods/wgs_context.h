@@ -126,6 +126,13 @@ struct WGSContext : public LinearSystemContext
   /// Frees the scratch buffer. Call only when no guard is active and no caller holds its address.
   void ReleaseSourceScratch() { source_scratch_ = std::vector<double>(); }
 
+  /**
+   * BUILD_SOURCE_MOMENTS_ON_DEVICE when GPU source moments are enabled and the source moments are
+   * redirected to scratch, so that the stale host block a GPU build leaves is discarded. Otherwise
+   * no flags. Add the result only to the flags of the source function, not to those of the sweep.
+   */
+  SourceFlags DeviceSourceFlags() const;
+
   /// Sources treated implicitly (in the operator) by the within-group solve.
   SourceFlags GetLHSSourceScope() const { return lhs_src_scope_; }
   /// Sources treated explicitly (on the right-hand side) by the within-group solve.
@@ -151,10 +158,13 @@ struct WGSContext : public LinearSystemContext
   double initial_residual = -1.0;
 
   /**
-   * Whether the solver's Krylov vectors live in device memory. MatrixAction then stages the input
-   * vector and the action through krylov_in and krylov_out, which the solver sizes to the system.
+   * Whether the solver's Krylov vectors live in device memory. The delayed angular unknowns, which
+   * are host data of the angle aggregation, then pass through delayed_staging, which the solver
+   * sizes to their local count. An operator applied on the host stages the whole input vector and
+   * action through krylov_in and krylov_out, which MatrixAction allocates on first use.
    */
   bool device_krylov = false;
+  std::vector<double> delayed_staging;
   std::vector<double> krylov_in;
   std::vector<double> krylov_out;
 
