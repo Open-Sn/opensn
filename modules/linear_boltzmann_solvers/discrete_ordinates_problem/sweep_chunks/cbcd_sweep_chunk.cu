@@ -258,28 +258,28 @@ CBCDSweepChunk::SelectKernels(const LBSGroupset& groupset)
   }
 #endif
   const auto groups = groupset.GetNumGroups();
-  const auto rows =
-    time_dependent_
-      ? RowKernelSelection{}
-      : SelectRowKernel(
-          problem,
-          groups,
-          ndofs,
-          [ndofs](bool row_streamed, bool packed_rows, unsigned int tile_width, CellType shape)
-          {
+  const auto rows = SelectRowKernel(
+    problem,
+    groups,
+    ndofs,
+    [&](bool row_streamed, bool packed_rows, unsigned int tile_width, CellType shape)
+    {
 #if defined(__NVCC__) || defined(__HIPCC__)
-            return std::uint64_t{threshold} *
-                   CBCDSweepResidentBlocks(
-                     ndofs, row_streamed ? shape : CellType::GHOST, packed_rows, tile_width);
+      return std::uint64_t{threshold} *
+             CBCDSweepResidentBlocks(ndofs,
+                                     row_streamed ? shape : CellType::GHOST,
+                                     packed_rows,
+                                     tile_width,
+                                     time_dependent_);
 #else
-            static_cast<void>(ndofs);
-            static_cast<void>(row_streamed);
-            static_cast<void>(packed_rows);
-            static_cast<void>(tile_width);
-            static_cast<void>(shape);
-            return std::uint64_t{threshold};
+      static_cast<void>(ndofs);
+      static_cast<void>(row_streamed);
+      static_cast<void>(packed_rows);
+      static_cast<void>(tile_width);
+      static_cast<void>(shape);
+      return std::uint64_t{threshold};
 #endif
-          });
+    });
   const char* row_kernel_name = nullptr;
   if (rows.tile_width != 0)
   {
@@ -308,7 +308,7 @@ CBCDSweepChunk::SelectKernels(const LBSGroupset& groupset)
     {
       if (not packed_rows)
         row_launch_.grid_limit = max_launch_blocks_;
-      row_launch_.functions = CBCDRowSweepLaunches(rows.shape, packed_rows);
+      row_launch_.functions = CBCDRowSweepLaunches(rows.shape, packed_rows, time_dependent_);
       row_kernel_name = rows.name;
     }
     else

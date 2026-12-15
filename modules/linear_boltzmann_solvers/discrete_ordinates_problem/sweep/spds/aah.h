@@ -111,7 +111,10 @@ private:
    * caribou.
    */
   std::shared_ptr<void> device_levelized_spls_memory_;
-  /// Levelized SPLS structure on GPU. Non-owning pointer into device_levelized_spls_memory_.
+  /**
+   * Levelized SPLS structure on GPU.
+   * Non-owning pointer into device_levelized_spls_memory_.
+   */
   std::uint32_t* device_levelized_spls_ = nullptr;
   /// Per-level offset into the contiguous level data.
   std::vector<std::uint64_t> contiguous_offset_;

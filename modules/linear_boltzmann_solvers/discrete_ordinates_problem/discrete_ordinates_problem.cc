@@ -480,10 +480,6 @@ DiscreteOrdinatesProblem::CheckConfigurationErrors(std::vector<std::string>& err
 
   if (IsTimeDependent())
   {
-    if (UseGPUs() and sweep_type_ != "AAH")
-      errors.emplace_back(
-        "Time-dependent problems on GPUs require sweep_type=\"AAH\"; CBC sweeps are not "
-        "supported.");
     if (not SupportsTimeDependentMode())
       errors.emplace_back(
         "Time-dependent curvilinear (RZ and 1D spherical) problems are not yet supported.");
@@ -1973,6 +1969,8 @@ DiscreteOrdinatesProblem::RecordBoundaryInflow()
     const auto& psi = *psi_new_local_;
     auto& inflow = boundary_inflow_[gs];
     inflow.assign(num_slots * num_dirs * num_gs_groups, 0.0);
+    if (sweep_type_ == "CBC" and not boundary_inflow_at_solution_time_)
+      TransferDeviceBoundaryData(gs, false);
 
     std::map<uint64_t, std::vector<std::uint32_t>> reflected_maps;
     for (const auto& cell : grid_->GetLocalCells())

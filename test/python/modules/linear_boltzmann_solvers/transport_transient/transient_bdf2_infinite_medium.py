@@ -53,6 +53,8 @@ import numpy as np
 
 from mpi4py import MPI
 
+from bdf2_checks import check_theta_rejected
+
 comm = MPI.COMM_WORLD
 rank = comm.rank
 size = comm.size
@@ -336,9 +338,9 @@ if __name__ == "__main__":
     transient.Initialize()
     transient.Advance()
     transient.SetTimeStep(0.1 * (1.0 + math.sqrt(2.0)))
+    check_theta_rejected(with_theta)
     all_rejected = (
-        rejected(with_theta.Initialize)
-        and rejected(lambda: transient.SetTheta(0.5))
+        rejected(lambda: transient.SetTheta(0.5))
         and rejected(transient.Advance)
     )
     results["REJECTED"] = int(all_rejected)

@@ -12,6 +12,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/sweep_wgs_context.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_aggregation/angle_aggregation.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_set/cbcd_angle_set.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_set/cbcd_ready_cell.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbcd_face_slot_plan.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/spds/cbc.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/cbcd_sweep_chunk.h"
@@ -235,6 +236,7 @@ SweepReadyCells(CBCDSweepChunk& chunk,
   {
     std::array<std::uint32_t, 2> cells{};
     cells.fill(detail::CBC_NO_FACE);
+    std::array<std::uint32_t, 2> ready_cells{};
     for (std::size_t a = 0; a < sets.size(); ++a)
     {
       const auto next = std::ranges::find(pending[a], 0U);
@@ -242,7 +244,13 @@ SweepReadyCells(CBCDSweepChunk& chunk,
         continue;
       *next = swept;
       cells[a] = static_cast<std::uint32_t>(next - pending[a].begin());
-      chunk.AddBatchSlot(0, sets[a].angle_set->GetID(), &cells[a], 1);
+      // The receiving rank of this test has no outgoing remote faces.
+      ready_cells[a] = cells[a];
+      const auto& common = sets[a].fluds->GetCommonData();
+      if (common.GetIncomingNonlocalFaceBegin(cells[a] + 1) !=
+          common.GetIncomingNonlocalFaceBegin(cells[a]))
+        ready_cells[a] |= CBCD_REMOTE_FACE_BIT;
+      chunk.AddBatchSlot(0, sets[a].angle_set->GetID(), &ready_cells[a], 1);
     }
     if (std::ranges::all_of(cells, [](auto cell) { return cell == detail::CBC_NO_FACE; }))
       return launched_receive_cells;
@@ -396,7 +404,7 @@ TEST(CBCDArrivalChain, SplitFacesArriveInBothOrders)
             },
             "Device CBC face arrival");
           EXPECT_EQ(arrivals.size(), 1U);
-          EXPECT_EQ(arrivals.front(), received.cell_local_id);
+          EXPECT_EQ(arrivals.front(), received.cell_local_id | CBCD_REMOTE_FACE_BIT);
           EXPECT_EQ(set.fluds->GetIncomingPayloadOffsets()[received.face_index], expected_offset);
           expected_offset += received.num_face_nodes * set.fluds->GetStrideSize();
           EXPECT_GT(received.num_face_nodes * set.fluds->GetStrideSize() * sizeof(double),

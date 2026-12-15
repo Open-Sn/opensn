@@ -27,7 +27,13 @@ Problem C has an arbitrary time-dependent source on xmin whose function raises a
 Crank-Nicolson step sweeps at t = 0.5 and then fails when the problem moves the boundaries to t = 1,
 after the sweeps began to overwrite the angular flux. The stored angular flux then mixes two time
 levels, so ComputeLeakage must raise ValueError on every rank.
+
+The options use_gpus (default False) and sweep_type (default "AAH") select the sweep.
 """
+
+# The gold is the host AAH result with allow_cycles=True. AAH may lag at rank boundaries and CBC
+# only at face cycles, so differences within the iteration tolerance are expected. The discrete
+# inventory balance fixes the leakage at the theta stage.
 
 import os
 import sys
@@ -83,6 +89,8 @@ def make_problem(xmin_bc):
             {"name": "ymax", "type": "vacuum"},
         ],
         options={"save_angular_flux": True},
+        use_gpus=globals().get("use_gpus", False),
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
     solver = TransientSolver(problem=problem, dt=1.0, theta=0.5, initial_state="zero",
                              verbose=False)

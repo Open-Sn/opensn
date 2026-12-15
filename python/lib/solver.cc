@@ -1484,13 +1484,9 @@ WrapLBS(py::module& slv)
           - gmres_restart_interval: int, default=30
               GMRES restart interval, if GMRES is used.
           - allow_cycles: bool, default=True
-              Whether cyclic dependencies are allowed in sweeps. AAH and host CBC break them.
-              GPU CBC requires an acyclic cell graph with either setting.
+              Whether cyclic dependencies are allowed in sweeps. AAH and CBC break them on
+              CPUs and GPUs. With False, CBC rejects a cell cycle on every rank during setup.
               Groupsets that share a quadrature object must use the same value.
-              Enable cycle breaking in AAH and CBC sweeps on the CPU or GPU.
-              CBC lags selected faces in cell cycles. An acyclic cell graph needs no cuts if the
-              rank graph has cycles. With False, CBC rejects a cell cycle on every rank during
-              setup.
           - apply_wgdsa: bool, default=False
               Enable within-group DSA for this groupset. After each groupset iteration, one
               diffusion solve corrects the scalar flux of every group of the groupset. The
@@ -1623,15 +1619,14 @@ WrapLBS(py::module& slv)
     options : Dict, default={}
         A block of optional configuration parameters, including:
           - max_mpi_message_size: int, default=4194304
+              Maximum size in bytes of one sweep MPI message. Larger angular-flux transfers
+              are split into messages of at most this size.
               The minimum is 1024 bytes, including the OpenSn message header where present.
-              Maximum size in bytes of one sweep MPI message. The sweep splits larger angular
-              flux transfers into messages that meet the limit.
               Ordinary host CBC messages use the limit of the sending rank.
               Delayed host CBC chunks use the minimum limit across all ranks.
+              Communicating AAH ranks must use the same limit.
               All ranks must use the same limit for GPU CBC. It applies separately to each
               control message and each payload chunk.
-              GPU CBC uses the same device storage in both MPI modes. Without GPU-aware MPI,
-              it copies ordinary and delayed values through pinned host buffers.
           - max_mpi_outstanding_sends: int, default=0
               Maximum number of sweep MPI sends that each rank may have posted and not yet
               completed. Further messages wait until earlier ones complete, and an angle set
@@ -1702,8 +1697,9 @@ WrapLBS(py::module& slv)
             instead of in the order that MPI messages and GPU threads complete. Stores the angular
             flux in host memory without enabling ``save_angular_flux``. GPU sweeps also copy it to
             the host after every sweep, which makes them roughly 2-5 times slower. Meant for
-            debugging and reproducible comparisons. With GPU sweeps, the value must be
-            the same on all MPI ranks.
+            debugging and reproducible comparisons.
+            For GPU sweeps, use the same value on every MPI rank.
+            Construction raises ``ValueError`` on all ranks if the values differ.
             The option covers the sweeps only. With CMFD on several ranks, a SuperLU_DIST
             coarse solve can still change the last bits. An iterative coarse solver without a
             factorization does not. Set both its Krylov method and its preconditioner with the
@@ -1773,26 +1769,21 @@ WrapLBS(py::module& slv)
             Number of sweep worker threads on each MPI rank for each groupset of a GPU ``CBC``
             sweep. The number of angle sets of the groupset limits it. Each worker uses its own
             GPU stream. ``OPENSN_NUM_THREADS`` does not change it. GPU CBC requires MPI
-            initialized with ``MPI_THREAD_MULTIPLE``. A rank with ordinary sends or receives uses
-            one MPI progress thread. The calling thread exchanges lagged data after ordinary
-            traffic finishes. A sweep uses up to ``gpu_cbc_sweep_workers + 1`` threads on each
-            rank. OpenSn
-            does not compare this number with the hardware threads. If it is larger, the threads
-            share the cores. Must be at least 1 and must have the same value on all MPI ranks.
+            initialized with ``MPI_THREAD_MULTIPLE``. Each groupset has its own worker pool on
+            each rank. A groupset with ordinary sends or receives also uses one MPI progress thread
+            on that rank. The calling thread exchanges lagged data after ordinary traffic finishes.
+            Must be at least 1 and must have the same value on all MPI ranks.
             OpenSn ignores it unless ``sweep_type="CBC"`` and ``use_gpus=True``.
 
         These options are applied at problem creation.
     sweep_type : str, default="AAH"
-        The sweep type to use. Must be ``AAH`` or ``CBC``. Defaults to ``AAH``.
-        Both sweep types support time-dependent (transient) mode on CPUs. On GPUs, this mode
-        requires ``sweep_type="AAH"``.
-        With ``use_gpus=True`` and ``sweep_type="CBC"``, workers record an event after
-        each submission and wait for completion before publishing outgoing flux to MPI.
-        This applies to both GPU-aware MPI and host MPI buffers.
+        The sweep type to use. Must be one of `AAH` or `CBC`. Defaults to `AAH`.
+        Both sweep types support time-dependent (transient) mode.
     time_dependent : bool, default=False
         If true, the problem starts in time-dependent mode. Otherwise it starts in
         steady-state mode. Requires ``options.save_angular_flux=True`` and
         ``VELOCITY`` or ``INV_VELOCITY`` data in every cross section.
+        Both ``AAH`` and ``CBC`` sweep types support time-dependent mode on CPUs and GPUs.
     uncollided_flux : str, default=""
         HDF5 file generated by :class:`UncollidedSolver`. For steady-state
         fixed-source calculations, OpenSn uses its moments to construct the
@@ -1814,20 +1805,23 @@ WrapLBS(py::module& slv)
         or point sources or incoming-flux (isotropic or arbitrary) boundaries,
         and its cross sections cannot be replaced.
     use_gpus : bool, default=False
-        Enable GPU acceleration for an ``AAH`` or ``CBC`` sweep. The value must be the
-        same on all MPI ranks. GPU CBC requires the GPU to support this build's block size
-        and kernel-argument capacity. OpenSn checks the limits the backend reports at setup.
-        Setup raises ``RuntimeError`` on every rank if a GPU mesh cell has more than
-        10 spatial degrees of freedom.
-        With ``sweep_type="AAH"`` and ``fused_aao_sweep=False``, each rank launches angle
-        sets on a pool of host threads. ``OPENSN_NUM_THREADS``, if set, caps its size.
-        Otherwise the pool has one thread per angle set.
+        A flag specifying whether GPU acceleration is used for the sweep. Both
+        ``AAH`` and ``CBC`` sweep types support GPU acceleration. With ``sweep_type="AAH"`` and
+        ``fused_aao_sweep=False``, each rank launches angle sets on a pool of host
+        threads. ``OPENSN_NUM_THREADS``, if set, caps its size. Otherwise the pool
+        has one thread per angle set.
+        Use the same value on every MPI rank. Construction raises ``ValueError`` on all
+        ranks if the values differ. With GPU sweeps, construction raises ``RuntimeError``
+        on all ranks if any cell has more than 10 spatial degrees of freedom. The error
+        reports the global maximum.
 
     Notes
     -----
     Construction validates and builds the runtime problem. It is collective. Use equivalent input
-    on every MPI rank. OpenSn automatically assembles source moments on the device for eligible
-    sweeps. Source and moment callbacks use host assembly when the sweep needs them.
+    on every MPI rank.
+
+    OpenSn automatically assembles source moments on the device for eligible sweeps.
+    Source and moment callbacks use host assembly when the sweep needs them.
     )"
   );
   do_problem.def(
@@ -2260,8 +2254,8 @@ WrapLBS(py::module& slv)
           - gmres_restart_interval: int, default=30
               GMRES restart interval, if GMRES is used.
           - allow_cycles: bool, default=True
-              Groupsets that share a quadrature object must use the same value.
-              Enable cycle breaking when the selected sweep type permits it.
+              Whether cyclic dependencies are allowed in sweeps. Groupsets that share a
+              quadrature object must use the same value.
           - apply_wgdsa: bool, default=False
               Enable within-group DSA for this groupset. After each groupset iteration, one
               diffusion solve corrects the scalar flux of every group of the groupset. The
@@ -2392,6 +2386,7 @@ WrapLBS(py::module& slv)
               The minimum is 1024 bytes, including the OpenSn message header where present.
               Maximum size in bytes of one sweep MPI message. Larger angular-flux transfers
               are split into messages of at most this size.
+              Communicating AAH ranks must use the same limit.
               Ordinary host CBC messages use the limit of the sending rank.
               Delayed host CBC chunks use the minimum limit across all ranks.
           - max_mpi_outstanding_sends: int, default=0
@@ -2501,9 +2496,9 @@ WrapLBS(py::module& slv)
           - field_function_prefix_option: {'prefix', 'solver_name'}, default='prefix'
           - field_function_prefix: str, default=''
           - sweep_setup_threads: int, default=0
-            Requested host threads per rank to build sweep orderings and flux data for curvilinear
-            sweeps on the CPU.
-            Use a nonnegative integer. Zero uses the OpenSn thread count, which defaults to one.
+              Maximum host threads per rank for sweep ordering and FLUDS setup, including
+              rebuilds. Independent work limits the thread count.
+              Zero uses the OpenSn thread count (OPENSN_NUM_THREADS, default one).
     sweep_type : str, optional
         The sweep type to use: ``AAH`` (the default) or ``CBC`` in RZ and 1D spherical
         geometry on the CPU. Both break spatial sweep cycles with ``allow_cycles=True``.
@@ -2832,9 +2827,10 @@ WrapTransient(py::module& slv)
         ``time_scheme="theta"``.
     time_scheme : str, optional, default="theta"
         Time discretization. Allowed values: theta, bdf2. "theta" is the theta scheme.
-        "bdf2" is the second-order backward differentiation formula with variable steps. It
-        is L-stable, so it damps the fast modes that Crank-Nicolson leaves oscillating at
-        large time steps. Its first step after :meth:`Initialize` is a backward-Euler step,
+        "bdf2" is the second-order backward differentiation formula with variable steps.
+        It is L-stable, so it damps the fast modes that Crank-Nicolson
+        leaves oscillating at large time steps. Its first step after :meth:`Initialize`
+        is a backward-Euler step,
         except after reading BDF2 restart data, which holds the previous time level.
         Each later step must grow by less than a factor of :math:`1 + \sqrt{2}`, the limit of
         stability. In :meth:`Advance`, a step that grows by this factor or more raises an

@@ -317,10 +317,10 @@ then checks that the MPI library supports the backend, and on Cray MPICH it link
 the needed GPU transport library. See :doc:`../userguide/running_problems` for
 the run-time settings.
 
-CUDA CBC builds using CUDA 12.1 or newer and targeting only Volta or newer
-architectures use the larger kernel parameter limit. These builds require an
-driver compatible with the CUDA toolkit used for the build. The
-large-parameter feature itself requires NVIDIA R530 or newer.
+CUDA CBC builds with CUDA 12.1 or newer use the larger kernel parameter
+limit when all targets have compute capability 7.0 or higher. Use a driver
+compatible with the build toolkit and with support for CUDA 12.1 or newer.
+The large-parameter feature requires driver branch R530 or newer.
 
 .. _install-module:
 

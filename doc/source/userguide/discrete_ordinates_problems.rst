@@ -387,9 +387,9 @@ on the host from the stored angular flux, in a fixed order: angle sets in
 aggregation order, then their directions. The option applies to every solver and
 to AAH and CBC sweeps. On CPUs this includes time-dependent, CSDA, and
 curvilinear problems. On GPUs it covers steady and time-dependent Cartesian
-problems. It is meant for debugging and for
-comparisons that need identical iteration histories, not as a production
-setting.
+problems with either sweep type. GPU sweeps do not support CSDA. It is meant for
+debugging and for comparisons that need identical iteration histories, not as a
+production setting.
 
 The option stores the angular flux in host memory, as ``save_angular_flux``
 does, but it does not enable ``save_angular_flux``. Steady-state restart files
@@ -489,8 +489,7 @@ Operationally, the two sweep types are different:
 Device CBC keeps spatial lagged angular flux on the GPU. Without GPU-aware MPI, it
 uses pinned host memory to transfer lagged flux between ranks.
 
-On Cartesian meshes, both sweep types support transient mode on the CPU.
-GPU transient mode requires ``AAH``.
+On Cartesian meshes, both sweep types support transient mode on CPUs and GPUs.
 For :py:class:`pyopensn.solver.DiscreteOrdinatesCurvilinearProblem`, both
 sweep types are available on the CPU in steady-state mode.
 
@@ -531,6 +530,7 @@ later.
 Current restrictions:
 
 * both ``"AAH"`` and ``"CBC"`` sweep types support GPU acceleration,
+* both sweep types support time-dependent GPU sweeps,
 * curvilinear problems do not support GPU acceleration,
 * ``options.fused_aao_sweep=True`` requires ``sweep_type="AAH"``.
 

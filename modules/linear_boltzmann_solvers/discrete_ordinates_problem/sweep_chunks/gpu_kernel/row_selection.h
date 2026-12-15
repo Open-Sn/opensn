@@ -94,7 +94,7 @@ GetRowTileWidth(unsigned int groups,
 }
 
 /**
- * Select the CBC row kernel for one groupset on this rank. A row
+ * Select the CBC row kernel for one groupset on this rank in steady or transient mode. A row
  * kernel needs a CUDA warp, a HIP wavefront, or a SYCL sub-group of ROW_WAVE_SIZE lanes and more
  * than one group. Each rank needs a uniform mesh of triangles, quadrilaterals, tetrahedra,
  * pyramids, wedges, or hexahedra. Deterministic sweeps use the same kernels: they sum the flux

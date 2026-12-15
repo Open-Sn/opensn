@@ -12,17 +12,22 @@ namespace opensn::gpu_kernel
 namespace
 {
 
-template <std::size_t... launch_class>
+template <bool time_dependent, std::size_t... launch_class>
 auto
 RowSweepLaunches(CellType shape, bool packed, std::index_sequence<launch_class...> /*indices*/)
 {
-  return DispatchPackedRow(
-    shape,
-    packed,
-    []<std::uint32_t dofs, bool packed_rows, bool quad>()
-    {
-      return std::array{&LaunchCBCDFusedSweepAs<launch_class, dofs, true, packed_rows, quad>...};
-    });
+  return DispatchPackedRow(shape,
+                           packed,
+                           []<std::uint32_t dofs, bool packed_rows, bool quad>()
+                           {
+                             return std::array{&LaunchCBCDFusedSweepAs<launch_class,
+                                                                       dofs,
+                                                                       true,
+                                                                       packed_rows,
+                                                                       quad,
+                                                                       LBSProblem::max_dofs_gpu,
+                                                                       time_dependent>...};
+                           });
 }
 
 template <bool time_dependent, std::size_t... launch_class>
@@ -61,15 +66,20 @@ FixedResidentBlocks(std::uint32_t ndofs)
                            { return FixedResidentBlocks<dofs, time_dependent>(indices); });
 }
 
-template <unsigned int ndofs, bool rows, bool packed, bool quad>
+template <unsigned int ndofs, bool rows, bool packed, bool quad, bool time_dependent>
 unsigned int
 ResidentBlocks(unsigned int tile_width)
 {
   std::size_t lds = CBCD_DYNAMIC_SHARED_BYTES;
   if constexpr (packed)
     lds = GetRowSharedBytes<ndofs, packed, quad>(tile_width);
-  return crb::get_resident_blocks<&CBCDFusedSweepKernel<CBCD_Launch, ndofs, rows, packed, quad>>(
-    threshold, lds);
+  return crb::get_resident_blocks<&CBCDFusedSweepKernel<CBCD_Launch,
+                                                        ndofs,
+                                                        rows,
+                                                        packed,
+                                                        quad,
+                                                        LBSProblem::max_dofs_gpu,
+                                                        time_dependent>>(threshold, lds);
 }
 #endif
 
@@ -85,10 +95,11 @@ CBCDFixedSweepLaunches(std::uint32_t ndofs, bool time_dependent)
 }
 
 std::array<CBCD_LaunchFunction, CBCD_NUM_LAUNCH_CLASSES>
-CBCDRowSweepLaunches(CellType shape, bool packed)
+CBCDRowSweepLaunches(CellType shape, bool packed, bool time_dependent)
 {
   constexpr auto indices = std::make_index_sequence<CBCD_NUM_LAUNCH_CLASSES>{};
-  return RowSweepLaunches(shape, packed, indices);
+  return time_dependent ? RowSweepLaunches<true>(shape, packed, indices)
+                        : RowSweepLaunches<false>(shape, packed, indices);
 }
 
 #if defined(__NVCC__) || defined(__HIPCC__)
@@ -102,17 +113,26 @@ unsigned int
 CBCDSweepResidentBlocks(std::uint32_t ndofs,
                         CellType row_shape,
                         bool packed,
-                        unsigned int tile_width)
+                        unsigned int tile_width,
+                        bool time_dependent)
 {
   if (row_shape == CellType::GHOST)
-    return DispatchFixedDOFs(ndofs,
-                             [=]<std::uint32_t dofs>()
-                             { return ResidentBlocks<dofs, false, false, false>(tile_width); });
+    return DispatchFixedDOFs(
+      ndofs,
+      [=]<std::uint32_t dofs>()
+      {
+        return time_dependent ? ResidentBlocks<dofs, false, false, false, true>(tile_width)
+                              : ResidentBlocks<dofs, false, false, false, false>(tile_width);
+      });
 
-  return DispatchPackedRow(row_shape,
-                         packed,
-                         [=]<std::uint32_t dofs, bool packed_rows, bool quad>()
-                         { return ResidentBlocks<dofs, true, packed_rows, quad>(tile_width); });
+  return DispatchPackedRow(
+    row_shape,
+    packed,
+    [=]<std::uint32_t dofs, bool packed_rows, bool quad>()
+    {
+      return time_dependent ? ResidentBlocks<dofs, true, packed_rows, quad, true>(tile_width)
+                            : ResidentBlocks<dofs, true, packed_rows, quad, false>(tile_width);
+    });
 }
 #endif
 

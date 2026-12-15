@@ -206,7 +206,7 @@ GetRowSharedBytes(unsigned int tile_width)
  *         wave of ROW_WAVE_SIZE lanes with no padding.
  * \tparam quad If true, the cell is a quadrilateral.
  */
-template <unsigned int ndofs, SweepKind k, bool packed_rows, bool quad>
+template <unsigned int ndofs, SweepKind k, bool packed_rows, bool quad, bool time_dependent>
 __CRB_DEVICE_FUNC__ void
 SweepRows(const crb::Index& index,
           const Arguments<k>& args,
@@ -255,9 +255,15 @@ SweepRows(const crb::Index& index,
   SyncRowTile<packed_rows>(index, tile_width);
 
   double psi[ndofs]{};
+  double tau = 0.0;
   if (active_group)
   {
-    const auto source = LoadCellSource<ndofs>(args, cell, direction, group_idx, num_moments);
+    auto source = LoadCellSource<ndofs>(args, cell, direction, group_idx, num_moments);
+    if constexpr (time_dependent)
+    {
+      tau = TimeAbsorption(cell, group_idx, args);
+      AddTimeSource(source, cell, angle_group_idx, tau, args);
+    }
 
     _Pragma("unroll") for (unsigned int i = 0; i < ndofs; ++i)
       _Pragma("unroll") for (unsigned int j = 0; j < ndofs; ++j) psi[i] =
@@ -325,12 +331,15 @@ SweepRows(const crb::Index& index,
 
   if (not active_group)
     return;
-  SolveRows(matrices, cell.total_xs[args.groupset_start + group_idx], psi);
+  double sigma_t = cell.total_xs[args.groupset_start + group_idx];
+  if constexpr (time_dependent)
+    sigma_t += tau;
+  SolveRows(matrices, sigma_t, psi);
   WritePsiToFludsAndOutflow<ndofs, k, true>(
     psi, cell, direction, cell_edge_data, angle_group_idx, group_idx, args);
   ComputePhi<ndofs, k>(psi, cell, direction, group_idx, num_moments, args);
   if (args.saved_psi != nullptr)
-    SaveAngularFlux<ndofs>(psi, cell, angle_group_idx, args);
+    SaveAngularFlux<ndofs, k, time_dependent>(psi, cell, angle_group_idx, args);
 }
 
 } // namespace opensn::gpu_kernel

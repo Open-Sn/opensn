@@ -80,8 +80,8 @@ std::array<CBCD_LaunchFunction, CBCD_NUM_LAUNCH_CLASSES>
 CBCDFixedSweepLaunches(std::uint32_t ndofs, bool time_dependent);
 
 /// Return row launch functions by size class for the selected cell shape.
-std::array<CBCD_LaunchFunction, CBCD_NUM_LAUNCH_CLASSES> CBCDRowSweepLaunches(CellType shape,
-                                                                              bool packed);
+std::array<CBCD_LaunchFunction, CBCD_NUM_LAUNCH_CLASSES>
+CBCDRowSweepLaunches(CellType shape, bool packed, bool time_dependent);
 
 #if defined(__NVCC__) || defined(__HIPCC__)
 /// Get the fixed kernel's resident blocks per compute unit by size class.
@@ -93,7 +93,8 @@ std::array<unsigned int, CBCD_NUM_LAUNCH_CLASSES> CBCDFixedResidentBlocks(std::u
 unsigned int CBCDSweepResidentBlocks(std::uint32_t ndofs,
                                      CellType row_shape,
                                      bool packed,
-                                     unsigned int tile_width);
+                                     unsigned int tile_width,
+                                     bool time_dependent);
 #endif
 
 } // namespace opensn::gpu_kernel

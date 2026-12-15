@@ -118,7 +118,6 @@ CBCDSweepBlock(const crb::Index& index,
                const std::uint64_t block_idx,
                const unsigned int thread_idx)
 {
-  static_assert(not time_dependent or not row_streamed);
   const auto [slot_idx, local_block_idx] = GetCBCDSlotBlock(launch, block_idx);
   const auto slot = launch.GetSlot(slot_idx);
   auto args = arguments[slot.angle_set_id];
@@ -216,15 +215,15 @@ CBCDSweepBlock(const crb::Index& index,
   }
   else if constexpr (row_streamed)
   {
-    SweepRows<fixed_ndofs, SweepKind::CBC, packed_rows, quad>(index,
-                                                              args,
-                                                              cell,
-                                                              direction,
-                                                              cell_edge_data,
-                                                              angle_group_idx,
-                                                              group_idx,
-                                                              num_moments,
-                                                              slot.block_size_x);
+    SweepRows<fixed_ndofs, SweepKind::CBC, packed_rows, quad, time_dependent>(index,
+                                                                              args,
+                                                                              cell,
+                                                                              direction,
+                                                                              cell_edge_data,
+                                                                              angle_group_idx,
+                                                                              group_idx,
+                                                                              num_moments,
+                                                                              slot.block_size_x);
   }
   else
     Sweep<fixed_ndofs, SweepKind::CBC, time_dependent, true>(

@@ -278,6 +278,41 @@
   },
   {
     "file": "transient_3d_mixed_time_dependent_bcs.py",
+    "outfileprefix": "transient_3d_mixed_time_dependent_bcs_cbcd",
+    "num_procs": 4,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "use_gpus=True",
+      "sweep_type=\"CBC\"",
+      "gpu_cbc_sweep_workers=4"
+    ],
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "TD_MIXED_3D_MAX_PHI",
+        "wordnum": 1,
+        "gold": 0.08186206556045,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "FloatCompare",
+        "key": "TD_MIXED_3D_BALANCE",
+        "wordnum": 1,
+        "gold": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "FloatCompare",
+        "key": "TD_MIXED_3D_PSI_MOMENT_ERR",
+        "wordnum": 1,
+        "gold": 0.0,
+        "abs_tol": 1e-12
+      }
+    ]
+  },
+  {
+    "file": "transient_3d_mixed_time_dependent_bcs.py",
     "comment": "3D mixed time-dependent boundary conditions",
     "num_procs": 4,
     "weight_class": "short",
@@ -2245,11 +2280,133 @@
     ]
   },
   {
+    "file": "transient_cbcd_multigroup_exact.py",
+    "outfileprefix": "cbcd_transient_exact_serial",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "CBCD_TRANSIENT_PHI_ERROR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-11
+      },
+      {
+        "type": "FloatCompare",
+        "key": "CBCD_TRANSIENT_PSI_ERROR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-11
+      },
+      {
+        "type": "FloatCompare",
+        "key": "CBCD_TRANSIENT_BALANCE_ERROR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-11
+      }
+    ]
+  },
+  {
+    "file": "transient_cbcd_multigroup_exact.py",
+    "outfileprefix": "cbcd_transient_exact_workers",
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "gpu_cbc_sweep_workers=4"
+    ],
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "CBCD_TRANSIENT_PHI_ERROR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-11
+      },
+      {
+        "type": "FloatCompare",
+        "key": "CBCD_TRANSIENT_PSI_ERROR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-11
+      },
+      {
+        "type": "FloatCompare",
+        "key": "CBCD_TRANSIENT_BALANCE_ERROR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-11
+      }
+    ]
+  },
+  {
+    "file": "transient_cbcd_multigroup_exact.py",
+    "outfileprefix": "cbcd_transient_exact_deterministic",
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "gpu_cbc_sweep_workers=4",
+      "deterministic_sweeps=True"
+    ],
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "CBCD_TRANSIENT_PHI_ERROR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-11
+      },
+      {
+        "type": "FloatCompare",
+        "key": "CBCD_TRANSIENT_PSI_ERROR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-11
+      },
+      {
+        "type": "FloatCompare",
+        "key": "CBCD_TRANSIENT_BALANCE_ERROR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-11
+      }
+    ]
+  },
+  {
     "file": "transient_device_precursor_source.py",
     "comment": "Check the device GMRES precursor source against the exact theta recurrence",
     "num_procs": 2,
     "weight_class": "short",
     "requires_gpu": true,
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "DEVICE_PRECURSOR_SOURCE_ERROR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-11
+      },
+      {
+        "type": "FloatCompare",
+        "key": "DEVICE_PRECURSOR_BALANCE_ERROR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-11
+      }
+    ]
+  },
+  {
+    "file": "transient_device_precursor_source.py",
+    "outfileprefix": "transient_cbcd_precursor_source",
+    "comment": "Check device CBC precursor production and inventory decay",
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": ["sweep_type=\"CBC\""],
     "checks": [
       {
         "type": "FloatCompare",
@@ -2505,6 +2662,7 @@
     "file": "transient_leakage_theta.py",
     "comment": "ComputeLeakage after a Crank-Nicolson step uses the boundary inflow of its sweeps at t^(n+theta) and rejects a mixed angular flux",
     "num_procs": 2,
+    "weight_class": "short",
     "checks": [
       {
         "type": "KeyValuePair",
@@ -2541,6 +2699,105 @@
         "key": "LEAK_TD_MIXED_REJECTED=",
         "goldvalue": 1,
         "abs_tol": 0
+      }
+    ]
+  },
+  {
+    "file": "transient_leakage_theta.py",
+    "outfileprefix": "cbcd_transient_leakage_theta",
+    "comment": "Device CBC: ComputeLeakage after a Crank-Nicolson step uses the boundary inflow of its sweeps at t^(n+theta) and rejects a mixed angular flux",
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "use_gpus=True",
+      "sweep_type=\"CBC\""
+    ],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "LEAK_TD_CN_XMIN_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-9
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "LEAK_TD_CN_OPEN_BALANCE_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-9
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "LEAK_TD_CN_REFLECTING_OVER_INFLOW=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-9
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "LEAK_TD_BE_OPEN_BALANCE_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-9
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "LEAK_TD_BE_REFLECTING_OVER_INFLOW=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-9
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "LEAK_TD_MIXED_REJECTED=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ]
+  },
+  {
+    "file": "transient_end_of_step_failure.py",
+    "outfileprefix": "cbcd_transient_end_of_step_failure",
+    "comment": "Check device CBC failure recovery before and during angular-flux publication",
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "use_gpus=True",
+      "sweep_type=\"CBC\""
+    ],
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "BUILDS_PER_STEP",
+        "wordnum": 1,
+        "gold": 4,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "FloatCompare",
+        "key": "BUILDS_PER_STEP",
+        "wordnum": 2,
+        "gold": 4,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "FloatCompare",
+        "key": "SOLVE_FAILURE_PHI_DIFF",
+        "wordnum": 1,
+        "gold": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "FloatCompare",
+        "key": "RECOVERED_PHI_DIFF",
+        "wordnum": 1,
+        "gold": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "FloatCompare",
+        "key": "END_OF_STEP_FAILURE_PASS",
+        "wordnum": 1,
+        "gold": 1,
+        "abs_tol": 1e-12
       }
     ]
   },
@@ -3036,6 +3293,53 @@
     ]
   },
   {
+    "file": "transient_gpu_bdf2_rejection.py",
+    "comment": "A GPU transient solver rejects theta with BDF2 during requirement validation",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "GPU_BDF2_THETA_REJECTED"
+      }
+    ]
+  },
+  {
+    "file": "cbc_spatial_restart.py",
+    "outfileprefix": "cbcd_transient_spatial_restart",
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "use_gpus=True",
+      "gpu_cbc_sweep_workers=4"
+    ],
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "CBC_SPATIAL_RESTART_LOAD_ERROR",
+        "wordnum": 3,
+        "gold": 0,
+        "abs_tol": 0
+      },
+      {
+        "type": "FloatCompare",
+        "key": "CBC_SPATIAL_RESTART_RESUME_ERROR",
+        "wordnum": 3,
+        "gold": 0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "CBC_SPATIAL_RESTART_EXACT_ERROR",
+        "wordnum": 3,
+        "gold": 0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
     "file": "cbc_spatial_restart.py",
     "outfileprefix": "cbc_spatial_restart_1",
     "comment": "Check a CBC transient restart with two groupsets on a mesh with a cell cycle.",
@@ -3206,6 +3510,41 @@
     ]
   },
   {
+    "file": "transient_hex_row_theta.py",
+    "outfileprefix": "transient_hex_row_theta_cbc",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": ["sweep_type=\"CBC\""],
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "row-streamed hex kernel for 8-DOF cells"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "TD_HEX_ROW_PHI_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "TD_HEX_ROW_PSI_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "TD_HEX_ROW_BALANCE_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
     "file": "transport_new_row_shapes.py",
     "outfileprefix": "gpu_row_triangle_cbc_steady",
     "num_procs": 1,
@@ -3216,6 +3555,46 @@
       "sweep_type=\"CBC\"",
       "transient=False",
       "groups=64"
+    ],
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "row-streamed triangle kernel for 3-DOF cells"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_64",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_63",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "transport_new_row_shapes.py",
+    "outfileprefix": "gpu_row_triangle_cbc_theta",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "shape=\"triangle\"",
+      "sweep_type=\"CBC\"",
+      "transient=True",
+      "groups=63"
     ],
     "checks": [
       {
@@ -3287,6 +3666,46 @@
   },
   {
     "file": "transport_new_row_shapes.py",
+    "outfileprefix": "gpu_row_wedge_cbc_theta",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "shape=\"wedge\"",
+      "sweep_type=\"CBC\"",
+      "transient=True",
+      "groups=63"
+    ],
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "row-streamed wedge kernel for 6-DOF cells"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_64",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_63",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "transport_new_row_shapes.py",
     "outfileprefix": "gpu_row_pyramid_cbc_steady",
     "num_procs": 1,
     "weight_class": "short",
@@ -3327,6 +3746,46 @@
   },
   {
     "file": "transport_new_row_shapes.py",
+    "outfileprefix": "gpu_row_pyramid_cbc_theta",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "shape=\"pyramid\"",
+      "sweep_type=\"CBC\"",
+      "transient=True",
+      "groups=63"
+    ],
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "row-streamed pyramid kernel for 5-DOF cells"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_64",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_63",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "transport_new_row_shapes.py",
     "outfileprefix": "gpu_fixed_pyramid_cbc_steady",
     "num_procs": 1,
     "weight_class": "short",
@@ -3335,6 +3794,39 @@
       "shape=\"pyramid\"",
       "sweep_type=\"CBC\"",
       "transient=False",
+      "groups=1"
+    ],
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "fixed-DOF kernel for 5-DOF cells"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_1",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "transport_new_row_shapes.py",
+    "outfileprefix": "gpu_fixed_pyramid_cbc_theta",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "shape=\"pyramid\"",
+      "sweep_type=\"CBC\"",
+      "transient=True",
       "groups=1"
     ],
     "checks": [

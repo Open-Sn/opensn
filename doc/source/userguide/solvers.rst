@@ -198,7 +198,8 @@ Problem options available in Python include:
 * ``field_function_prefix``
 * ``fused_aao_sweep`` and ``fused_aao_lanes`` for GPU ``"AAH"`` sweeps (see
   :doc:`discrete_ordinates_problems`)
-* ``sweep_setup_threads`` for the sweep setup of all sweep types (see
+* ``sweep_setup_threads`` for sweep ordering and FLUDS setup for AAH and CBC on
+  CPUs and GPUs, including rebuilds (see
   :doc:`discrete_ordinates_problems`)
 * ``gpu_cbc_sweep_workers`` for GPU ``"CBC"`` sweeps (see
   :doc:`discrete_ordinates_problems`)
@@ -605,12 +606,15 @@ Use it when:
 Supported problems
 ------------------
 
-Transient solves support Cartesian geometry in forward mode. OpenSn checks these requirements
-when a problem is created with ``time_dependent=True`` or switched with ``SetTimeDependentMode()``.
+Transient solves do not currently support curvilinear (RZ or 1D spherical) geometry or adjoint
+mode. A problem with either is rejected when it is created with ``time_dependent=True``
+or switched with ``SetTimeDependentMode()``.
 
-Transient GPU solves require ``sweep_type="AAH"``. AAH can also use
-``options.fused_aao_sweep=True``.
-The GPU and CPU sweeps solve the same theta-scheme equations.
+With ``use_gpus=True`` and ``sweep_type="AAH"``, the transient sweeps run on the GPU with either
+the all-at-once scheduler or ``options.fused_aao_sweep=True``. They solve the same theta-scheme
+and BDF2 equations as the CPU sweeps, so the two agree to floating-point rounding and iteration
+tolerance.
+The same holds for ``sweep_type="CBC"``, which uses the workers and MPI settings of steady sweeps.
 
 Constructor
 -----------
