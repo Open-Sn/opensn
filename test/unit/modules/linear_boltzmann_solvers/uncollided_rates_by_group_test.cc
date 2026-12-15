@@ -859,11 +859,11 @@ TEST(UncollidedRatesByGroupTest, EveryRankRefusesTheFileOfOneRank)
      {"\"production by group\"", "group 1"}},
     {"no rates by group", kNoRates, false, {}},
   };
+  // The first rank and the last, which on one rank are the same.
+  const auto failing_ranks = last == 0 ? std::vector<int>{0} : std::vector<int>{0, last};
   for (const auto& c : cases)
-    for (const int failing_rank : std::vector<int>{0, last})
+    for (const int failing_rank : failing_ranks)
     {
-      if (failing_rank == last and last == 0)
-        break;
       SCOPED_TRACE(c.name + ", rank " + std::to_string(failing_rank));
       ASSERT_TRUE(WriteLocalFile(own_file, cells, rank == failing_rank ? c.rates : kBothRates));
       mpi_comm.barrier();
