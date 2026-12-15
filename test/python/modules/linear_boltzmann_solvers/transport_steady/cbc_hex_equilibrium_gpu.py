@@ -30,6 +30,7 @@ def MPIAllReduce(value, op):
     return MPI.COMM_WORLD.allreduce(value, op=MPI.MAX)
 
 
+from pyopensn.context import Log
 from pyopensn.aquad import GLCProductQuadrature2DXY, GLCProductQuadrature3DXYZ
 from pyopensn.mesh import FromFileMeshGenerator, KBAGraphPartitioner, OrthogonalMeshGenerator
 from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
@@ -59,6 +60,9 @@ def load_xs(groups):
 
 
 if __name__ == "__main__":
+    sweep_type = globals().get("sweep_type", "CBC")
+    sweep_options = ({"fused_aao_sweep": globals().get("fused", False)} if sweep_type == "AAH"
+                     else {"gpu_cbc_sweep_workers": globals().get("gpu_cbc_sweep_workers", 1)})
     tetrahedra = globals().get("tetrahedra", False)
     quadrilaterals = globals().get("quadrilaterals", False)
     boundaries = ("xmin", "xmax", "ymin", "ymax", "zmin", "zmax")
@@ -78,8 +82,8 @@ if __name__ == "__main__":
     reflecting_boundary = globals().get("reflecting_boundary")
     grid.SetUniformBlockID(0)
     xs = load_xs(globals().get("groups"))
-    # This XS has only within-group scattering. Q_g = sigma_a,g * phi_g
-    # and matching isotropic inflow give the same flux at every node and angle.
+    # The cross sections include only within-group scattering. The source
+    # Q_g = sigma_a,g * phi_g and isotropic inflow give uniform flux in each group.
     flux = np.arange(1, xs.num_groups + 1, dtype=float)
     split = globals().get("split")
     ranges = [(0, xs.num_groups - 1)] if split is None else [
@@ -92,7 +96,7 @@ if __name__ == "__main__":
         groupsets=[dict(groups_from_to=group_range, angular_quadrature=quadrature,
                         angle_aggregation_type="single" if tetrahedra else "polar",
                         inner_linear_method="petsc_gmres",
-                        allow_cycles=globals().get("cycles", False),
+                        allow_cycles=sweep_type == "AAH",
                         l_abs_tol=1.e-12, l_max_its=100)
                    for group_range in ranges],
         xs_map=[dict(block_ids=[0], xs=xs)],
@@ -101,10 +105,10 @@ if __name__ == "__main__":
         boundary_conditions=[dict(name=name, type="reflecting") if name == reflecting_boundary
                              else dict(name=name, type="isotropic", group_strength=flux.tolist())
                              for name in boundaries],
-        use_gpus=True, sweep_type="CBC",
+        use_gpus=True, sweep_type=sweep_type,
         options=dict(save_angular_flux=True,
                      deterministic_sweeps=globals().get("deterministic", False),
-                     gpu_cbc_sweep_workers=globals().get("gpu_cbc_sweep_workers", 1)),
+                     **sweep_options),
     )
     solver = SteadyStateSourceSolver(problem=problem)
     solver.Initialize()
@@ -122,7 +126,7 @@ if __name__ == "__main__":
     for name, error in (("PHI", phi_error), ("PSI", np.max(errors))):
         error = MPIAllReduce(float(error) if np.isfinite(error) else float("inf"), op="max")
         if rank == 0:
-            print(f"{shape}_{name}_ERROR={error:.16e}")
+            Log(f"{shape}_{name}_ERROR={error:.16e}")
     table = solver.ComputeBalanceTable()
     if rank == 0:
-        print(f"{shape}_BALANCE_ERROR={abs(table['balance']) / table['inflow_rate']:.16e}")
+        Log(f"{shape}_BALANCE_ERROR={abs(table['balance']) / table['inflow_rate']:.16e}")

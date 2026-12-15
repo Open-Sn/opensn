@@ -12,6 +12,7 @@
 #include <map>
 #include <memory>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 namespace opensn
@@ -45,11 +46,23 @@ public:
   {
     return face_node_offsets_[cell_face_offsets_[cell_local_id + 1]] - GetCellOffset(cell_local_id);
   }
-  /// Position of a face node.
+  /**
+   * Get the position of a face node.
+   * \param node Local cell, face, and face node.
+   * \return Index of the node among all face nodes of the local cells.
+   * \throw std::out_of_range If the cell layout does not contain the node.
+   */
   std::size_t GetIndex(const FaceNode& node) const
   {
-    return face_node_offsets_[cell_face_offsets_[node.GetCellIndex()] + node.GetFaceIndex()] +
-           node.GetFaceNodeIndex();
+    const auto first_face = cell_face_offsets_.at(node.GetCellIndex());
+    const auto face = first_face + node.GetFaceIndex();
+    const auto end = cell_face_offsets_.at(static_cast<std::size_t>(node.GetCellIndex()) + 1);
+    if (face >= end or
+        node.GetFaceNodeIndex() >= face_node_offsets_[face + 1] - face_node_offsets_[face])
+      throw std::out_of_range("Device AAH: node " + std::to_string(node.GetFaceNodeIndex()) +
+                              " of face " + std::to_string(node.GetFaceIndex()) + " of cell " +
+                              std::to_string(node.GetCellIndex()) + " is outside the cell layout.");
+    return face_node_offsets_[face] + node.GetFaceNodeIndex();
   }
 
 private:

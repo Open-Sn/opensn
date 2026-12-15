@@ -19,6 +19,7 @@
 #include <cstdlib>
 #include <exception>
 #include <mutex>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -73,55 +74,65 @@ SweepScheduler::ScheduleAlgoAAO(SweepChunk& sweep_chunk)
   pool_.AssignTask(
     [this, &sweep_chunk, &work_mutex, &work_cv, &work_queue, &all_dispatched](std::size_t)
     {
-      while (true)
-      {
-        std::size_t as_idx;
+      detail::RunSweepStepOrAbort(
+        [&]
         {
-          std::unique_lock<std::mutex> lk(work_mutex);
-          work_cv.wait(lk, [&] { return !work_queue.empty() || all_dispatched; });
-          if (work_queue.empty())
-            return;
-          as_idx = work_queue.back();
-          work_queue.pop_back();
-        }
-        auto* aahd = dynamic_cast<AAHD_AngleSet*>(angle_agg_[as_idx].get());
-        aahd->AngleSetAdvance(sweep_chunk, AngleSetStatus::EXECUTE);
-      }
+          while (true)
+          {
+            std::size_t as_idx;
+            {
+              std::unique_lock<std::mutex> lk(work_mutex);
+              work_cv.wait(lk, [&] { return not work_queue.empty() or all_dispatched; });
+              if (work_queue.empty())
+                return;
+              as_idx = work_queue.back();
+              work_queue.pop_back();
+            }
+            auto* aahd = dynamic_cast<AAHD_AngleSet*>(angle_agg_[as_idx].get());
+            aahd->AngleSetAdvance(sweep_chunk, AngleSetStatus::EXECUTE);
+          }
+        },
+        "Device AAH worker");
     });
 
-  const std::size_t pool_size = pool_.GetSize();
-  for (std::size_t i = 0; i < pool_size; ++i)
-    pool_.Run(i);
-
-  // Poll for readiness and stream work to the queue as angle sets become ready.
-  while (!execution_order_.empty())
-  {
-    for (auto it = execution_order_.begin(); it != execution_order_.end();)
+  detail::RunSweepStepOrAbort(
+    [&]
     {
-      auto* angle_set = dynamic_cast<AAHD_AngleSet*>(angle_agg_[*it].get());
-      if (angle_set->IsReady())
-      {
-        {
-          std::scoped_lock<std::mutex> lk(work_mutex);
-          work_queue.push_back(*it);
-        }
-        work_cv.notify_one();
-        std::swap(*it, execution_order_.back());
-        execution_order_.pop_back();
-      }
-      else
-      {
-        ++it;
-      }
-    }
-  }
+      const std::size_t pool_size = pool_.GetSize();
+      for (std::size_t i = 0; i < pool_size; ++i)
+        pool_.Run(i);
 
-  {
-    std::scoped_lock<std::mutex> lk(work_mutex);
-    all_dispatched = true;
-  }
-  work_cv.notify_all();
-  pool_.WaitAll();
+      while (not execution_order_.empty())
+      {
+        for (std::size_t pending = 0; pending < execution_order_.size();)
+        {
+          auto* angle_set =
+            dynamic_cast<AAHD_AngleSet*>(angle_agg_[execution_order_[pending]].get());
+          if (angle_set->IsReadyForThreadedSweep())
+          {
+            {
+              std::scoped_lock<std::mutex> lk(work_mutex);
+              work_queue.push_back(execution_order_[pending]);
+            }
+            work_cv.notify_one();
+            std::swap(execution_order_[pending], execution_order_.back());
+            execution_order_.pop_back();
+          }
+          else
+          {
+            ++pending;
+          }
+        }
+      }
+
+      {
+        std::scoped_lock<std::mutex> lk(work_mutex);
+        all_dispatched = true;
+      }
+      work_cv.notify_all();
+      pool_.WaitAll();
+    },
+    "Device AAH sweep");
 
   FinishAAHSweep(angle_agg_, aah_sweep_chunk);
 }
@@ -244,71 +255,65 @@ SweepScheduler::ScheduleAlgoAsyncFIFOImpl(SweepChunk& sweep_chunk)
   const auto SweepAngleSets =
     [num_workers, num_angle_sets, &angle_sets, &cbcd_sweep_chunk](std::size_t worker_id)
   {
-    const char* operation = "initialize worker angle sets";
-    try
-    {
-      std::vector<std::size_t> active_angle_set_ids;
-      const auto angle_sets_for_worker =
-        num_angle_sets / num_workers + (worker_id < num_angle_sets % num_workers);
-      active_angle_set_ids.reserve(angle_sets_for_worker);
-      for (std::size_t i = 0; i < angle_sets_for_worker; ++i)
-        active_angle_set_ids.push_back(worker_id + i * num_workers);
-
-      while (not active_angle_set_ids.empty())
+    std::string_view operation = "initialize worker angle sets";
+    detail::RunSweepSetupStep(
+      [&]
       {
-        operation = "poll lane";
-        cbcd_sweep_chunk.PollLane(worker_id);
-        bool any_work_done = false;
-        for (std::size_t i = 0; i < active_angle_set_ids.size();)
+        std::vector<std::size_t> active_angle_set_ids;
+        const auto angle_sets_for_worker =
+          num_angle_sets / num_workers + (worker_id < num_angle_sets % num_workers);
+        active_angle_set_ids.reserve(angle_sets_for_worker);
+        for (std::size_t i = 0; i < angle_sets_for_worker; ++i)
+          active_angle_set_ids.push_back(worker_id + i * num_workers);
+
+        while (not active_angle_set_ids.empty())
         {
-          auto* angle_set = angle_sets[active_angle_set_ids[i]];
-          operation = "advance angle set";
-          if constexpr (lagged)
-            any_work_done |= angle_set->TryAdvanceLaggedStep(cbcd_sweep_chunk, worker_id);
-          else
-            any_work_done |= angle_set->TryAdvanceOneStep(cbcd_sweep_chunk, worker_id);
-
-          if (angle_set->IsSweepComplete())
+          operation = "poll lane";
+          cbcd_sweep_chunk.PollLane(worker_id);
+          bool any_work_done = false;
+          for (std::size_t i = 0; i < active_angle_set_ids.size();)
           {
-            active_angle_set_ids[i] = active_angle_set_ids.back();
-            active_angle_set_ids.pop_back();
-            continue;
-          }
+            auto* angle_set = angle_sets[active_angle_set_ids[i]];
+            operation = "advance angle set";
+            if constexpr (lagged)
+              any_work_done |= angle_set->TryAdvanceLaggedStep(cbcd_sweep_chunk, worker_id);
+            else
+              any_work_done |= angle_set->TryAdvanceOneStep(cbcd_sweep_chunk, worker_id);
 
-          ++i;
+            if (angle_set->IsSweepComplete())
+            {
+              active_angle_set_ids[i] = active_angle_set_ids.back();
+              active_angle_set_ids.pop_back();
+              continue;
+            }
+
+            ++i;
+          }
+          operation = "submit fused launch";
+          cbcd_sweep_chunk.SubmitFusedLaunch(worker_id);
+          if (not any_work_done)
+            std::this_thread::yield();
         }
-        operation = "submit fused launch";
-        cbcd_sweep_chunk.SubmitFusedLaunch(worker_id);
-        if (not any_work_done)
-          std::this_thread::yield();
-      }
-    }
-    catch (const std::exception& error)
-    {
-      try
+      },
+      [&](std::string_view message)
       {
-        log.LogAllError() << "Device CBC worker " << worker_id << " failed during " << operation
-                          << ": " << error.what();
-      }
-      catch (...)
-      {
-      }
-      AbortRun(EXIT_FAILURE);
-      std::terminate();
-    }
-    catch (...)
-    {
-      try
-      {
-        log.LogAllError() << "Device CBC worker " << worker_id << " failed during " << operation
-                          << ": an unknown error occurred";
-      }
-      catch (...)
-      {
-      }
-      AbortRun(EXIT_FAILURE);
-      std::terminate();
-    }
+        // Peers can wait in MPI for this worker, so a failure aborts the job.
+        const auto Abort = []
+        {
+          AbortRun(EXIT_FAILURE);
+          std::terminate();
+        };
+        try
+        {
+          log.LogAllError() << "Device CBC worker " << worker_id << " failed during " << operation
+                            << ": " << message;
+        }
+        catch (...)
+        {
+          Abort();
+        }
+        Abort();
+      });
   };
   detail::RunSweepStepOrAbort(
     [&]

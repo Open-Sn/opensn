@@ -167,8 +167,8 @@ public:
    */
   void ZeroDestinationPsi() override {}
 
-  /// Copy the groupset's angular flux from the device to the host.
-  void CopyDestinationPsiToHost() override;
+  /// Mark the host copy of the groupset's angular flux stale after the device sweep writes it.
+  void MarkDestinationPsiChanged() override;
 
 private:
   /**

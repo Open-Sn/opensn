@@ -329,10 +329,10 @@ CBCDSweepChunk::SetDestinationsFromAngularFlux(const AngleAggregation& angle_agg
 }
 
 void
-CBCDSweepChunk::CopyDestinationPsiToHost()
+CBCDSweepChunk::MarkDestinationPsiChanged()
 {
   if (auto* store = GetAngularFluxStore())
-    store->CopyToHost(groupset_.id);
+    store->MarkDeviceValuesChanged(groupset_.id);
 }
 
 void

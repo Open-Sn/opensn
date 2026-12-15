@@ -400,9 +400,7 @@ is set. ``WriteAngularFluxes`` writes whatever angular flux is stored, so it
 also writes the angular flux stored by this option.
 Each sweep makes one extra pass over the stored flux on the host. GPU sweeps
 also copy the angular flux from the device to the host after every sweep, so
-deterministic GPU sweeps are roughly 1.5-4.5 times slower than default ones;
-the fused all-at-once scheduler, being the fastest default, shows the largest
-ratio.
+deterministic GPU sweeps are slower than default ones.
 Time-dependent sweeps keep one more angular-flux-sized buffer for the
 end-of-step flux of each sweep, because the stored angular flux holds the state
 at the start of the step until the step converges. CSDA sweeps keep the
@@ -546,7 +544,29 @@ Current restrictions:
 * ``options.fused_aao_sweep=True`` requires ``sweep_type="AAH"``,
 * ``"CBC"`` requires a GPU with double-precision atomic addition and with the
   block size and kernel-argument size of the build. Construction reports an
-  error on every rank if the GPU of any rank does not meet these limits.
+  error on every rank if the GPU of any rank does not meet these limits,
+* a GPU angle set may reflect onto itself only if its directions are tangent to
+  the boundary (see :doc:`boundary_conditions_sources`).
+
+GPU sweeps have fixed kernels for cells with 2, 3, 4, 5, 6, or 8 degrees of
+freedom. AAH and CBC can also share cell geometry across energy groups in a
+row kernel. OpenSn selects a row kernel for a groupset with more than one
+group when all cells on the rank have the same supported shape (triangle,
+quadrilateral, tetrahedron, pyramid, wedge, or hexahedron), the device supports
+the required sub-group size, and the tiles in a block fit in shared memory. If
+an AAH launch exceeds the device grid limit, it uses the fixed kernel. CBC puts
+fewer cells in each launch instead. Deterministic sweeps use the same selection
+rules.
+
+A row kernel handles the groups of one cell and direction together. When the
+number of groups is not a multiple of the sub-group size, part of a sub-group
+is idle. CUDA and HIP builds then choose for each launch how many cells and
+directions share a sub-group. A launch that fits on the GPU at once keeps one
+cell and direction per sub-group. A larger launch puts more of them in each
+sub-group. The sweep workers of CBC can have launches on the GPU at the same
+time, so CBC compares each launch with an equal share of the GPU per worker. CBC
+applies the same rule to its fixed kernels when all cells on the rank have the
+same number of nodes. The choice does not affect the result.
 
 With ``sweep_type="AAH"`` and the default all-at-once GPU scheduler
 (``fused_aao_sweep=False``), each rank sweeps its ready angle sets on a pool of

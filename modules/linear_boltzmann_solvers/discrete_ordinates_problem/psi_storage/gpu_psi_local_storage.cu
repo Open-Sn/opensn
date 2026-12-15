@@ -25,7 +25,7 @@ GpuPsiLocalStorage::Allocate(std::size_t groupset_id)
       host = crb::HostVector<double>(size, 0.0);
   }
   allocated_.at(groupset_id) = true;
-  host_changed_.at(groupset_id) = false;
+  state_.at(groupset_id).store(CopyState::SYNCHRONIZED, std::memory_order_relaxed);
 }
 
 void
@@ -37,7 +37,7 @@ GpuPsiLocalStorage::Release(std::size_t groupset_id)
   crb::HostVector<double>().swap(host);
   device.reset();
   allocated_[groupset_id] = false;
-  host_changed_[groupset_id] = false;
+  state_[groupset_id].store(CopyState::SYNCHRONIZED, std::memory_order_relaxed);
 }
 
 void
@@ -49,17 +49,52 @@ GpuPsiLocalStorage::Zero(std::size_t groupset_id)
   std::fill(host.begin(), host.end(), 0.0);
   device.zero_fill();
   crb::Stream::get_null_stream().synchronize();
-  host_changed_[groupset_id] = false;
+  state_[groupset_id].store(CopyState::SYNCHRONIZED, std::memory_order_relaxed);
+}
+
+void
+GpuPsiLocalStorage::AdoptFrom(PsiLocalStorage& scratch, std::size_t groupset_id)
+{
+  auto* gpu_scratch = dynamic_cast<GpuPsiLocalStorage*>(&scratch);
+  if (gpu_scratch == this)
+    return;
+  if (gpu_scratch == nullptr or not IsAllocated(groupset_id) or
+      not scratch.IsAllocated(groupset_id) or
+      layouts_.at(groupset_id) != gpu_scratch->layouts_.at(groupset_id) or
+      cell_offsets_ != gpu_scratch->cell_offsets_)
+  {
+    CopyFrom(scratch, groupset_id);
+    return;
+  }
+
+  std::swap(data_[groupset_id], gpu_scratch->data_[groupset_id]);
+  const auto old_state = state_[groupset_id].exchange(
+    gpu_scratch->state_[groupset_id].load(std::memory_order_relaxed), std::memory_order_relaxed);
+  gpu_scratch->state_[groupset_id].store(old_state, std::memory_order_relaxed);
+}
+
+void
+GpuPsiLocalStorage::MarkDeviceValuesChanged(std::size_t groupset_id)
+{
+  if (IsAllocated(groupset_id) and not data_[groupset_id].first.empty())
+    state_[groupset_id].store(CopyState::DEVICE_MODIFIED, std::memory_order_release);
+}
+
+void
+GpuPsiLocalStorage::Download(std::size_t groupset_id) const
+{
+  auto& [host, device] = data_[groupset_id];
+  crb::copy(host, device, host.size());
+  state_[groupset_id].store(CopyState::SYNCHRONIZED, std::memory_order_release);
 }
 
 void
 GpuPsiLocalStorage::CopyToHost(std::size_t groupset_id)
 {
-  if (LBSProblem::HasIntegratedMemory() or not IsAllocated(groupset_id) or Size(groupset_id) == 0)
+  if (not IsAllocated(groupset_id) or data_[groupset_id].first.empty())
     return;
-  auto& [host, device] = data_[groupset_id];
-  crb::copy(host, device, host.size());
-  host_changed_[groupset_id] = false;
+  const std::scoped_lock lock(download_mutex_);
+  Download(groupset_id);
 }
 
 void
@@ -69,28 +104,49 @@ GpuPsiLocalStorage::CopyToDevice(std::size_t groupset_id)
     return;
   auto& [host, device] = data_[groupset_id];
   crb::copy(device, host, host.size());
-  host_changed_[groupset_id] = false;
+  state_[groupset_id].store(CopyState::SYNCHRONIZED, std::memory_order_relaxed);
 }
 
 void
 GpuPsiLocalStorage::CopyToDeviceIfHostChanged(std::size_t groupset_id)
 {
-  if (groupset_id < host_changed_.size() and host_changed_[groupset_id])
+  if (groupset_id < state_.size() and
+      state_[groupset_id].load(std::memory_order_relaxed) == CopyState::HOST_MODIFIED)
     CopyToDevice(groupset_id);
 }
 
 double*
 GpuPsiLocalStorage::HostData(std::size_t groupset_id)
 {
-  auto& [host, device] = data_.at(groupset_id);
-  return LBSProblem::HasIntegratedMemory() ? device.get() : host.data();
+  return CurrentHostData(groupset_id);
 }
 
 const double*
 GpuPsiLocalStorage::HostData(std::size_t groupset_id) const
 {
-  const auto& [host, device] = data_.at(groupset_id);
-  return LBSProblem::HasIntegratedMemory() ? device.get() : host.data();
+  return CurrentHostData(groupset_id);
+}
+
+double*
+GpuPsiLocalStorage::CurrentHostData(std::size_t groupset_id) const
+{
+  auto& [host, device] = data_.at(groupset_id);
+  if (host.empty())
+    return device.get();
+  if (state_[groupset_id].load(std::memory_order_acquire) == CopyState::DEVICE_MODIFIED)
+  {
+    const std::scoped_lock lock(download_mutex_);
+    if (state_[groupset_id].load(std::memory_order_relaxed) == CopyState::DEVICE_MODIFIED)
+      Download(groupset_id);
+  }
+  return host.data();
+}
+
+double*
+GpuPsiLocalStorage::HostDataForOverwrite(std::size_t groupset_id)
+{
+  auto& [host, device] = data_.at(groupset_id);
+  return host.empty() ? device.get() : host.data();
 }
 
 void
@@ -100,7 +156,7 @@ GpuPsiLocalStorage::ResizeGroupsets(std::size_t num_groupsets)
     Release(gs);
   data_.resize(num_groupsets);
   allocated_.resize(num_groupsets, false);
-  host_changed_.resize(num_groupsets, false);
+  state_.resize(num_groupsets);
 }
 
 void

@@ -2036,6 +2036,10 @@ WrapLBS(py::module& slv)
 
     Notes
     -----
+    A GPU angle set may reflect onto itself when each direction maps to itself.
+    Each such direction must satisfy :math:`|\Omega \cdot n| \le 10^{-12}` for every face of the
+    reflecting boundary.
+
     Mode transitions via :meth:`LBSProblem.SetAdjoint` clear isotropic and arbitrary boundaries,
     which become vacuum, and keep vacuum and reflecting boundaries. Apply the boundary sources of
     the new mode with this method before solving.

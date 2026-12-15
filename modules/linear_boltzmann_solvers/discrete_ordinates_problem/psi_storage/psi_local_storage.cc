@@ -144,7 +144,8 @@ PsiLocalStorage::CopyFrom(const PsiLocalStorage& other, std::size_t groupset_id)
   {
     const auto size = Size(groupset_id);
     if (size > 0)
-      std::memcpy(HostData(groupset_id), other.HostData(groupset_id), size * sizeof(double));
+      std::memcpy(
+        HostDataForOverwrite(groupset_id), other.HostData(groupset_id), size * sizeof(double));
     HostValuesChanged(groupset_id);
   }
   else
@@ -187,7 +188,7 @@ PsiLocalStorage::SetNodalVector(std::size_t groupset_id, const std::vector<doubl
   const auto& layout = layouts_.at(groupset_id);
   const auto num_groups = layout.num_groups;
   const auto num_directions = angle_offsets_[groupset_id].size();
-  double* data = HostData(groupset_id);
+  double* data = HostDataForOverwrite(groupset_id);
   std::size_t n = 0;
   for (std::uint32_t c = 0; c + 1 < cell_offsets_.size(); ++c)
     for (std::uint32_t i = 0; i < GetCellNumNodes(c); ++i)

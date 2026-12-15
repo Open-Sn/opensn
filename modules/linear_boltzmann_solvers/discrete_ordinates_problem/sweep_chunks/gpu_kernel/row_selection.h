@@ -125,12 +125,14 @@ GetRowTileWidths(const RowKernelSelection& rows, const GetResidentBlocks& get_re
 }
 
 /**
- * Select the CBC row kernel for one groupset on this rank in steady or transient mode. A row
- * kernel needs a group of ROW_WAVE_SIZE lanes that execute together, and more than one energy
- * group. Each rank needs a uniform mesh of triangles, quadrilaterals, tetrahedra, pyramids,
- * wedges, or hexahedra. Deterministic sweeps use the same kernels. They sum the flux moments and
- * outflows on the host from the stored angular flux. A launch that exceeds the device launch limit
- * holds fewer cells. The tile width of each launch comes from SelectRowTileWidth.
+ * Select the row kernel for one groupset on this rank in steady or transient mode.
+ * AAH and CBC use the same rules. A row kernel needs a group of ROW_WAVE_SIZE lanes that
+ * execute together, and more than one energy group. Each rank needs a uniform mesh of triangles,
+ * quadrilaterals, tetrahedra, pyramids, wedges, or hexahedra. Deterministic sweeps use the same
+ * kernels. They sum the flux moments and outflows on the host from the stored angular flux.
+ * Device AAH uses the fixed kernel for a launch that exceeds the device launch limit. Device CBC
+ * puts fewer cells in each launch instead. Both choose the tile width of each launch with
+ * SelectRowTileWidth.
  *
  * \param problem Problem.
  * \param groups Number of groups in the groupset.

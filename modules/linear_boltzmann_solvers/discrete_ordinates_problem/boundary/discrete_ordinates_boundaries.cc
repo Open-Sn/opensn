@@ -8,6 +8,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/boundary/arbitrary_boundary.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_set/angle_set.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_aggregation/angle_aggregation.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/sweep.h"
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/utils/caliper_scopes.h"
 #include "framework/utils/error.h"
@@ -97,6 +98,25 @@ RecursiveAngleSort(AngleSet* angleset,
       RecursiveAngleSort(reflected_angleset, angle_agg, reflected_maps, unsorted, sorted);
     }
   }
+}
+
+/// Return the largest |omega . n| of the directions on a boundary's faces over all ranks.
+/// Collective.
+double
+GetMaxTangentCosine(const Mesh& mesh,
+                    const std::uint64_t boundary_id,
+                    const std::vector<Vector3>& directions)
+{
+  double local_max_mu = 0.0;
+  for (const auto& cell : mesh.GetLocalCells())
+    for (const auto& face : cell->faces)
+      if (not face.has_neighbor and face.neighbor_id == boundary_id)
+        for (const auto& omega : directions)
+          local_max_mu = std::max(local_max_mu, std::abs(omega.Dot(face.normal)));
+
+  double global_max_mu = 0.0;
+  mpi_comm.all_reduce(local_max_mu, global_max_mu, mpi::op::max<double>());
+  return global_max_mu;
 }
 
 } // namespace
@@ -349,14 +369,9 @@ DiscreteOrdinatesProblem::InitializeBoundaries()
 void
 DiscreteOrdinatesProblem::SortAngleSetsAngleIndices()
 {
+  std::map<std::uint64_t, std::vector<Vector3>> fixed_directions;
   for (auto& groupset : groupsets_)
   {
-    // build the total reflected map
-    std::vector<std::vector<std::uint32_t>> reflected_maps;
-    for (auto& [bid, boundary] : sweep_boundaries_)
-      boundary->GetReflectedMap(groupset.id, reflected_maps);
-
-    // check for each map and angle set that the mapped angle indices is also another angleset
     auto& angle_agg = *(groupset.angle_agg);
     std::list<std::set<std::uint32_t>> angle_indices_list;
     for (const auto& angleset : angle_agg)
@@ -364,8 +379,14 @@ DiscreteOrdinatesProblem::SortAngleSetsAngleIndices()
       const auto& angle_indices = angleset->GetAngleIndices();
       angle_indices_list.emplace_back(angle_indices.begin(), angle_indices.end());
     }
-    for (const auto& reflected_map : reflected_maps)
+    std::vector<std::vector<std::uint32_t>> reflected_maps;
+    for (const auto& [bid, boundary] : sweep_boundaries_)
     {
+      const auto* normal = boundary->GetNormalForReflection();
+      if (not normal)
+        continue;
+      boundary->GetReflectedMap(groupset.id, reflected_maps);
+      const auto& reflected_map = reflected_maps.back();
       std::list<std::set<std::uint32_t>> angle_indices_list_copy(angle_indices_list);
       for (auto it_in = angle_indices_list_copy.begin(); it_in != angle_indices_list_copy.end();)
       {
@@ -376,9 +397,23 @@ DiscreteOrdinatesProblem::SortAngleSetsAngleIndices()
                        [&](std::uint32_t n) { return reflected_map[n]; });
         auto it_out =
           std::find(angle_indices_list_copy.begin(), angle_indices_list_copy.end(), reflected);
-        if (it_out == it_in or it_out == angle_indices_list_copy.end())
+        if (it_out == it_in)
+        {
+          for (const auto n : *it_in)
+          {
+            const auto& omega = groupset.quadrature->GetOmega(n);
+            OpenSnLogicalErrorIf(
+              reflected_map[n] != n or std::abs(omega.Dot(*normal)) > FACE_ORIENTATION_TOLERANCE,
+              GetName() + ": direction " + std::to_string(n) + " of groupset " +
+                std::to_string(groupset.id) + " is reflected into its own angle set at boundary " +
+                std::to_string(bid) + " but is not tangent to it.");
+            fixed_directions[bid].push_back(omega);
+          }
+        }
+        else if (it_out == angle_indices_list_copy.end())
           throw std::logic_error("Angleset parity was broken for one of the reflected boundaries.");
-        angle_indices_list_copy.erase(it_out);
+        else
+          angle_indices_list_copy.erase(it_out);
         it_in = angle_indices_list_copy.erase(it_in);
       }
     }
@@ -396,6 +431,20 @@ DiscreteOrdinatesProblem::SortAngleSetsAngleIndices()
       AngleSet* angleset = *unsorted_anglesets.begin();
       unsorted_anglesets.erase(unsorted_anglesets.begin());
       RecursiveAngleSort(angleset, angle_agg, reflected_maps, unsorted_anglesets, sorted_anglesets);
+    }
+  }
+  // Every rank has the same angle sets and boundaries, so all ranks make the same reductions.
+  for (const auto& [bid, directions] : fixed_directions)
+  {
+    const auto max_mu = GetMaxTangentCosine(*grid_, bid, directions);
+    if (max_mu > FACE_ORIENTATION_TOLERANCE)
+    {
+      std::ostringstream message;
+      message << GetName()
+              << ": a self-reflected direction is not tangent to every face of boundary " << bid
+              << ". The largest |omega . n| is " << max_mu << ", and the tolerance is "
+              << FACE_ORIENTATION_TOLERANCE << ".";
+      throw std::logic_error(message.str());
     }
   }
 }

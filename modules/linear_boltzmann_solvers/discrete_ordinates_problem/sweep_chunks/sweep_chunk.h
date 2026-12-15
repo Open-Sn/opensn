@@ -127,11 +127,11 @@ public:
   }
 
   /**
-   * Copies the groupset's angular flux from the device to the host.
+   * Mark the host angular-flux copy stale after a device sweep writes the groupset.
    * The sweep scheduler calls this after EndSweep, when every stream of the sweep has completed.
    * Device sweep chunks override it; host chunks write the host values directly.
    */
-  virtual void CopyDestinationPsiToHost() {}
+  virtual void MarkDestinationPsiChanged() {}
 
   /// Activates or deactivates the surface src flag.
   void SetBoundarySourceActiveFlag(bool flag_value) { surface_source_active_ = flag_value; }

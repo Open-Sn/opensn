@@ -2055,6 +2055,126 @@
     ]
   },
   {
+    "file": "cbc_hex_equilibrium_gpu.py",
+    "comment": "GPU AAH with the hex row kernel gives the exact uniform isotropic flux in 64 groups",
+    "outfileprefix": "aah_row_equilibrium_hex_gpu",
+    "args": ["sweep_type=\"AAH\"", "-v 1"],
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "checks": [
+      {"type": "StrCompare", "key": "row-streamed hex kernel for 8-DOF cells"},
+      {"type": "KeyValuePair", "key": "HEX_PHI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "HEX_PSI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "HEX_BALANCE_ERROR=", "goldvalue": 0, "abs_tol": 1e-9}
+    ]
+  },
+  {
+    "file": "cbc_hex_equilibrium_gpu.py",
+    "comment": "GPU AAH with the tet row kernel gives the exact uniform isotropic flux in 64 groups",
+    "outfileprefix": "aah_row_equilibrium_tet_gpu",
+    "args": ["sweep_type=\"AAH\"", "-v 1", "tetrahedra=True"],
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "checks": [
+      {"type": "StrCompare", "key": "row-streamed tet kernel for 4-DOF cells"},
+      {"type": "KeyValuePair", "key": "TET_PHI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "TET_PSI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "TET_BALANCE_ERROR=", "goldvalue": 0, "abs_tol": 1e-9}
+    ]
+  },
+  {
+    "file": "cbc_hex_equilibrium_gpu.py",
+    "comment": "Fused GPU AAH with the tet row kernel gives the exact uniform isotropic flux in 65 groups, which leave a partial group tile",
+    "outfileprefix": "aah_row_equilibrium_tet_partial_fused_gpu",
+    "args": ["sweep_type=\"AAH\"", "-v 1", "tetrahedra=True", "groups=65", "fused=True"],
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "checks": [
+      {"type": "StrCompare", "key": "row-streamed tet kernel for 4-DOF cells"},
+      {"type": "KeyValuePair", "key": "TET_PHI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "TET_PSI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "TET_BALANCE_ERROR=", "goldvalue": 0, "abs_tol": 1e-9}
+    ]
+  },
+  {
+    "file": "cbc_hex_equilibrium_gpu.py",
+    "comment": "Fused GPU AAH with the quad row kernel gives the exact uniform isotropic flux in 7 groups, which share a packed group tile",
+    "outfileprefix": "aah_row_equilibrium_quad_packed_fused_gpu",
+    "args": ["sweep_type=\"AAH\"", "-v 1", "quadrilaterals=True", "groups=7", "fused=True"],
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "checks": [
+      {"type": "StrCompare", "key": "row-streamed quad kernel for 4-DOF cells"},
+      {"type": "KeyValuePair", "key": "QUAD_PHI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "QUAD_PSI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "QUAD_BALANCE_ERROR=", "goldvalue": 0, "abs_tol": 1e-9}
+    ]
+  },
+  {
+    "file": "cbc_hex_equilibrium_gpu.py",
+    "comment": "Fused GPU AAH with the hex row kernel gives the exact uniform isotropic flux in two groupsets of 7 and 13 groups (deterministic sweeps)",
+    "outfileprefix": "aah_row_equilibrium_split_fused_gpu",
+    "args": ["sweep_type=\"AAH\"", "-v 1", "groups=20", "split=7", "deterministic=True", "fused=True"],
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "checks": [
+      {"type": "StrCompare", "key": "row-streamed hex kernel for 8-DOF cells"},
+      {"type": "KeyValuePair", "key": "HEX_PHI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "HEX_PSI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "HEX_BALANCE_ERROR=", "goldvalue": 0, "abs_tol": 1e-9}
+    ]
+  },
+  {
+    "file": "cbc_hex_equilibrium_gpu.py",
+    "comment": "GPU AAH with the hex row kernel gives the exact uniform isotropic flux with a reflecting ymin boundary",
+    "outfileprefix": "aah_row_equilibrium_reflecting_gpu",
+    "args": ["sweep_type=\"AAH\"", "-v 1", "groups=13", "reflecting_boundary=\"ymin\""],
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "checks": [
+      {"type": "StrCompare", "key": "row-streamed hex kernel for 8-DOF cells"},
+      {"type": "KeyValuePair", "key": "HEX_PHI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "HEX_PSI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "HEX_BALANCE_ERROR=", "goldvalue": 0, "abs_tol": 1e-9}
+    ]
+  },
+  {
+    "file": "cbc_row_affine_gpu.py",
+    "comment": "Fused GPU AAH with the hex row kernel gives the exact affine flux in every direction",
+    "outfileprefix": "aah_row_affine_hex_fused_gpu",
+    "args": ["sweep_type=\"AAH\"", "-v 1", "fused=True"],
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "checks": [
+      {"type": "StrCompare", "key": "row-streamed hex kernel for 8-DOF cells"},
+      {"type": "KeyValuePair", "key": "AAH_AFFINE_PHI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "AAH_AFFINE_PSI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "AAH_AFFINE_BALANCE_ERROR=", "goldvalue": 0, "abs_tol": 1e-9}
+    ]
+  },
+  {
+    "file": "cbc_row_affine_gpu.py",
+    "comment": "GPU AAH with the quad row kernel gives the exact affine flux in every direction",
+    "outfileprefix": "aah_row_affine_quad_gpu",
+    "args": ["sweep_type=\"AAH\"", "-v 1", "quadrilaterals=True"],
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "checks": [
+      {"type": "StrCompare", "key": "row-streamed quad kernel for 4-DOF cells"},
+      {"type": "KeyValuePair", "key": "AAH_AFFINE_PHI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "AAH_AFFINE_PSI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "AAH_AFFINE_BALANCE_ERROR=", "goldvalue": 0, "abs_tol": 1e-9}
+    ]
+  },
+  {
     "file": "cbc_event_completion.py",
     "comment": "GPU CBC gives the exact flux and balance on a two-material slab split between two ranks.",
     "outfileprefix": "cbc_event_completion_gpu",
@@ -2764,6 +2884,23 @@
         "goldvalue": 0.0,
         "abs_tol": 1e-9
       }
+    ]
+  },
+  {
+    "file": "transport_lebedev_reflecting.py",
+    "comment": "GPU CBC with tangent directions on planar mirrors: infinite-medium flux and mirror symmetry",
+    "outfileprefix": "transport_lebedev_reflecting_cbc_gpu",
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": ["use_gpus=True", "sweep_type=\"CBC\""],
+    "checks": [
+      {"type": "KeyValuePair", "key": "LEBEDEV_2D_INFINITE_MEDIUM_MIN=", "goldvalue": 3.25, "rel_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "LEBEDEV_2D_INFINITE_MEDIUM_MAX=", "goldvalue": 3.25, "rel_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "LEBEDEV_3D_INFINITE_MEDIUM_MIN=", "goldvalue": 3.25, "rel_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "LEBEDEV_3D_INFINITE_MEDIUM_MAX=", "goldvalue": 3.25, "rel_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "LEBEDEV_2D_MIRROR_ABSORPTION_REL_DIFF=", "goldvalue": 0.0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "LEBEDEV_2D_MIRROR_PEAK_REL_DIFF=", "goldvalue": 0.0, "abs_tol": 1e-9}
     ]
   },
   {
@@ -5292,6 +5429,7 @@
   },
   {
     "file": "cbc_no_lag_equilibrium.py",
+    "comment": "Check group flux, particle balance and zero lagged unknowns on an acyclic sweep graph.",
     "outfileprefix": "cbc_no_lag_equilibrium",
     "args": ["-v 1"],
     "num_procs": 4,
@@ -5315,6 +5453,7 @@
   },
   {
     "file": "cbc_no_lag_equilibrium.py",
+    "comment": "Check group flux, particle balance and zero lagged unknowns with split MPI messages.",
     "outfileprefix": "cbc_fragment_equilibrium",
     "args": [
       "allow_cycles=True",
@@ -5465,6 +5604,7 @@
   },
   {
     "file": "cbc_no_lag_equilibrium.py",
+    "comment": "Check group flux, particle balance and zero lagged unknowns with reflecting boundaries and a send limit.",
     "outfileprefix": "cbc_reflecting_admission",
     "args": [
       "reflecting=True",
@@ -5491,6 +5631,7 @@
   },
   {
     "file": "cbc_host_cycle_exact.py",
+    "comment": "Check constant and affine flux and particle balance on a cyclic mesh.",
     "outfileprefix": "cbc_host_cycle_exact_1",
     "num_procs": 1,
     "weight_class": "short",
@@ -5543,6 +5684,7 @@
   },
   {
     "file": "cbc_host_cycle_exact.py",
+    "comment": "Two groupsets on a cyclic mesh, solved again after SetXSMap rebuilds the sweeps, give the exact affine flux.",
     "outfileprefix": "cbc_host_cycle_rebuild",
     "num_procs": 4,
     "weight_class": "short",
@@ -5560,6 +5702,7 @@
   },
   {
     "file": "cbc_host_cycle_exact.py",
+    "comment": "Check convergence and particle balance with near-zero lagged flux.",
     "outfileprefix": "cbc_host_cycle_near_zero",
     "num_procs": 2,
     "weight_class": "short",

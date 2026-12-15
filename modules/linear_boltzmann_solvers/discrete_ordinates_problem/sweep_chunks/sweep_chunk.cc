@@ -33,7 +33,7 @@ SweepChunk::DeviceTransientAngularFlux::RebuildDestinations(SweepChunk& chunk,
   chunk.ComputeTimeDependentDestinationsFromAngularFlux(
     angle_agg, *deterministic_psi_, chunk.destination_psi_, theta);
   if (chunk.advance_angular_flux_)
-    chunk.destination_psi_.CopyFrom(*deterministic_psi_, chunk.groupset_.id);
+    chunk.destination_psi_.AdoptFrom(*deterministic_psi_, chunk.groupset_.id);
 }
 
 void

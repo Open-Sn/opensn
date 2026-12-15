@@ -5,6 +5,9 @@
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/psi_storage/psi_local_storage.h"
 #include "caribou/main.hpp"
+#include <atomic>
+#include <deque>
+#include <mutex>
 #include <utility>
 #include <vector>
 
@@ -24,11 +27,10 @@ namespace opensn
  * the threads of a GPU sweep kernel, which enumerate (k, g) of one angle set, write consecutive
  * addresses.
  *
- * The host copy is authoritative outside a sweep. A sweep that writes the device values copies
- * them to the host when it ends (CopyToHost). A write through the non-const Get marks the groupset
- * as changed on the host, and CopyToDeviceIfHostChanged uploads it before a sweep reads the device
- * values. With integrated memory (LBSProblem::HasIntegratedMemory) there is no separate host copy:
- * host access goes through the device pointer and the copy functions do nothing.
+ * A sweep that writes the device values leaves them on the device until an operation reads them
+ * on the host. A write through non-const Get marks the device copy stale, and
+ * CopyToDeviceIfHostChanged uploads those values before a sweep reads them. With integrated
+ * memory (LBSProblem::HasIntegratedMemory), host access uses the device allocation directly.
  */
 class GpuPsiLocalStorage final : public PsiLocalStorage
 {
@@ -39,8 +41,10 @@ public:
               unsigned int group,
               std::uint32_t node) override
   {
-    host_changed_[groupset_id] = true;
-    return HostData(groupset_id)[Index(cell_local_id, angle, groupset_id, group, node)];
+    auto* values = HostData(groupset_id);
+    if (not data_[groupset_id].first.empty())
+      state_[groupset_id].store(CopyState::HOST_MODIFIED, std::memory_order_relaxed);
+    return values[Index(cell_local_id, angle, groupset_id, group, node)];
   }
 
   const double& Get(std::uint32_t cell_local_id,
@@ -60,6 +64,8 @@ public:
     return groupset_id < allocated_.size() and allocated_[groupset_id];
   }
 
+  void AdoptFrom(PsiLocalStorage& scratch, std::size_t groupset_id) override;
+  void MarkDeviceValuesChanged(std::size_t groupset_id) override;
   void CopyToHost(std::size_t groupset_id) override;
   void CopyToDevice(std::size_t groupset_id) override;
   void CopyToDeviceIfHostChanged(std::size_t groupset_id) override;
@@ -98,18 +104,44 @@ protected:
 
   double* HostData(std::size_t groupset_id) override;
   const double* HostData(std::size_t groupset_id) const override;
+  double* HostDataForOverwrite(std::size_t groupset_id) override;
   void HostValuesChanged(std::size_t groupset_id) override { CopyToDevice(groupset_id); }
   void ResizeGroupsets(std::size_t num_groupsets) override;
   void BuildDerivedMaps() override;
   bool HasSameLayoutAs(const PsiLocalStorage& other) const override;
 
 private:
+  /// Relation between the host and device copies of a groupset.
+  enum class CopyState
+  {
+    SYNCHRONIZED,
+    HOST_MODIFIED,
+    DEVICE_MODIFIED
+  };
+
+  /**
+   * Return host-accessible storage, downloading into the mutable cache if needed.
+   * Several threads may call it at the same time.
+   *
+   * \param groupset_id Groupset index.
+   * \return Host copy of the values, or the device allocation with integrated memory.
+   */
+  double* CurrentHostData(std::size_t groupset_id) const;
+
+  /**
+   * Download the current device values with download_mutex_ held.
+   * \param groupset_id Groupset index.
+   */
+  void Download(std::size_t groupset_id) const;
+
   /// Host copy (empty with integrated memory) and device values of each groupset.
-  std::vector<std::pair<crb::HostVector<double>, crb::DeviceMemory<double>>> data_;
+  mutable std::vector<std::pair<crb::HostVector<double>, crb::DeviceMemory<double>>> data_;
   /// Whether each groupset is allocated. An empty partition holds no values when allocated.
   std::vector<bool> allocated_;
-  /// Whether each groupset's host values were written through Get since the copies last matched.
-  std::vector<bool> host_changed_;
+  /// Copy state of each groupset. Const host readers share the first download.
+  mutable std::deque<std::atomic<CopyState>> state_;
+  /// Mutex that serializes downloads by const host readers.
+  mutable std::mutex download_mutex_;
   /// Per groupset, S * G for each direction number.
   std::vector<std::vector<std::uint64_t>> angleset_offsets_;
   /// Per groupset, n * G for each direction number.
