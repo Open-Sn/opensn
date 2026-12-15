@@ -60,6 +60,8 @@ Included By
 
 - :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_postprocessors_cross_section_sensitivity_postprocessor.h`
 
+- :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_postprocessors_surface_postprocessor.h`
+
 - :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_postprocessors_volume_postprocessor.h`
 
 - :ref:`file_modules_linear_boltzmann_solvers_uncollided_problem_uncollided_problem.h`

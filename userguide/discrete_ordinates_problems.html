@@ -1388,10 +1388,17 @@ can be negative, and on a reflecting boundary it vanishes at convergence. The
 balance table’s <code class="docutils literal notranslate"><span class="pre">outflow_rate</span></code> instead sums only the outgoing partial currents.
 Leakage is computed from the face outflow tallies of the last sweeps and the
 incident boundary fluxes, so it does not require <code class="docutils literal notranslate"><span class="pre">save_angular_flux=True</span></code>.
-With a stored angular flux, the incident fluxes are those the sweeps used, as
-the solve recorded them. Without one, they are read from the boundaries as they
-are when <code class="docutils literal notranslate"><span class="pre">ComputeLeakage()</span></code> is called, so boundary options changed after the
-solve change the result.</p>
+If the last solve stored the angular flux (<code class="docutils literal notranslate"><span class="pre">save_angular_flux=True</span></code>,
+<code class="docutils literal notranslate"><span class="pre">deterministic_sweeps=True</span></code>, or time-dependent mode) and nothing has replaced
+it since, the incident fluxes are those the sweeps used, as the solve recorded
+them.
+Otherwise, they are read from the boundaries as they are when
+<code class="docutils literal notranslate"><span class="pre">ComputeLeakage()</span></code> is called, so boundary options changed after the solve
+change the result. With <code class="docutils literal notranslate"><span class="pre">use_source_moments</span></code> the sweeps apply no boundary
+source, so a boundary that is not reflecting then contributes no inflow.
+<code class="docutils literal notranslate"><span class="pre">ZeroPsi()</span></code>, <code class="docutils literal notranslate"><span class="pre">ReadAngularFluxes()</span></code>, and restart data replace the stored
+angular flux and discard the record, but the outflow tallies keep the values of
+the last sweep.</p>
 <p>After a time step with <code class="docutils literal notranslate"><span class="pre">theta</span> <span class="pre">&lt;</span> <span class="pre">1</span></code>, the sweeps solve for the angular flux at
 <span class="math notranslate nohighlight">\(t^{n+\theta}\)</span>, so the leakage is at that time, not at the end of the
 step. Time-dependent mode stores the angular flux, so every completed time step

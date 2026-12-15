@@ -160,8 +160,9 @@
 <span class="cm"> *</span>
 <span class="cm"> * The outgoing current comes from the outflow tallies of the last sweeps. The incoming current is</span>
 <span class="cm"> * the boundary inflow recorded by the solve that produced the solution (RecordBoundaryInflow())</span>
-<span class="cm"> * when there is one, and is otherwise read from the sweep boundaries as they are now. After a time</span>
-<span class="cm"> * step with theta &lt; 1 the sweeps are at t^{n+theta}, so the leakage is at that time. Collective.</span>
+<span class="cm"> * when there is one, and is otherwise read from the sweep boundaries as they are now, with zero for</span>
+<span class="cm"> * boundaries that are not reflecting when the problem uses source moments. After a time step with</span>
+<span class="cm"> * theta &lt; 1 the sweeps are at t^{n+theta}, so the leakage is at that time. Collective.</span>
 <span class="cm"> *</span>
 <span class="cm"> * \throw std::invalid_argument If the stored angular flux mixes two time levels on any rank</span>
 <span class="cm"> *        (DiscreteOrdinatesProblem::IsAngularFluxMixed()).</span>
@@ -182,8 +183,9 @@
 <span class="cm"> *</span>
 <span class="cm"> * The outgoing current comes from the outflow tallies of the last sweeps. The incoming current is</span>
 <span class="cm"> * the boundary inflow recorded by the solve that produced the solution (RecordBoundaryInflow())</span>
-<span class="cm"> * when there is one, and is otherwise read from the sweep boundaries as they are now. After a time</span>
-<span class="cm"> * step with theta &lt; 1 the sweeps are at t^{n+theta}, so the leakage is at that time. Collective.</span>
+<span class="cm"> * when there is one, and is otherwise read from the sweep boundaries as they are now, with zero for</span>
+<span class="cm"> * boundaries that are not reflecting when the problem uses source moments. After a time step with</span>
+<span class="cm"> * theta &lt; 1 the sweeps are at t^{n+theta}, so the leakage is at that time. Collective.</span>
 <span class="cm"> *</span>
 <span class="cm"> * \throw std::invalid_argument If a boundary id is not on the grid, or if the stored angular flux</span>
 <span class="cm"> *        mixes two time levels on any rank (DiscreteOrdinatesProblem::IsAngularFluxMixed()).</span>

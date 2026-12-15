@@ -1,0 +1,250 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Program Listing for File surface_postprocessor.h &mdash; OpenSn 1.0.1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=6a604523" />
+      <link rel="stylesheet" type="text/css" href="../../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
+      <link rel="stylesheet" type="text/css" href="../../_static/pyopensn.css?v=59501074" />
+
+  
+      <script src="../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../_static/documentation_options.js?v=292eb321"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../_static/design-tabs.js?v=fcb327ea"></script>
+      <script src="../../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
+      <script src="../../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
+      <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script src="../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../index.html" class="icon icon-home">
+            OpenSn
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul>
+<li class="toctree-l1"><a class="reference internal" href="../../install/index.html">Quick Install Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../userguide/index.html">OpenSn User Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../theory/index.html">Theory Manual</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../tutorials/index.html">Tutorials</a></li>
+<li class="toctree-l1"><a class="reference internal" href="index.html">C++ API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../pyapi/index.html">Python API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../devguide/index.html">Developer’s Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../appendices/index.html">Appendices</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../gallery/index.html">Gallery</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">OpenSn</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Program Listing for File surface_postprocessor.h</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="program-listing-for-file-surface-postprocessor-h">
+<span id="program-listing-file-modules-linear-boltzmann-solvers-lbs-problem-postprocessors-surface-postprocessor-h"></span><h1>Program Listing for File surface_postprocessor.h<a class="headerlink" href="#program-listing-for-file-surface-postprocessor-h" title="Link to this heading"></a></h1>
+<p>↰ <a class="reference internal" href="file_modules_linear_boltzmann_solvers_lbs_problem_postprocessors_surface_postprocessor.h.html#file-modules-linear-boltzmann-solvers-lbs-problem-postprocessors-surface-postprocessor-h"><span class="std std-ref">Return to documentation for file</span></a> (<code class="docutils literal notranslate"><span class="pre">modules/linear_boltzmann_solvers/lbs_problem/postprocessors/surface_postprocessor.h</span></code>)</p>
+<div class="highlight-cpp notranslate"><div class="highlight"><pre><span></span><span class="c1">// SPDX-FileCopyrightText: 2026 The OpenSn Authors &lt;https://open-sn.github.io/opensn/&gt;</span>
+<span class="c1">// SPDX-License-Identifier: MIT</span>
+
+<span class="cp">#pragma once</span>
+
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/parameters/input_parameters.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/mesh/logical_volume/logical_volume.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;memory&gt;</span>
+
+<span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span>
+<span class="p">{</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Boundary currents of a discrete-ordinates solution, integrated, averaged, or reduced to an</span>
+<span class="cm"> * extremum over boundary faces, per energy group.</span>
+<span class="cm"> *</span>
+<span class="cm"> * The faces are the boundary faces of the named boundaries, optionally restricted by logical</span>
+<span class="cm"> * volumes, each of which selects whole faces by centroid and gives one result row. The groups are</span>
+<span class="cm"> * all groups, one group, or the groups of one groupset, and each gives one result column. In RZ and</span>
+<span class="cm"> * 1D spherical geometry the values are physical and include the full angular extent.</span>
+<span class="cm"> *</span>
+<span class="cm"> * The values come from the last solve of the problem: the outflow tallies of its sweeps, and the</span>
+<span class="cm"> * incoming angular flux that it recorded, or the one on the boundaries if it recorded none. After a</span>
+<span class="cm"> * time step with theta &lt; 1 they are at t^{n+theta}, the time of the sweeps.</span>
+<span class="cm"> *</span>
+<span class="cm"> * Without a record, which a solve makes only when it stores the angular flux, the incoming angular</span>
+<span class="cm"> * flux on the boundaries differs from what the solve used if the boundaries were changed after the</span>
+<span class="cm"> * solve or the solve used source moments. Replacing the stored angular flux (ZeroPsi(), reading</span>
+<span class="cm"> * angular flux or restart data) discards the record but keeps the outflow tallies of the last</span>
+<span class="cm"> * sweep. Neither case is detected.</span>
+<span class="cm"> */</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">SurfacePostprocessor</span>
+<span class="p">{</span>
+<span class="k">public</span><span class="o">:</span>
+<span class="w">  </span><span class="c1">/// Reduction over the selected faces.</span>
+<span class="w">  </span><span class="k">enum</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">ValueType</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="n">INTEGRAL</span><span class="p">,</span><span class="w"> </span><span class="c1">///&lt; Sum of the face-integrated currents.</span>
+<span class="w">    </span><span class="n">MAX</span><span class="p">,</span><span class="w">      </span><span class="c1">///&lt; Largest face-integrated current.</span>
+<span class="w">    </span><span class="n">MIN</span><span class="p">,</span><span class="w">      </span><span class="c1">///&lt; Smallest face-integrated current.</span>
+<span class="w">    </span><span class="n">AVERAGE</span><span class="w">   </span><span class="c1">///&lt; The integral divided by the area of the selected faces.</span>
+<span class="w">  </span><span class="p">};</span>
+
+<span class="w">  </span><span class="c1">/// Component of the current through the faces, with the outward normal as positive direction.</span>
+<span class="w">  </span><span class="k">enum</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">CurrentType</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="n">NET</span><span class="p">,</span><span class="w">      </span><span class="c1">///&lt; Outgoing plus incoming current.</span>
+<span class="w">    </span><span class="n">INCOMING</span><span class="p">,</span><span class="w"> </span><span class="c1">///&lt; Current of the directions entering the domain. Non-positive.</span>
+<span class="w">    </span><span class="n">OUTGOING</span><span class="w">  </span><span class="c1">///&lt; Current of the directions leaving the domain. Non-negative.</span>
+<span class="w">  </span><span class="p">};</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Construct from validated input parameters. Collective: every rank must construct the</span>
+<span class="cm">   * postprocessor with the same parameters.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \throw std::invalid_argument on every rank if `boundaries` is empty or names a boundary that</span>
+<span class="cm">   *        the problem does not accept, if `group` and `groupset` are both given or out of range,</span>
+<span class="cm">   *        or if a spatial restriction selects no face on any rank.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">explicit</span><span class="w"> </span><span class="n">SurfacePostprocessor</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">InputParameters</span><span class="o">&amp;</span><span class="w"> </span><span class="n">params</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Compute the values from the current solution of the problem, replacing the values of any</span>
+<span class="cm">   * earlier call. Collective: every rank must call it.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \throw std::invalid_argument on every rank if the stored angular flux mixes two time levels</span>
+<span class="cm">   *        on any rank (DiscreteOrdinatesProblem::IsAngularFluxMixed()), as a time step that failed</span>
+<span class="cm">   *        after its sweeps began to overwrite it leaves it.</span>
+<span class="cm">   *</span>
+<span class="cm">   * A call that throws leaves the values of the previous call.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Execute</span><span class="p">();</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Returns a copy of the values of the last Execute(), indexed as [row][column]: one row for each</span>
+<span class="cm">   * logical volume, or a single row without logical volumes, and one column for each selected</span>
+<span class="cm">   * group in order. The values are the same on every rank. They are zero before Execute().</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">GetValue</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="k">private</span><span class="o">:</span>
+<span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">SideFace</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">cell_local_index</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">local_face</span><span class="p">;</span>
+<span class="w">  </span><span class="p">};</span>
+
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CreateSpatialRestriction</span><span class="p">();</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CreateEnergyRestriction</span><span class="p">();</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">SurfacePostprocessor</span><span class="o">::</span><span class="n">SideFace</span><span class="o">&gt;</span>
+<span class="w">  </span><span class="n">GetLogicalVolumeSides</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">SideFace</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">all_side_faces</span><span class="p">,</span>
+<span class="w">                        </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">LogicalVolume</span><span class="o">&gt;</span><span class="w"> </span><span class="n">log_vol</span><span class="p">);</span>
+<span class="w">  </span><span class="c1">/// Adds the local currents of `side_faces` to `values`, one per selected group, by value type.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">AccumulateLocalCurrents</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">SideFace</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">side_faces</span><span class="p">,</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">values</span><span class="p">);</span>
+<span class="w">  </span><span class="c1">/// Local physical area of `side_faces`.</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="nf">ComputeLocalArea</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">SideFace</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">side_faces</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">DiscreteOrdinatesProblem</span><span class="o">&gt;</span><span class="w"> </span><span class="n">do_problem_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Boundary names, as given</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;</span><span class="w"> </span><span class="n">boundary_names_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Boundary IDs this postprocessor is restricted to</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">uint64_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">boundary_ids_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Logical volumes restricting the faces (empty for the whole boundaries)</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">LogicalVolume</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">logical_volumes_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Local selected faces, one list for each result row</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">SideFace</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">side_faces_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Groups</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">groups_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Groupset IDs</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">groupset_ids_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Type of value to compute</span>
+<span class="w">  </span><span class="n">ValueType</span><span class="w"> </span><span class="n">value_type_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Type of current</span>
+<span class="w">  </span><span class="n">CurrentType</span><span class="w"> </span><span class="n">current_type_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Computed postprocessed values</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">values_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Selected group, if the computation is restricted to one group</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">selected_group_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Selected groupset, if the computation is restricted to one groupset</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">selected_groupset_</span><span class="p">;</span>
+
+<span class="k">public</span><span class="o">:</span>
+<span class="w">  </span><span class="c1">/// Returns the input parameters for this object.</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">InputParameters</span><span class="w"> </span><span class="n">GetInputParameters</span><span class="p">();</span>
+<span class="w">  </span><span class="c1">/// Validates the parameters and constructs the postprocessor. Collective, as the constructor.</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">SurfacePostprocessor</span><span class="o">&gt;</span><span class="w"> </span><span class="n">Create</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">ParameterBlock</span><span class="o">&amp;</span><span class="w"> </span><span class="n">params</span><span class="p">);</span>
+<span class="p">};</span>
+
+<span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn</span>
+</pre></div>
+</div>
+</section>
+
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023-present, OpenSn team.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

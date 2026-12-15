@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>4.1.6. Fission Rate in a Fuel Rod &mdash; OpenSn 1.0.1 documentation</title>
+  <title>4.1.7. Fission Rate in a Fuel Rod &mdash; OpenSn 1.0.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../../_static/sphinx-design.min.css?v=6a604523" />
@@ -29,8 +29,8 @@
     <script src="../../../_static/js/theme.js"></script>
     <link rel="index" title="Index" href="../../../genindex.html" />
     <link rel="search" title="Search" href="../../../search.html" />
-    <link rel="next" title="4.1.7. Exporting Flux Moments and Angular Fluxes" href="cf252_flux_export.html" />
-    <link rel="prev" title="4.1.5. Leakage Rate Through a Boundary" href="boundary_leakage.html" /> 
+    <link rel="next" title="4.1.8. Exporting Flux Moments and Angular Fluxes" href="cf252_flux_export.html" />
+    <link rel="prev" title="4.1.6. Surface Currents Through Part of a Boundary" href="surface_postprocessors.html" /> 
 </head>
 
 <body class="wy-body-for-nav"> 
@@ -67,8 +67,9 @@
 <li class="toctree-l4"><a class="reference internal" href="cross_section_sensitivity.html">4.1.3. Cross-Section Sensitivities</a></li>
 <li class="toctree-l4"><a class="reference internal" href="absorption_reaction_rate.html">4.1.4. Absorption Reaction Rate</a></li>
 <li class="toctree-l4"><a class="reference internal" href="boundary_leakage.html">4.1.5. Leakage Rate Through a Boundary</a></li>
-<li class="toctree-l4 current"><a class="current reference internal" href="#">4.1.6. Fission Rate in a Fuel Rod</a></li>
-<li class="toctree-l4"><a class="reference internal" href="cf252_flux_export.html">4.1.7. Exporting Flux Moments and Angular Fluxes</a></li>
+<li class="toctree-l4"><a class="reference internal" href="surface_postprocessors.html">4.1.6. Surface Currents Through Part of a Boundary</a></li>
+<li class="toctree-l4 current"><a class="current reference internal" href="#">4.1.7. Fission Rate in a Fuel Rod</a></li>
+<li class="toctree-l4"><a class="reference internal" href="cf252_flux_export.html">4.1.8. Exporting Flux Moments and Angular Fluxes</a></li>
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="../verification/index.html">4.2. Verification</a></li>
@@ -105,7 +106,7 @@
           <li class="breadcrumb-item"><a href="../../index.html">Tutorials</a></li>
           <li class="breadcrumb-item"><a href="../index.html"><span class="section-number">4. </span>Workflows</a></li>
           <li class="breadcrumb-item"><a href="index.html"><span class="section-number">4.1. </span>Postprocessing</a></li>
-      <li class="breadcrumb-item active"><span class="section-number">4.1.6. </span>Fission Rate in a Fuel Rod</li>
+      <li class="breadcrumb-item active"><span class="section-number">4.1.7. </span>Fission Rate in a Fuel Rod</li>
       <li class="wy-breadcrumbs-aside">
       </li>
   </ul>
@@ -115,10 +116,10 @@
            <div itemprop="articleBody">
              
   <section id="Fission-Rate-in-a-Fuel-Rod">
-<h1><span class="section-number">4.1.6. </span>Fission Rate in a Fuel Rod<a class="headerlink" href="#Fission-Rate-in-a-Fuel-Rod" title="Link to this heading"></a></h1>
+<h1><span class="section-number">4.1.7. </span>Fission Rate in a Fuel Rod<a class="headerlink" href="#Fission-Rate-in-a-Fuel-Rod" title="Link to this heading"></a></h1>
 <p>This tutorial computes an energy-integrated fission rate in a fuel rod. It reuses the mesh geometry from the <a class="reference internal" href="../../problems/eigenvalue/pincell_example.html"><span class="doc">pin-cell tutorial</span></a> with the compact seven-group C5G7 UO<span class="math notranslate nohighlight">\(_2\)</span> and water cross sections.</p>
 <section id="Solve-the-pin-cell-eigenvalue-problem">
-<h2><span class="section-number">4.1.6.1. </span>Solve the pin-cell eigenvalue problem<a class="headerlink" href="#Solve-the-pin-cell-eigenvalue-problem" title="Link to this heading"></a></h2>
+<h2><span class="section-number">4.1.7.1. </span>Solve the pin-cell eigenvalue problem<a class="headerlink" href="#Solve-the-pin-cell-eigenvalue-problem" title="Link to this heading"></a></h2>
 <p>The OBJ material regions map to fuel, cladding, gap, and moderator block IDs 0 through 3. Block 0 uses the C5G7 UO<span class="math notranslate nohighlight">\(_2\)</span> data, while blocks 1 through 3 use the C5G7 water data to keep this postprocessing example to two materials. Reflecting boundaries represent an infinite lattice.</p>
 <div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
@@ -182,7 +183,7 @@
 </div>
 </section>
 <section id="Integrate-\Sigma_f\phi-in-the-fuel">
-<h2><span class="section-number">4.1.6.2. </span>Integrate <span class="math notranslate nohighlight">\(\Sigma_f\phi\)</span> in the fuel<a class="headerlink" href="#Integrate-\Sigma_f\phi-in-the-fuel" title="Link to this heading"></a></h2>
+<h2><span class="section-number">4.1.7.2. </span>Integrate <span class="math notranslate nohighlight">\(\Sigma_f\phi\)</span> in the fuel<a class="headerlink" href="#Integrate-\Sigma_f\phi-in-the-fuel" title="Link to this heading"></a></h2>
 <p>The <code class="docutils literal notranslate"><span class="pre">block_ids</span></code> restriction selects only the fuel cells. <code class="docutils literal notranslate"><span class="pre">xs_multiplier=&quot;sigma_f&quot;</span></code> applies the group-dependent macroscopic fission cross section before the spatial integration. Summing the returned group values gives the total fission rate in the solver’s eigenvector normalization.</p>
 <div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
@@ -214,8 +215,8 @@
            </div>
           </div>
           <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
-        <a href="boundary_leakage.html" class="btn btn-neutral float-left" title="4.1.5. Leakage Rate Through a Boundary" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
-        <a href="cf252_flux_export.html" class="btn btn-neutral float-right" title="4.1.7. Exporting Flux Moments and Angular Fluxes" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+        <a href="surface_postprocessors.html" class="btn btn-neutral float-left" title="4.1.6. Surface Currents Through Part of a Boundary" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="cf252_flux_export.html" class="btn btn-neutral float-right" title="4.1.8. Exporting Flux Moments and Angular Fluxes" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
     </div>
 
   <hr/>

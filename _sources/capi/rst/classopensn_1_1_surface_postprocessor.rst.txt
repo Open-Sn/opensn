@@ -1,0 +1,27 @@
+.. _exhale_class_classopensn_1_1_surface_postprocessor:
+
+Class SurfacePostprocessor
+==========================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_postprocessors_surface_postprocessor.h`
+
+
+Nested Relationships
+--------------------
+
+
+Nested Types
+************
+
+- :ref:`exhale_struct_structopensn_1_1_surface_postprocessor_1_1_side_face`
+
+
+Class Documentation
+-------------------
+
+
+.. doxygenclass:: opensn::SurfacePostprocessor
+   :project: opensn
+   :members:
+   :protected-members:
+   :undoc-members:

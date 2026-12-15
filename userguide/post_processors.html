@@ -122,9 +122,18 @@
 <li class="toctree-l4"><a class="reference internal" href="#id3">28.9.8. Results</a></li>
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="#other-useful-post-processing-paths">28.10. Other Useful Post-Processing Paths</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#transient-workflows">28.11. Transient Workflows</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#practical-guidance">28.12. Practical Guidance</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#surface-postprocessor">28.10. Surface Postprocessor</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#id4">28.10.1. Basic Usage</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#operation-types">28.10.2. Operation Types</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#id5">28.10.3. Spatial Restriction</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#id6">28.10.4. Energy Restriction</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#id7">28.10.5. Results</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#complete-example">28.10.6. Complete Example</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#other-useful-post-processing-paths">28.11. Other Useful Post-Processing Paths</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#transient-workflows">28.12. Transient Workflows</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#practical-guidance">28.13. Practical Guidance</a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="visualization.html">29. Visualization</a></li>
@@ -877,8 +886,268 @@ return value is a 2D array indexed as <code class="docutils literal notranslate"
 </div>
 </section>
 </section>
+<section id="surface-postprocessor">
+<h2><span class="section-number">28.10. </span>Surface Postprocessor<a class="headerlink" href="#surface-postprocessor" title="Link to this heading"></a></h2>
+<p>The <a class="reference internal" href="../pyapi/generated/pyopensn.post.SurfacePostprocessor.html#pyopensn.post.SurfacePostprocessor" title="pyopensn.post.SurfacePostprocessor"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.post.SurfacePostprocessor</span></code></a> computes surface flux/current
+integrals, maxima, minima, or area-weighted averages over boundary surfaces and
+energy groups. It is specifically designed for discrete ordinates problems
+and provides access to boundary partial currents and net currents.</p>
+<section id="id4">
+<h3><span class="section-number">28.10.1. </span>Basic Usage<a class="headerlink" href="#id4" title="Link to this heading"></a></h3>
+<p>Create and execute a surface postprocessor:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.post</span><span class="w"> </span><span class="kn">import</span> <span class="n">SurfacePostprocessor</span>
+
+<span class="n">pps</span> <span class="o">=</span> <span class="n">SurfacePostprocessor</span><span class="p">(</span>
+   <span class="n">problem</span><span class="o">=</span><span class="n">phys</span><span class="p">,</span>
+   <span class="n">value_type</span><span class="o">=</span><span class="s2">"integral"</span><span class="p">,</span>
+   <span class="n">current_type</span><span class="o">=</span><span class="s2">"net"</span><span class="p">,</span>
+   <span class="n">boundaries</span><span class="o">=</span><span class="p">[</span><span class="s2">"xmin"</span><span class="p">],</span>
+<span class="p">)</span>
+<span class="n">pps</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
+<span class="n">result</span> <span class="o">=</span> <span class="n">pps</span><span class="o">.</span><span class="n">GetValue</span><span class="p">()</span>
+</pre></div>
+</div>
+<p>Construction and <code class="docutils literal notranslate"><span class="pre">Execute()</span></code> are collective. Call them on every MPI rank.</p>
+</section>
+<section id="operation-types">
+<h3><span class="section-number">28.10.2. </span>Operation Types<a class="headerlink" href="#operation-types" title="Link to this heading"></a></h3>
+<p>The <code class="docutils literal notranslate"><span class="pre">value_type</span></code> parameter determines the reduction operation:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;integral&quot;</span></code> — area-weighted integral of the selected current type</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;avg&quot;</span></code> — area-weighted average of the selected current type</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;max&quot;</span></code> — maximum value of the selected (face-integrated) current type on the surface</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;min&quot;</span></code> — minimum value of the selected (face-integrated) current type on the surface</p></li>
+</ul>
+<p>The <code class="docutils literal notranslate"><span class="pre">current_type</span></code> parameter selects which component of the surface flux is
+evaluated:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;incoming&quot;</span></code> — partial current entering the domain. Values are negative, because
+inward directions have a negative dot product with the outward face normal.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;outgoing&quot;</span></code> — partial current leaving the domain. Values are non-negative.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;net&quot;</span></code> — net outward current: the outgoing partial current plus the signed
+(negative) incoming partial current. A negative net value means net inflow.</p></li>
+</ul>
+<p>In RZ and 1D spherical geometry, integrals, extrema, and areas are physical.
+They include the full angular extent of the geometry (the measure is
+<span class="math notranslate nohighlight">\(2\pi r\)</span> in RZ and <span class="math notranslate nohighlight">\(4\pi r^2\)</span> in 1D spherical geometry), as
+<code class="xref py py-meth docutils literal notranslate"><span class="pre">ComputeLeakage()</span></code> does.</p>
+<p>The currents come from the last solve of the problem. After a time step with
+<span class="math notranslate nohighlight">\(\theta &lt; 1\)</span>, they are at <span class="math notranslate nohighlight">\(t^{n+\theta}\)</span>, the time at which the step
+swept, as in the balance table of the transient solver. After a step with
+<span class="math notranslate nohighlight">\(\theta = 1\)</span>, the currents are at the end of the step.</p>
+<p>The postprocessor combines the outgoing currents tallied by the sweeps of the
+last solve with the incoming angular flux those sweeps used. A solve that stores
+the angular flux records that incoming angular flux. Without a stored angular
+flux, there is no record, and the postprocessor reads the incoming angular flux
+from the boundaries as they are when <code class="docutils literal notranslate"><span class="pre">Execute()</span></code> runs. With
+<code class="docutils literal notranslate"><span class="pre">use_source_moments</span></code>, the sweeps take no incoming angular flux from boundary
+sources, so the postprocessor then takes zero for every boundary that is not
+reflecting. The incoming and outgoing currents disagree, without an error, if
+the boundary conditions or <code class="docutils literal notranslate"><span class="pre">use_source_moments</span></code> were changed after the solve,
+for example with <code class="docutils literal notranslate"><span class="pre">SetBoundaryOptions</span></code>. Store the angular flux, or solve again
+before computing incoming or net currents.</p>
+<p>Replacing the stored angular flux, with <code class="docutils literal notranslate"><span class="pre">ZeroPsi</span></code>, <code class="docutils literal notranslate"><span class="pre">ReadAngularFluxes</span></code>, or
+restart data, discards the record but not the outgoing tallies, which keep the
+values of the last sweep, or zero if no sweep has run. The currents then do not
+describe the new angular flux. Solve again before computing them.</p>
+<p>A time step that fails after its sweeps began to overwrite the stored angular
+flux leaves an angular flux that mixes two time levels. <code class="docutils literal notranslate"><span class="pre">Execute()</span></code> then
+raises an error for every current type, on every rank, until a solve completes,
+<code class="docutils literal notranslate"><span class="pre">ZeroPsi</span></code> is called, or restart data replace the angular flux.</p>
+</section>
+<section id="id5">
+<h3><span class="section-number">28.10.3. </span>Spatial Restriction<a class="headerlink" href="#id5" title="Link to this heading"></a></h3>
+<p>A surface postprocessor must be restricted to one or more boundaries:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">pps</span> <span class="o">=</span> <span class="n">SurfacePostprocessor</span><span class="p">(</span>
+   <span class="n">problem</span><span class="o">=</span><span class="n">phys</span><span class="p">,</span>
+   <span class="n">value_type</span><span class="o">=</span><span class="s2">"integral"</span><span class="p">,</span>
+   <span class="n">current_type</span><span class="o">=</span><span class="s2">"net"</span><span class="p">,</span>
+   <span class="n">boundaries</span><span class="o">=</span><span class="p">[</span><span class="s2">"xmin"</span><span class="p">,</span> <span class="s2">"xmax"</span><span class="p">],</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p>Boundary names are the names the problem accepts in its boundary conditions.
+On an orthogonal RZ mesh they are <code class="docutils literal notranslate"><span class="pre">rmin</span></code>, <code class="docutils literal notranslate"><span class="pre">rmax</span></code>, <code class="docutils literal notranslate"><span class="pre">zmin</span></code>, and <code class="docutils literal notranslate"><span class="pre">zmax</span></code>.</p>
+<p>Optionally, restrict computation to one or more logical volumes to evaluate
+only a portion of the specified boundaries:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.logvol</span><span class="w"> </span><span class="kn">import</span> <span class="n">RPPLogicalVolume</span>
+
+<span class="n">lv</span> <span class="o">=</span> <span class="n">RPPLogicalVolume</span><span class="p">(</span><span class="n">ymin</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">ymax</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span> <span class="n">infx</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">infz</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">pps</span> <span class="o">=</span> <span class="n">SurfacePostprocessor</span><span class="p">(</span>
+   <span class="n">problem</span><span class="o">=</span><span class="n">phys</span><span class="p">,</span>
+   <span class="n">value_type</span><span class="o">=</span><span class="s2">"integral"</span><span class="p">,</span>
+   <span class="n">current_type</span><span class="o">=</span><span class="s2">"net"</span><span class="p">,</span>
+   <span class="n">boundaries</span><span class="o">=</span><span class="p">[</span><span class="s2">"xmin"</span><span class="p">],</span>
+   <span class="n">logical_volumes</span><span class="o">=</span><span class="p">[</span><span class="n">lv</span><span class="p">],</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p>Each logical volume produces one row of results. If no logical volumes are
+specified, the entire surface of the named boundaries is used as a single region.</p>
+<p>A logical volume selects whole boundary faces by their centroids. A face whose
+centroid is inside the volume contributes all of its current, and a face whose
+centroid is outside contributes none. The integral is not clipped to the part of
+a face inside the volume. If a volume cuts through coarse faces, the selected
+surface can differ from the intended one, so align face edges with the edge of
+the volume or refine the mesh there. A logical volume that selects no faces on
+any rank is an error.</p>
+</section>
+<section id="id6">
+<h3><span class="section-number">28.10.4. </span>Energy Restriction<a class="headerlink" href="#id6" title="Link to this heading"></a></h3>
+<p>Similar to the volume postprocessor, you can restrict the computation to a
+single group or a single groupset:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">pps</span> <span class="o">=</span> <span class="n">SurfacePostprocessor</span><span class="p">(</span>
+   <span class="n">problem</span><span class="o">=</span><span class="n">phys</span><span class="p">,</span>
+   <span class="n">value_type</span><span class="o">=</span><span class="s2">"integral"</span><span class="p">,</span>
+   <span class="n">current_type</span><span class="o">=</span><span class="s2">"net"</span><span class="p">,</span>
+   <span class="n">boundaries</span><span class="o">=</span><span class="p">[</span><span class="s2">"xmin"</span><span class="p">],</span>
+   <span class="n">group</span><span class="o">=</span><span class="mi">6</span><span class="p">,</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p>Or:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">pps</span> <span class="o">=</span> <span class="n">SurfacePostprocessor</span><span class="p">(</span>
+   <span class="n">problem</span><span class="o">=</span><span class="n">phys</span><span class="p">,</span>
+   <span class="n">value_type</span><span class="o">=</span><span class="s2">"integral"</span><span class="p">,</span>
+   <span class="n">current_type</span><span class="o">=</span><span class="s2">"net"</span><span class="p">,</span>
+   <span class="n">boundaries</span><span class="o">=</span><span class="p">[</span><span class="s2">"xmin"</span><span class="p">],</span>
+   <span class="n">groupset</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+</section>
+<section id="id7">
+<h3><span class="section-number">28.10.5. </span>Results<a class="headerlink" href="#id7" title="Link to this heading"></a></h3>
+<p>After calling <code class="docutils literal notranslate"><span class="pre">Execute()</span></code>, retrieve results with <code class="docutils literal notranslate"><span class="pre">GetValue()</span></code>. The return
+value is a list of lists indexed as <code class="docutils literal notranslate"><span class="pre">result[region][column]</span></code>. It is a copy of
+the values of the last successful <code class="docutils literal notranslate"><span class="pre">Execute()</span></code> and is the same on every rank.
+Before the first <code class="docutils literal notranslate"><span class="pre">Execute()</span></code> every value is zero. An <code class="docutils literal notranslate"><span class="pre">Execute()</span></code> that raises
+an error leaves the values of the previous call, so <code class="docutils literal notranslate"><span class="pre">GetValue()</span></code> then does not
+describe the current solution.</p>
+<p>Result columns use compact, zero-based indices for each group restriction
+rather than global group numbers:</p>
+<ul class="simple">
+<li><p><strong>No energy restriction</strong> (default): all groups in the problem are evaluated;
+column <code class="docutils literal notranslate"><span class="pre">c</span></code> corresponds directly to global group <code class="docutils literal notranslate"><span class="pre">c</span></code>.</p></li>
+<li><p><strong>Single-group restriction</strong> (<code class="docutils literal notranslate"><span class="pre">group=g</span></code>): the result contains a single column,
+so column 0 corresponds to group <code class="docutils literal notranslate"><span class="pre">g</span></code> (for example, restricting to <code class="docutils literal notranslate"><span class="pre">group=6</span></code>
+maps to column 0, accessed as <code class="docutils literal notranslate"><span class="pre">result[region][0]</span></code>).</p></li>
+<li><p><strong>Groupset restriction</strong> (<code class="docutils literal notranslate"><span class="pre">groupset=gs</span></code>): columns correspond to the groups
+within the specified groupset in order. If the groupset begins at group
+<code class="docutils literal notranslate"><span class="pre">first_group</span></code>, column <code class="docutils literal notranslate"><span class="pre">c</span></code> maps to global group <code class="docutils literal notranslate"><span class="pre">first_group</span> <span class="pre">+</span> <span class="pre">c</span></code>
+(for example, a groupset beginning at group 63 maps its first group to column 0,
+group 64 to column 1, and so on).</p></li>
+</ul>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">pps</span> <span class="o">=</span> <span class="n">SurfacePostprocessor</span><span class="p">(</span>
+   <span class="n">problem</span><span class="o">=</span><span class="n">phys</span><span class="p">,</span>
+   <span class="n">value_type</span><span class="o">=</span><span class="s2">"integral"</span><span class="p">,</span>
+   <span class="n">current_type</span><span class="o">=</span><span class="s2">"net"</span><span class="p">,</span>
+   <span class="n">boundaries</span><span class="o">=</span><span class="p">[</span><span class="s2">"xmin"</span><span class="p">],</span>
+<span class="p">)</span>
+<span class="n">pps</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
+<span class="n">result</span> <span class="o">=</span> <span class="n">pps</span><span class="o">.</span><span class="n">GetValue</span><span class="p">()</span>
+
+<span class="c1"># No restriction: result[0] has one column per group in the problem</span>
+<span class="k">for</span> <span class="n">group_index</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">result</span><span class="p">[</span><span class="mi">0</span><span class="p">]):</span>
+   <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Group </span><span class="si">{</span><span class="n">group_index</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>With a single-group restriction:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">pps</span> <span class="o">=</span> <span class="n">SurfacePostprocessor</span><span class="p">(</span>
+   <span class="n">problem</span><span class="o">=</span><span class="n">phys</span><span class="p">,</span>
+   <span class="n">value_type</span><span class="o">=</span><span class="s2">"integral"</span><span class="p">,</span>
+   <span class="n">current_type</span><span class="o">=</span><span class="s2">"net"</span><span class="p">,</span>
+   <span class="n">boundaries</span><span class="o">=</span><span class="p">[</span><span class="s2">"xmin"</span><span class="p">],</span>
+   <span class="n">group</span><span class="o">=</span><span class="mi">6</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">pps</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
+<span class="n">result</span> <span class="o">=</span> <span class="n">pps</span><span class="o">.</span><span class="n">GetValue</span><span class="p">()</span>
+
+<span class="c1"># Single-group restriction: column 0 corresponds to group 6</span>
+<span class="n">value_g6</span> <span class="o">=</span> <span class="n">result</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
+</pre></div>
+</div>
+<p>With a groupset restriction:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">pps</span> <span class="o">=</span> <span class="n">SurfacePostprocessor</span><span class="p">(</span>
+   <span class="n">problem</span><span class="o">=</span><span class="n">phys</span><span class="p">,</span>
+   <span class="n">value_type</span><span class="o">=</span><span class="s2">"integral"</span><span class="p">,</span>
+   <span class="n">current_type</span><span class="o">=</span><span class="s2">"net"</span><span class="p">,</span>
+   <span class="n">boundaries</span><span class="o">=</span><span class="p">[</span><span class="s2">"xmin"</span><span class="p">],</span>
+   <span class="n">groupset</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">pps</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
+<span class="n">result</span> <span class="o">=</span> <span class="n">pps</span><span class="o">.</span><span class="n">GetValue</span><span class="p">()</span>
+
+<span class="c1"># If groupset 1 begins at group 63, column c maps to group 63 + c:</span>
+<span class="n">first_group</span> <span class="o">=</span> <span class="mi">63</span>  <span class="c1"># first group of groupset 1</span>
+<span class="k">for</span> <span class="n">col</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">result</span><span class="p">[</span><span class="mi">0</span><span class="p">]):</span>
+   <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Group </span><span class="si">{</span><span class="n">first_group</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">col</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">value</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</pre></div>
+</div>
+</section>
+<section id="complete-example">
+<h3><span class="section-number">28.10.6. </span>Complete Example<a class="headerlink" href="#complete-example" title="Link to this heading"></a></h3>
+<p>The following input solves a one-group fixed-source problem on the unit square
+with vacuum boundaries. It then computes the net current through all four
+boundaries and the outgoing current through the lower half of <code class="docutils literal notranslate"><span class="pre">xmin</span></code>:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">nodes</span> <span class="o">=</span> <span class="p">[</span><span class="n">i</span> <span class="o">/</span> <span class="mi">10</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">11</span><span class="p">)]</span>
+<span class="n">grid</span> <span class="o">=</span> <span class="n">OrthogonalMeshGenerator</span><span class="p">(</span><span class="n">node_sets</span><span class="o">=</span><span class="p">[</span><span class="n">nodes</span><span class="p">,</span> <span class="n">nodes</span><span class="p">])</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
+<span class="n">grid</span><span class="o">.</span><span class="n">SetUniformBlockID</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+
+<span class="n">xs</span> <span class="o">=</span> <span class="n">MultiGroupXS</span><span class="p">()</span>
+<span class="n">xs</span><span class="o">.</span><span class="n">CreateSimpleOneGroup</span><span class="p">(</span><span class="n">sigma_t</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">c</span><span class="o">=</span><span class="mf">0.5</span><span class="p">)</span>
+<span class="n">boundaries</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"xmin"</span><span class="p">,</span> <span class="s2">"xmax"</span><span class="p">,</span> <span class="s2">"ymin"</span><span class="p">,</span> <span class="s2">"ymax"</span><span class="p">]</span>
+<span class="n">problem</span> <span class="o">=</span> <span class="n">DiscreteOrdinatesProblem</span><span class="p">(</span>
+    <span class="n">mesh</span><span class="o">=</span><span class="n">grid</span><span class="p">,</span>
+    <span class="n">num_groups</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+    <span class="n">groupsets</span><span class="o">=</span><span class="p">[</span>
+        <span class="p">{</span>
+            <span class="s2">"groups_from_to"</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span>
+            <span class="s2">"angular_quadrature"</span><span class="p">:</span> <span class="n">GLCProductQuadrature2DXY</span><span class="p">(</span>
+                <span class="n">n_polar</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">n_azimuthal</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span> <span class="n">scattering_order</span><span class="o">=</span><span class="mi">0</span>
+            <span class="p">),</span>
+            <span class="s2">"inner_linear_method"</span><span class="p">:</span> <span class="s2">"petsc_gmres"</span><span class="p">,</span>
+            <span class="s2">"l_abs_tol"</span><span class="p">:</span> <span class="mf">1.0e-10</span><span class="p">,</span>
+        <span class="p">}</span>
+    <span class="p">],</span>
+    <span class="n">xs_map</span><span class="o">=</span><span class="p">[{</span><span class="s2">"block_ids"</span><span class="p">:</span> <span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">"xs"</span><span class="p">:</span> <span class="n">xs</span><span class="p">}],</span>
+    <span class="n">volumetric_sources</span><span class="o">=</span><span class="p">[</span><span class="n">VolumetricSource</span><span class="p">(</span><span class="n">block_ids</span><span class="o">=</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">group_strength</span><span class="o">=</span><span class="p">[</span><span class="mf">1.0</span><span class="p">])],</span>
+    <span class="n">boundary_conditions</span><span class="o">=</span><span class="p">[{</span><span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"vacuum"</span><span class="p">}</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">boundaries</span><span class="p">],</span>
+<span class="p">)</span>
+<span class="n">solver</span> <span class="o">=</span> <span class="n">SteadyStateSourceSolver</span><span class="p">(</span><span class="n">problem</span><span class="o">=</span><span class="n">problem</span><span class="p">)</span>
+<span class="n">solver</span><span class="o">.</span><span class="n">Initialize</span><span class="p">()</span>
+<span class="n">solver</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
+
+<span class="c1"># Net outward current over all four boundaries: one row, one column per group.</span>
+<span class="n">total</span> <span class="o">=</span> <span class="n">SurfacePostprocessor</span><span class="p">(</span>
+    <span class="n">problem</span><span class="o">=</span><span class="n">problem</span><span class="p">,</span> <span class="n">value_type</span><span class="o">=</span><span class="s2">"integral"</span><span class="p">,</span> <span class="n">current_type</span><span class="o">=</span><span class="s2">"net"</span><span class="p">,</span> <span class="n">boundaries</span><span class="o">=</span><span class="n">boundaries</span>
+<span class="p">)</span>
+<span class="n">total</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
+<span class="n">net_leakage</span> <span class="o">=</span> <span class="n">total</span><span class="o">.</span><span class="n">GetValue</span><span class="p">()[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
+
+<span class="c1"># Outgoing current through the lower half of xmin. Faces are selected by their centroid.</span>
+<span class="n">lower_half</span> <span class="o">=</span> <span class="n">RPPLogicalVolume</span><span class="p">(</span><span class="n">infx</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">infz</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">ymin</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">ymax</span><span class="o">=</span><span class="mf">0.5</span><span class="p">)</span>
+<span class="n">xmin_lower</span> <span class="o">=</span> <span class="n">SurfacePostprocessor</span><span class="p">(</span>
+    <span class="n">problem</span><span class="o">=</span><span class="n">problem</span><span class="p">,</span>
+    <span class="n">value_type</span><span class="o">=</span><span class="s2">"integral"</span><span class="p">,</span>
+    <span class="n">current_type</span><span class="o">=</span><span class="s2">"outgoing"</span><span class="p">,</span>
+    <span class="n">boundaries</span><span class="o">=</span><span class="p">[</span><span class="s2">"xmin"</span><span class="p">],</span>
+    <span class="n">logical_volumes</span><span class="o">=</span><span class="p">[</span><span class="n">lower_half</span><span class="p">],</span>
+<span class="p">)</span>
+<span class="n">xmin_lower</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
+</pre></div>
+</div>
+<p>On vacuum boundaries nothing enters the domain, so <code class="docutils literal notranslate"><span class="pre">net_leakage</span></code> equals the
+sum of <code class="xref py py-meth docutils literal notranslate"><span class="pre">ComputeLeakage()</span></code> over the four boundaries and the
+<code class="docutils literal notranslate"><span class="pre">outflow_rate</span></code> of <code class="xref py py-meth docutils literal notranslate"><span class="pre">ComputeBalanceTable()</span></code>. The regression suite checks
+both, along with the particle balance. The
+<a class="reference internal" href="../tutorials/workflows/postprocessing/surface_postprocessors.html"><span class="doc">surface postprocessor tutorial</span></a>
+extends this example to incoming and outgoing currents per group, and to
+several logical volumes on one boundary.</p>
+</section>
+</section>
 <section id="other-useful-post-processing-paths">
-<h2><span class="section-number">28.10. </span>Other Useful Post-Processing Paths<a class="headerlink" href="#other-useful-post-processing-paths" title="Link to this heading"></a></h2>
+<h2><span class="section-number">28.11. </span>Other Useful Post-Processing Paths<a class="headerlink" href="#other-useful-post-processing-paths" title="Link to this heading"></a></h2>
 <p>For discrete ordinates problems, other useful output paths include:</p>
 <ul class="simple">
 <li><p><code class="xref py py-meth docutils literal notranslate"><span class="pre">GetPsi()</span></code> for direct access to stored angular-flux arrays</p></li>
@@ -890,7 +1159,7 @@ flux storage and restart-style workflows</p></li>
 post-processing workflow.</p>
 </section>
 <section id="transient-workflows">
-<h2><span class="section-number">28.11. </span>Transient Workflows<a class="headerlink" href="#transient-workflows" title="Link to this heading"></a></h2>
+<h2><span class="section-number">28.12. </span>Transient Workflows<a class="headerlink" href="#transient-workflows" title="Link to this heading"></a></h2>
 <p>For transient problems, the usual pattern is:</p>
 <ol class="arabic simple">
 <li><p>advance the timestep,</p></li>
@@ -923,7 +1192,7 @@ object after each completed timestep. Creating a new field function after each <
 but is usually unnecessary when the existing object supports <code class="docutils literal notranslate"><span class="pre">Update()</span></code>.</p>
 </section>
 <section id="practical-guidance">
-<h2><span class="section-number">28.12. </span>Practical Guidance<a class="headerlink" href="#practical-guidance" title="Link to this heading"></a></h2>
+<h2><span class="section-number">28.13. </span>Practical Guidance<a class="headerlink" href="#practical-guidance" title="Link to this heading"></a></h2>
 <p>For most workflows:</p>
 <ul class="simple">
 <li><p>use <code class="xref py py-meth docutils literal notranslate"><span class="pre">GetScalarFluxFieldFunction()</span></code> for scalar flux,</p></li>

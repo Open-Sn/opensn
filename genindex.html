@@ -195,6 +195,8 @@
 </li>
         <li><a href="pyapi/generated/pyopensn.post.CrossSectionSensitivityPostprocessor.html#pyopensn.post.CrossSectionSensitivityPostprocessor.__init__">(pyopensn.post.CrossSectionSensitivityPostprocessor method)</a>
 </li>
+        <li><a href="pyapi/generated/pyopensn.post.SurfacePostprocessor.html#pyopensn.post.SurfacePostprocessor.__init__">(pyopensn.post.SurfacePostprocessor method)</a>
+</li>
         <li><a href="pyapi/generated/pyopensn.post.VolumePostprocessor.html#pyopensn.post.VolumePostprocessor.__init__">(pyopensn.post.VolumePostprocessor method)</a>
 </li>
         <li><a href="pyapi/generated/pyopensn.response.ResponseEvaluator.html#pyopensn.response.ResponseEvaluator.__init__">(pyopensn.response.ResponseEvaluator method)</a>
@@ -470,6 +472,8 @@
         <li><a href="pyapi/generated/pyopensn.mesh.SplitFileMeshGenerator.html#pyopensn.mesh.SplitFileMeshGenerator.Execute">(pyopensn.mesh.SplitFileMeshGenerator method)</a>
 </li>
         <li><a href="pyapi/generated/pyopensn.post.CrossSectionSensitivityPostprocessor.html#pyopensn.post.CrossSectionSensitivityPostprocessor.Execute">(pyopensn.post.CrossSectionSensitivityPostprocessor method)</a>
+</li>
+        <li><a href="pyapi/generated/pyopensn.post.SurfacePostprocessor.html#pyopensn.post.SurfacePostprocessor.Execute">(pyopensn.post.SurfacePostprocessor method)</a>
 </li>
         <li><a href="pyapi/generated/pyopensn.post.VolumePostprocessor.html#pyopensn.post.VolumePostprocessor.Execute">(pyopensn.post.VolumePostprocessor method)</a>
 </li>
@@ -802,8 +806,6 @@
       </ul></li>
       <li><a href="pyapi/generated/pyopensn.solver.CMFDAcceleration.html#pyopensn.solver.CMFDAcceleration.GetNumCoarseCells">GetNumCoarseCells() (pyopensn.solver.CMFDAcceleration method)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="pyapi/generated/pyopensn.aquad.AngularQuadrature.html#pyopensn.aquad.AngularQuadrature.GetNumMoments">GetNumMoments() (pyopensn.aquad.AngularQuadrature method)</a>
 
       <ul>
@@ -836,6 +838,8 @@
         <li><a href="pyapi/generated/pyopensn.aquad.TriangularQuadrature.html#pyopensn.aquad.TriangularQuadrature.GetNumMoments">(pyopensn.aquad.TriangularQuadrature method)</a>
 </li>
       </ul></li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="pyapi/generated/pyopensn.aquad.CurvilinearProductQuadrature.html#pyopensn.aquad.CurvilinearProductQuadrature.GetNumPolarAngles">GetNumPolarAngles() (pyopensn.aquad.CurvilinearProductQuadrature method)</a>
 
       <ul>
@@ -1032,6 +1036,8 @@
 
       <ul>
         <li><a href="pyapi/generated/pyopensn.post.CrossSectionSensitivityPostprocessor.html#pyopensn.post.CrossSectionSensitivityPostprocessor.GetValue">(pyopensn.post.CrossSectionSensitivityPostprocessor method)</a>
+</li>
+        <li><a href="pyapi/generated/pyopensn.post.SurfacePostprocessor.html#pyopensn.post.SurfacePostprocessor.GetValue">(pyopensn.post.SurfacePostprocessor method)</a>
 </li>
         <li><a href="pyapi/generated/pyopensn.post.VolumePostprocessor.html#pyopensn.post.VolumePostprocessor.GetValue">(pyopensn.post.VolumePostprocessor method)</a>
 </li>
@@ -6616,8 +6622,6 @@
 </li>
       <li><a href="capi/rst/classopensn_1_1_l_b_s_problem.html#_CPPv4N6opensn10LBSProblem15SetPointSourcesERKNSt6vectorINSt10shared_ptrI11PointSourceEEEEb">opensn::LBSProblem::SetPointSources (C++ function)</a>
 </li>
-  </ul></td>
-  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="capi/rst/classopensn_1_1_l_b_s_problem.html#_CPPv4N6opensn10LBSProblem20SetPrecursorsOldFromERKNSt6vectorIdEE">opensn::LBSProblem::SetPrecursorsOldFrom (C++ function)</a>
 </li>
       <li><a href="capi/rst/classopensn_1_1_l_b_s_problem.html#_CPPv4N6opensn10LBSProblem15SetQMomentsFromENSt4spanIKdEE">opensn::LBSProblem::SetQMomentsFrom (C++ function)</a>
@@ -6636,6 +6640,8 @@
 </li>
       <li><a href="capi/rst/classopensn_1_1_l_b_s_problem.html#_CPPv4N6opensn10LBSProblem14source_pinner_E">opensn::LBSProblem::source_pinner_ (C++ member)</a>
 </li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
       <li><a href="capi/rst/classopensn_1_1_l_b_s_problem.html#_CPPv4N6opensn10LBSProblem24store_internal_outflows_E">opensn::LBSProblem::store_internal_outflows_ (C++ member)</a>
 </li>
       <li><a href="capi/rst/classopensn_1_1_l_b_s_problem.html#_CPPv4N6opensn10LBSProblem19sweep_communicator_E">opensn::LBSProblem::sweep_communicator_ (C++ member)</a>
@@ -10120,6 +10126,42 @@
 </li>
       <li><a href="capi/rst/structopensn_1_1_surface_mesh_logical_volume_1_1_triangle.html#_CPPv4N6opensn24SurfaceMeshLogicalVolume8Triangle8verticesE">opensn::SurfaceMeshLogicalVolume::Triangle::vertices (C++ member)</a>
 </li>
+      <li><a href="capi/rst/classopensn_1_1_surface_postprocessor.html#_CPPv4N6opensn20SurfacePostprocessorE">opensn::SurfacePostprocessor (C++ class)</a>
+</li>
+      <li><a href="capi/rst/classopensn_1_1_surface_postprocessor.html#_CPPv4N6opensn20SurfacePostprocessor6CreateERK14ParameterBlock">opensn::SurfacePostprocessor::Create (C++ function)</a>
+</li>
+      <li><a href="capi/rst/classopensn_1_1_surface_postprocessor.html#_CPPv4N6opensn20SurfacePostprocessor11CurrentTypeE">opensn::SurfacePostprocessor::CurrentType (C++ enum)</a>
+</li>
+      <li><a href="capi/rst/classopensn_1_1_surface_postprocessor.html#_CPPv4N6opensn20SurfacePostprocessor11CurrentType8INCOMINGE">opensn::SurfacePostprocessor::CurrentType::INCOMING (C++ enumerator)</a>
+</li>
+      <li><a href="capi/rst/classopensn_1_1_surface_postprocessor.html#_CPPv4N6opensn20SurfacePostprocessor11CurrentType3NETE">opensn::SurfacePostprocessor::CurrentType::NET (C++ enumerator)</a>
+</li>
+      <li><a href="capi/rst/classopensn_1_1_surface_postprocessor.html#_CPPv4N6opensn20SurfacePostprocessor11CurrentType8OUTGOINGE">opensn::SurfacePostprocessor::CurrentType::OUTGOING (C++ enumerator)</a>
+</li>
+      <li><a href="capi/rst/classopensn_1_1_surface_postprocessor.html#_CPPv4N6opensn20SurfacePostprocessor7ExecuteEv">opensn::SurfacePostprocessor::Execute (C++ function)</a>
+</li>
+      <li><a href="capi/rst/classopensn_1_1_surface_postprocessor.html#_CPPv4N6opensn20SurfacePostprocessor18GetInputParametersEv">opensn::SurfacePostprocessor::GetInputParameters (C++ function)</a>
+</li>
+      <li><a href="capi/rst/classopensn_1_1_surface_postprocessor.html#_CPPv4NK6opensn20SurfacePostprocessor8GetValueEv">opensn::SurfacePostprocessor::GetValue (C++ function)</a>
+</li>
+      <li><a href="capi/rst/structopensn_1_1_surface_postprocessor_1_1_side_face.html#_CPPv4N6opensn20SurfacePostprocessor8SideFaceE">opensn::SurfacePostprocessor::SideFace (C++ struct)</a>
+</li>
+      <li><a href="capi/rst/structopensn_1_1_surface_postprocessor_1_1_side_face.html#_CPPv4N6opensn20SurfacePostprocessor8SideFace16cell_local_indexE">opensn::SurfacePostprocessor::SideFace::cell_local_index (C++ member)</a>
+</li>
+      <li><a href="capi/rst/structopensn_1_1_surface_postprocessor_1_1_side_face.html#_CPPv4N6opensn20SurfacePostprocessor8SideFace10local_faceE">opensn::SurfacePostprocessor::SideFace::local_face (C++ member)</a>
+</li>
+      <li><a href="capi/rst/classopensn_1_1_surface_postprocessor.html#_CPPv4N6opensn20SurfacePostprocessor20SurfacePostprocessorERK15InputParameters">opensn::SurfacePostprocessor::SurfacePostprocessor (C++ function)</a>
+</li>
+      <li><a href="capi/rst/classopensn_1_1_surface_postprocessor.html#_CPPv4N6opensn20SurfacePostprocessor9ValueTypeE">opensn::SurfacePostprocessor::ValueType (C++ enum)</a>
+</li>
+      <li><a href="capi/rst/classopensn_1_1_surface_postprocessor.html#_CPPv4N6opensn20SurfacePostprocessor9ValueType7AVERAGEE">opensn::SurfacePostprocessor::ValueType::AVERAGE (C++ enumerator)</a>
+</li>
+      <li><a href="capi/rst/classopensn_1_1_surface_postprocessor.html#_CPPv4N6opensn20SurfacePostprocessor9ValueType8INTEGRALE">opensn::SurfacePostprocessor::ValueType::INTEGRAL (C++ enumerator)</a>
+</li>
+      <li><a href="capi/rst/classopensn_1_1_surface_postprocessor.html#_CPPv4N6opensn20SurfacePostprocessor9ValueType3MAXE">opensn::SurfacePostprocessor::ValueType::MAX (C++ enumerator)</a>
+</li>
+      <li><a href="capi/rst/classopensn_1_1_surface_postprocessor.html#_CPPv4N6opensn20SurfacePostprocessor9ValueType3MINE">opensn::SurfacePostprocessor::ValueType::MIN (C++ enumerator)</a>
+</li>
       <li><a href="capi/rst/structopensn_1_1_surface_quadrature.html#_CPPv4N6opensn17SurfaceQuadratureE">opensn::SurfaceQuadrature (C++ struct)</a>
 </li>
       <li><a href="capi/rst/structopensn_1_1_surface_quadrature.html#_CPPv4N6opensn17SurfaceQuadrature11first_groupE">opensn::SurfaceQuadrature::first_group (C++ member)</a>
@@ -12235,6 +12277,8 @@
       <li><a href="pyapi/generated/pyopensn.mesh.SurfaceMesh.html#pyopensn.mesh.SurfaceMesh">SurfaceMesh (class in pyopensn.mesh)</a>
 </li>
       <li><a href="pyapi/generated/pyopensn.logvol.SurfaceMeshLogicalVolume.html#pyopensn.logvol.SurfaceMeshLogicalVolume">SurfaceMeshLogicalVolume (class in pyopensn.logvol)</a>
+</li>
+      <li><a href="pyapi/generated/pyopensn.post.SurfacePostprocessor.html#pyopensn.post.SurfacePostprocessor">SurfacePostprocessor (class in pyopensn.post)</a>
 </li>
   </ul></td>
 </tr></table>

@@ -154,7 +154,14 @@ approximately <code class="docutils literal notranslate"><span class="pre">integ
 Global incoming boundary contribution integrated over incoming
 angular flux on boundaries. On reflecting boundaries the outgoing partial
 current is counted as the incoming one, so reflecting faces add equal
-amounts to <code class="docutils literal notranslate"><span class="pre">inflow_rate</span></code> and <code class="docutils literal notranslate"><span class="pre">outflow_rate</span></code> and cancel in <code class="docutils literal notranslate"><span class="pre">balance</span></code>.</p></li>
+amounts to <code class="docutils literal notranslate"><span class="pre">inflow_rate</span></code> and <code class="docutils literal notranslate"><span class="pre">outflow_rate</span></code> and cancel in <code class="docutils literal notranslate"><span class="pre">balance</span></code>.
+The incoming angular flux and the boundary types are those the last solve
+recorded, when it stored the angular flux and nothing has replaced it
+since. <a class="reference internal" href="pyopensn.solver.DiscreteOrdinatesProblem.html#pyopensn.solver.DiscreteOrdinatesProblem.ZeroPsi" title="pyopensn.solver.DiscreteOrdinatesProblem.ZeroPsi"><code class="xref py py-meth docutils literal notranslate"><span class="pre">DiscreteOrdinatesProblem.ZeroPsi()</span></code></a>,
+<a class="reference internal" href="pyopensn.solver.LBSProblem.html#pyopensn.solver.LBSProblem.ReadAngularFluxes" title="pyopensn.solver.LBSProblem.ReadAngularFluxes"><code class="xref py py-meth docutils literal notranslate"><span class="pre">LBSProblem.ReadAngularFluxes()</span></code></a>, and restart data replace the
+stored angular flux and discard the record. Without a record
+the boundaries are read as they are now, and with <code class="docutils literal notranslate"><span class="pre">use_source_moments</span></code> a
+boundary that is not reflecting adds nothing, as in the sweeps.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">outflow_rate</span></code>:
 Global outgoing boundary contribution accumulated from face outflow
 tallies, including reflecting boundaries (see <code class="docutils literal notranslate"><span class="pre">inflow_rate</span></code>).</p></li>

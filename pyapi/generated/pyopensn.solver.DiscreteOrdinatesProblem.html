@@ -235,10 +235,15 @@ boundaries and groups.</p>
 </dd>
 </dl>
 <p class="rubric">Notes</p>
-<p>The outgoing current comes from the outflow tallies of the last sweeps. With a stored angular
-flux (<code class="docutils literal notranslate"><span class="pre">save_angular_flux=True</span></code>), the incoming current is the one those sweeps used, as the
-solve recorded it, so boundary options set after the solve do not change it. Without a stored
-angular flux, the incoming current is read from the boundaries as they are now.</p>
+<p>The outgoing current comes from the outflow tallies of the last sweeps. If the last solve stored
+the angular flux (<code class="docutils literal notranslate"><span class="pre">save_angular_flux=True</span></code>, <code class="docutils literal notranslate"><span class="pre">deterministic_sweeps=True</span></code>, or time-dependent
+mode) and nothing has replaced it since, the incoming current is the one those sweeps used, as
+the solve recorded it, so boundary options set after the solve do not change it. Otherwise, the
+incoming current is read from the boundaries as they are now. With <code class="docutils literal notranslate"><span class="pre">use_source_moments</span></code> the
+sweeps apply no boundary source, so a boundary that is not reflecting then contributes no
+incoming current. <a class="reference internal" href="#pyopensn.solver.DiscreteOrdinatesProblem.ZeroPsi" title="pyopensn.solver.DiscreteOrdinatesProblem.ZeroPsi"><code class="xref py py-meth docutils literal notranslate"><span class="pre">ZeroPsi()</span></code></a>, <a class="reference internal" href="#pyopensn.solver.DiscreteOrdinatesProblem.ReadAngularFluxes" title="pyopensn.solver.DiscreteOrdinatesProblem.ReadAngularFluxes"><code class="xref py py-meth docutils literal notranslate"><span class="pre">ReadAngularFluxes()</span></code></a>, and restart data replace
+the stored angular flux and discard the record, but the outflow tallies keep the values of the
+last sweep.</p>
 <p>After a time step with <code class="docutils literal notranslate"><span class="pre">theta</span> <span class="pre">&lt;</span> <span class="pre">1</span></code> the sweeps solve for the angular flux at
 <span class="math notranslate nohighlight">\(t^{n+\theta}\)</span>, so the leakage is at that time, not at the end of the step.
 Time-dependent mode stores the angular flux, so every completed time step records the incoming
