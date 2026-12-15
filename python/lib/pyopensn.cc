@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "python/lib/py_wrappers.h"
-#include "config.h"
+#include "framework/runtime.h"
 
 namespace opensn
 {
@@ -11,7 +11,7 @@ void
 py_pyopensn(py::module& pyopensn)
 {
   pyopensn.doc() = "Python interface for OpenSn.";
-  pyopensn.attr("__version__") = PROJECT_VERSION;
+  pyopensn.attr("__version__") = GetVersionStr();
   py_context(pyopensn);
   py_math(pyopensn);
   py_aquad(pyopensn);

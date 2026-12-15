@@ -6,7 +6,6 @@
 #include "framework/math/math.h"
 #include "framework/utils/memory.h"
 #include "framework/utils/timer.h"
-#include "config.h"
 #include "caliper/cali.h"
 #include "hdf5.h"
 #include <charconv>
@@ -126,12 +125,6 @@ Finalize()
     if (const auto peak_bytes = GetPeakMemoryUsageBytes())
       cali_set_global_uint_byname("opensn.memory.highwatermark_bytes", *peak_bytes);
   }
-}
-
-std::string
-GetVersionStr()
-{
-  return PROJECT_VERSION;
 }
 
 } // namespace opensn

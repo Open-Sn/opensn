@@ -47,7 +47,8 @@ project = "OpenSn"
 copyright = "2023-present, OpenSn team"
 author = "OpenSn team"
 release = (project_dir / "VERSION.txt").read_text().strip()
-if pyopensn.__version__ != release:
+# A build from any commit but a release tag reports VERSION.txt followed by +g<hash>.
+if pyopensn.__version__.split("+")[0] != release:
     raise RuntimeError(
         f"The pyopensn build is version {pyopensn.__version__}, but VERSION.txt contains {release}"
     )

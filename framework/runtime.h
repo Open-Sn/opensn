@@ -44,7 +44,12 @@ int Initialize();
 /// Finalize the run
 void Finalize();
 
-/// Gets the version string.
+/**
+ * Returns the version that OpenSn reports: VERSION.txt for a clean checkout of its release tag or
+ * a source tree without git metadata, and otherwise VERSION.txt with the commit it was built from,
+ * as in 1.2.3+g0123abcde, with .dirty when tracked files had changes. Defined in a source file that
+ * the build generates.
+ */
 std::string GetVersionStr();
 
 } // namespace opensn
