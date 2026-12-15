@@ -135,13 +135,13 @@ InvalidArgument(const F& f)
   return "";
 }
 
-/// A two-block 2D problem of num_groups groups with the given cross sections on blocks 0 and 1,
-/// with CSDA when `csda` is true.
-std::shared_ptr<DiscreteOrdinatesProblem>
-MakeProblem(const std::shared_ptr<MultiGroupXS>& left,
-            const std::shared_ptr<MultiGroupXS>& right,
-            const int num_groups = 2,
-            const bool csda = false)
+/// The parameters of a two-block 2D problem of num_groups groups with the given cross sections on
+/// blocks 0 and 1, with CSDA when `csda` is true.
+ParameterBlock
+ProblemParams(const std::shared_ptr<MultiGroupXS>& left,
+              const std::shared_ptr<MultiGroupXS>& right,
+              const int num_groups = 2,
+              const bool csda = false)
 {
   auto grid = BuildSquareMesh(1.0, 4, 0.0);
   grid->SetUniformBlockID(0);
@@ -181,8 +181,45 @@ MakeProblem(const std::shared_ptr<MultiGroupXS>& left,
     options.AddParameter("csda_enabled", true);
     params.AddParameter(options);
   }
-  return DiscreteOrdinatesProblem::Create(params);
+  return params;
 }
+
+/// The problem of ProblemParams.
+std::shared_ptr<DiscreteOrdinatesProblem>
+MakeProblem(const std::shared_ptr<MultiGroupXS>& left,
+            const std::shared_ptr<MultiGroupXS>& right,
+            const int num_groups = 2,
+            const bool csda = false)
+{
+  return DiscreteOrdinatesProblem::Create(ProblemParams(left, right, num_groups, csda));
+}
+
+/// A problem that can be constructed without being built, so that its materials are not
+/// initialized, and whose particle species map can be replaced.
+class SpeciesMapProblem : public DiscreteOrdinatesProblem
+{
+public:
+  /// Constructed only: the constructor parses the input and does not initialize the materials.
+  static std::shared_ptr<SpeciesMapProblem> Construct(const ParameterBlock& params)
+  {
+    return std::shared_ptr<SpeciesMapProblem>(new SpeciesMapProblem(
+      MakeInputParameters<DiscreteOrdinatesProblem>("DiscreteOrdinatesProblem", params)));
+  }
+
+  /// Constructed and built, as by DiscreteOrdinatesProblem::Create.
+  static std::shared_ptr<SpeciesMapProblem> Create(const ParameterBlock& params)
+  {
+    return Build(Construct(params));
+  }
+
+  void SetParticleTypes(const std::vector<ParticleType>& particle_types)
+  {
+    particle_types_ = particle_types;
+  }
+
+private:
+  explicit SpeciesMapProblem(const InputParameters& params) : DiscreteOrdinatesProblem(params) {}
+};
 
 } // namespace
 
@@ -649,10 +686,9 @@ TEST(ParticleSpeciesMapTest, ReloadOnOneRankIsRefusedOnEveryRank)
   ASSERT_EQ(problem->GetParticleTypes(), (std::vector<ParticleType>{N, P}));
   const int rank = mpi_comm.rank();
   const int last = mpi_comm.size() - 1;
-  for (const int reloading_rank : std::vector<int>{0, last})
+  // On one rank, the first rank is the last.
+  for (const int reloading_rank : last == 0 ? std::vector<int>{0} : std::vector<int>{0, last})
   {
-    if (reloading_rank == last and last == 0)
-      break;
     SCOPED_TRACE("reload on rank " + std::to_string(reloading_rank));
     if (rank == reloading_rank)
       xs->ReplaceContents(
@@ -741,5 +777,93 @@ TEST(ParticleSpeciesMapTest, CSDAEnergyFieldsDoNotDependOnTheSpecies)
     SCOPED_TRACE(f);
     ASSERT_NO_THROW(created[f]->Update());
     EXPECT_EQ(created[f]->GetLocalFieldVector(), before[f]);
+  }
+}
+
+/// The problem's map is built with its materials, so a problem that was constructed and not built
+/// has an empty map. The check refuses it, naming the number of entries and of groups, before it
+/// resolves the materials: also where they conflict, which the unbuilt problem has not checked. So
+/// does the balance table, which checks first.
+TEST(ParticleSpeciesMapTest, RefusesTheMapOfAnUnbuiltProblem)
+{
+  const auto np = NP();
+  const auto pn = Load(kSigmaT2, {{0, 0, 0, 0.5}}, {"photon", "neutron"});
+  for (const auto& right : {np, pn})
+  {
+    SCOPED_TRACE(right == np ? "same species" : "conflicting species");
+    const auto problem = SpeciesMapProblem::Construct(ProblemParams(np, right));
+    ASSERT_FALSE(problem->IsBuilt());
+    ASSERT_TRUE(problem->GetParticleTypes().empty());
+    for (const auto& message : {InvalidArgument([&] { problem->CheckParticleTypesCurrent(); }),
+                                InvalidArgument([&] { ComputeBalanceTable(*problem); })})
+    {
+      EXPECT_NE(message.find(
+                  "DiscreteOrdinatesProblem: the particle species map has 0 entries for 2 groups"),
+                std::string::npos)
+        << message;
+      EXPECT_EQ(message.find("conflicting"), std::string::npos) << message;
+    }
+  }
+}
+
+/// A built problem whose map has fewer or more entries than groups, on every rank, is refused
+/// with the counts, in a problem of two groups and in one of one group (with two blocks); with one
+/// entry per group again it is accepted.
+TEST(ParticleSpeciesMapTest, RefusesAMapOfAnotherSize)
+{
+  const auto xs = NP();
+  for (const auto& [num_groups, map, other_maps] : std::vector<
+         std::tuple<int, std::vector<ParticleType>, std::vector<std::vector<ParticleType>>>>{
+         {2, {N, P}, {{N}, {N, P, P}}}, {1, {N}, {{}, {N, P}}}})
+  {
+    const auto problem = SpeciesMapProblem::Create(ProblemParams(xs, xs, num_groups));
+    ASSERT_EQ(problem->GetParticleTypes(), map);
+    for (const auto& other : other_maps)
+    {
+      SCOPED_TRACE(std::to_string(other.size()) + " entries for " + std::to_string(num_groups) +
+                   " groups");
+      problem->SetParticleTypes(other);
+      const std::string counts = "map has " + std::to_string(other.size()) + " entries for " +
+                                 std::to_string(num_groups) + " groups";
+      for (const auto& message : {InvalidArgument([&] { problem->CheckParticleTypesCurrent(); }),
+                                  InvalidArgument([&] { ComputeBalanceTable(*problem); })})
+        EXPECT_NE(message.find(counts), std::string::npos) << message;
+    }
+    problem->SetParticleTypes(map);
+    EXPECT_NO_THROW(problem->CheckParticleTypesCurrent());
+    EXPECT_NO_THROW(ComputeBalanceTable(*problem));
+  }
+}
+
+/// A map emptied on one rank only, the first and then the last, is refused on every rank with
+/// the error of that rank, so that the collective after the check completes on every rank. With
+/// the map restored every rank accepts, and the balance table completes.
+TEST(ParticleSpeciesMapTest, MapOfAnotherSizeOnOneRankIsRefusedOnEveryRank)
+{
+  const auto xs = NP();
+  const auto problem = SpeciesMapProblem::Create(ProblemParams(xs, xs));
+  ASSERT_EQ(problem->GetParticleTypes(), (std::vector<ParticleType>{N, P}));
+  const int rank = mpi_comm.rank();
+  const int last = mpi_comm.size() - 1;
+  // On one rank, the first rank is the last.
+  for (const int changing_rank : last == 0 ? std::vector<int>{0} : std::vector<int>{0, last})
+  {
+    SCOPED_TRACE("map emptied on rank " + std::to_string(changing_rank));
+    if (rank == changing_rank)
+      problem->SetParticleTypes({});
+
+    const auto message = InvalidArgument([&] { problem->CheckParticleTypesCurrent(); });
+    EXPECT_TRUE(message.starts_with("Rank " + std::to_string(changing_rank) + ": ")) << message;
+    EXPECT_NE(message.find("map has 0 entries for 2 groups"), std::string::npos) << message;
+
+    // Collective: it completes only when every rank left the check.
+    int refused = message.empty() ? 0 : 1;
+    mpi_comm.all_reduce(refused, mpi::op::min<int>());
+    ASSERT_EQ(refused, 1) << "a rank accepted the map of the changing rank";
+
+    if (rank == changing_rank)
+      problem->SetParticleTypes({N, P});
+    EXPECT_NO_THROW(problem->CheckParticleTypesCurrent());
+    EXPECT_NO_THROW(ComputeBalanceTable(*problem));
   }
 }
