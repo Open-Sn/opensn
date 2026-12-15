@@ -80,6 +80,27 @@ struct WGSContext : public LinearSystemContext
    */
   bool DeviceTransportAction(Vec action_vector, Vec action);
 
+  /**
+   * Whether a sweep may keep its destination flux on the device. With deterministic sweeps the
+   * host rebuilds the flux from the angular flux after each sweep, so the device flux, which is
+   * summed in arrival order, is not the result.
+   */
+  bool KeepsSweepFluxOnDevice() const;
+
+  /**
+   * Sweeps with the sources of `scope`, keeping the groupset's destination flux on the device at
+   * DiscreteOrdinatesProblem::GetPhiBlockDevicePtr. The host block of phi_new is left stale. Needs
+   * KeepsSweepFluxOnDevice().
+   */
+  void ApplyInverseTransportOperatorOnDevice(SourceFlags scope);
+
+  /**
+   * Copies the device flux of the last ApplyInverseTransportOperatorOnDevice into the first local
+   * entries of the device vector `out`, followed by the new delayed angular unknowns, which pass
+   * through delayed_staging.
+   */
+  void CopySweepResultToDeviceVec(Vec out);
+
   virtual std::pair<int64_t, int64_t> GetSystemSize() = 0;
 
   /**
@@ -165,6 +186,21 @@ struct WGSContext : public LinearSystemContext
    */
   bool device_krylov = false;
   std::vector<double> delayed_staging;
+
+  /// Device blocks that let a rebuild after the solve skip building every source on the host.
+  struct DeviceRebuildInputs
+  {
+    /// The sources of the right-hand-side scope that the solve used, in the groupset's block.
+    const double* rhs_sources = nullptr;
+    /// The converged flux of the groupset's block.
+    const double* flux = nullptr;
+  };
+  /**
+   * Set by the solver only while it calls PostSolveCallback. The right-hand-side sources depend
+   * only on the other blocks of phi_old and on the fixed sources, which the solve does not change,
+   * so the rebuild sources are those sources plus the operator sources of the converged flux.
+   */
+  std::optional<DeviceRebuildInputs> device_rebuild_inputs;
   std::vector<double> krylov_in;
   std::vector<double> krylov_out;
 

@@ -346,7 +346,9 @@ public:
   BoundaryCarrier* GetBoundaryCarrier() { return boundary_carrier_.get(); }
   const BoundaryCarrier* GetBoundaryCarrier() const { return boundary_carrier_.get(); }
 
-  /// Copies the source moments and scalar flux of block `flux_block` to the device.
+  /// Copies the source moments of block `flux_block` to the device, unless
+  /// BuildSourceMomentsOnDevice built them there, and zeroes the device destination flux of that
+  /// block.
   void CopyPhiAndSrcToDevice(std::size_t flux_block);
   /// Copies the scalar flux of block `flux_block`, and the outflows, back to the host.
   void CopyPhiAndOutflowBackToHost(std::size_t flux_block);

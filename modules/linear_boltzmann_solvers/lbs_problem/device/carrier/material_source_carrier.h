@@ -44,8 +44,8 @@ public:
   bool Supports(const LBSProblem& lbs_problem, SourceFlags terms) const;
 
   /**
-   * Sets the groupset's block of `q_device` to `initial_block` plus the sources of `terms` computed
-   * from `phi`. Every entry of the block is written. The call returns after the device has
+   * Sets the groupset's block of `q_device` to its initial values plus the sources of `terms`
+   * computed from `phi`. Every entry of the block is written. The call returns after the device has
    * finished.
    *
    * \param groupset Groupset whose groups receive the sources.
@@ -56,15 +56,19 @@ public:
    * \param own_block_device Optional device copy of the groupset's own flux block, used instead of
    *        uploading that block of `phi`.
    * \param initial_block Optional host values the groupset's block starts from, in the layout of
-   *        that block. Empty stands for zero.
-   * \throw std::invalid_argument If a pointer is null or a block has the wrong size.
+   *        that block.
+   * \param initial_block_device Optional device copy of the values the groupset's block starts
+   *        from. Without either initial value, the block starts at zero.
+   * \throw std::invalid_argument If a pointer is null, a block has the wrong size, or both initial
+   *        values are given.
    */
   void Apply(const LBSGroupset& groupset,
              const GroupsetBlockedSpan<const double>& phi,
              double* q_device,
              SourceFlags terms,
              const double* own_block_device = nullptr,
-             std::span<const double> initial_block = {});
+             std::span<const double> initial_block = {},
+             const double* initial_block_device = nullptr);
 
 private:
   std::size_t num_groups_ = 0;
@@ -77,8 +81,8 @@ private:
   std::vector<std::size_t> block_offsets_;
   /// Block of each group.
   std::vector<std::size_t> group_block_;
-  /// Whether a transfer matrix of any material stores an entry from a group of the second block
-  /// to a group of the first, by first block and then second block.
+  /// Whether a transfer matrix of any material has a nonzero entry from a group of the second
+  /// block to a group of the first, by first block and then second block.
   std::vector<std::uint8_t> scatter_couples_blocks_;
 
   /// Material index of each local cell.

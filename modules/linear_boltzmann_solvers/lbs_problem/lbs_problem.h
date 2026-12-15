@@ -244,17 +244,19 @@ public:
   const MeshCarrier* GetMeshCarrier() const { return mesh_carrier_.get(); }
 
   /**
-   * Sets the groupset's block of the device copy of the source moments to `initial_block` plus the
-   * sources of `terms` computed from `phi` on the GPU, when the GPU supports them, and marks that
-   * block current on the device so the next sweep does not upload the host block. An empty
-   * `initial_block` stands for zero. Returns false, changing nothing, when GPUs are not used or the
-   * GPU does not support `terms`.
+   * Sets the groupset's block of the device copy of the source moments to its initial values plus
+   * the sources of `terms` computed from `phi` on the GPU, when the GPU supports them, and marks
+   * that block current on the device so the next sweep does not upload the host block. The initial
+   * values are `initial_block` (host) or `initial_block_device` (device), or zero without either.
+   * `own_block_device`, if given, is a device copy of the groupset's block of `phi`. Returns false,
+   * changing nothing, when GPUs are not used or the GPU does not support `terms`.
    */
   bool BuildSourceMomentsOnDevice(const LBSGroupset& groupset,
                                   const GroupsetBlockedSpan<const double>& phi,
                                   SourceFlags terms,
                                   const double* own_block_device = nullptr,
-                                  std::span<const double> initial_block = {}) const;
+                                  std::span<const double> initial_block = {},
+                                  const double* initial_block_device = nullptr) const;
 
   /// Whether BuildSourceMomentsOnDevice computes `terms` on the GPU.
   bool SupportsDeviceSourceMoments(SourceFlags terms) const;
@@ -262,6 +264,12 @@ public:
   /// Whether the device copy of source-moment block `block` is newer than the host block, and
   /// clears that state.
   bool TakeSourceBlockOnDevice(std::size_t block) const;
+
+  /// Whether the device copy of source-moment block `block` is newer than the host block.
+  bool IsSourceBlockOnDevice(std::size_t block) const { return source_block_on_device_ == block; }
+
+  /// The first entry of source-moment block `block` in device memory, or null without GPUs.
+  const double* GetSourceBlockDevicePtr(std::size_t block) const;
 
   DeviceVectorMirror<double>* GetSourceMomentsPinner() { return source_pinner_.get(); }
   const DeviceVectorMirror<double>* GetSourceMomentsPinner() const { return source_pinner_.get(); }

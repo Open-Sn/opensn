@@ -56,6 +56,13 @@ protected:
   bool aliases_flux_ = false;
   /// Whether x_, b_, and the Krylov vectors live in device memory (see UseDeviceKrylovVectors).
   bool device_krylov_ = false;
+  /**
+   * Device copy of the sources of the right-hand-side scope, in the groupset's block layout, which
+   * the rebuild after the solve starts from (see WGSContext::device_rebuild_inputs). Created with
+   * device vectors when the GPU builds sources, and current when rhs_sources_current_ is set.
+   */
+  Vec rhs_sources_ = nullptr;
+  bool rhs_sources_current_ = false;
   std::uint64_t phi_old_generation_ = 0;
   std::uint64_t phi_new_generation_ = 0;
 };

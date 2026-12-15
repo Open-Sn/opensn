@@ -262,6 +262,11 @@ MaterialSourceCarrier::MaterialSourceCarrier(const LBSProblem& lbs_problem)
           for (const auto& [unused_row, source_group, value] : transfer_matrices[ell].Row(group))
           {
             static_cast<void>(unused_row);
+            // A stored zero adds nothing to the source of a finite flux. Dropping it keeps the
+            // kernel from reading, and Apply from uploading, a flux block that does not scatter
+            // into the groupset.
+            if (value == 0.0)
+              continue;
             scatter_columns.push_back(static_cast<std::uint32_t>(source_group));
             scatter_values.push_back(value);
             scatter_couples_blocks_[group_block_[group] * num_blocks + group_block_[source_group]] =
@@ -326,7 +331,8 @@ MaterialSourceCarrier::Apply(const LBSGroupset& groupset,
                              double* q_device,
                              SourceFlags terms,
                              const double* own_block_device,
-                             std::span<const double> initial_block)
+                             std::span<const double> initial_block,
+                             const double* initial_block_device)
 {
   const bool apply_wgs_scatter = terms & APPLY_WGS_SCATTER_SOURCES;
   const bool apply_ags_scatter = terms & APPLY_AGS_SCATTER_SOURCES;
@@ -377,6 +383,9 @@ MaterialSourceCarrier::Apply(const LBSGroupset& groupset,
   const auto own_size = block_offsets_[own_block + 1] - own_offset;
   if (not initial_block.empty() and initial_block.size() != own_size)
     throw std::invalid_argument("GPU material sources: the initial block has the wrong size.");
+  if (not initial_block.empty() and initial_block_device != nullptr)
+    throw std::invalid_argument("GPU material sources: both host and device initial values.");
+  const bool accumulate = not initial_block.empty() or initial_block_device != nullptr;
   {
     CaliperRegionScope transfer_scope("GPUTransfer", CaliperGPUTransferScopeDepth());
     crb::copy(ell_values_, ell_values, ell_values.size());
@@ -384,6 +393,10 @@ MaterialSourceCarrier::Apply(const LBSGroupset& groupset,
     crb::copy(ell_moments_, ell_moments, ell_moments.size());
     if (not initial_block.empty())
       crb::impl::copy_h2d(q_device + own_offset, initial_block.data(), initial_block.size());
+    if (initial_block_device != nullptr and initial_block_device != q_device + own_offset and
+        own_size > 0)
+      crb::impl::sync_copy<double, ::GPU_API(MemcpyDeviceToDevice)>(
+        q_device + own_offset, initial_block_device, own_size);
     for (std::size_t b = 0; b < num_blocks; ++b)
       if (reads_block(b))
       {
@@ -436,7 +449,7 @@ MaterialSourceCarrier::Apply(const LBSGroupset& groupset,
                                      apply_wgs_fission,
                                      apply_ags_fission,
                                      suppress_wg_scatter,
-                                     not initial_block.empty()};
+                                     accumulate};
   auto stream = crb::Stream::get_null_stream();
 #if defined(__NVCC__) || defined(__HIPCC__)
   MaterialSourceKernel<<<grid, block>>>(args);

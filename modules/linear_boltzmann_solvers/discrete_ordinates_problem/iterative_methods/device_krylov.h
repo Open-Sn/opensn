@@ -3,10 +3,12 @@
 
 #pragma once
 
+#include "framework/utils/error.h"
 #include <petscmat.h>
 #include <petscvec.h>
 #include <cstddef>
 #include <span>
+#include <type_traits>
 
 namespace opensn
 {
@@ -48,5 +50,69 @@ void CopyHostToDeviceArray(double* dst, const double* src, std::size_t n);
 
 /// Copies `n` doubles within device memory.
 void CopyDeviceToDeviceArray(double* dst, const double* src, std::size_t n);
+
+/**
+ * Checks out the local array of a device vector in device memory (VecGetArrayReadAndMemType when
+ * `read_only`, VecGetArrayAndMemType otherwise) and restores it on destruction, including during
+ * stack unwinding, unless Restore() already returned it.
+ *
+ * \throw std::logic_error If PETSc returns the array in host memory.
+ */
+template <bool read_only>
+class ScopedDeviceVecArray
+{
+public:
+  using Pointer = std::conditional_t<read_only, const PetscScalar*, PetscScalar*>;
+
+  explicit ScopedDeviceVecArray(Vec vec) : vec_(vec)
+  {
+    PetscMemType mtype = PETSC_MEMTYPE_HOST;
+    if constexpr (read_only)
+      OpenSnPETScCall(VecGetArrayReadAndMemType(vec_, &array_, &mtype));
+    else
+      OpenSnPETScCall(VecGetArrayAndMemType(vec_, &array_, &mtype));
+    checked_out_ = true;
+    if (not PetscMemTypeDevice(mtype))
+    {
+      static_cast<void>(RestoreImpl());
+      OpenSnLogicalError("ScopedDeviceVecArray: the vector array is not in device memory.");
+    }
+  }
+
+  ScopedDeviceVecArray(const ScopedDeviceVecArray&) = delete;
+  ScopedDeviceVecArray& operator=(const ScopedDeviceVecArray&) = delete;
+  ScopedDeviceVecArray(ScopedDeviceVecArray&&) = delete;
+  ScopedDeviceVecArray& operator=(ScopedDeviceVecArray&&) = delete;
+
+  ~ScopedDeviceVecArray()
+  {
+    if (checked_out_)
+      static_cast<void>(RestoreImpl());
+  }
+
+  /// The checked-out device array; null after Restore().
+  Pointer Get() const { return array_; }
+
+  /// Restores the array, reporting a PETSc error by throwing. Does nothing if already restored.
+  void Restore()
+  {
+    if (checked_out_)
+      OpenSnPETScCall(RestoreImpl());
+  }
+
+private:
+  PetscErrorCode RestoreImpl()
+  {
+    checked_out_ = false;
+    if constexpr (read_only)
+      return VecRestoreArrayReadAndMemType(vec_, &array_);
+    else
+      return VecRestoreArrayAndMemType(vec_, &array_);
+  }
+
+  Vec vec_;
+  Pointer array_ = nullptr;
+  bool checked_out_ = false;
+};
 
 } // namespace opensn

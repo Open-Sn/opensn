@@ -111,15 +111,27 @@ LBSProblem::BuildSourceMomentsOnDevice(const LBSGroupset& groupset,
                                        const GroupsetBlockedSpan<const double>& phi,
                                        SourceFlags terms,
                                        const double* own_block_device,
-                                       std::span<const double> initial_block) const
+                                       std::span<const double> initial_block,
+                                       const double* initial_block_device) const
 {
   if (not SupportsDeviceSourceMoments(terms))
     return false;
   CaliperRegionScope cali_source_scope("GPUSource", CaliperGPUTransferScopeDepth());
-  material_source_carrier_->Apply(
-    groupset, phi, source_pinner_->GetDevicePtr(), terms, own_block_device, initial_block);
+  material_source_carrier_->Apply(groupset,
+                                  phi,
+                                  source_pinner_->GetDevicePtr(),
+                                  terms,
+                                  own_block_device,
+                                  initial_block,
+                                  initial_block_device);
   source_block_on_device_ = flux_moment_layout_.GetGroupBlock(groupset.first_group);
   return true;
+}
+
+const double*
+LBSProblem::GetSourceBlockDevicePtr(std::size_t block) const
+{
+  return use_gpus_ and source_pinner_ ? source_pinner_->GetBlockDevicePtr(block) : nullptr;
 }
 
 bool

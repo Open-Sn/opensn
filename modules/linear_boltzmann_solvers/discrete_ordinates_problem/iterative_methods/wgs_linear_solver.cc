@@ -63,12 +63,15 @@ WGSLinearSolver::WGSLinearSolver(const std::shared_ptr<WGSContext>& gs_context_p
 WGSLinearSolver::~WGSLinearSolver()
 {
   OpenSnPETScCall(VecDestroy(&rhs_preconditioned_work_));
+  OpenSnPETScCall(VecDestroy(&rhs_sources_));
 }
 
 void
 WGSLinearSolver::ReleaseWorkspace()
 {
   OpenSnPETScCall(VecDestroy(&rhs_preconditioned_work_));
+  OpenSnPETScCall(VecDestroy(&rhs_sources_));
+  rhs_sources_current_ = false;
   auto gs_context_ptr = std::dynamic_pointer_cast<WGSContext>(context_ptr_);
   gs_context_ptr->ReleaseSourceScratch();
   gs_context_ptr->device_krylov = false;
@@ -181,6 +184,9 @@ WGSLinearSolver::SetSystem()
     OpenSnPETScCall(VecSet(x_, 0.0));
     OpenSnPETScCall(VecDuplicate(x_, &b_));
     OpenSnPETScCall(VecDuplicate(x_, &rhs_preconditioned_work_));
+    if (UseDeviceSourceMoments(do_problem.UseGPUs()))
+      rhs_sources_ =
+        CreateDeviceVector(static_cast<PetscInt>(phi_old.GetBlockSize(block)), PETSC_DETERMINE);
     gs_context_ptr->device_krylov = true;
     gs_context_ptr->delayed_staging.assign(num_delayed_psi.first, 0.0);
   }
@@ -351,12 +357,32 @@ WGSLinearSolver::SetRHS()
                                           scope | gs_context_ptr->DeviceSourceFlags());
     }
 
+    // Keep the right-hand-side sources for the rebuild after the solve. The single-Richardson
+    // scope also holds the operator sources of the initial guess, so its sources are not kept.
+    rhs_sources_current_ = false;
+    if (rhs_sources_ != nullptr and not single_richardson and
+        do_problem.IsSourceBlockOnDevice(block))
+    {
+      ScopedDeviceVecArray<false> rhs_sources(rhs_sources_);
+      CopyDeviceToDeviceArray(
+        rhs_sources.Get(), do_problem.GetSourceBlockDevicePtr(block), block_size);
+      rhs_sources.Restore();
+      rhs_sources_current_ = true;
+    }
+
     // Enable RHS time (tau*psi^n)
     auto sweep_ctx = std::dynamic_pointer_cast<SweepWGSContext>(gs_context_ptr);
     if (not single_richardson and sweep_ctx and sweep_ctx->sweep_chunk->IsTimeDependent())
       sweep_ctx->sweep_chunk->IncludeRHSTimeTerm(true);
 
-    if (device_krylov_)
+    if (device_krylov_ and gs_context_ptr->KeepsSweepFluxOnDevice())
+    {
+      // The sweep keeps the flux part of the right-hand side on the device. The owned phi_new
+      // block it leaves stale is written after the solve.
+      gs_context_ptr->ApplyInverseTransportOperatorOnDevice(scope);
+      gs_context_ptr->CopySweepResultToDeviceVec(rhs);
+    }
+    else if (device_krylov_)
     {
       // The sweep writes the flux part of the right-hand side into the owned phi_new block, which
       // is free until the solution is copied into it after the solve.
@@ -501,8 +527,29 @@ WGSLinearSolver::PostSolveCallback()
     x_checkout.Restore();
   }
 
-  // Context specific callback
-  gs_context_ptr->PostSolveCallback();
+  // Context specific callback. With device vectors, a rebuild may start from the kept
+  // right-hand-side sources and read the converged flux from x_.
+  if (device_krylov_ and rhs_sources_current_)
+  {
+    ScopedDeviceVecArray<true> rhs_sources(rhs_sources_);
+    ScopedDeviceVecArray<true> x(x_);
+    gs_context_ptr->device_rebuild_inputs =
+      WGSContext::DeviceRebuildInputs{rhs_sources.Get(), x.Get()};
+    try
+    {
+      gs_context_ptr->PostSolveCallback();
+    }
+    catch (...)
+    {
+      gs_context_ptr->device_rebuild_inputs.reset();
+      throw;
+    }
+    gs_context_ptr->device_rebuild_inputs.reset();
+    x.Restore();
+    rhs_sources.Restore();
+  }
+  else
+    gs_context_ptr->PostSolveCallback();
 }
 
 } // namespace opensn

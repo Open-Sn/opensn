@@ -160,7 +160,8 @@ WGSContext::MatrixAction(Mat& matrix, Vec& action_vector, Vec& action)
 bool
 WGSContext::DeviceTransportAction(Vec action_vector, Vec action)
 {
-  if (not device_krylov or not UseDeviceSourceMoments(do_problem.UseGPUs()) or
+  if (not device_krylov or not KeepsSweepFluxOnDevice() or
+      not UseDeviceSourceMoments(do_problem.UseGPUs()) or
       not do_problem.SupportsDeviceSourceMoments(lhs_src_scope_))
     return false;
 
@@ -205,10 +206,27 @@ WGSContext::DeviceTransportAction(Vec action_vector, Vec action)
   if (auto* sweep_ctx = dynamic_cast<SweepWGSContext*>(this);
       sweep_ctx and sweep_ctx->sweep_chunk->IsTimeDependent())
     sweep_ctx->sweep_chunk->IncludeRHSTimeTerm(false);
-  do_problem.SetSweepFluxOnDevice(block);
+  ApplyInverseTransportOperatorOnDevice(lhs_src_scope_);
+  CopySweepResultToDeviceVec(action);
+  return true;
+}
+
+bool
+WGSContext::KeepsSweepFluxOnDevice() const
+{
+  return do_problem.UseGPUs() and not do_problem.GetOptions().deterministic_sweeps;
+}
+
+void
+WGSContext::ApplyInverseTransportOperatorOnDevice(SourceFlags scope)
+{
+  OpenSnLogicalErrorIf(not KeepsSweepFluxOnDevice(),
+                       "WGSContext::ApplyInverseTransportOperatorOnDevice needs a GPU problem "
+                       "without deterministic sweeps.");
+  do_problem.SetSweepFluxOnDevice(do_problem.GetFluxBlock(groupset));
   try
   {
-    ApplyInverseTransportOperator(lhs_src_scope_);
+    ApplyInverseTransportOperator(scope);
   }
   catch (...)
   {
@@ -216,31 +234,23 @@ WGSContext::DeviceTransportAction(Vec action_vector, Vec action)
     throw;
   }
   do_problem.SetSweepFluxOnDevice(std::nullopt);
+}
 
-  // Output.
-  PetscScalar* av = nullptr;
-  PetscMemType mtype = PETSC_MEMTYPE_HOST;
-  OpenSnPETScCall(VecGetArrayAndMemType(action, &av, &mtype));
-  try
+void
+WGSContext::CopySweepResultToDeviceVec(Vec out)
+{
+  const auto block = do_problem.GetFluxBlock(groupset);
+  const auto block_size = do_problem.GetPhiOldLocal().GetBlockSize(block);
+  const auto num_delayed = delayed_staging.size();
+  ScopedDeviceVecArray<false> out_array(out);
+  CopyDeviceToDeviceArray(out_array.Get(), do_problem.GetPhiBlockDevicePtr(block), block_size);
+  if (groupset.angle_agg and num_delayed > 0)
   {
-    OpenSnLogicalErrorIf(not PetscMemTypeDevice(mtype),
-                         "WGSContext::DeviceTransportAction: the action vector is not on the "
-                         "device.");
-    CopyDeviceToDeviceArray(av, do_problem.GetPhiBlockDevicePtr(block), block_size);
-    if (groupset.angle_agg and num_delayed > 0)
-    {
-      int64_t index = -1;
-      groupset.angle_agg->AppendNewDelayedAngularDOFsToArray(index, delayed_staging.data());
-      CopyHostToDeviceArray(av + block_size, delayed_staging.data(), num_delayed);
-    }
+    int64_t index = -1;
+    groupset.angle_agg->AppendNewDelayedAngularDOFsToArray(index, delayed_staging.data());
+    CopyHostToDeviceArray(out_array.Get() + block_size, delayed_staging.data(), num_delayed);
   }
-  catch (...)
-  {
-    static_cast<void>(VecRestoreArrayAndMemType(action, &av));
-    throw;
-  }
-  OpenSnPETScCall(VecRestoreArrayAndMemType(action, &av));
-  return true;
+  out_array.Restore();
 }
 
 std::span<double>
