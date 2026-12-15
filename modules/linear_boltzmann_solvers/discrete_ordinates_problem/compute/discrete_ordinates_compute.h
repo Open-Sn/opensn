@@ -73,8 +73,9 @@ void ComputeBalance(DiscreteOrdinatesProblem& do_problem, double scaling_factor 
  *
  * The outgoing current comes from the outflow tallies of the last sweeps. The incoming current is
  * the boundary inflow recorded by the solve that produced the solution (RecordBoundaryInflow())
- * when there is one, and is otherwise read from the sweep boundaries as they are now. After a time
- * step with theta < 1 the sweeps are at t^{n+theta}, so the leakage is at that time. Collective.
+ * when there is one, and is otherwise read from the sweep boundaries as they are now, with zero for
+ * boundaries that are not reflecting when the problem uses source moments. After a time step with
+ * theta < 1 the sweeps are at t^{n+theta}, so the leakage is at that time. Collective.
  *
  * \throw std::invalid_argument If the stored angular flux mixes two time levels on any rank
  *        (DiscreteOrdinatesProblem::IsAngularFluxMixed()).
@@ -95,8 +96,9 @@ std::vector<double> ComputeLeakage(DiscreteOrdinatesProblem& do_problem,
  *
  * The outgoing current comes from the outflow tallies of the last sweeps. The incoming current is
  * the boundary inflow recorded by the solve that produced the solution (RecordBoundaryInflow())
- * when there is one, and is otherwise read from the sweep boundaries as they are now. After a time
- * step with theta < 1 the sweeps are at t^{n+theta}, so the leakage is at that time. Collective.
+ * when there is one, and is otherwise read from the sweep boundaries as they are now, with zero for
+ * boundaries that are not reflecting when the problem uses source moments. After a time step with
+ * theta < 1 the sweeps are at t^{n+theta}, so the leakage is at that time. Collective.
  *
  * \throw std::invalid_argument If a boundary id is not on the grid, or if the stored angular flux
  *        mixes two time levels on any rank (DiscreteOrdinatesProblem::IsAngularFluxMixed()).

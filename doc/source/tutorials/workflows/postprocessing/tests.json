@@ -184,5 +184,58 @@
         "abs_tol": 1.0e-6
       }
     ]
+  },
+  {
+    "file": "surface_postprocessors.py",
+    "comment": "XMIN lower net current is a baseline from this input (l_abs_tol=1e-10). The other keys are identities: zero inflow through vacuum, tiling of xmin by two logical volumes, avg times area equals integral, the group restriction reproduces its column, and net leakage equals ComputeLeakage, the balance-table outflow, and production minus absorption",
+    "num_procs": 1,
+    "checks": [
+      {
+        "type": "ErrorCode",
+        "error_code": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "XMIN lower net current=",
+        "goldvalue": 0.0504677142,
+        "abs_tol": 1.0e-8
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "XMIN incoming current=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-14
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Edge tiling error=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Average-area error=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Group restriction error=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Leakage agreement error=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Particle balance residual=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-8
+      }
+    ]
   }
 ]

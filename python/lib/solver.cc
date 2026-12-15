@@ -2086,10 +2086,15 @@ WrapLBS(py::module& slv)
 
     Notes
     -----
-    The outgoing current comes from the outflow tallies of the last sweeps. With a stored angular
-    flux (``save_angular_flux=True``), the incoming current is the one those sweeps used, as the
-    solve recorded it, so boundary options set after the solve do not change it. Without a stored
-    angular flux, the incoming current is read from the boundaries as they are now.
+    The outgoing current comes from the outflow tallies of the last sweeps. If the last solve stored
+    the angular flux (``save_angular_flux=True``, ``deterministic_sweeps=True``, or time-dependent
+    mode) and nothing has replaced it since, the incoming current is the one those sweeps used, as
+    the solve recorded it, so boundary options set after the solve do not change it. Otherwise, the
+    incoming current is read from the boundaries as they are now. With ``use_source_moments`` the
+    sweeps apply no boundary source, so a boundary that is not reflecting then contributes no
+    incoming current. :py:meth:`ZeroPsi`, :py:meth:`ReadAngularFluxes`, and restart data replace
+    the stored angular flux and discard the record, but the outflow tallies keep the values of the
+    last sweep.
 
     After a time step with ``theta < 1`` the sweeps solve for the angular flux at
     :math:`t^{n+\theta}`, so the leakage is at that time, not at the end of the step.
@@ -2632,6 +2637,13 @@ WrapSteadyState(py::module& slv)
           angular flux on boundaries. On reflecting boundaries the outgoing partial
           current is counted as the incoming one, so reflecting faces add equal
           amounts to ``inflow_rate`` and ``outflow_rate`` and cancel in ``balance``.
+          The incoming angular flux and the boundary types are those the last solve
+          recorded, when it stored the angular flux and nothing has replaced it
+          since. :py:meth:`DiscreteOrdinatesProblem.ZeroPsi`,
+          :py:meth:`LBSProblem.ReadAngularFluxes`, and restart data replace the
+          stored angular flux and discard the record. Without a record
+          the boundaries are read as they are now, and with ``use_source_moments`` a
+          boundary that is not reflecting adds nothing, as in the sweeps.
         - ``outflow_rate``:
           Global outgoing boundary contribution accumulated from face outflow
           tallies, including reflecting boundaries (see ``inflow_rate``).
@@ -2924,6 +2936,13 @@ WrapTransient(py::module& slv)
           angular flux on boundaries. On reflecting boundaries the outgoing partial
           current is counted as the incoming one, so reflecting faces add equal
           amounts to ``inflow_rate`` and ``outflow_rate`` and cancel in ``balance``.
+          The incoming angular flux and the boundary types are those the last solve
+          recorded, when it stored the angular flux and nothing has replaced it
+          since. :py:meth:`DiscreteOrdinatesProblem.ZeroPsi`,
+          :py:meth:`LBSProblem.ReadAngularFluxes`, and restart data replace the
+          stored angular flux and discard the record. Without a record
+          the boundaries are read as they are now, and with ``use_source_moments`` a
+          boundary that is not reflecting adds nothing, as in the sweeps.
         - ``outflow_rate``:
           Global outgoing boundary contribution accumulated from face outflow
           tallies, including reflecting boundaries (see ``inflow_rate``).
@@ -3131,6 +3150,13 @@ WrapNLKEigen(py::module& slv)
           angular flux on boundaries. On reflecting boundaries the outgoing partial
           current is counted as the incoming one, so reflecting faces add equal
           amounts to ``inflow_rate`` and ``outflow_rate`` and cancel in ``balance``.
+          The incoming angular flux and the boundary types are those the last solve
+          recorded, when it stored the angular flux and nothing has replaced it
+          since. :py:meth:`DiscreteOrdinatesProblem.ZeroPsi`,
+          :py:meth:`LBSProblem.ReadAngularFluxes`, and restart data replace the
+          stored angular flux and discard the record. Without a record
+          the boundaries are read as they are now, and with ``use_source_moments`` a
+          boundary that is not reflecting adds nothing, as in the sweeps.
         - ``outflow_rate``:
           Global outgoing boundary contribution accumulated from face outflow
           tallies, including reflecting boundaries (see ``inflow_rate``).
@@ -3382,6 +3408,13 @@ WrapPIteration(py::module& slv)
           angular flux on boundaries. On reflecting boundaries the outgoing partial
           current is counted as the incoming one, so reflecting faces add equal
           amounts to ``inflow_rate`` and ``outflow_rate`` and cancel in ``balance``.
+          The incoming angular flux and the boundary types are those the last solve
+          recorded, when it stored the angular flux and nothing has replaced it
+          since. :py:meth:`DiscreteOrdinatesProblem.ZeroPsi`,
+          :py:meth:`LBSProblem.ReadAngularFluxes`, and restart data replace the
+          stored angular flux and discard the record. Without a record
+          the boundaries are read as they are now, and with ``use_source_moments`` a
+          boundary that is not reflecting adds nothing, as in the sweeps.
         - ``outflow_rate``:
           Global outgoing boundary contribution accumulated from face outflow
           tallies, including reflecting boundaries (see ``inflow_rate``).

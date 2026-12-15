@@ -4,6 +4,7 @@
 #include "python/lib/py_wrappers.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/postprocessors/cross_section_sensitivity_postprocessor.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/postprocessors/volume_postprocessor.h"
+#include "modules/linear_boltzmann_solvers/lbs_problem/postprocessors/surface_postprocessor.h"
 #include <pybind11/stl.h>
 #include <pybind11/numpy.h>
 
@@ -264,6 +265,96 @@ WrapPostprocessors(py::module& post)
     },
     R"(
     Returns the sensitivity values.
+    )"
+  );
+  // Surface post-processor
+  auto sp = py::class_<SurfacePostprocessor, std::shared_ptr<SurfacePostprocessor>>(
+    post,
+    "SurfacePostprocessor",
+    R"(
+    Surface post-processor.
+
+    Wrapper of :cpp:class:`opensn::SurfacePostprocessor`.
+    )"
+  );
+  sp.def(
+    py::init(
+      [](py::kwargs& params)
+      {
+        return SurfacePostprocessor::Create(kwargs_to_param_block(params));
+      }
+    ),
+    R"(
+    Construct a surface post-processor object. Collective.
+
+    Parameters
+    ----------
+    problem : DiscreteOrdinatesProblem
+        A handle to an existing discrete ordinates problem.
+    value_type : str, required
+        Type of value to compute: 'integral', 'max', 'min', or 'avg'. 'max' and 'min' are the
+        extrema of the face-integrated current over the selected faces. 'avg' is the integral
+        divided by the area of the selected faces.
+    current_type : str, required
+        Type of current to compute: 'incoming', 'outgoing', or 'net'. Incoming values are
+        negative, because inward directions have a negative dot product with the outward face
+        normal. Outgoing values are non-negative. Net is the outgoing current plus the signed
+        incoming current.
+    boundaries : List[str], required
+        Names of the boundaries to restrict the computation to. At least one is required.
+        These are the names the problem accepts, so an orthogonal RZ mesh uses 'rmin', 'rmax',
+        'zmin', and 'zmax'. In RZ and 1D spherical geometry, values are physical and include the
+        full angular extent, as in ComputeLeakage.
+    logical_volumes : List[LogicalVolume], optional
+        Logical volumes restricting the selected boundary faces. A face is selected, whole,
+        when its centroid is inside the logical volume. Each logical volume gives one result
+        row.
+    group : int, optional
+        Single group to compute (mutually exclusive with groupset).
+    groupset : int, optional
+        Single groupset to compute (mutually exclusive with group).
+    )"
+  );
+  sp.def(
+    "Execute",
+    [](SurfacePostprocessor& self){
+      self.Execute();
+    },
+    R"(
+    Execute the postprocessor. Collective.
+
+    The currents come from the last solve of the problem. After a time step with theta < 1,
+    they are at t^{n+theta}, the time at which the step swept. After a time step that failed
+    once its sweeps began to overwrite the stored angular flux, every current type raises
+    ValueError until a solve completes, ZeroPsi is called, or restart data replace the angular
+    flux.
+
+    The incoming angular flux is the one the last solve recorded. A solve records it only when
+    it stores the angular flux. Otherwise the postprocessor reads it from the boundaries as they
+    are now, and takes zero for every boundary that is not reflecting when the problem uses
+    source moments, as the sweeps do. This differs from what the solve used if the boundary
+    conditions or use_source_moments were changed after the solve. After the stored angular flux is replaced, as by
+    ZeroPsi, ReadAngularFluxes, or restart data, the outgoing currents are still those of the
+    last sweep. Solve again before computing currents in these cases.
+    )"
+  );
+  sp.def(
+    "GetValue",
+    [](SurfacePostprocessor& self)
+    {
+      return self.GetValue();
+    },
+    R"(
+    Returns the value of the postprocessor as a list of lists, indexed as
+    ``result[region][column]``.
+
+    Rows correspond to the logical volumes, or to a single row for the whole surface if no
+    logical volumes are given. Columns correspond to the selected groups in order: all groups,
+    the single selected group, or the groups of the selected groupset.
+
+    The result is a copy of the values of the last successful Execute() and is the same on every
+    rank. Before the first Execute() every value is zero. An Execute() that raises leaves the
+    values of the previous call, so check that Execute() succeeded before using the result.
     )"
   );
   // clang-format on

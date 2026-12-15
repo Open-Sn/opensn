@@ -36,7 +36,8 @@ ComputeSignedRelativeBalance(const double gain, const double balance)
  * Integral over boundary face `f` of the incoming angular flux of groupset-local group `g`. The
  * incoming angular flux is the one the last solve recorded (RecordBoundaryInflow()), which is what
  * its sweeps used and so matches their outflow tallies. Without a record, it is read from the
- * boundary as it is now.
+ * boundary as it is now, except that with source moments the sweeps apply no boundary source, so
+ * a boundary that is not reflecting contributes zero.
  */
 double
 GetInflow(const DiscreteOrdinatesProblem& do_problem,
@@ -55,6 +56,13 @@ GetInflow(const DiscreteOrdinatesProblem& do_problem,
   const unsigned int num_face_nodes = cell_mapping.GetNumFaceNodes(f);
   const size_t num_angles = quadrature->GetNumAngles();
   const bool has_record = do_problem.HasBoundaryInflow();
+
+  // A mixed angular flux makes the caller throw after its reduction, so the inflow is not needed.
+  // A step that failed while recording may also have left the record incomplete.
+  if (do_problem.IsAngularFluxMixed())
+    return 0.0;
+  if (not has_record and do_problem.GetOptions().use_src_moments and not boundary.IsReflecting())
+    return 0.0;
 
   double inflow = 0.0;
   for (size_t n = 0; n < num_angles; ++n)
@@ -171,6 +179,19 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
                          APPLY_FIXED_SOURCES | APPLY_AGS_FISSION_SOURCES |
                            APPLY_WGS_FISSION_SOURCES | APPLY_PREVIOUS_PRECURSOR_SOURCES);
 
+  // The boundary inflow is the one the last solve recorded, which is what its sweeps used and so
+  // matches their outflow tallies, with the boundary types of that solve. Without a record, the
+  // boundaries are read as they are now, and with source moments the sweeps applied no boundary
+  // source. A rank with a mixed angular flux skips the record, which a step that failed while
+  // recording may have left incomplete.
+  const bool use_record = do_problem.HasBoundaryInflow() and not do_problem.IsAngularFluxMixed();
+  const auto IsReflecting = [&](const uint64_t bid)
+  {
+    return use_record ? do_problem.GetBoundaryInflowType(bid) == LBSBoundaryType::REFLECTING
+                      : sweep_boundaries.at(bid)->IsReflecting();
+  };
+  const bool boundary_sources_suppressed = not use_record and options.use_src_moments;
+
   // Adjoint absorption per cross-section object, built on first use.
   const bool adjoint = do_problem.IsAdjoint();
   std::map<const MultiGroupXS*, std::vector<double>> adjoint_sigma_a;
@@ -244,7 +265,7 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
       {
         const auto& bndry = sweep_boundaries.at(face.neighbor_id);
 
-        if (bndry->IsReflecting())
+        if (IsReflecting(face.neighbor_id))
         {
           for (unsigned int g = 0; g < num_groups; ++g)
           {
@@ -254,7 +275,7 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
               local_csda_energy_in_flow += energy.centers[g] * outflow;
           }
         }
-        else
+        else if (not boundary_sources_suppressed)
         {
           for (const auto& groupset : groupsets)
           {
@@ -274,8 +295,20 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
                   for (unsigned int gsg = 0; gsg < groupset.GetNumGroups(); ++gsg)
                   {
                     const auto g = groupset.first_group + gsg;
-                    const double psi =
-                      *bndry->PsiIncoming(cell->local_id, f, fi, n, groupset.id, gsg);
+                    double psi = 0.0;
+                    if (use_record)
+                      psi = do_problem.GetBoundaryInflow(groupset.id,
+                                                         cell->local_id,
+                                                         static_cast<unsigned int>(f),
+                                                         static_cast<unsigned int>(fi),
+                                                         static_cast<unsigned int>(n),
+                                                         gsg);
+                    else
+                    {
+                      const double* incoming =
+                        bndry->PsiIncoming(cell->local_id, f, fi, n, groupset.id, gsg);
+                      psi = incoming != nullptr ? *incoming : 0.0;
+                    }
                     const double inflow = -mu * wt * psi * IntFi_shapeI;
                     local_in_flow += inflow;
                     local_net_in_flow += inflow;
@@ -298,7 +331,7 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
     for (size_t f = 0; f < cell->faces.size(); ++f)
       if (not cell->faces[f].has_neighbor)
       {
-        const bool reflecting = sweep_boundaries.at(cell->faces[f].neighbor_id)->IsReflecting();
+        const bool reflecting = IsReflecting(cell->faces[f].neighbor_id);
         for (unsigned int g = 0; g < num_groups; ++g)
         {
           const double outflow = outflow_view.Get(f, g);
