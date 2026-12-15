@@ -2,7 +2,8 @@
 # -*- coding: utf-8 -*-
 
 # 1D 1G KEigenvalue::Solver test using power iteration
-# Test: Final k-eigenvalue: 0.9995433
+# The problem sets use_precursors=False, so it computes the prompt eigenvalue k_p.
+# Test: Final k-eigenvalue: 0.9945456
 
 import os
 import sys
