@@ -7,6 +7,7 @@
 #include "framework/utils/utils.h"
 #include <algorithm>
 #include <fstream>
+#include <limits>
 #include <regex>
 
 namespace opensn
@@ -188,7 +189,8 @@ ReadFoamList(std::istream& in,
              size_t& count_out,
              ItemReader item_fn,
              const std::string& fname,
-             const char* name)
+             const char* name,
+             const size_t max_count = std::numeric_limits<size_t>::max())
 {
 
   // read count. Extraction into an unsigned type accepts a leading minus sign and wraps it, so
@@ -196,6 +198,10 @@ ReadFoamList(std::istream& in,
   SkipWSAndComments(in);
   if (in.peek() == '-' or not(in >> count_out))
     throw std::logic_error(fname + ": Bad " + std::string(name) + " count.");
+  if (count_out > max_count)
+    throw std::logic_error(fname + ": " + std::string(name) + " count " +
+                           std::to_string(count_out) + " exceeds " + std::to_string(max_count) +
+                           ".");
 
   // detect opener: '(' ( list ) or '{' ( uniform repeat )
   SkipWSAndComments(in);
@@ -214,29 +220,13 @@ ReadFoamList(std::istream& in,
         throw std::logic_error(fname + ": Failed reading " + std::string(name) + " item " +
                                std::to_string(i));
 
-    // find closing ')'
+    // The list must close after the declared number of items. Extra items mean that the count
+    // is wrong.
     SkipWSAndComments(in);
-    if (in.peek() == ')')
-      in.get();
-    else
-    {
-      // catch to parse for ')' if earlier statement failed
-      // ( i.e. due to comments )
-      bool closed = false;
-      while (in)
-      {
-        int ch = in.get();
-        if (not in)
-          break;
-        if (ch == ')')
-        {
-          closed = true;
-          break;
-        }
-      }
-      if (not closed)
-        throw std::logic_error(fname + ": Missing ')' for " + std::string(name));
-    }
+    if (in.peek() != ')')
+      throw std::logic_error(fname + ": Expected ')' after " + std::to_string(count_out) + " " +
+                             std::string(name) + " items.");
+    in.get();
   }
   else
   {
@@ -256,28 +246,12 @@ ReadFoamList(std::istream& in,
                                " value (brace syntax) at item " + std::to_string(i));
     }
 
-    // catch closure char ' } '
+    // A uniform list holds exactly one value.
     SkipWSAndComments(in);
-    if (in.peek() == '}')
-      in.get();
-    else
-    {
-      // catch for ' } ' in event that comments or extra whitespace exists
-      bool closed = false;
-      while (in)
-      {
-        int ch = in.get();
-        if (not in)
-          break;
-        if (ch == '}')
-        {
-          closed = true;
-          break;
-        }
-      }
-      if (not closed)
-        throw std::logic_error(fname + ": Missing '}' for " + std::string(name));
-    }
+    if (in.peek() != '}')
+      throw std::logic_error(fname + ": Expected '}' after the uniform " + std::string(name) +
+                             " value.");
+    in.get();
   }
 }
 
@@ -483,7 +457,7 @@ AssignBoundaryIDsFromOpenFOAMPatches(std::shared_ptr<UnpartitionedMesh> mesh,
 }
 
 std::vector<CellZoneEntry>
-ReadCellZones(const std::filesystem::path& path, const std::string& fname)
+ReadCellZones(const std::filesystem::path& path, const std::string& fname, const size_t num_cells)
 {
   std::ifstream in(path);
   if (not in.is_open())
@@ -564,7 +538,8 @@ ReadCellZones(const std::filesystem::path& path, const std::string& fname)
         z.cells.push_back(id);
         return true;
       };
-      ReadFoamList(in2, count, read_label, fname, "cellLabels");
+      // A zone lists each cell at most once.
+      ReadFoamList(in2, count, read_label, fname, "cellLabels", num_cells);
       SkipWSAndComments(in2);
       if (in2.peek() == ';')
         in2.get();
@@ -609,9 +584,9 @@ MeshIO::FromOpenFOAM(const UnpartitionedMesh::Options& options)
       options.file_name + "'.");
 
   // Match the case directory itself, including the two collated directory formats.
-  // Parent directories such as "postprocessor" do not identify a decomposed mesh.
-  const auto case_dir =
-    std::filesystem::absolute(base).lexically_normal().parent_path().parent_path().filename();
+  // Parent directories such as "postprocessor" do not identify a decomposed mesh. Resolve
+  // symbolic links so that a link to a processor directory is recognized as well.
+  const auto case_dir = std::filesystem::canonical(base).parent_path().parent_path().filename();
   static const std::regex processor_dir(R"(processor([0-9]+|s[0-9]+(_[0-9]+-[0-9]+)?))");
   if (std::regex_match(case_dir.string(), processor_dir))
     throw std::logic_error(fname + ": Decomposed meshes (processor*/polyMesh) are not supported.");
@@ -786,7 +761,7 @@ MeshIO::FromOpenFOAM(const UnpartitionedMesh::Options& options)
   std::vector<unsigned int> block_map(ncells, 0);
   {
     const auto cz_path = base / "cellZones";
-    const auto zones = ReadCellZones(cz_path, fname);
+    const auto zones = ReadCellZones(cz_path, fname, ncells);
 
     if (not zones.empty())
     {

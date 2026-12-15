@@ -213,6 +213,51 @@ TEST(TwoGridSpectrumTest, LongDownstreamChainDoesNotOverflow)
   EXPECT_NEAR(info.collapsed_sig_a, 0.99, 1.0e-12);
 }
 
+// Two identical 250-group chains are fed from the two groups of the cycle above, and a 210-group
+// tail with transfer 1e-24 follows the first chain. Each chain amplifies its input by 90^250, which
+// exceeds the range of a double. The weights of the cycle must survive the first chain, so that the
+// second chain gets the same weights as the first. Each chain terminal then has the weight 89/180,
+// and every downstream group satisfies rho E(g) = sum_g' C(g,g') E(g') with rho = 0.01.
+TEST(TwoGridSpectrumTest, LongDownstreamChainsKeepEqualWeights)
+{
+  constexpr std::size_t chain = 250;
+  constexpr std::size_t tail = 210;
+  constexpr std::size_t first_chain = 2;
+  constexpr std::size_t first_tail = first_chain + chain;
+  constexpr std::size_t second_chain = first_tail + tail;
+  constexpr std::size_t n = second_chain + chain;
+  std::vector<std::vector<double>> transfer(n, std::vector<double>(n, 0.0));
+  transfer[0][1] = 0.01;
+  transfer[1][0] = 0.01;
+  transfer[first_chain][0] = 0.9;
+  transfer[second_chain][1] = 0.9;
+  for (std::size_t k = 1; k < chain; ++k)
+  {
+    transfer[first_chain + k][first_chain + k - 1] = 0.9;
+    transfer[second_chain + k][second_chain + k - 1] = 0.9;
+  }
+  transfer[first_tail][first_tail - 1] = 1.0e-24;
+  for (std::size_t k = 1; k < tail; ++k)
+    transfer[first_tail + k][first_tail + k - 1] = 1.0e-24;
+  const auto xs = MakeXS(std::vector<double>(n, 1.0), transfer);
+  const auto info = MakeTwoGridCollapsedInfo(xs,
+                                             std::vector<double>(n, 1.0),
+                                             EnergyCollapseScheme::JFULL,
+                                             0,
+                                             static_cast<unsigned int>(n - 1));
+  ASSERT_EQ(info.spectrum.size(), n);
+  EXPECT_NEAR(info.spectrum[first_tail - 1], 89.0 / 180.0, 1.0e-12);
+  EXPECT_NEAR(info.spectrum[n - 1], 89.0 / 180.0, 1.0e-12);
+  constexpr double rho = 0.01;
+  for (std::size_t g = first_chain; g < n; ++g)
+  {
+    double input = 0.0;
+    for (std::size_t gp = 0; gp < n; ++gp)
+      input += transfer[g][gp] * info.spectrum[gp];
+    EXPECT_NEAR(rho * info.spectrum[g], input, 1.0e-12 * input + 1.0e-300) << "group " << g;
+  }
+}
+
 // The collapsed diffusion coefficient weights the supplied coefficients, not those of the cross
 // section, by the spectrum. For the two-group case above, xi = (1/6, 5/6), so D = (2, 8) collapses
 // to 2/6 + 40/6 = 7.

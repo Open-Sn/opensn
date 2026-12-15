@@ -1,4 +1,5 @@
 #include "framework/mesh/io/mesh_io.h"
+#include "framework/mesh/io/gmsh_section_line.h"
 #include "framework/mesh/surface_mesh/surface_mesh.h"
 #include "framework/mesh/unpartitioned_mesh/unpartitioned_mesh.h"
 #include "framework/mesh/mesh/mesh.h"
@@ -16,6 +17,7 @@
 #include <map>
 #include <memory>
 #include <set>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -49,6 +51,10 @@ TEST(MeshIOTest, OpenFOAMProcessorDirectories)
       options.file_name = path / name;
       EXPECT_THROW(MeshIO::FromOpenFOAM(options), std::logic_error);
     }
+    // A symbolic link to a processor directory names the same decomposed mesh.
+    fs::create_directory_symlink(path / "processor0", path / "alias");
+    options.file_name = path / "alias";
+    EXPECT_THROW(MeshIO::FromOpenFOAM(options), std::logic_error);
   }
   catch (...)
   {
@@ -167,9 +173,32 @@ TEST(MeshIOTest, ReadOpenFOAMCompactCellZones)
     EXPECT_EQ(cells[i]->block_id, i < 88 ? 0 : i < 89 ? 1 : i < 92 ? 2 : 3) << "cell " << i;
 }
 
+// Gmsh writes physical names between double quotes without escapes. A name without its closing
+// quote is malformed.
+TEST(MeshIOTest, GmshQuotedName)
+{
+  const std::array<std::pair<const char*, const char*>, 3> valid{
+    {{R"( "outer wall" 3)", "outer wall"}, {R"("a\b")", R"(a\b)"}, {R"("")", ""}}};
+  for (const auto& [text, expected] : valid)
+  {
+    SCOPED_TRACE(text);
+    std::istringstream in(text);
+    std::string name;
+    EXPECT_TRUE(ReadGmshQuotedName(in, name));
+    EXPECT_EQ(name, expected);
+  }
+  for (const auto* text : {R"("outer wall)", R"(outer)", R"(")", ""})
+  {
+    SCOPED_TRACE(text);
+    std::istringstream in(text);
+    std::string name;
+    EXPECT_FALSE(ReadGmshQuotedName(in, name));
+  }
+}
+
 // A negative list count must be rejected, not wrapped to a huge unsigned count that a uniform
 // list would then try to fill.
-TEST(MeshIOTest, ReadOpenFOAMNegativeCellLabelCount)
+TEST(MeshIOTest, ReadOpenFOAMMalformedCellLabelCount)
 {
   if (opensn::mpi_comm.size() != 1)
     return;
@@ -178,13 +207,19 @@ TEST(MeshIOTest, ReadOpenFOAMNegativeCellLabelCount)
   const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
   const auto path = fs::temp_directory_path() / ("opensn_negative_zone_" + std::to_string(now));
   fs::copy(source, path, fs::copy_options::recursive);
+  // A count above the number of cells is rejected before a uniform list repeats its value. Values
+  // after the declared count are rejected rather than skipped.
+  for (const auto* list : {"-1{0}", "4000000000000{0}", "1(0 1)", "1{0 1}"})
   {
-    std::ofstream file(path / "constant" / "polyMesh" / "cellZones");
-    file << "1\n(base\n{\n    type cellZone;\n    cellLabels List<label> -1{0};\n}\n)\n";
+    SCOPED_TRACE(list);
+    {
+      std::ofstream file(path / "constant" / "polyMesh" / "cellZones");
+      file << "1\n(base\n{\n    type cellZone;\n    cellLabels List<label> " << list << ";\n}\n)\n";
+    }
+    UnpartitionedMesh::Options options;
+    options.file_name = path;
+    EXPECT_THROW(MeshIO::FromOpenFOAM(options), std::logic_error);
   }
-  UnpartitionedMesh::Options options;
-  options.file_name = path;
-  EXPECT_THROW(MeshIO::FromOpenFOAM(options), std::logic_error);
   fs::remove_all(path);
 }
 
@@ -602,8 +637,7 @@ TEST(MeshIOTest, ReadGmshCRLF)
     std::shared_ptr<UnpartitionedMesh> grid;
     EXPECT_NO_THROW(grid = MeshIO::FromGmsh(options));
     fs::remove(path);
-    if (not grid)
-      continue;
+    ASSERT_NE(grid, nullptr);
     EXPECT_EQ(grid->GetNumberOfCells(), 454);
     EXPECT_EQ(grid->GetBoundaryIDMap().at(2), "outer");
     for (const auto& cell : grid->GetRawCells())

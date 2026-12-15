@@ -321,6 +321,8 @@ DiscreteOrdinatesProblemIO::ReadRestartData(DiscreteOrdinatesProblem& do_problem
                           << "` of the restart does not match this problem's sweep layout, "
                              "angular quadrature or groupset groups and is not used. The solve "
                              "starts from zero lagged angular flux.";
+        // A problem that has solved before still holds its own lagged flux.
+        staged_delayed_psi[gs_id] = std::vector<double>(expected_delayed_size, 0.0);
       }
     }
     ++gs_id;

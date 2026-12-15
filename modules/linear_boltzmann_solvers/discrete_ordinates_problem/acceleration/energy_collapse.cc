@@ -8,6 +8,7 @@
 #include "framework/runtime.h"
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <vector>
 
 namespace opensn
@@ -225,27 +226,49 @@ MakeTwoGridCollapsedInfo(const MultiGroupXS& xs,
                            "less effective";
     // Substitute in topological order so the absolute power-iteration
     // tolerance cannot swamp weakly fed groups. A long chain can amplify the
-    // weights geometrically. Rescale the whole vector before a weight
-    // overflows, which keeps the ratios that the normalization below uses.
+    // weights geometrically, past the range of a double. Each weight is
+    // therefore stored as E(g) * 2^exponent[g], with |E(g)| in [0.5, 1) or
+    // zero. A weight that later groups still read keeps its own exponent,
+    // so neither overflow nor rescaling of the whole vector can lose it.
+    std::vector<int> exponent(n, 0);
+    const auto Normalize = [&](const unsigned int g, const int base)
+    {
+      int e = 0;
+      E(g) = std::frexp(E(g), &e);
+      exponent[g] = E(g) == 0.0 ? 0 : base + e;
+    };
+    for (const auto g : active)
+      Normalize(g, 0);
     if (rho > 0.0 and std::isfinite(rho))
+    {
+      int rho_exponent = 0;
+      const double rho_mantissa = std::frexp(rho, &rho_exponent);
       for (auto it = downstream.rbegin(); it != downstream.rend(); ++it)
       {
-        double input = 0.0;
+        // Sum relative to the largest exponent among the inputs.
+        int max_exponent = std::numeric_limits<int>::min();
         for (unsigned int gp = 0; gp < n; ++gp)
-          input += C(*it, gp) * E(gp);
-        constexpr double rescale_threshold = 1.0e100;
-        if (input > rescale_threshold * rho)
-        {
-          const double scale = rho / input;
-          for (unsigned int g = 0; g < n; ++g)
-            E(g) *= scale;
-          E(*it) = 1.0;
-        }
-        else
-          E(*it) = input / rho;
+          if (C(*it, gp) != 0.0 and E(gp) != 0.0)
+            max_exponent = std::max(max_exponent, exponent[gp]);
+        E(*it) = 0.0;
+        if (max_exponent == std::numeric_limits<int>::min())
+          continue;
+        for (unsigned int gp = 0; gp < n; ++gp)
+          if (C(*it, gp) != 0.0 and E(gp) != 0.0)
+            E(*it) += std::ldexp(C(*it, gp) * E(gp), exponent[gp] - max_exponent);
+        E(*it) /= rho_mantissa;
+        Normalize(*it, max_exponent - rho_exponent);
       }
+    }
+    int max_exponent = std::numeric_limits<int>::min();
     for (unsigned int g = 0; g < n; ++g)
+      if (E(g) != 0.0)
+        max_exponent = std::max(max_exponent, exponent[g]);
+    for (unsigned int g = 0; g < n; ++g)
+    {
+      E(g) = E(g) == 0.0 ? 0.0 : std::ldexp(E(g), exponent[g] - max_exponent);
       sum += std::fabs(E(g));
+    }
   }
 
   // Compute two-grid diffusion quantities

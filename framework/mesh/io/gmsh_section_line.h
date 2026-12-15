@@ -29,7 +29,8 @@ ReadGmshQuotedName(std::istream& in, std::string& name)
   char quote = 0;
   if (not(in >> quote) or quote != '"')
     return false;
-  return static_cast<bool>(std::getline(in, name, '"'));
+  // Reaching the end of the input before the closing quote sets eofbit but not failbit.
+  return std::getline(in, name, '"') and not in.eof();
 }
 
 } // namespace opensn

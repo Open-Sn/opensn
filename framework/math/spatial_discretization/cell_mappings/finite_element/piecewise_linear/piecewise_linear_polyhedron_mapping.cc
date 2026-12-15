@@ -15,16 +15,47 @@ namespace opensn
 
 namespace
 {
-// Six times the signed volume of a tetrahedron, as TetrahedronValues uses it. The
-// constructor rejects a cell for which it is zero or not finite, so the barycentric
-// coordinates are defined at every point of a cell that is accepted.
-double
-TetrahedronDeterminant(const std::vector<Vector3>& nodes)
+// Vertices of the face opposite to each vertex of a tetrahedron.
+constexpr std::array<std::array<size_t, 3>, 4> tetrahedron_opposite_faces{
+  {{1, 2, 3}, {0, 2, 3}, {0, 1, 3}, {0, 1, 2}}};
+
+// Normal of the face opposite to vertex i, with the vertex's height along it. The barycentric
+// coordinate of vertex i is (p - v_o) . n_i / ((v_i - v_o) . n_i), with v_o on that face. Each
+// coordinate uses only the edges of its own face, so it is 1 at its vertex and 0 on its face
+// within rounding. The origin v_o is the vertex opposite to the longest edge of the face, so the
+// normal is the cross product of its two shortest edges. On a thin cell, one determinant of the
+// cell, or a normal built from long edges, can lose most of its digits.
+struct TetrahedronFace
 {
-  const Vector3 a = nodes[1] - nodes[0];
-  const Vector3 b = nodes[2] - nodes[0];
-  const Vector3 c = nodes[3] - nodes[0];
-  return a.Dot(b.Cross(c));
+  size_t origin = 0;
+  Vector3 normal;
+  double height = 0.0;
+};
+
+std::array<TetrahedronFace, 4>
+TetrahedronFaces(const std::vector<Vector3>& nodes)
+{
+  std::array<TetrahedronFace, 4> faces;
+  for (size_t i = 0; i < 4; ++i)
+  {
+    auto face = tetrahedron_opposite_faces[i];
+    double longest = -1.0;
+    size_t origin = 0;
+    for (size_t v = 0; v < 3; ++v)
+    {
+      const double length = (nodes[face[(v + 2) % 3]] - nodes[face[(v + 1) % 3]]).NormSquare();
+      if (length > longest)
+      {
+        longest = length;
+        origin = v;
+      }
+    }
+    const auto& o = nodes[face[origin]];
+    faces[i].origin = face[origin];
+    faces[i].normal = (nodes[face[(origin + 1) % 3]] - o).Cross(nodes[face[(origin + 2) % 3]] - o);
+    faces[i].height = (nodes[i] - o).Dot(faces[i].normal);
+  }
+  return faces;
 }
 
 // On a tetrahedron the piecewise linear basis is affine throughout the cell.
@@ -36,25 +67,20 @@ TetrahedronValues(const std::vector<Vector3>& nodes,
                   Vector3* gradient = nullptr,
                   size_t node = 0)
 {
-  const Vector3 a = nodes[1] - nodes[0];
-  const Vector3 b = nodes[2] - nodes[0];
-  const Vector3 c = nodes[3] - nodes[0];
-  const Vector3 p = point - nodes[0];
-  const std::array<Vector3, 3> normals{b.Cross(c), c.Cross(a), a.Cross(b)};
-  // The constructor rejects a cell for which this is zero.
-  const double det = TetrahedronDeterminant(nodes);
-  const double x = p.Dot(normals[0]) / det;
-  const double y = p.Dot(normals[1]) / det;
-  const double z = p.Dot(normals[2]) / det;
-  const double w = 1.0 - x - y - z;
+  // The constructor rejects a cell for which a height is zero.
+  const auto faces = TetrahedronFaces(nodes);
+  std::array<double, 4> values{};
   constexpr double tol = 1.e-12;
-  if (x < -tol or y < -tol or z < -tol or w < -tol)
-    return {};
+  for (size_t i = 0; i < 4; ++i)
+  {
+    values[i] = (point - nodes[faces[i].origin]).Dot(faces[i].normal) / faces[i].height;
+    if (values[i] < -tol)
+      return {};
+  }
 
   if (gradient)
-    *gradient =
-      (node == 0 ? -1.0 * (normals[0] + normals[1] + normals[2]) : normals[node - 1]) / det;
-  return {w, x, y, z};
+    *gradient = faces[node].normal / faces[node].height;
+  return values;
 }
 
 } // namespace
@@ -72,11 +98,11 @@ PieceWiseLinearPolyhedronMapping::PieceWiseLinearPolyhedronMapping(
 {
   if (num_nodes_ == 4)
   {
-    const double det = TetrahedronDeterminant(node_locations_);
-    OpenSnInvalidArgumentIf(det == 0.0 or not std::isfinite(det),
-                            "PieceWiseLinearPolyhedronMapping: tetrahedral cell " +
-                              std::to_string(polyh_cell.global_id) +
-                              " is degenerate. Its vertices do not span a volume.");
+    for (const auto& face : TetrahedronFaces(node_locations_))
+      OpenSnInvalidArgumentIf(face.height == 0.0 or not std::isfinite(face.height),
+                              "PieceWiseLinearPolyhedronMapping: tetrahedral cell " +
+                                std::to_string(polyh_cell.global_id) +
+                                " is degenerate. Its vertices do not span a volume.");
   }
 
   // Compute centroid offsets in cell-local coordinates. Subtracting a vertex from a

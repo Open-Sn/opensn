@@ -716,8 +716,11 @@ Relative Sensitivities
 
 By default, results are absolute sensitivities ``dR/dx``. With
 ``relative=True``, the postprocessor returns ``x * dR/dx``, which has the
-units of the response ``R``. For example, a 1% increase in ``x`` changes
-``R`` by approximately ``0.01 * x * dR/dx``. To obtain the dimensionless
+units of the response ``R``. When the selected cells have different cross
+sections, the result is the sum of ``x * dR/dx`` over the materials, with the
+coefficient ``x`` of each material. For example, a 1% increase in the selected
+coefficient of every material changes ``R`` by approximately ``0.01`` times the
+result. To obtain the dimensionless
 fractional sensitivity ``(x / R) * dR/dx``, divide the result by the
 unperturbed response when it is nonzero.
 

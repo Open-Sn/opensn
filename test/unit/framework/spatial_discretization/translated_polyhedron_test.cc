@@ -95,6 +95,46 @@ TEST(PieceWiseLinearPolyhedronMapping, PointOnThinTiltedFace)
   }
 }
 
+// A needle-shaped tetrahedron with unit length and a base triangle of edge about e = 2^-14 in a
+// general orientation. One determinant of the cell has a relative error of about eps / e^2, which
+// shifts the shape values at the vertices by about 1e-8. Rounding the coordinates alone limits
+// them to about eps / e = 4e-12. The shape functions must be 1 at their own vertex and 0 at the
+// others within that limit.
+TEST(PieceWiseLinearPolyhedronMapping, NeedleTetrahedronNodalIdentity)
+{
+  const TetrahedraQuadrature volume(QuadratureOrder::SECOND);
+  const TriangleQuadrature surface(QuadratureOrder::SECOND);
+  const double e = 0x1p-14;
+  const std::array<Vector3, 4> vertices{Vector3(0.1, 0.2, 0.3),
+                                        Vector3(1. + 0.37 * e, 0.9 - 0.21 * e, 1.1 + 0.13 * e),
+                                        Vector3(1. + 0.11 * e, 0.9 + 0.83 * e, 1.1 - 0.29 * e),
+                                        Vector3(1. - 0.47 * e, 0.9 + 0.19 * e, 1.1 + 0.61 * e)};
+  const auto grid = std::make_shared<Mesh>();
+  for (size_t i = 0; i < 4; ++i)
+    grid->AddGlobalVertex(i, vertices[i]);
+  Cell cell(CellType::POLYHEDRON, CellType::TETRAHEDRON);
+  cell.vertex_ids = {0, 1, 2, 3};
+  cell.faces.resize(4);
+  cell.faces[0].vertex_ids = {0, 2, 1};
+  cell.faces[1].vertex_ids = {0, 1, 3};
+  cell.faces[2].vertex_ids = {1, 2, 3};
+  cell.faces[3].vertex_ids = {0, 3, 2};
+  cell.ComputeGeometricInfo(grid.get());
+  PieceWiseLinearPolyhedronMapping mapping(cell, grid, volume, surface);
+  for (size_t v = 0; v < 4; ++v)
+  {
+    SCOPED_TRACE(v);
+    Vector<double> values;
+    mapping.ShapeValues(vertices[v], values);
+    for (size_t i = 0; i < 4; ++i)
+    {
+      const double expected = i == v ? 1. : 0.;
+      EXPECT_NEAR(values(i), expected, 1.e-10);
+      EXPECT_NEAR(mapping.ShapeValue(i, vertices[v]), expected, 1.e-10);
+    }
+  }
+}
+
 // A tetrahedron whose vertices do not span a volume has no barycentric coordinates. The mapping
 // rejects it instead of returning zero shape values inside the cell.
 TEST(PieceWiseLinearPolyhedronMapping, DegenerateTetrahedronThrows)
