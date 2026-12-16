@@ -45,6 +45,8 @@ target, requested = build("galerkin_three")
 target.ReadFluxMoments(base, False)
 assert written.index((1, 0)) != requested.index((1, 0))
 expected = values[:, [written.index(h) for h in requested]].ravel()
-np.testing.assert_array_equal(target.GetPhiOldLocal(), expected)
+# Every rank compares its own cells. The marker reports the result of all of them.
+local_ok = bool(np.array_equal(np.asarray(target.GetPhiOldLocal()), expected))
+ok = comm.allreduce(local_ok, op=MPI.LAND)
 if comm.rank == 0:
-    print("FluxHarmonicsOK=1")
+    print(f"FluxHarmonicsOK={int(ok)}")

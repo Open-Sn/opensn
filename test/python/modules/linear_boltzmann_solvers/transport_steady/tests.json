@@ -3977,6 +3977,10 @@
     "weight_class": "short",
     "checks": [
       {
+        "type": "ErrorCode",
+        "error_code": 0
+      },
+      {
         "type": "KeyValuePair",
         "key": "FluxHarmonicsOK=",
         "goldvalue": 1.0,

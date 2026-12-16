@@ -229,7 +229,11 @@ Current steady-state restart files store cell IDs, node coordinates, and
 cellwise flux moments and precursor values. They can be read with a different
 MPI rank count or mesh partition, provided the mesh, discretization, groups,
 moments, and adjoint mode are compatible. This also applies when a steady-state
-restart supplies a transient initial condition.
+restart supplies a transient initial condition. With a different rank count or
+partition, the reader does not load the saved angular flux or the delayed
+angular flux. A transient that starts from such a restart reconstructs its
+angular state from the flux moments. Keep the original rank count and partition
+to reuse the saved angular state when ``save_angular_flux`` is enabled.
 
 The ``moment_harmonics`` dataset lists the degree and order of each moment.
 The reader matches harmonics by these labels, including the previous time

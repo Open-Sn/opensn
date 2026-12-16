@@ -2838,6 +2838,10 @@ WrapTransient(py::module& slv)
     require the original MPI rank count and partition. When a current steady-state
     restart supplies the initial condition, the rank count or partition may change
     if every rank can read all the files and the problem definition is compatible.
+    With a changed rank count or partition, the reader does not load the saved angular
+    flux or the delayed angular flux, and the transient reconstructs its angular state
+    from the loaded flux moments. Keep the original rank count and partition to reuse
+    the saved angular state when ``save_angular_flux`` is enabled.
 
     Restart data written by a BDF2 solver includes the state of the previous step, so the
     resumed transient continues with BDF2 steps. If a final post-advance callback changed the

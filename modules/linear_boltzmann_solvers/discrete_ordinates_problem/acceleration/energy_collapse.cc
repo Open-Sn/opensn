@@ -119,19 +119,22 @@ MakeTwoGridCollapsedInfo(const MultiGroupXS& xs,
   // energy iteration. Leave it out of the initial spectrum and keep its row zero.
   // With nonzero input, a zero diagonal makes Jacobi undefined, and a negative one
   // (possible with multiplication) would violate non-negativity of the iteration matrix.
+  // A ratio of finite cross sections can overflow. C then holds infinity, which still marks the
+  // coupling. The downstream reconstruction below forms the ratio from S and the diagonal.
   DenseMatrix<double> C(n, n, 0.0);
   Vector<double> E(n, 0.0);
+  std::vector<double> diagonal(n, 0.0);
   unsigned int undefined_row = n;
   const bool full = scheme == EnergyCollapseScheme::JFULL;
   for (unsigned int g = 0; g < n; ++g)
   {
-    const double diagonal = full ? sigma_t[g] - S(g, g) : sigma_t[g];
+    diagonal[g] = full ? sigma_t[g] - S(g, g) : sigma_t[g];
     for (unsigned int gp = 0; gp < n; ++gp)
     {
       if ((full and gp == g) or S(g, gp) == 0.0)
         continue;
-      if (diagonal > 0.0)
-        C(g, gp) = S(g, gp) / diagonal;
+      if (diagonal[g] > 0.0)
+        C(g, gp) = S(g, gp) / diagonal[g];
       else
         undefined_row = std::min(undefined_row, g);
     }
@@ -239,6 +242,17 @@ MakeTwoGridCollapsedInfo(const MultiGroupXS& xs,
     };
     for (const auto g : active)
       Normalize(g, 0);
+    // Splits C(g, gp) = S(g, gp) / diagonal(g) into a mantissa in [0.5, 1) and an exponent
+    // without forming the ratio, which can overflow.
+    const auto SplitCoefficient = [&](const unsigned int g, const unsigned int gp, int& c_exponent)
+    {
+      int s_exponent = 0;
+      int d_exponent = 0;
+      const double ratio = std::frexp(S(g, gp), &s_exponent) / std::frexp(diagonal[g], &d_exponent);
+      const double c_mantissa = std::frexp(ratio, &c_exponent);
+      c_exponent += s_exponent - d_exponent;
+      return c_mantissa;
+    };
     if (rho > 0.0 and std::isfinite(rho))
     {
       int rho_exponent = 0;
@@ -247,14 +261,14 @@ MakeTwoGridCollapsedInfo(const MultiGroupXS& xs,
       {
         // Sum relative to the largest exponent among the products C(g, gp) E(gp). The
         // coefficients are split into mantissa and exponent as well, so that each term is below
-        // 1 and the sum divided by rho_mantissa is below 2n. A coefficient near the largest
-        // double then cannot overflow the sum or the quotient.
+        // 1 and the sum divided by rho_mantissa is below 2n. A coefficient near or beyond the
+        // largest double then cannot overflow the sum or the quotient.
         int max_exponent = std::numeric_limits<int>::min();
         for (unsigned int gp = 0; gp < n; ++gp)
           if (C(*it, gp) != 0.0 and E(gp) != 0.0)
           {
             int c_exponent = 0;
-            std::frexp(C(*it, gp), &c_exponent);
+            SplitCoefficient(*it, gp, c_exponent);
             max_exponent = std::max(max_exponent, exponent[gp] + c_exponent);
           }
         E(*it) = 0.0;
@@ -264,7 +278,7 @@ MakeTwoGridCollapsedInfo(const MultiGroupXS& xs,
           if (C(*it, gp) != 0.0 and E(gp) != 0.0)
           {
             int c_exponent = 0;
-            const double c_mantissa = std::frexp(C(*it, gp), &c_exponent);
+            const double c_mantissa = SplitCoefficient(*it, gp, c_exponent);
             E(*it) += std::ldexp(c_mantissa * E(gp), exponent[gp] + c_exponent - max_exponent);
           }
         E(*it) /= rho_mantissa;
