@@ -22,7 +22,11 @@ CopyHostToDeviceArray(double* dst, const double* src, std::size_t n)
 void
 CopyDeviceToDeviceArray(double* dst, const double* src, std::size_t n)
 {
-  caribou::impl::sync_copy<double, ::GPU_API(MemcpyDeviceToDevice)>(dst, src, n);
+  // caribou copies within device memory only on a stream, so the copy runs on the null stream and
+  // the host waits for it.
+  auto stream = caribou::Stream::get_null_stream();
+  caribou::impl::copy_d2d(dst, src, n, stream);
+  stream.synchronize();
 }
 
 } // namespace opensn

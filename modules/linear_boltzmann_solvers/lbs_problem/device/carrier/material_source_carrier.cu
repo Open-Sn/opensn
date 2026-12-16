@@ -125,7 +125,7 @@ MaterialSourceKernel(MaterialSourceArguments args)
       const std::uint32_t source_group = args.scatter_columns[entry];
       const bool within = source_group >= args.groupset_first and source_group < groupset_end;
       const bool use =
-        within ? args.apply_wgs_scatter and not(args.suppress_wg_scatter and source_group == group)
+        within ? args.apply_wgs_scatter and (not args.suppress_wg_scatter or source_group != group)
                : args.apply_ags_scatter;
       if (use)
       {
@@ -171,7 +171,17 @@ LaunchGrid(const std::uint64_t num_work_items,
   const std::uint64_t num_blocks = (num_work_items + block_size - 1) / block_size;
   if (num_blocks * block_size > std::numeric_limits<std::uint32_t>::max())
     throw std::overflow_error(operation + " launch grid is too large.");
-  return crb::Dim3(static_cast<std::uint32_t>(num_blocks));
+  return {static_cast<std::uint32_t>(num_blocks)};
+}
+
+// Copies `n` doubles within device memory. caribou copies within device memory only on a stream, so
+// the copy runs on the null stream and the host waits for it.
+void
+CopyWithinDevice(double* dst, const double* src, const std::size_t n)
+{
+  auto stream = crb::Stream::get_null_stream();
+  crb::impl::copy_d2d(dst, src, n, stream);
+  stream.synchronize();
 }
 
 template <typename T>
@@ -264,8 +274,9 @@ MaterialSourceCarrier::MaterialSourceCarrier(const LBSProblem& lbs_problem)
             static_cast<void>(unused_row);
             // A stored zero adds nothing to the source of a finite flux. Dropping it keeps the
             // kernel from reading, and Apply from uploading, a flux block that does not scatter
-            // into the groupset.
-            if (value == 0.0)
+            // into the groupset. The cross sections may have more groups than the problem, whose
+            // flux has none of the extra groups.
+            if (value == 0.0 or source_group >= num_groups_)
               continue;
             scatter_columns.push_back(static_cast<std::uint32_t>(source_group));
             scatter_values.push_back(value);
@@ -280,12 +291,16 @@ MaterialSourceCarrier::MaterialSourceCarrier(const LBSProblem& lbs_problem)
     any_fissionable_ = any_fissionable_ or xs->IsFissionable();
     if (xs->IsFissionable())
     {
+      // Only the columns of the problem's groups are kept, as for the scattering rows.
       const auto& matrix = xs->GetProductionMatrix(adjoint_);
       for (std::size_t group = 0; group < num_groups_; ++group)
-        std::copy(matrix.at(group).begin(),
-                  matrix.at(group).end(),
-                  production.begin() +
-                    (static_cast<std::size_t>(material_index) * num_groups_ + group) * num_groups_);
+      {
+        const auto& row = matrix.at(group);
+        const auto row_offset =
+          (static_cast<std::size_t>(material_index) * num_groups_ + group) * num_groups_;
+        for (std::size_t source_group = 0; source_group < num_groups_; ++source_group)
+          production[row_offset + source_group] = row.at(source_group);
+      }
     }
     ++material_index;
   }
@@ -395,8 +410,7 @@ MaterialSourceCarrier::Apply(const LBSGroupset& groupset,
       crb::impl::copy_h2d(q_device + own_offset, initial_block.data(), initial_block.size());
     if (initial_block_device != nullptr and initial_block_device != q_device + own_offset and
         own_size > 0)
-      crb::impl::sync_copy<double, ::GPU_API(MemcpyDeviceToDevice)>(
-        q_device + own_offset, initial_block_device, own_size);
+      CopyWithinDevice(q_device + own_offset, initial_block_device, own_size);
     for (std::size_t b = 0; b < num_blocks; ++b)
       if (reads_block(b))
       {
@@ -405,8 +419,7 @@ MaterialSourceCarrier::Apply(const LBSGroupset& groupset,
           continue;
         if (b == own_block and own_block_device != nullptr)
         {
-          crb::impl::sync_copy<double, ::GPU_API(MemcpyDeviceToDevice)>(
-            phi_.get() + block_offsets_[b], own_block_device, size);
+          CopyWithinDevice(phi_.get() + block_offsets_[b], own_block_device, size);
           continue;
         }
         const auto block = phi.Block(b);

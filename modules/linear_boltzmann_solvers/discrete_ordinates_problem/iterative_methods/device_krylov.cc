@@ -24,7 +24,7 @@ UseDeviceKrylovVectors(bool use_gpus)
 bool
 UseDeviceSourceMoments(bool use_gpus)
 {
-#if defined(__OPENSN_WITH_GPU__)
+#ifdef __OPENSN_WITH_GPU__
   return use_gpus;
 #else
   static_cast<void>(use_gpus);
@@ -36,7 +36,7 @@ Vec
 CreateDeviceVector(PetscInt local_size, PetscInt global_size)
 {
   Vec v = nullptr;
-#if defined(PETSC_HAVE_CUDA)
+#ifdef PETSC_HAVE_CUDA
   // Without arrays, PETSc allocates the device array on first device access and the host array
   // only if host access is requested. VecSetType(VECCUDA) would allocate and zero a pinned host
   // mirror of the whole vector, which the device solve never uses.
@@ -52,7 +52,7 @@ CreateDeviceVector(PetscInt local_size, PetscInt global_size)
 void
 SetDeviceVectorType(Mat A)
 {
-#if defined(PETSC_HAVE_CUDA)
+#ifdef PETSC_HAVE_CUDA
   OpenSnPETScCall(MatShellSetVecType(A, VECCUDA));
 #else
   OpenSnLogicalError("SetDeviceVectorType: PETSc was built without CUDA.");

@@ -191,7 +191,8 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
       {
         const auto& transport_view = cell_transport_views[cell->local_id];
         const auto& IntV_shapeI = unit_cell_matrices[cell->local_id].intV_shapeI;
-        for (size_t i = 0; i < transport_view.GetNumNodes(); ++i)
+        const size_t num_nodes = transport_view.GetNumNodes();
+        for (size_t i = 0; i < num_nodes; ++i)
           for (auto g = groupset.first_group; g <= groupset.last_group; ++g)
           {
             // The first-collision source of an uncollided flux is passed in the source moments,
