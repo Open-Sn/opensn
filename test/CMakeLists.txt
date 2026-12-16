@@ -27,6 +27,7 @@ if(OPENSN_WITH_GPU)
   set_property(SOURCE unit/main.cc APPEND PROPERTY COMPILE_DEFINITIONS __OPENSN_WITH_GPU__)
   set(DEVICE_TESTS
     unit/caribou_test.cu
+    unit/modules/linear_boltzmann_solvers/aahd_delayed_bank_test.cu
     unit/modules/linear_boltzmann_solvers/mesh_carrier_layout_test.cu)
   target_sources(opensn-unit PRIVATE ${DEVICE_TESTS})
   target_link_libraries(opensn-unit PRIVATE libcaribou)
