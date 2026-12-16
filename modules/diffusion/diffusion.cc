@@ -149,8 +149,13 @@ DiffusionSolver::AddToMatrix(const std::vector<PetscInt>& rows,
   if (rows.size() != cols.size() or rows.size() != vals.size())
     throw std::invalid_argument("The number of row entries, column entries, and value "
                                 "entries do not agree.");
-  for (int i = 0; i < vals.size(); ++i)
+  for (size_t i = 0; i < vals.size(); ++i)
     OpenSnPETScCall(MatSetValue(A_, rows[i], cols[i], vals[i], ADD_VALUES));
+}
+
+void
+DiffusionSolver::FlushMatrixAssembly()
+{
   OpenSnPETScCall(MatAssemblyBegin(A_, MAT_FLUSH_ASSEMBLY));
   OpenSnPETScCall(MatAssemblyEnd(A_, MAT_FLUSH_ASSEMBLY));
 }
