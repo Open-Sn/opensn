@@ -8,6 +8,7 @@
 #include "framework/utils/error.h"
 #include <array>
 #include <cmath>
+#include <limits>
 #include <string>
 
 namespace opensn
@@ -25,11 +26,18 @@ constexpr std::array<std::array<size_t, 3>, 4> tetrahedron_opposite_faces{
 // within rounding. The origin v_o is the vertex opposite to the longest edge of the face, so the
 // normal is the cross product of its two shortest edges. On a thin cell, one determinant of the
 // cell, or a normal built from long edges, can lose most of its digits.
+//
+// The rounding error of the coordinate at a point p is at most a small multiple of
+// eps |p - v_o| |a| |b| / |height|, where a and b are the two edges that form the normal. The
+// containment test allows this error, so that a point on a thin cell is not rejected because a
+// coordinate rounds just below zero.
 struct TetrahedronFace
 {
   size_t origin = 0;
   Vector3 normal;
   double height = 0.0;
+  // 8 eps |a| |b| / |height|. Multiplied by |p - v_o|, this bounds the rounding error.
+  double rounding = 0.0;
 };
 
 std::array<TetrahedronFace, 4>
@@ -51,9 +59,13 @@ TetrahedronFaces(const std::vector<Vector3>& nodes)
       }
     }
     const auto& o = nodes[face[origin]];
+    const auto a = nodes[face[(origin + 1) % 3]] - o;
+    const auto b = nodes[face[(origin + 2) % 3]] - o;
     faces[i].origin = face[origin];
-    faces[i].normal = (nodes[face[(origin + 1) % 3]] - o).Cross(nodes[face[(origin + 2) % 3]] - o);
+    faces[i].normal = a.Cross(b);
     faces[i].height = (nodes[i] - o).Dot(faces[i].normal);
+    faces[i].rounding = 8.0 * std::numeric_limits<double>::epsilon() * a.Norm() * b.Norm() /
+                        std::fabs(faces[i].height);
   }
   return faces;
 }
@@ -70,11 +82,11 @@ TetrahedronValues(const std::vector<Vector3>& nodes,
   // The constructor rejects a cell for which a height is zero.
   const auto faces = TetrahedronFaces(nodes);
   std::array<double, 4> values{};
-  constexpr double tol = 1.e-12;
   for (size_t i = 0; i < 4; ++i)
   {
-    values[i] = (point - nodes[faces[i].origin]).Dot(faces[i].normal) / faces[i].height;
-    if (values[i] < -tol)
+    const auto offset = point - nodes[faces[i].origin];
+    values[i] = offset.Dot(faces[i].normal) / faces[i].height;
+    if (values[i] < -(1.e-12 + faces[i].rounding * offset.Norm()))
       return {};
   }
 

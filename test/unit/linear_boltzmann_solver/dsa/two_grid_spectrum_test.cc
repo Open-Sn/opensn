@@ -258,6 +258,19 @@ TEST(TwoGridSpectrumTest, LongDownstreamChainsKeepEqualWeights)
   }
 }
 
+// A downstream group with a removal near the smallest normal double has a Jacobi coefficient
+// C(2,0) = 5.1 / 3e-308 = 1.7e308. The pair has rho = 0.3 and weights (2/3, 1/3), so the weight of
+// group 2 is C(2,0) (2/3) / 0.3 = 3.8e308, which exceeds the range of a double. Normalized, group 2
+// carries all but about 1e-308 of the weight, and D = (1, 1, 9) collapses to 9.
+TEST(TwoGridSpectrumTest, LargeDownstreamCoefficientDoesNotOverflow)
+{
+  const auto xs = MakeXS({6.0, 6.0, 3.0e-308}, {{0.0, 3.6, 0.0}, {0.9, 0.0, 0.0}, {5.1, 0.0, 0.0}});
+  const auto info =
+    MakeTwoGridCollapsedInfo(xs, {1.0, 1.0, 9.0}, EnergyCollapseScheme::JFULL, 0, 2);
+  ExpectSpectrum(info.spectrum, {0.0, 0.0, 1.0});
+  EXPECT_NEAR(info.collapsed_D, 9.0, 1.0e-12);
+}
+
 // The collapsed diffusion coefficient weights the supplied coefficients, not those of the cross
 // section, by the spectrum. For the two-group case above, xi = (1/6, 5/6), so D = (2, 8) collapses
 // to 2/6 + 40/6 = 7.

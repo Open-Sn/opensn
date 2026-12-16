@@ -585,10 +585,15 @@ MeshIO::FromOpenFOAM(const UnpartitionedMesh::Options& options)
 
   // Match the case directory itself, including the two collated directory formats.
   // Parent directories such as "postprocessor" do not identify a decomposed mesh. Resolve
-  // symbolic links so that a link to a processor directory is recognized as well.
-  const auto case_dir = std::filesystem::canonical(base).parent_path().parent_path().filename();
+  // symbolic links so that a link to a processor directory is recognized as well. Check both
+  // the case directory and the directory that holds the resolved polyMesh. A polyMesh link in a
+  // processor directory can point outside it, and a case link can point to a processor directory.
   static const std::regex processor_dir(R"(processor([0-9]+|s[0-9]+(_[0-9]+-[0-9]+)?))");
-  if (std::regex_match(case_dir.string(), processor_dir))
+  const auto case_dir = std::filesystem::canonical(options.file_name).filename();
+  const auto mesh_case_dir =
+    std::filesystem::canonical(base).parent_path().parent_path().filename();
+  if (std::regex_match(case_dir.string(), processor_dir) or
+      std::regex_match(mesh_case_dir.string(), processor_dir))
     throw std::logic_error(fname + ": Decomposed meshes (processor*/polyMesh) are not supported.");
 
   const auto points_p = base / "points";

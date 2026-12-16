@@ -245,17 +245,28 @@ MakeTwoGridCollapsedInfo(const MultiGroupXS& xs,
       const double rho_mantissa = std::frexp(rho, &rho_exponent);
       for (auto it = downstream.rbegin(); it != downstream.rend(); ++it)
       {
-        // Sum relative to the largest exponent among the inputs.
+        // Sum relative to the largest exponent among the products C(g, gp) E(gp). The
+        // coefficients are split into mantissa and exponent as well, so that each term is below
+        // 1 and the sum divided by rho_mantissa is below 2n. A coefficient near the largest
+        // double then cannot overflow the sum or the quotient.
         int max_exponent = std::numeric_limits<int>::min();
         for (unsigned int gp = 0; gp < n; ++gp)
           if (C(*it, gp) != 0.0 and E(gp) != 0.0)
-            max_exponent = std::max(max_exponent, exponent[gp]);
+          {
+            int c_exponent = 0;
+            std::frexp(C(*it, gp), &c_exponent);
+            max_exponent = std::max(max_exponent, exponent[gp] + c_exponent);
+          }
         E(*it) = 0.0;
         if (max_exponent == std::numeric_limits<int>::min())
           continue;
         for (unsigned int gp = 0; gp < n; ++gp)
           if (C(*it, gp) != 0.0 and E(gp) != 0.0)
-            E(*it) += std::ldexp(C(*it, gp) * E(gp), exponent[gp] - max_exponent);
+          {
+            int c_exponent = 0;
+            const double c_mantissa = std::frexp(C(*it, gp), &c_exponent);
+            E(*it) += std::ldexp(c_mantissa * E(gp), exponent[gp] + c_exponent - max_exponent);
+          }
         E(*it) /= rho_mantissa;
         Normalize(*it, max_exponent - rho_exponent);
       }

@@ -55,6 +55,12 @@ TEST(MeshIOTest, OpenFOAMProcessorDirectories)
     fs::create_directory_symlink(path / "processor0", path / "alias");
     options.file_name = path / "alias";
     EXPECT_THROW(MeshIO::FromOpenFOAM(options), std::logic_error);
+    // A polyMesh link in a processor directory can point to a mesh outside it.
+    fs::create_directories(path / "processor1" / "constant");
+    fs::create_directory_symlink(path / "preprocessor" / "constant" / "polyMesh",
+                                 path / "processor1" / "constant" / "polyMesh");
+    options.file_name = path / "processor1";
+    EXPECT_THROW(MeshIO::FromOpenFOAM(options), std::logic_error);
   }
   catch (...)
   {
