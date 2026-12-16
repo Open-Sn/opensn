@@ -180,10 +180,11 @@ WGSLinearSolver::SetSystem()
     // The vectors live in device memory. Their flux parts are copied directly from and to the
     // groupset's blocks of phi_old and phi_new, and their delayed angular unknowns pass through a
     // host buffer of the context.
+    // VecDuplicate would allocate a host array as well with some PETSc versions.
     x_ = CreateDeviceVector(num_local_dofs_, num_global_dofs_);
     OpenSnPETScCall(VecSet(x_, 0.0));
-    OpenSnPETScCall(VecDuplicate(x_, &b_));
-    OpenSnPETScCall(VecDuplicate(x_, &rhs_preconditioned_work_));
+    b_ = CreateDeviceVector(num_local_dofs_, num_global_dofs_);
+    rhs_preconditioned_work_ = CreateDeviceVector(num_local_dofs_, num_global_dofs_);
     if (UseDeviceSourceMoments(do_problem.UseGPUs()))
       rhs_sources_ =
         CreateDeviceVector(static_cast<PetscInt>(phi_old.GetBlockSize(block)), PETSC_DETERMINE);

@@ -395,12 +395,22 @@ public:
   double GetUncollidedSourceRate() const { return uncollided_source_rate_; }
   double GetUncollidedOutflowRate() const { return uncollided_outflow_rate_; }
 
-  /// Removes a previously applied uncollided scalar flux from the iterative state.
-  /// Returns true when flux was removed. Reads the uncollided flux file.
+  /**
+   * Removes a previously applied uncollided scalar flux from the iterative state. Returns true when
+   * flux was removed. Reads the uncollided flux file.
+   *
+   * \throw std::logic_error If an earlier read of the file failed partway through an update of the
+   *        flux moments.
+   */
   bool RemoveUncollidedFlux();
 
-  /// Adds the uncollided scalar flux to the converged collided scalar flux. Reads the uncollided
-  /// flux file.
+  /**
+   * Adds the uncollided scalar flux to the converged collided scalar flux. Reads the uncollided
+   * flux file.
+   *
+   * \throw std::logic_error If an earlier read of the file failed partway through an update of the
+   *        flux moments.
+   */
   void ComputeFluxFromUncollided();
 
   /**
@@ -601,6 +611,8 @@ protected:
   double uncollided_source_rate_ = 0.0;
   double uncollided_outflow_rate_ = 0.0;
   bool uncollided_flux_applied_ = false;
+  /// Whether a read of the uncollided flux failed after it changed some flux moments.
+  bool uncollided_flux_partial_ = false;
   bool adjoint_solution_reoriented_ = false;
   /// Whether the stored angular flux mixes two time levels. See IsAngularFluxMixed().
   bool angular_flux_mixed_ = false;
@@ -632,6 +644,8 @@ private:
   std::optional<std::size_t> sweep_flux_block_on_device_;
 
   /// Adds `sign` times the uncollided flux to the scalar flux. Reads the uncollided flux file.
+  /// Throws if an earlier read of the uncollided flux left the flux moments partly updated.
+  void CheckUncollidedFluxComplete() const;
   void AddUncollidedFluxToPhi(double sign);
 
   /**

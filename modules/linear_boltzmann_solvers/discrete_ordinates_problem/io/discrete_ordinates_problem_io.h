@@ -36,7 +36,9 @@ struct UncollidedFluxData
 
 /**
  * Receives the uncollided flux of every group, indexed by group, at node `node` of the local cell
- * `cell_local_id`, for flux moment `moment`.
+ * `cell_local_id`, for flux moment `moment`. The reader calls it synchronously, moment by moment.
+ * `groups` views the reader's buffer for the current moment and is valid only during the call, so
+ * the visitor must copy the values it keeps.
  */
 using UncollidedFluxVisitor = std::function<void(unsigned int moment,
                                                  std::uint64_t cell_local_id,
@@ -50,6 +52,7 @@ public:
    * Reads and checks the uncollided flux file of `do_problem`. With `visit`, also reads the flux
    * moments one moment at a time and passes the values at each local node to `visit`, so that the
    * moments are never held whole. Without it, only the sizes of the moment datasets are checked.
+   * Each rank reads the file on its own, so the call is not collective.
    */
   static UncollidedFluxData ReadUncollidedFlux(const DiscreteOrdinatesProblem& do_problem,
                                                const std::string& file_name,

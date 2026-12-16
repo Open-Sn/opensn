@@ -502,11 +502,23 @@ that is not a positive decimal integer, such as ``0``, ``-1``, or ``8abc``,
 counts as ``1``. A pool smaller than the number of angle sets limits how many
 angle sets run on the GPU at once. The fused scheduler does not use this pool.
 
-With ``use_gpus=True``, the within-group solve also builds its scattering and
-fission sources on the GPU. When PETSc is built with CUDA, the within-group
-Krylov vectors stay in GPU memory as well, which reduces host memory use,
-particularly with large Krylov restart lengths. Diffusion synthetic
-acceleration (WGDSA and TGDSA) runs on the host.
+With ``use_gpus=True``, the within-group solve can also build its scattering
+and fission sources on the GPU. When PETSc 3.19 or later is built with CUDA,
+the within-group Krylov vectors stay in GPU memory as well, which reduces host
+memory use, particularly with large Krylov restart lengths.
+
+The within-group solve builds its sources on the host instead, and copies each
+Krylov vector through host buffers of the same size, in these cases:
+
+* ``options.deterministic_sweeps=True``,
+* time-dependent problems,
+* problems with delayed neutron precursors (``use_precursors``) whose sources
+  include fission.
+
+Without CUDA in PETSc, or with a PETSc version before 3.19, the Krylov vectors
+stay in host memory. Diffusion synthetic acceleration (WGDSA and TGDSA) runs
+on the host and also copies each Krylov vector through a host buffer of the
+same size, so it does not reduce host memory use.
 
 Most users should treat this as a deployment choice after the base problem is
 already running correctly on the CPU.

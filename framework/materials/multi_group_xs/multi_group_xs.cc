@@ -687,6 +687,8 @@ MultiGroupXS::Scale(const double factor)
 {
   OpenSnInvalidArgumentIf(not std::isfinite(factor) or factor < 0.0,
                           "Cross-section scale factor must be finite and non-negative.");
+  // The data changes from here on, so the revision changes first.
+  ++revision_;
   InitializeBaseXS();
   scaling_factor_ = factor;
 
@@ -747,8 +749,10 @@ MultiGroupXS::ReplaceContents(MultiGroupXS&& other)
 {
   const bool adjoint = adjoint_;
   const bool transposes_initialized = transposes_initialized_;
+  const auto revision = revision_;
   *this = std::move(other);
   adjoint_ = adjoint;
+  revision_ = revision + 1;
   if (transposes_initialized)
     TransposeTransferAndProduction();
 }

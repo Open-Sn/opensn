@@ -142,6 +142,8 @@ public:
   void SetPrecursorsOldFrom(const std::vector<double>& precursors_old);
   void ScalePhiOld(double factor);
   void ScalePhiNew(double factor);
+  /// These write the host source moments, so the next sweep uploads them, even if a source block
+  /// was built on the device (see TakeSourceBlockOnDevice).
   void ZeroQMoments();
   void ScaleQMoments(double factor);
   void SetQMomentsFrom(std::span<const double> q_moments);

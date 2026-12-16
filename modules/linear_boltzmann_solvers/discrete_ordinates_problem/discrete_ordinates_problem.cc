@@ -939,8 +939,22 @@ DiscreteOrdinatesProblem::AddFirstCollisionSourceToQMoments()
 }
 
 void
+DiscreteOrdinatesProblem::CheckUncollidedFluxComplete() const
+{
+  OpenSnLogicalErrorIf(uncollided_flux_partial_,
+                       GetName() +
+                         ": an earlier read of the uncollided flux file failed after it "
+                         "had changed some flux moments on rank " +
+                         std::to_string(opensn::mpi_comm.rank()) +
+                         ", so the flux moments are not valid.");
+}
+
+void
 DiscreteOrdinatesProblem::AddUncollidedFluxToPhi(const double sign)
 {
+  // The moments are added as the reader visits them. The flag stays set if a read fails, so that
+  // later calls do not apply the moments again on top of a partial update.
+  uncollided_flux_partial_ = true;
   const auto phi_new = phi_new_local_.Data();
   DiscreteOrdinatesProblemIO::ReadUncollidedFlux(
     *this,
@@ -954,6 +968,7 @@ DiscreteOrdinatesProblem::AddUncollidedFluxToPhi(const double sign)
       for (unsigned int g = 0; g < num_groups_; ++g)
         phi_new[transport_view.MapDOF(node, moment, g)] += sign * uncollided[g];
     });
+  uncollided_flux_partial_ = false;
 }
 
 void
@@ -1003,6 +1018,7 @@ DiscreteOrdinatesProblem::AddFirstCollisionSource(const std::uint64_t cell_local
 bool
 DiscreteOrdinatesProblem::RemoveUncollidedFlux()
 {
+  CheckUncollidedFluxComplete();
   if (not uncollided_flux_applied_)
     return false;
 
@@ -1023,6 +1039,7 @@ DiscreteOrdinatesProblem::GetAAHCellSweepData()
 void
 DiscreteOrdinatesProblem::ComputeFluxFromUncollided()
 {
+  CheckUncollidedFluxComplete();
   if (uncollided_flux_applied_)
     return;
 

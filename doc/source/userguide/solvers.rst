@@ -276,7 +276,10 @@ apply from the next step on. New families start at zero and removed families are
 discarded. The warning reports the global sum of the absolute discarded nodal
 concentrations. If a swap assigns a cell a material without precursors, that
 cell's precursor concentrations are discarded, and precursor families
-reintroduced by a later swap start from zero.
+reintroduced by a later swap start from zero. Without a given value, a swap to a
+map with no fissionable material sets ``use_precursors`` to ``False`` and
+discards all precursor concentrations, and the warning reports their sum in the
+same way.
 
 If any fissionable material in the active map contains precursor data and
 ``use_precursors=True``, then all fissionable materials in that map must

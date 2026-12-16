@@ -15,8 +15,8 @@ namespace opensn
 
 /**
  * Whether the within-group Krylov vectors of a problem live in device memory. They do in every GPU
- * problem when OpenSn is built with GPU support and PETSc with CUDA. Otherwise they live in host
- * memory.
+ * problem when OpenSn is built with GPU support and PETSc 3.19 or later with CUDA. Otherwise they
+ * live in host memory.
  */
 bool UseDeviceKrylovVectors(bool use_gpus);
 
@@ -33,11 +33,20 @@ Vec CreateDeviceVector(PetscInt local_size, PetscInt global_size);
 /// vectors.
 void SetDeviceVectorType(Mat A);
 
-/// Copies the first local entries of `v` to the host: the first head.size() to `head`, and the
-/// next tail.size() to `tail`.
+/**
+ * Copies the local entries of `v` to the host: the first head.size() to `head`, and the rest to
+ * `tail`. The local array is restored even if a copy throws.
+ *
+ * \throw std::logic_error If head.size() + tail.size() is not the local size of `v`.
+ */
 void CopyVecToHost(Vec v, std::span<double> head, std::span<double> tail = {});
 
-/// Copies host arrays into the first local entries of `v`: `head` first, then `tail`.
+/**
+ * Copies host arrays into the local entries of `v`: `head` first, then `tail`. The local array is
+ * restored even if a copy throws.
+ *
+ * \throw std::logic_error If head.size() + tail.size() is not the local size of `v`.
+ */
 void CopyHostToVec(std::span<const double> head, std::span<const double> tail, Vec v);
 
 // GPU builds implement these in device_krylov.cu; CPU builds throw std::logic_error.

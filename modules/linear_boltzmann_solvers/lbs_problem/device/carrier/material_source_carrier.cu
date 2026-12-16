@@ -20,6 +20,8 @@ namespace
 
 // Most (node, moment) outputs one material-source thread accumulates at a time.
 constexpr std::uint32_t max_outputs_per_thread = 8;
+// production_index of a material that is not fissionable.
+constexpr std::uint32_t not_fissionable = std::numeric_limits<std::uint32_t>::max();
 
 struct MaterialSourceArguments
 {
@@ -31,7 +33,7 @@ struct MaterialSourceArguments
   const std::uint32_t* scatter_columns;
   const double* scatter_values;
   const double* production;
-  const std::uint8_t* fissionable;
+  const std::uint32_t* production_index;
   const std::uint32_t* ell_values;
   const std::uint32_t* ell_moment_offsets;
   const std::uint32_t* ell_moments;
@@ -86,14 +88,17 @@ MaterialSourceKernel(MaterialSourceArguments args)
   const std::uint32_t material = args.cell_materials[cell];
 
   // Fission contributes only to the isotropic moment.
-  const bool fission = ell == 0 and args.fissionable[material] != 0 and
+  const std::uint32_t production_index = args.production_index[material];
+  const bool fission = ell == 0 and production_index != not_fissionable and
                        (args.apply_wgs_fission or args.apply_ags_fission);
 
   const std::uint32_t groupset_end = args.groupset_first + args.groupset_size;
   const std::uint64_t row =
     (static_cast<std::uint64_t>(material) * args.num_moments + ell) * (args.num_groups + 1) + group;
   const std::uint64_t production_row =
-    (static_cast<std::uint64_t>(material) * args.num_groups + group) * args.num_groups;
+    fission
+      ? (static_cast<std::uint64_t>(production_index) * args.num_groups + group) * args.num_groups
+      : 0;
   const std::uint32_t num_outputs = num_cell_nodes * num_ell_moments;
 
   for (std::uint32_t first_output = 0; first_output < num_outputs;
@@ -251,8 +256,9 @@ MaterialSourceCarrier::MaterialSourceCarrier(const LBSProblem& lbs_problem)
   std::vector<std::uint64_t> scatter_row_offsets(xs_map.size() * rows_per_material, 0);
   std::vector<std::uint32_t> scatter_columns;
   std::vector<double> scatter_values;
-  std::vector<double> production(xs_map.size() * num_groups_ * num_groups_, 0.0);
-  std::vector<std::uint8_t> fissionable(xs_map.size(), 0);
+  std::vector<double> production;
+  std::vector<std::uint32_t> production_index(xs_map.size(), not_fissionable);
+  std::uint32_t num_fissionable = 0;
 
   const auto num_blocks = layout.GetNumBlocks();
   scatter_couples_blocks_.assign(num_blocks * num_blocks, 0);
@@ -260,6 +266,7 @@ MaterialSourceCarrier::MaterialSourceCarrier(const LBSProblem& lbs_problem)
   for (const auto& [block_id, xs] : xs_map)
   {
     static_cast<void>(block_id);
+    xs_revisions_.emplace_back(xs.get(), xs->GetRevision());
     const auto& transfer_matrices = xs->GetTransferMatrices(adjoint_);
     for (std::size_t ell = 0; ell < num_moments_; ++ell)
     {
@@ -287,19 +294,18 @@ MaterialSourceCarrier::MaterialSourceCarrier(const LBSProblem& lbs_problem)
       scatter_row_offsets[row_base + num_groups_] = scatter_values.size();
     }
 
-    fissionable[material_index] = xs->IsFissionable() ? 1 : 0;
     any_fissionable_ = any_fissionable_ or xs->IsFissionable();
     if (xs->IsFissionable())
     {
-      // Only the columns of the problem's groups are kept, as for the scattering rows.
+      // Only fissionable materials have a production matrix on the device. Only the columns of the
+      // problem's groups are kept, as for the scattering rows.
+      production_index[material_index] = num_fissionable++;
       const auto& matrix = xs->GetProductionMatrix(adjoint_);
       for (std::size_t group = 0; group < num_groups_; ++group)
       {
         const auto& row = matrix.at(group);
-        const auto row_offset =
-          (static_cast<std::size_t>(material_index) * num_groups_ + group) * num_groups_;
         for (std::size_t source_group = 0; source_group < num_groups_; ++source_group)
-          production[row_offset + source_group] = row.at(source_group);
+          production.push_back(row.at(source_group));
       }
     }
     ++material_index;
@@ -313,7 +319,7 @@ MaterialSourceCarrier::MaterialSourceCarrier(const LBSProblem& lbs_problem)
   scatter_columns_ = MakeDeviceCopy(scatter_columns);
   scatter_values_ = MakeDeviceCopy(scatter_values);
   production_ = MakeDeviceCopy(production);
-  fissionable_ = MakeDeviceCopy(fissionable);
+  production_index_ = MakeDeviceCopy(production_index);
   ell_values_ = crb::DeviceMemory<std::uint32_t>(std::max<std::size_t>(num_moments_, 1));
   ell_moment_offsets_ = crb::DeviceMemory<std::uint32_t>(num_moments_ + 1);
   ell_moments_ = crb::DeviceMemory<std::uint32_t>(std::max<std::size_t>(num_moments_, 1));
@@ -325,6 +331,18 @@ MaterialSourceCarrier::Supports(const LBSProblem& lbs_problem, SourceFlags terms
 {
   if (lbs_problem.GetOptions().adjoint != adjoint_ or lbs_problem.IsTimeDependent())
     return false;
+  // Cross sections changed in place since the carrier copied them are built on the host.
+  const auto& xs_map = lbs_problem.GetBlockID2XSMap();
+  if (xs_map.size() != xs_revisions_.size())
+    return false;
+  auto copied = xs_revisions_.begin();
+  for (const auto& [block_id, xs] : xs_map)
+  {
+    static_cast<void>(block_id);
+    if (xs.get() != copied->first or xs->GetRevision() != copied->second)
+      return false;
+    ++copied;
+  }
   const bool scatter = (terms & APPLY_WGS_SCATTER_SOURCES) or (terms & APPLY_AGS_SCATTER_SOURCES);
   const bool fission = (terms & APPLY_WGS_FISSION_SOURCES) or (terms & APPLY_AGS_FISSION_SOURCES);
   // Delayed fission needs the precursors, which only the host computes. Without fissionable
@@ -445,7 +463,7 @@ MaterialSourceCarrier::Apply(const LBSGroupset& groupset,
                                      scatter_columns_.get(),
                                      scatter_values_.get(),
                                      production_.get(),
-                                     fissionable_.get(),
+                                     production_index_.get(),
                                      ell_values_.get(),
                                      ell_moment_offsets_.get(),
                                      ell_moments_.get(),

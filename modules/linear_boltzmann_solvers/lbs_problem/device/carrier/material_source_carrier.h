@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace crb = caribou;
@@ -18,6 +19,7 @@ namespace opensn
 
 class LBSGroupset;
 class LBSProblem;
+class MultiGroupXS;
 
 /**
  * Device copies of the cross sections and local mesh data that build the scattering and prompt
@@ -39,7 +41,9 @@ public:
   /**
    * Whether Apply computes every term of `terms` for `lbs_problem`. Apply computes the within- and
    * across-groupset scattering and prompt fission sources of a steady-state problem in the mode the
-   * carrier was built for, and needs at least one scattering term.
+   * carrier was built for, and needs at least one scattering term. It also needs the cross sections
+   * the carrier copied: the problem must have the same cross-section objects, and none of them may
+   * have changed in place (MultiGroupXS::GetRevision) since the carrier was built.
    */
   bool Supports(const LBSProblem& lbs_problem, SourceFlags terms) const;
 
@@ -77,6 +81,8 @@ private:
   bool adjoint_ = false;
   /// Whether any material is fissionable.
   bool any_fissionable_ = false;
+  /// Cross sections of each material and their revision when the carrier copied them.
+  std::vector<std::pair<const MultiGroupXS*, std::uint64_t>> xs_revisions_;
   /// Offset of each block in the whole flux-moment vector, plus the total.
   std::vector<std::size_t> block_offsets_;
   /// Block of each group.
@@ -99,10 +105,11 @@ private:
   crb::DeviceMemory<std::uint32_t> scatter_columns_;
   /// Value of each sparse transfer-matrix entry.
   crb::DeviceMemory<double> scatter_values_;
-  /// Dense production matrix of each material, by destination and then source group.
+  /// Dense production matrix of each fissionable material, by destination and then source group.
   crb::DeviceMemory<double> production_;
-  /// Whether each material is fissionable.
-  crb::DeviceMemory<std::uint8_t> fissionable_;
+  /// Index of each material's matrix in production_, or the largest uint32 value for a material
+  /// that is not fissionable.
+  crb::DeviceMemory<std::uint32_t> production_index_;
   /// Harmonic degree of each moment group, the first moment of each, and the moments by degree.
   crb::DeviceMemory<std::uint32_t> ell_values_;
   crb::DeviceMemory<std::uint32_t> ell_moment_offsets_;

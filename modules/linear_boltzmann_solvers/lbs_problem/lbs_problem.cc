@@ -330,6 +330,7 @@ LBSProblem::SetBlockID2XSMap(const BlockID2XSMap& xs_map)
   const size_t old_max_precursors_per_material = max_precursors_per_material_;
   const auto old_precursor_new_state = precursor_new_local_;
   const auto old_precursor_old_state = precursor_old_local_;
+  const bool old_use_precursors = options_.use_precursors;
 
   block_id_to_xs_map_ = xs_map;
   RebuildRuntimeObjects();
@@ -394,6 +395,24 @@ LBSProblem::SetBlockID2XSMap(const BlockID2XSMap& xs_map)
   }
   else
   {
+    // Without a given value, use_precursors follows the materials, so it switches off when the new
+    // cross sections have no fissionable material. The concentrations are then discarded.
+    if (old_use_precursors)
+    {
+      double local_discarded = 0.0;
+      for (const auto value : old_precursor_new_state)
+        local_discarded += std::fabs(value);
+      for (const auto value : old_precursor_old_state)
+        local_discarded += std::fabs(value);
+      double global_discarded = 0.0;
+      mpi_comm.all_reduce(local_discarded, global_discarded, mpi::op::sum<double>());
+      if (global_discarded > 0.0)
+        log.Log0Warning() << GetName()
+                          << ": The new cross sections have no fissionable material, so precursors "
+                             "are no longer used and their concentrations (sum of absolute nodal "
+                             "values over the new and old time levels "
+                          << global_discarded << ") were discarded";
+    }
     precursor_new_local_.clear();
     precursor_old_local_.clear();
   }
@@ -1744,18 +1763,24 @@ void
 LBSProblem::ZeroQMoments()
 {
   q_moments_local_.Fill(0.0);
+  // The host blocks are now newer than any device block.
+  source_block_on_device_.reset();
 }
 
 void
 LBSProblem::ScaleQMoments(double factor)
 {
   q_moments_local_.Scale(factor);
+  // The host blocks are now newer than any device block.
+  source_block_on_device_.reset();
 }
 
 void
 LBSProblem::SetQMomentsFrom(std::span<const double> q_moments)
 {
   q_moments_local_.Assign(q_moments);
+  // The host blocks are now newer than any device block.
+  source_block_on_device_.reset();
 }
 
 void
