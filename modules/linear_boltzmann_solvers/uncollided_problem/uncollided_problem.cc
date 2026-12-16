@@ -1767,6 +1767,10 @@ UncollidedProblem::Execute(const std::string& file_name,
   // Closing the file writes what HDF5 still holds, which is part of the output.
   file_handle.Close();
   timings_.output = phase_timer.GetTime() / 1000.0;
+  // No rank returns before every rank holding the file has closed it, so that the file is
+  // complete when any rank reads it: when rank 0 writes the file alone, the others hold no handle
+  // and would otherwise return while rank 0 still holds the file open.
+  opensn::mpi_comm.barrier();
 
   // Wall time of rank 0 in each phase. The phases are collective, so the other ranks spend
   // about the same time in them, part of it waiting.
