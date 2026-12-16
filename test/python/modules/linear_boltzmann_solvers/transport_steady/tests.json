@@ -5131,5 +5131,127 @@
         "abs_tol": 1e-11
       }
     ]
+  },
+  {
+    "file": "local_cell_data.py",
+    "comment": "GetLocalCellData, 1D orthogonal mesh with unequal spacing: the nodes and mass matrices integrate a linear function and its square exactly, the global ids cover the mesh once, and the node order matches GetPhiNewLocal (volume integrals of phi and phi^2, point values) and GetPsi (W sum w psi^T M psi_adj against -dR/dsigma_t)",
+    "outfileprefix": "local_cell_data_1d",
+    "args": [
+      "dim=1"
+    ],
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "LOCAL_CELL_DATA_GEOMETRY_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "LOCAL_CELL_DATA_GLOBAL_IDS_OK=",
+        "goldvalue": 1.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "LOCAL_CELL_DATA_PHI_INTEGRAL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "LOCAL_CELL_DATA_PHI_POINT_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-2
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "LOCAL_CELL_DATA_PSI_BILINEAR_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-11
+      }
+    ]
+  },
+  {
+    "file": "local_cell_data.py",
+    "comment": "GetLocalCellData, 2D orthogonal mesh with unequal spacing: the nodes and mass matrices integrate a linear function and its square exactly, the global ids cover the mesh once, and the node order matches GetPhiNewLocal (volume integrals of phi and phi^2, point values) and GetPsi (W sum w psi^T M psi_adj against -dR/dsigma_t)",
+    "args": [
+      "dim=2"
+    ],
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "LOCAL_CELL_DATA_GEOMETRY_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "LOCAL_CELL_DATA_GLOBAL_IDS_OK=",
+        "goldvalue": 1.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "LOCAL_CELL_DATA_PHI_INTEGRAL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "LOCAL_CELL_DATA_PHI_POINT_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-2
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "LOCAL_CELL_DATA_PSI_BILINEAR_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-11
+      }
+    ]
+  },
+  {
+    "file": "local_cell_data.py",
+    "comment": "GetLocalCellData, 3D gmsh mesh with hexahedra, tetrahedra, pyramids, and prisms: the nodes and mass matrices integrate a linear function and its square exactly, the global ids cover the mesh once, and the node order matches GetPhiNewLocal (volume integrals of phi and phi^2, point values) and GetPsi (W sum w psi^T M psi_adj against -dR/dsigma_t)",
+    "outfileprefix": "local_cell_data_3d",
+    "args": [
+      "dim=3"
+    ],
+    "num_procs": 4,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "LOCAL_CELL_DATA_GEOMETRY_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "LOCAL_CELL_DATA_GLOBAL_IDS_OK=",
+        "goldvalue": 1.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "LOCAL_CELL_DATA_PHI_INTEGRAL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "LOCAL_CELL_DATA_PHI_POINT_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-2
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "LOCAL_CELL_DATA_PSI_BILINEAR_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-11
+      }
+    ]
   }
 ]
