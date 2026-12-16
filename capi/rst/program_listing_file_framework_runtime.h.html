@@ -131,7 +131,12 @@
 <span class="c1">/// Finalize the run</span>
 <span class="kt">void</span><span class="w"> </span><span class="nf">Finalize</span><span class="p">();</span>
 
-<span class="c1">/// Gets the version string.</span>
+<span class="cm">/**</span>
+<span class="cm"> * Returns the version that OpenSn reports: VERSION.txt for a clean checkout of its release tag or</span>
+<span class="cm"> * a source tree without git metadata, and otherwise VERSION.txt with the commit it was built from,</span>
+<span class="cm"> * as in 1.2.3+g0123abcde, with .dirty when tracked files had changes. Defined in a source file that</span>
+<span class="cm"> * the build generates.</span>
+<span class="cm"> */</span>
 <span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="nf">GetVersionStr</span><span class="p">();</span>
 
 <span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn</span>

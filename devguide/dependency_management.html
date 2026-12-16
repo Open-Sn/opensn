@@ -108,6 +108,16 @@ CMake build, Python package, or documentation out of sync.</p>
 numeric components, <code class="docutils literal notranslate"><span class="pre">MAJOR.MINOR.PATCH</span></code>, such as <code class="docutils literal notranslate"><span class="pre">1.2.3</span></code>. CMake, the Python
 package, and Sphinx read it directly, and CMake and <code class="docutils literal notranslate"><span class="pre">setup.py</span></code> reject any
 other format. The build reconfigures automatically when the file changes.</p>
+<p>OpenSn reports a version in its start-up banner, in <code class="docutils literal notranslate"><span class="pre">pyopensn.__version__</span></code>,
+and in Caliper metadata. A build from a clean checkout of the release tag
+<code class="docutils literal notranslate"><span class="pre">vMAJOR.MINOR.PATCH</span></code> that matches <code class="docutils literal notranslate"><span class="pre">VERSION.txt</span></code>, or from a source archive
+without git metadata, reports <code class="docutils literal notranslate"><span class="pre">VERSION.txt</span></code> alone. A build from any other
+commit adds the commit, as in <code class="docutils literal notranslate"><span class="pre">1.2.3+g0123abcde</span></code>, and <code class="docutils literal notranslate"><span class="pre">.dirty</span></code> when tracked
+files have uncommitted changes. The build finds the commit every time it runs,
+so the reported version follows the checked-out commit without reconfiguring.
+If git is unavailable in a git checkout, the version ends in <code class="docutils literal notranslate"><span class="pre">+unknown</span></code>. The
+CMake package version, the shared-library version, and the Python package
+metadata use <code class="docutils literal notranslate"><span class="pre">VERSION.txt</span></code> alone.</p>
 <p>The shared-library <code class="docutils literal notranslate"><span class="pre">SOVERSION</span></code> is the major version. Increment <code class="docutils literal notranslate"><span class="pre">MAJOR</span></code> for
 changes that break the C++ or Python interface, <code class="docutils literal notranslate"><span class="pre">MINOR</span></code> for
 backward-compatible features, and <code class="docutils literal notranslate"><span class="pre">PATCH</span></code> for backward-compatible fixes.</p>
