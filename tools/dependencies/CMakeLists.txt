@@ -41,6 +41,14 @@ endif()
 set(INSTALLED_DEP_COUNT 0)
 set(ALL_DEP_TARGETS)
 
+# Caliper and VTK use MPI, so, like PETSc, they are built with the MPI compiler wrappers. Some
+# wrappers add libraries and paths that libmpi needs and that FindMPI does not report. Linking an
+# executable without them fails, for example with Cray MPICH, whose libmpi needs Cray's libpmi2.
+set(MPI_COMPILER_ARGS)
+if(MPI_C_COMPILER AND MPI_CXX_COMPILER)
+  set(MPI_COMPILER_ARGS -DCMAKE_C_COMPILER=${MPI_C_COMPILER} -DCMAKE_CXX_COMPILER=${MPI_CXX_COMPILER})
+endif()
+
 # mpicpp-lite install
 if (TARGET mpicpp-lite::mpicpp-lite)
   message(STATUS "Found mpicpp-lite: " ${MPICPP_LITE_VERSION})
@@ -227,6 +235,7 @@ if(ENABLE_VTK)
       URL https://www.vtk.org/files/release/9.7/VTK-9.7.0.tar.gz
       SOURCE_DIR ${CMAKE_BINARY_DIR}/vtk-src
       CONFIGURE_COMMAND ${CMAKE_COMMAND} -DCMAKE_INSTALL_PREFIX=${CMAKE_INSTALL_PREFIX}
+                        ${MPI_COMPILER_ARGS}
                         -DBUILD_SHARED_LIBS=ON -DVTK_USE_MPI=ON
                         -DVTK_GROUP_ENABLE_StandAlone=WANT -DVTK_GROUP_ENABLE_Rendering=DONT_WANT
                         -DVTK_GROUP_ENABLE_Imaging=DONT_WANT -DVTK_GROUP_ENABLE_Web=DONT_WANT
@@ -265,6 +274,7 @@ if(ENABLE_CALIPER)
         -S <SOURCE_DIR>
         -B <BINARY_DIR>
         -DCMAKE_INSTALL_PREFIX=${CMAKE_INSTALL_PREFIX}
+        ${MPI_COMPILER_ARGS}
         -DWITH_MPI=ON -DWITH_KOKKOS=OFF -DWITH_GOTCHA=OFF
       BUILD_COMMAND   ${CMAKE_COMMAND} --build <BINARY_DIR> -- -j${JOBS}
       INSTALL_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --target install --
