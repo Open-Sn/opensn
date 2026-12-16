@@ -17,9 +17,9 @@
 #include <gtest/gtest.h>
 #include <algorithm>
 #include <cctype>
+#include <charconv>
 #include <cmath>
 #include <cstdint>
-#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
@@ -328,11 +328,18 @@ AddUnreadableDatasetAndAttribute(const std::string& file_name,
     const hsize_t size = values.size();
     constexpr size_t width = 32;
     std::vector<char> text(values.size() * width, '\0');
+    bool formatted = true;
     for (size_t i = 0; i < values.size(); ++i)
-      std::snprintf(text.data() + i * width, width, "%.17g", values[i]);
+    {
+      // The same text as "%.17g"; the last character of each field stays '\0'.
+      char* const first = text.data() + i * width;
+      const auto result =
+        std::to_chars(first, first + width - 1, values[i], std::chars_format::general, 17);
+      formatted = formatted and result.ec == std::errc{};
+    }
     const H5IdHandle space(H5Screate_simple(1, &size, nullptr), H5Sclose);
     const H5IdHandle string_type(H5Tcopy(H5T_C_S1), H5Tclose);
-    if (file.Id() >= 0 and space.Id() >= 0 and string_type.Id() >= 0 and
+    if (formatted and file.Id() >= 0 and space.Id() >= 0 and string_type.Id() >= 0 and
         H5Tset_size(string_type.Id(), width) >= 0)
     {
       const H5IdHandle dataset(H5Dcreate2(file.Id(),
@@ -815,8 +822,8 @@ TEST(UncollidedRatesByGroupTest, ChecksTheRatesByGroupAgainstTheirTotals)
       ASSERT_NO_THROW(data = DiscreteOrdinatesProblemIO::ReadUncollidedFlux(*problem, file_name));
       EXPECT_EQ(data.source_rate, c.source_rate);
       EXPECT_EQ(data.outflow_rate, c.outflow_rate);
-      EXPECT_EQ(data.source_rate_by_group, c.by_group.source.value());
-      EXPECT_EQ(data.outflow_rate_by_group, c.by_group.outflow.value());
+      EXPECT_EQ(std::optional(data.source_rate_by_group), c.by_group.source);
+      EXPECT_EQ(std::optional(data.outflow_rate_by_group), c.by_group.outflow);
       EXPECT_NO_THROW(MakeProblem(true, file_name));
     }
     else
