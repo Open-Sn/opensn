@@ -13,6 +13,8 @@
 #include "framework/math/functions/function.h"
 #include "framework/math/spatial_discretization/finite_element/piecewise_linear/piecewise_linear_discontinuous.h"
 #include "framework/math/spatial_discretization/finite_element/unit_cell_matrices.h"
+#include "framework/math/spatial_discretization/finite_element/unit_cell_matrix_store.h"
+#include "test/unit/common/unit_cell_integrals.h"
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/runtime.h"
 
@@ -67,11 +69,7 @@ SimTest_IP_MMS_L2error(std::shared_ptr<Mesh> grid, const std::string& h_perp_con
   MatID2XSMap matid_2_xs_map;
   matid_2_xs_map.insert(std::make_pair(0, Multigroup_D_and_sigR{{1.0}, {0.0}}));
 
-  std::vector<UnitCellMatrices> unit_cell_matrices(grid->GetLocalCellCount());
-  for (const auto& cell : grid->GetLocalCells())
-  {
-    unit_cell_matrices[cell->local_id] = ComputeUnitCellIntegrals(sdm, *cell);
-  }
+  UnitCellMatrixStore unit_cell_matrices(sdm);
 
   ScalarSpatialFunction mms_phi = MMS_phi;
   ScalarSpatialFunction mms_q = MMS_q;
@@ -82,6 +80,7 @@ SimTest_IP_MMS_L2error(std::shared_ptr<Mesh> grid, const std::string& h_perp_con
                             bcs,
                             matid_2_xs_map,
                             unit_cell_matrices,
+                            ComputeLocalUnitCellDiffusionIntegrals(sdm),
                             false,
                             true);
   solver.options.verbose = true;
@@ -252,9 +251,7 @@ TEST(DiffusionMIP, HPerpendicularConventionsOnCubes)
   std::map<uint64_t, BoundaryCondition> bcs;
   std::map<unsigned int, Multigroup_D_and_sigR> matid_2_xs_map;
   matid_2_xs_map.insert(std::make_pair(0, Multigroup_D_and_sigR{{1.0}, {1.0}}));
-  std::vector<UnitCellMatrices> unit_cell_matrices(grid->GetLocalCellCount());
-  for (const auto& cell : grid->GetLocalCells())
-    unit_cell_matrices[cell->local_id] = ComputeUnitCellIntegrals(sdm, *cell);
+  UnitCellMatrixStore unit_cell_matrices(sdm);
 
   DiffusionMIPSolver solver("HPerp",
                             sdm,
@@ -262,6 +259,7 @@ TEST(DiffusionMIP, HPerpendicularConventionsOnCubes)
                             bcs,
                             matid_2_xs_map,
                             unit_cell_matrices,
+                            ComputeLocalUnitCellDiffusionIntegrals(sdm),
                             false,
                             false);
   for (const auto& cell : grid->GetLocalCells())

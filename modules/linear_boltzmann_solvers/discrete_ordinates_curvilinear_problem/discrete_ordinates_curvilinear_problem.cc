@@ -19,6 +19,7 @@
 #include <array>
 #include <cmath>
 #include <stdexcept>
+#include <utility>
 
 namespace opensn
 {
@@ -233,14 +234,9 @@ DiscreteOrdinatesCurvilinearProblem::ComputeSecondaryUnitIntegrals()
       } // for j
     } // for i
 
-    return UnitCellMatrices{{},
-                            {},
-                            IntV_shapeI_shapeJ,
-                            {},
-
-                            {},
-                            {},
-                            {}};
+    UnitCellMatrices matrices;
+    matrices.intV_shapeI_shapeJ = std::move(IntV_shapeI_shapeJ);
+    return matrices;
   };
 
   const std::size_t num_local_cells = grid_->GetLocalCellCount();

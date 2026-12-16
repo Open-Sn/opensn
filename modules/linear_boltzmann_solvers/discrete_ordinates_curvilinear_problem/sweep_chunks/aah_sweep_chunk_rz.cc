@@ -157,7 +157,7 @@ AAHSweepChunkRZ::Sweep_Generic(AngleSet& angle_set)
     // Get cell matrices
     const auto& G = unit_cell_matrices_[cell_local_id].intV_shapeI_gradshapeJ;
     const auto& M = unit_cell_matrices_[cell_local_id].intV_shapeI_shapeJ;
-    const auto& M_surf = unit_cell_matrices_[cell_local_id].intS_shapeI_shapeJ;
+    const auto& M_surf = unit_cell_matrices_[cell_local_id].intS_shapeFI_shapeFJ;
     const auto& Maux = secondary_unit_cell_matrices_[cell_local_id].intV_shapeI_shapeJ;
 
     // Loop over angles in set (as = angleset, ss = subset)
@@ -266,7 +266,7 @@ AAHSweepChunkRZ::Sweep_Generic(AngleSet& angle_set)
             const int j = cell_mapping.MapFaceNode(f, fj);
             const double* psi = upwind_psi_[fj];
 
-            const double mu_Nij = mu_f * surface_matrix(i, j);
+            const double mu_Nij = mu_f * surface_matrix(fi, fj);
             Amat(i, j) += mu_Nij;
 
             if (not psi)
@@ -359,7 +359,7 @@ AAHSweepChunkRZ::Sweep_Generic(AngleSet& angle_set)
         const bool is_boundary_face = not face.has_neighbor;
         const bool is_reflecting_boundary_face =
           (is_boundary_face and angle_set.GetBoundaries()[face.neighbor_id]->IsReflecting());
-        const auto& IntF_shapeI = unit_cell_matrices_[cell_local_id].intS_shapeI[f];
+        const auto& IntF_shapeI = unit_cell_matrices_[cell_local_id].intS_shapeFI[f];
 
         if (not is_boundary_face and not is_local_face)
           ++deploc_face_counter;
@@ -370,7 +370,7 @@ AAHSweepChunkRZ::Sweep_Generic(AngleSet& angle_set)
         {
           const int i = cell_mapping.MapFaceNode(f, fi);
 
-          const double flux_i = mu_wt_f * IntF_shapeI(i);
+          const double flux_i = mu_wt_f * IntF_shapeI(fi);
           for (size_t gsg = 0; gsg < gs_size; ++gsg)
             cell_outflow_view.Add(f, gs_gi + gsg, flux_i * b[gsg](i));
 
@@ -449,7 +449,7 @@ AAHSweepChunkRZ::Sweep_FixedN(AngleSet& angle_set)
 
     const auto& G = unit_cell_matrices_[cell_local_id].intV_shapeI_gradshapeJ;
     const auto& M = unit_cell_matrices_[cell_local_id].intV_shapeI_shapeJ;
-    const auto& M_surf = unit_cell_matrices_[cell_local_id].intS_shapeI_shapeJ;
+    const auto& M_surf = unit_cell_matrices_[cell_local_id].intS_shapeFI_shapeFJ;
     const auto& Maux = secondary_unit_cell_matrices_[cell_local_id].intV_shapeI_shapeJ;
 
     std::array<double, matrix_size> mass_matrix{};
@@ -578,7 +578,7 @@ AAHSweepChunkRZ::Sweep_FixedN(AngleSet& angle_set)
             const int j = cell_mapping.MapFaceNode(f, fj);
             const double* psi = upwind_psi[fj];
 
-            const double mu_Nij = mu_f * surface_matrix(i, j);
+            const double mu_Nij = mu_f * surface_matrix(fi, fj);
             Amat[idx(i, j)] += mu_Nij;
 
             if (psi != nullptr)
@@ -679,7 +679,7 @@ AAHSweepChunkRZ::Sweep_FixedN(AngleSet& angle_set)
         const bool is_boundary_face = not face.has_neighbor;
         const bool is_reflecting_boundary_face =
           (is_boundary_face and angle_set.GetBoundaries()[face.neighbor_id]->IsReflecting());
-        const auto& IntF_shapeI = unit_cell_matrices_[cell_local_id].intS_shapeI[f];
+        const auto& IntF_shapeI = unit_cell_matrices_[cell_local_id].intS_shapeFI[f];
 
         if (not is_boundary_face and not is_local_face)
           ++deploc_face_counter;
@@ -690,7 +690,7 @@ AAHSweepChunkRZ::Sweep_FixedN(AngleSet& angle_set)
         {
           const int i = cell_mapping.MapFaceNode(f, fi);
 
-          const double flux_i = mu_wt_f * IntF_shapeI(i);
+          const double flux_i = mu_wt_f * IntF_shapeI(fi);
           for (std::size_t gsg = 0; gsg < gs_size; ++gsg)
             cell_outflow_view.Add(f, gs_gi + gsg, flux_i * b[gsg * NumNodes + i]);
 

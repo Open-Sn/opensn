@@ -3987,5 +3987,82 @@
         "abs_tol": 0.0
       }
     ]
+  },
+  {
+    "file": "point_source_partition_vertex.py",
+    "comment": "Point source on the vertex shared by all partitions: production equals the strength, absorption plus outflow equals the strength, and the eight octants around the source get equal flux integrals (1 rank)",
+    "num_procs": 1,
+    "outfileprefix": "point_source_partition_vertex_1rank",
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "PSV_PROD_ERR",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PSV_BALANCE",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-9
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PSV_OCTANT_SPREAD",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-9
+      }
+    ]
+  },
+  {
+    "file": "point_source_partition_vertex.py",
+    "comment": "Point source on the vertex shared by all partitions: production equals the strength, absorption plus outflow equals the strength, and the eight octants around the source get equal flux integrals (4 ranks)",
+    "num_procs": 4,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "PSV_PROD_ERR",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PSV_BALANCE",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-9
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PSV_OCTANT_SPREAD",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-9
+      }
+    ]
+  },
+  {
+    "file": "point_source_partition_vertex.py",
+    "comment": "Ring source in RZ on the vertex shared by all partitions: production equals the strength and absorption plus outflow equals the strength, with r-weighted volumes (4 ranks)",
+    "num_procs": 4,
+    "args": [
+      "geometry=\"rz\""
+    ],
+    "outfileprefix": "point_source_partition_vertex_rz",
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "PSV_PROD_ERR",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PSV_BALANCE",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-9
+      }
+    ]
   }
 ]

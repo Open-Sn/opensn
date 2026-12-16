@@ -52,7 +52,7 @@ GetInflow(const DiscreteOrdinatesProblem& do_problem,
           unsigned int g)
 {
   const auto& fe_vals = do_problem.GetUnitCellMatrices().at(cell.local_id);
-  const auto& int_f_shape_i = fe_vals.intS_shapeI[f];
+  const auto& int_f_shape_i = fe_vals.intS_shapeFI[f];
   const unsigned int num_face_nodes = cell_mapping.GetNumFaceNodes(f);
   const size_t num_angles = quadrature->GetNumAngles();
   const bool has_record = do_problem.HasBoundaryInflow();
@@ -76,7 +76,6 @@ GetInflow(const DiscreteOrdinatesProblem& do_problem,
 
     for (unsigned int fi = 0; fi < num_face_nodes; ++fi)
     {
-      const unsigned int i = cell_mapping.MapFaceNode(f, fi);
       double psi_inc = 0.0;
       if (has_record)
         psi_inc = do_problem.GetBoundaryInflow(
@@ -86,7 +85,7 @@ GetInflow(const DiscreteOrdinatesProblem& do_problem,
         const double* psi_ptr = boundary.PsiIncoming(cell.local_id, f, fi, n, gs_id, g);
         psi_inc = (psi_ptr != nullptr) ? *psi_ptr : 0.0;
       }
-      inflow += mu * weight * int_f_shape_i(i) * psi_inc;
+      inflow += mu * weight * int_f_shape_i(fi) * psi_inc;
     }
   }
 
@@ -263,13 +262,12 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
 
   for (const auto& cell : grid->GetLocalCells())
   {
-    const auto& cell_mapping = discretization.GetCellMapping(*cell);
     const auto& transport_view = cell_transport_views[cell->local_id];
     const auto& outflow_view = cell_outflow_views[cell->local_id];
     const auto& fe_intgrl_values = unit_cell_matrices[cell->local_id];
     const size_t num_nodes = transport_view.GetNumNodes();
     const auto& IntV_shapeI = fe_intgrl_values.intV_shapeI;
-    const auto& IntS_shapeI = fe_intgrl_values.intS_shapeI;
+    const auto& IntS_shapeI = fe_intgrl_values.intS_shapeFI;
     const auto& xs_data = block_id_to_xs_map.at(cell->block_id);
     const bool compute_csda_energy_balance = options.csda_enabled;
     const CSDAMaterialData* csda_data =
@@ -311,8 +309,7 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
               {
                 for (int fi = 0; fi < face.vertex_ids.size(); ++fi)
                 {
-                  const int i = cell_mapping.MapFaceNode(f, fi);
-                  const auto& IntFi_shapeI = IntS_shapeI[f](i);
+                  const auto& IntFi_shapeI = IntS_shapeI[f](fi);
 
                   for (unsigned int gsg = 0; gsg < groupset.GetNumGroups(); ++gsg)
                   {

@@ -10,6 +10,7 @@ namespace opensn
 {
 class DiffusionSolver;
 class GhostedParallelSTLVector;
+struct UnitCellDiffusionMatrices;
 
 class SMMAcceleration : public DiscreteOrdinatesKEigenAcceleration
 {
@@ -49,6 +50,8 @@ private:
 
   PsiLocalStorage& psi_new_local_;
 
+  /// Gradient integrals of the problem's cells, held while this object exists, set in Initialize()
+  std::shared_ptr<const std::vector<UnitCellDiffusionMatrices>> unit_cell_diffusion_matrices_;
   /// Grid dimension, set in Initialize()
   unsigned int dimension_;
   /// Cell-wise tensor stiffness matrices, set in Initialize()

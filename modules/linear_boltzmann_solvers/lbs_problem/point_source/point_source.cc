@@ -130,7 +130,7 @@ PointSource::Initialize(const LBSProblem& lbs_problem)
       // Map the point source to the finite element space
       Vector<double> shape_vals;
       cell_mapping.ShapeValues(location_, shape_vals);
-      const auto M_inv = Inverse(fe_values.intV_shapeI_shapeJ);
+      const auto M_inv = Inverse(fe_values.intV_shapeI_shapeJ.ToDenseMatrix());
       const auto node_wgts = Mult(M_inv, shape_vals);
 
       // The mesh face test also admits nearby points outside the finite element.

@@ -21,7 +21,7 @@ std::vector<double>
 ComputeCellAveragePhi0g(const SpatialDiscretization& sdm,
                         const Cell& cell,
                         const CellLBSView& transport_view,
-                        const std::vector<UnitCellMatrices>& unit_cell_matrices,
+                        const UnitCellMatrixStore& unit_cell_matrices,
                         std::span<const double> phi_new_local,
                         const unsigned int num_groups)
 {

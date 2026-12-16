@@ -111,8 +111,8 @@ AAHCSDASweepChunk::Sweep(AngleSet& angle_set)
     const auto& G = unit_mats.intV_shapeI_gradshapeJ;
     const auto& M = unit_mats.intV_shapeI_shapeJ;
     const auto& v = unit_mats.intV_shapeI;
-    const auto& M_surf = unit_mats.intS_shapeI_shapeJ;
-    const auto& int_f_shape_i = unit_mats.intS_shapeI;
+    const auto& M_surf = unit_mats.intS_shapeFI_shapeFJ;
+    const auto& int_f_shape_i = unit_mats.intS_shapeFI;
 
     double cell_volume = 0.0;
     for (size_t i = 0; i < cell_num_nodes; ++i)
@@ -166,7 +166,7 @@ AAHCSDASweepChunk::Sweep(AngleSet& angle_set)
           for (size_t fj = 0; fj < num_face_nodes; ++fj)
           {
             const int j = cell_mapping.MapFaceNode(f, fj);
-            const double mu_Nij = -face_mu_values[f] * M_surf[f](i, j);
+            const double mu_Nij = -face_mu_values[f] * M_surf[f](fi, fj);
             Amat(i, j) += mu_Nij;
 
             const double* psi = nullptr;
@@ -329,7 +329,7 @@ AAHCSDASweepChunk::Sweep(AngleSet& angle_set)
 
           for (size_t gsg = 0; gsg < gs_size; ++gsg)
             cell_outflow_view.Add(
-              f, gs_gi + gsg, wt * face_mu_values[f] * b[gsg](i) * int_f_shape_i_face(i));
+              f, gs_gi + gsg, wt * face_mu_values[f] * b[gsg](i) * int_f_shape_i_face(fi));
 
           double* psi = nullptr;
           if (is_local_face)

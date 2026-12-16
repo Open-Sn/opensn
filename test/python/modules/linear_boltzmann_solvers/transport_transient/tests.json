@@ -1979,6 +1979,15 @@
     ]
   },
   {
+    "file": "multigroup_group_blocks_infinite_medium.py",
+    "comment": "9-group infinite medium with within-group, down-, and upscatter, steady and backward Euler, on quadrilaterals (AAH and CBC fixed-node-count kernels) and 4-6 node polygons (AAH per-cell and generic kernels, CBC generic kernel): every group of every cell must match the NumPy solution of the group equations. 9 groups give the sweep kernels several group blocks and a scalar tail for SIMD widths 2, 4, and 8",
+    "num_procs": 2,
+    "checks": [
+      {"type": "KeyValuePair", "key": "GROUP_BLOCKS_STEADY_MAX_REL_ERR", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "GROUP_BLOCKS_TRANSIENT_MAX_REL_ERR", "goldvalue": 0, "abs_tol": 1e-10}
+    ]
+  },
+  {
     "file": "transient_theta_infinite_medium_exact.py",
     "comment": "Exact theta-scheme recurrence (theta = 1, 1/2, 0.7) for a fissile infinite medium with two precursor families and a ramp source, AAH and CBC, plus the discrete balance identity; compute_balance=True prints the theta-centered timestep balance after each Execute() step",
     "num_procs": 2,

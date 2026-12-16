@@ -9,6 +9,8 @@
 
 #include "framework/math/spatial_discretization/finite_element/piecewise_linear/piecewise_linear_discontinuous.h"
 #include "framework/math/spatial_discretization/finite_element/unit_cell_matrices.h"
+#include "framework/math/spatial_discretization/finite_element/unit_cell_matrix_store.h"
+#include "test/unit/common/unit_cell_integrals.h"
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/runtime.h"
 
@@ -62,9 +64,7 @@ MaxDeviationFromNoBCSolution(const BoundaryCondition& bc, bool suppress_bcs, Ass
   std::map<unsigned int, Multigroup_D_and_sigR> matid_2_xs_map;
   matid_2_xs_map.insert(std::make_pair(0, Multigroup_D_and_sigR{{diffusion_coeff}, {sigma_r}}));
 
-  std::vector<UnitCellMatrices> unit_cell_matrices(grid->GetLocalCellCount());
-  for (const auto& cell : grid->GetLocalCells())
-    unit_cell_matrices[cell->local_id] = ComputeUnitCellIntegrals(sdm, *cell);
+  UnitCellMatrixStore unit_cell_matrices(sdm);
 
   DiffusionMIPSolver solver("MIPSuppressBCs",
                             sdm,
@@ -72,6 +72,7 @@ MaxDeviationFromNoBCSolution(const BoundaryCondition& bc, bool suppress_bcs, Ass
                             bcs,
                             matid_2_xs_map,
                             unit_cell_matrices,
+                            ComputeLocalUnitCellDiffusionIntegrals(sdm),
                             suppress_bcs,
                             false);
   solver.options.residual_tolerance = 1.0e-12;

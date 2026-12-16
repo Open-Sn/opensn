@@ -103,7 +103,9 @@ SMMAcceleration::Initialize()
   const auto num_groups = do_problem_.GetNumGroups();
   const auto num_gs_groups = front_gs_.GetNumGroups();
 
-  // Specialized SMM data
+  // Specialized SMM data. The closures read the face gradient integrals, and the diffusion solver
+  // shares them.
+  unit_cell_diffusion_matrices_ = do_problem_.GetUnitCellDiffusionMatrices();
   dimension_ = do_problem_.GetGrid()->GetDimension();
   ComputeAuxiliaryUnitCellMatrices();
   ComputeBoundaryFactors();
@@ -144,6 +146,7 @@ SMMAcceleration::Initialize()
                                                              bcs,
                                                              xs_map,
                                                              do_problem_.GetUnitCellMatrices(),
+                                                             unit_cell_diffusion_matrices_,
                                                              true,
                                                              verbose_);
   else
@@ -153,6 +156,7 @@ SMMAcceleration::Initialize()
                                                               bcs,
                                                               xs_map,
                                                               do_problem_.GetUnitCellMatrices(),
+                                                              unit_cell_diffusion_matrices_,
                                                               true,
                                                               verbose_);
 
@@ -423,7 +427,7 @@ SMMAcceleration::AssembleDiffusionBCs() const
           if (std::fabs(bc.values[0]) < 1.0e-12)
             continue;
 
-          const auto& face_M = fe_values.intS_shapeI_shapeJ[f];
+          const auto& face_M = fe_values.intS_shapeFI_shapeFJ[f];
 
           const auto num_face_nodes = cell_mapping.GetNumFaceNodes(f);
           for (size_t fi = 0; fi < num_face_nodes; ++fi)
@@ -444,7 +448,7 @@ SMMAcceleration::AssembleDiffusionBCs() const
                 // required.
                 rows.push_back(static_cast<PetscInt>(imap + gsg));
                 cols.push_back(static_cast<PetscInt>(jmap + gsg));
-                vals.push_back(bfac * face_M(i, j));
+                vals.push_back(bfac * face_M(fi, fj));
               }
             } // for face node fj
           } // for face node fi
@@ -650,7 +654,8 @@ SMMAcceleration::ComputeSourceCorrection() const
     {
       const auto& face = cell->faces[f];
       const auto& normal = face.normal;
-      const auto& face_G = fe_values.intS_shapeI_gradshapeJ[f];
+      const auto& face_G =
+        (*unit_cell_diffusion_matrices_)[cell->local_id].intS_shapeFI_gradshapeJ[f];
       const auto num_face_nodes = cell_mapping.GetNumFaceNodes(f);
 
       // Interior face terms
@@ -705,7 +710,7 @@ SMMAcceleration::ComputeSourceCorrection() const
                 {
                   const auto dim_idx_l = dimension_ > 1 ? l : 2;
                   const auto dT = Tm[k * dimension_ + l] - Tp[k * dimension_ + l];
-                  val += dT * normal[dim_idx_l] * face_G(jm, i)[dim_idx_k];
+                  val += dT * normal[dim_idx_l] * face_G(fj, i)[dim_idx_k];
                 }
               }
             } // for face node fj
@@ -747,7 +752,7 @@ SMMAcceleration::ComputeSourceCorrection() const
                   for (size_t l = 0; l < dimension_; ++l)
                   {
                     const auto dim_idx_l = dimension_ > 1 ? l : 2;
-                    val += Tm[k * dimension_ + l] * face_G(im, j)[dim_idx_l] * normal[dim_idx_k];
+                    val += Tm[k * dimension_ + l] * face_G(fi, j)[dim_idx_l] * normal[dim_idx_k];
                   }
                 }
               } // for node j
@@ -777,7 +782,7 @@ SMMAcceleration::ComputeSourceCorrection() const
           if (bc.values[1] == 1.0)
             continue;
 
-          const auto& face_M = fe_values.intS_shapeI_shapeJ[f];
+          const auto& face_M = fe_values.intS_shapeFI_shapeFJ[f];
           for (unsigned int gsg = 0; gsg < num_gs_groups; ++gsg)
           {
             const auto g = first_grp + gsg;
@@ -791,7 +796,7 @@ SMMAcceleration::ComputeSourceCorrection() const
               {
                 const auto j = cell_mapping.MapFaceNode(f, fj);
                 const auto jmap = pwld.MapDOFLocal(*cell, j);
-                val += betas_.at(jmap)[g] * face_M(i, j);
+                val += betas_.at(jmap)[g] * face_M(fi, fj);
               } // for face node fj
 
               output.SetValue(imap, -val, VecOpType::ADD_VALUE);
