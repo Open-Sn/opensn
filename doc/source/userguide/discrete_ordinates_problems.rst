@@ -507,18 +507,22 @@ and fission sources on the GPU. When PETSc 3.19 or later is built with CUDA,
 the within-group Krylov vectors stay in GPU memory as well, which reduces host
 memory use, particularly with large Krylov restart lengths.
 
-The within-group solve builds its sources on the host instead, and copies each
-Krylov vector through host buffers of the same size, in these cases:
+The within-group solve builds its sources on the host instead in these cases:
 
-* ``options.deterministic_sweeps=True``,
 * time-dependent problems,
 * problems with delayed neutron precursors (``use_precursors``) whose sources
   include fission.
 
-Without CUDA in PETSc, or with a PETSc version before 3.19, the Krylov vectors
-stay in host memory. Diffusion synthetic acceleration (WGDSA and TGDSA) runs
-on the host and also copies each Krylov vector through a host buffer of the
-same size, so it does not reduce host memory use.
+In these cases, and with ``options.deterministic_sweeps=True``, the transport
+operator copies its input and output vectors through two host buffers of the
+same size as a Krylov vector. With ``options.deterministic_sweeps=True``, the
+sources can still be built on the GPU.
+
+Diffusion synthetic acceleration (WGDSA and TGDSA) runs on the host. It copies
+the vector it preconditions through one host buffer of the same size, which it
+shares with the transport operator. In all of these cases, the Krylov basis
+stays in GPU memory. Without CUDA in PETSc, or with a PETSc version before
+3.19, the Krylov vectors stay in host memory.
 
 Most users should treat this as a deployment choice after the base problem is
 already running correctly on the CPU.
