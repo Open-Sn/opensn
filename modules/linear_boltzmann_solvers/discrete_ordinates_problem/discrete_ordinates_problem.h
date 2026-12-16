@@ -501,6 +501,8 @@ protected:
                               bool allow_transient_initialization_from_steady,
                               bool repartitioned) override;
   bool WriteProblemRestartData(hid_t file_id) const override;
+  /// The CSDA energy slope of each cell and group, and the annihilation source of each coupling.
+  std::vector<RestartCellwiseVector> GetRestartCellwiseVectors() override;
   /// Ends a mixed angular flux if the restart that was read replaced the angular flux.
   void RestartDataRead() override;
   /// Throws std::logic_error on every rank if the stored angular flux mixes two time levels on

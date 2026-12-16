@@ -564,6 +564,29 @@ protected:
                                       bool allow_transient_initialization_from_steady,
                                       bool repartitioned);
   virtual bool WriteProblemRestartData(hid_t file_id) const;
+
+  /// A rank-local solution vector that restart data hold cell by cell, like the flux moments.
+  struct RestartCellwiseVector
+  {
+    /// Name of the restart dataset.
+    std::string name;
+    /// The rank-local values.
+    std::span<double> values;
+    /**
+     * Values of each node, or of each cell when `per_node` is false. The values of node i of a
+     * cell start at MapDOFLocal(cell, i) * stride, and those of a cell at local_id * stride.
+     */
+    size_t stride = 1;
+    bool per_node = true;
+  };
+
+  /**
+   * Solution vectors that restart data hold besides the flux moments and the precursors, such as
+   * state that only a sweep computes. WriteRestartData() writes each one, and ReadRestartData()
+   * requires each one, from any partition. The spans stay valid until the vectors are resized.
+   */
+  virtual std::vector<RestartCellwiseVector> GetRestartCellwiseVectors() { return {}; }
+
   /**
    * Called by ReadRestartData() on every rank once the whole restart, the solver's restart data
    * included, has been read on every rank. A problem commits here what depends on the success of

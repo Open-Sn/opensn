@@ -32,11 +32,38 @@ namespace
 constexpr unsigned int PRECURSOR_NODE_LAYOUT_VERSION = 2;
 constexpr unsigned int CELLWISE_RESTART_VERSION = 3;
 
+/// How a cellwise restart dataset maps to a rank-local vector.
 enum class CellwiseField
 {
+  /// The flux moments: each node holds every moment and group, in the transport view's layout.
   PHI,
-  PRECURSOR
+  /// `stride` values at each node, starting at MapDOFLocal(cell, i) * stride.
+  NODAL,
+  /// `stride` values at each cell, starting at local_id * stride.
+  CELL
 };
+
+/// Index of component `c` of node `i` of `cell` in a rank-local vector.
+size_t
+CellwiseIndex(const LBSProblem& problem,
+              const Cell& cell,
+              size_t i,
+              size_t c,
+              CellwiseField field,
+              size_t stride)
+{
+  switch (field)
+  {
+    case CellwiseField::PHI:
+      return problem.GetCellTransportViews()[cell.local_id].MapDOF(
+        i, c / problem.GetNumGroups(), c % problem.GetNumGroups());
+    case CellwiseField::NODAL:
+      return problem.GetSpatialDiscretization().MapDOFLocal(cell, i) * stride + c;
+    case CellwiseField::CELL:
+      return cell.local_id * stride + c;
+  }
+  return 0;
+}
 
 struct RestartMeshData
 {
@@ -135,33 +162,27 @@ WriteCellwiseDataset(hid_t file_id,
                      const std::string& dataset_name,
                      const LBSProblem& problem,
                      std::span<const double> source,
-                     CellwiseField field)
+                     CellwiseField field,
+                     size_t stride)
 {
   const auto& grid = problem.GetGrid();
   const auto& discretization = problem.GetSpatialDiscretization();
-  const auto& transport_views = problem.GetCellTransportViews();
-  const auto stride = field == CellwiseField::PHI ? problem.GetNumMoments() * problem.GetNumGroups()
-                                                  : problem.GetMaxPrecursorsPerMaterial();
   std::vector<double> values;
   values.reserve(source.size());
 
   for (const auto& cell : grid->GetLocalCells())
-    for (size_t i = 0; i < discretization.GetCellNumNodes(*cell); ++i)
+  {
+    const size_t num_entities =
+      field == CellwiseField::CELL ? 1 : discretization.GetCellNumNodes(*cell);
+    for (size_t i = 0; i < num_entities; ++i)
       for (size_t c = 0; c < stride; ++c)
       {
-        size_t dof = 0;
-        if (field == CellwiseField::PHI)
-        {
-          const auto m = c / problem.GetNumGroups();
-          const auto g = c % problem.GetNumGroups();
-          dof = transport_views[cell->local_id].MapDOF(i, m, g);
-        }
-        else
-          dof = discretization.MapDOFLocal(*cell, i) * stride + c;
+        const auto dof = CellwiseIndex(problem, *cell, i, c, field, stride);
         OpenSnLogicalErrorIf(dof >= source.size(),
                              problem.GetName() + ": restart source DOF is out of range.");
         values.push_back(source[dof]);
       }
+  }
 
   OpenSnLogicalErrorIf(values.size() != source.size(),
                        problem.GetName() + ": restart source has an incompatible size.");
@@ -208,13 +229,11 @@ ReadCellwiseDataset(const std::filesystem::path& current_rank_path,
                     const std::string& dataset_name,
                     LBSProblem& problem,
                     std::span<double> destination,
-                    CellwiseField field)
+                    CellwiseField field,
+                    size_t stride)
 {
   const auto& grid = problem.GetGrid();
   const auto& discretization = problem.GetSpatialDiscretization();
-  const auto& transport_views = problem.GetCellTransportViews();
-  const auto stride = field == CellwiseField::PHI ? problem.GetNumMoments() * problem.GetNumGroups()
-                                                  : problem.GetMaxPrecursorsPerMaterial();
   std::vector<bool> found(grid->GetLocalCellCount(), false);
   std::fill(destination.begin(), destination.end(), 0.0);
 
@@ -243,13 +262,15 @@ ReadCellwiseDataset(const std::filesystem::path& current_rank_path,
                             problem.GetName() + ": failed to read restart dataset `" +
                               dataset_name + "` from `" + path.string() + "`.");
 
-    const auto num_nodes =
-      std::accumulate(data.num_cell_nodes.begin(), data.num_cell_nodes.end(), uint64_t{0});
-    OpenSnInvalidArgumentIf(values.size() != num_nodes * stride,
+    const auto num_entities =
+      field == CellwiseField::CELL
+        ? static_cast<uint64_t>(data.cell_ids.size())
+        : std::accumulate(data.num_cell_nodes.begin(), data.num_cell_nodes.end(), uint64_t{0});
+    OpenSnInvalidArgumentIf(values.size() != num_entities * stride,
                             problem.GetName() + ": restart dataset `" + dataset_name +
                               "` has size " + std::to_string(values.size()) +
                               " but its cell metadata requires " +
-                              std::to_string(num_nodes * stride) + ".");
+                              std::to_string(num_entities * stride) + ".");
 
     size_t node_offset = 0;
     size_t value_offset = 0;
@@ -299,18 +320,19 @@ ReadCellwiseDataset(const std::filesystem::path& current_rank_path,
           local_node_used[best_node] = true;
         }
 
-        for (size_t i = 0; i < num_nodes_in_cell; ++i)
+        const size_t num_entities_in_cell = field == CellwiseField::CELL ? 1 : num_nodes_in_cell;
+        for (size_t i = 0; i < num_entities_in_cell; ++i)
           for (size_t component = 0; component < stride; ++component)
           {
-            size_t dof = 0;
-            if (field == CellwiseField::PHI)
-            {
-              const auto m = order[component / problem.GetNumGroups()];
-              const auto g = component % problem.GetNumGroups();
-              dof = transport_views[cell.local_id].MapDOF(file_to_local_node[i], m, g);
-            }
-            else
-              dof = discretization.MapDOFLocal(cell, file_to_local_node[i]) * stride + component;
+            // File moment m holds local moment order[m].
+            const size_t num_groups = problem.GetNumGroups();
+            const size_t local_component =
+              field == CellwiseField::PHI
+                ? static_cast<size_t>(order[component / num_groups]) * num_groups +
+                    component % num_groups
+                : component;
+            const auto dof =
+              CellwiseIndex(problem, cell, file_to_local_node[i], local_component, field, stride);
             OpenSnLogicalErrorIf(dof >= destination.size(),
                                  "Restart dataset `" + dataset_name +
                                    "` maps a value outside the local vector.");
@@ -319,7 +341,7 @@ ReadCellwiseDataset(const std::filesystem::path& current_rank_path,
         found[cell.local_id] = true;
       }
       node_offset += num_nodes_in_cell;
-      value_offset += num_nodes_in_cell * stride;
+      value_offset += (field == CellwiseField::CELL ? 1 : num_nodes_in_cell) * stride;
     }
   }
 
@@ -645,6 +667,12 @@ LBSProblem::ReadRestartData(const RestartDataHook& extra_reader,
         ThrowInvalidArgumentIf(adjoint != GetOptions().adjoint,
                                GetName() + ": restart adjoint mode does not match the configured "
                                            "problem mode.");
+        // These datasets were added with the cellwise format.
+        if (const auto vectors = GetRestartCellwiseVectors(); not vectors.empty())
+          throw std::invalid_argument(GetName() + ": restart format version " +
+                                      std::to_string(restart_format_version) +
+                                      " does not hold the dataset `" + vectors.front().name +
+                                      "` that this problem requires.");
         if (extra_reader)
           success &= extra_reader(file.Id());
         ThrowInvalidArgumentIf(not success,
@@ -750,13 +778,15 @@ LBSProblem::ReadRestartData(const RestartDataHook& extra_reader,
     RunWithCollectiveErrors<std::invalid_argument>(
       [&]()
       {
+        const size_t phi_stride = static_cast<size_t>(GetNumMoments()) * GetNumGroups();
         success &= ReadCellwiseDataset(fname,
                                        writer_mpi_size,
                                        same_partition,
                                        "phi_old",
                                        *this,
                                        phi_old_local_.Data(),
-                                       CellwiseField::PHI);
+                                       CellwiseField::PHI,
+                                       phi_stride);
         if (header.has_phi_new)
           success &= ReadCellwiseDataset(fname,
                                          writer_mpi_size,
@@ -764,7 +794,8 @@ LBSProblem::ReadRestartData(const RestartDataHook& extra_reader,
                                          "phi_new",
                                          *this,
                                          phi_new_local_.Data(),
-                                         CellwiseField::PHI);
+                                         CellwiseField::PHI,
+                                         phi_stride);
         else
           phi_new_local_.Assign(phi_old_local_.Data());
 
@@ -775,7 +806,19 @@ LBSProblem::ReadRestartData(const RestartDataHook& extra_reader,
                                          "precursors_new",
                                          *this,
                                          precursor_new_local_,
-                                         CellwiseField::PRECURSOR);
+                                         CellwiseField::NODAL,
+                                         GetMaxPrecursorsPerMaterial());
+
+        for (const auto& vector : GetRestartCellwiseVectors())
+          success &=
+            ReadCellwiseDataset(fname,
+                                writer_mpi_size,
+                                same_partition,
+                                vector.name,
+                                *this,
+                                vector.values,
+                                vector.per_node ? CellwiseField::NODAL : CellwiseField::CELL,
+                                vector.stride);
 
         const double time = header.has_time_attributes[0] ? header.time_attributes[0] : GetTime();
         const double dt = header.has_time_attributes[1] ? header.time_attributes[1] : GetTimeStep();
@@ -893,15 +936,29 @@ LBSProblem::WriteRestartData(const RestartDataHook& extra_writer)
       success &= H5CreateAttribute<double>(file.Id(), "theta", GetTheta());
       success &= H5CreateAttribute<bool>(file.Id(), "adjoint", GetOptions().adjoint);
       success &= WriteRestartMeshData(file.Id(), *this);
+      const size_t phi_stride = static_cast<size_t>(GetNumMoments()) * GetNumGroups();
       success &= WriteCellwiseDataset(
-        file.Id(), "phi_old", *this, phi_old_local_.Data(), CellwiseField::PHI);
+        file.Id(), "phi_old", *this, phi_old_local_.Data(), CellwiseField::PHI, phi_stride);
       success &= WriteCellwiseDataset(
-        file.Id(), "phi_new", *this, phi_new_local_.Data(), CellwiseField::PHI);
+        file.Id(), "phi_new", *this, phi_new_local_.Data(), CellwiseField::PHI, phi_stride);
 
       const auto& precursors_new_local = GetPrecursorsNewLocal();
       if (not precursors_new_local.empty())
-        success &= WriteCellwiseDataset(
-          file.Id(), "precursors_new", *this, precursors_new_local, CellwiseField::PRECURSOR);
+        success &= WriteCellwiseDataset(file.Id(),
+                                        "precursors_new",
+                                        *this,
+                                        precursors_new_local,
+                                        CellwiseField::NODAL,
+                                        GetMaxPrecursorsPerMaterial());
+
+      for (const auto& vector : GetRestartCellwiseVectors())
+        success &=
+          WriteCellwiseDataset(file.Id(),
+                               vector.name,
+                               *this,
+                               vector.values,
+                               vector.per_node ? CellwiseField::NODAL : CellwiseField::CELL,
+                               vector.stride);
 
       success &= WriteProblemRestartData(file.Id());
       if (extra_writer)

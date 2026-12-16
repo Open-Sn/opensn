@@ -126,13 +126,13 @@ iterations in either order. Keep ``max_ags_iterations`` above 1. The solve
 reports convergence of this iteration, so a solve that stops at the limit is
 not converged.
 
-Restart data hold the flux moments and the angular fluxes, but not the energy
-slope of the CSDA flux or the annihilation source, which only a sweep computes.
-Reading restart data leaves both as they were, zero in a problem that has not
-been solved, and the next solve recomputes them from the restored flux, so its
-result is unaffected. The CSDA balances and derived field functions use the
-slope, and the balances and :py:meth:`LBSProblem.CreateAndWriteSourceMoments`
-use the annihilation source, so call them after that solve.
+Restart data of a CSDA problem also hold the energy slope of the CSDA flux and
+the annihilation source, which only a sweep computes and the flux moments do not
+determine. A problem that reads them, also on another partition, has the CSDA
+field functions, source moments, and volumetric balance terms of the solve that
+wrote them, and a solve continues from that state. The boundary inflow and
+outflow rates of the balance come from the last sweep and are not restart data
+in any problem, so compute the balance after a solve.
 
 Materials without stopping power remain ordinary transport materials. Materials
 with stopping power must provide one stopping-power value per energy group.

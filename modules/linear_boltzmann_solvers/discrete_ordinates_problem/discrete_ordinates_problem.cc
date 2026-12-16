@@ -2004,6 +2004,20 @@ DiscreteOrdinatesProblem::ReadProblemRestartData(hid_t file_id,
   return success;
 }
 
+std::vector<LBSProblem::RestartCellwiseVector>
+DiscreteOrdinatesProblem::GetRestartCellwiseVectors()
+{
+  // Only the sweep computes these, so the flux moments do not determine them. The balances, the
+  // CSDA field functions, and the source moments use them.
+  std::vector<RestartCellwiseVector> vectors;
+  if (not phi_e_new_local_.empty())
+    vectors.push_back({"csda_energy_slope", phi_e_new_local_, num_groups_, false});
+  for (size_t a = 0; a < csda_annihilation_source_.size(); ++a)
+    vectors.push_back(
+      {"csda_annihilation_source" + std::to_string(a), csda_annihilation_source_[a], 1, true});
+  return vectors;
+}
+
 void
 DiscreteOrdinatesProblem::RestartDataRead()
 {

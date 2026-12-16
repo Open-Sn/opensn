@@ -34,6 +34,20 @@
     ]
   },
   {
+    "file": "csda_annihilation_restart.py",
+    "comment": "Restart data restore the CSDA energy slope and annihilation source across MPI partitions",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "CSDA_RESTART_MAX_ERROR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      }
+    ]
+  },
+  {
     "file": "csda_void.py",
     "num_procs": 1,
     "outfileprefix": "csda_void_np1",
