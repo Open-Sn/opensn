@@ -8,6 +8,7 @@
 #include "framework/mesh/mesh/mesh.h"
 #include <petscksp.h>
 #include <cstdint>
+#include <span>
 #include <vector>
 
 namespace opensn
@@ -44,7 +45,7 @@ public:
                                                          unsigned int first_group_id,
                                                          unsigned int last_group_id,
                                                          Vec dest,
-                                                         const std::vector<double>& src);
+                                                         std::span<const double> src);
 
   /// Disassembles a group-span PETSc vector back into a primary STL vector.
   static void SetPrimarySTLvectorFromGroupScopedPETScVec(LBSProblem& lbs_problem,
