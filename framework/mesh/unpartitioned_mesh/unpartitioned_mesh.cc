@@ -552,8 +552,6 @@ UnpartitionedMesh::Scale(const double factor)
                           "Mesh scale factor must be positive and finite.");
   for (auto& vertex : vertices_)
     vertex *= factor;
-  for (auto& cell : raw_cells_)
-    cell->centroid *= factor;
   for (auto& cell : raw_boundary_cells_)
     cell->centroid *= factor;
   bound_box_.xmin *= factor;
@@ -562,6 +560,7 @@ UnpartitionedMesh::Scale(const double factor)
   bound_box_.ymax *= factor;
   bound_box_.zmin *= factor;
   bound_box_.zmax *= factor;
+  ComputeCentroids();
 }
 
 void
