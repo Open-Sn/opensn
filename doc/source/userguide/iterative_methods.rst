@@ -668,6 +668,7 @@ The messages are:
    AGS will iterate because group 63 scatters into group 0 in an earlier groupset (adjoint). Set ags_groupset_order = "auto" for a single pass.
    AGS will iterate because fission couples the groupsets.
    AGS will iterate because CSDA is enabled.
+   AGS will iterate because the problem has a lagged across-groupset source.
 
 The first part names one transfer that prevents a single pass. Group numbers
 are problem group indices, with group 0 at the highest energy. "Group 100
@@ -704,7 +705,9 @@ to every other, so no groupset split solves it in one pass. Use one groupset for
 fixed-source and time-dependent problems with fission (see :doc:`groupsets`).
 A CSDA problem always iterates. Each contiguous block of charged-particle
 groups must stay within one groupset, which problem validation enforces, and no
-other grouping is suggested for it.
+other grouping is suggested for it. A problem with one groupset iterates only
+when it has a lagged across-groupset source, such as CSDA positron annihilation
+photons, which changes in every pass. Its message names that source.
 
 Iterating is not an error. The AGS iteration converges the coupling to
 ``ags_tolerance`` (see :ref:`iterative_ags_tolerance`), and the message only

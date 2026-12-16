@@ -523,6 +523,10 @@ WrapLBS(py::module& slv)
     expects: after an adjoint solve, the moments are made from the adjoint flux mapped back from
     its physical orientation.
 
+    A lagged across-groupset source, such as the annihilation photons of a CSDA problem with
+    positrons, is included as the latest solve left it. Restart data do not hold it, so after
+    restart data are read, call this after a solve.
+
     Parameters
     ----------
     file_base: str

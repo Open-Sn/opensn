@@ -11,6 +11,10 @@
         "key": "CSDA_ADJACENT_MAX_ERROR=",
         "goldvalue": 0.0,
         "abs_tol": 1e-09
+      },
+      {
+        "type": "StrCompare",
+        "key": "AGS will iterate because the problem has a lagged across-groupset source."
       }
     ]
   },

@@ -223,9 +223,11 @@ AGSLinearSolver::Solve()
   // Without coupling to earlier groupsets, a second pass would only continue the groupset solves
   // that already converged, so the iteration stops after the first pass in which they all do. A
   // lagged source changes in the next pass, so one pass is never exact with one.
-  const auto inexact_reason =
+  auto inexact_reason =
     is_multi_groupset ? CheckAGSIterates(lbs_problem_, ordered_solvers) : std::nullopt;
-  const bool one_pass_exact = is_multi_groupset and not has_lagged_source and not inexact_reason;
+  if (has_lagged_source and not inexact_reason)
+    inexact_reason = "the problem has a lagged across-groupset source.";
+  const bool one_pass_exact = is_multi_groupset and not inexact_reason;
   // A power iteration or time step solves many times with the same reason, so it is logged when
   // it changes. Only a logged reason is remembered, so a later verbose solve still reports a
   // reason that a quiet solve found.

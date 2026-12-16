@@ -207,8 +207,9 @@ public:
   /**
    * Annihilation photon emission density (photons per unit volume and time) of each coupling at
    * each local node, from the positron outflow through the cutoff at the end of the latest solve
-   * of the positron groupset. The across-groupset source uses it, so it is lagged by one
-   * across-groupset iteration and fixed during each groupset solve.
+   * of the positron groupset. The across-groupset source uses it, so it is fixed during each
+   * groupset solve. A photon groupset solved after the positron groupset applies it in the same
+   * across-groupset iteration. Otherwise it is lagged by one iteration.
    */
   const std::vector<std::vector<double>>& GetCSDAAnnihilationSource() const
   {

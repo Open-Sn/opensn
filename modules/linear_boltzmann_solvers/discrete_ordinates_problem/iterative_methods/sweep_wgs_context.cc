@@ -246,7 +246,7 @@ SweepWGSContext::PostSolveCallback()
   }
 
   // The positron outflow through the cutoff of this groupset is now consistent with its scalar
-  // flux. It sources the annihilation photons of the next across-groupset iteration.
+  // flux. It sources the annihilation photons of the photon groupset solves that follow.
   do_problem.UpdateCSDAAnnihilationSource(groupset);
 }
 

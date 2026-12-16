@@ -412,21 +412,24 @@ The slowing-down density depends on the energy slope :math:`\varphi^E`, which
 only the sweep produces and the Krylov vector does not carry. OpenSn therefore
 evaluates the source at the end of each solve of the positron groupset, from that
 solve's final sweep, and applies it with the across-groupset sources. The
-source is lagged by one across-groupset iteration and fixed during each
-groupset solve, so the across-groupset iteration also runs for a problem with
-one groupset. Only photons above 1.022 MeV produce pairs, so physically the
-annihilation photons produce no positrons. The multigroup equations can still
-couple them back weakly: a photon makes an electron in a charged group wide
-enough to radiate photons above 1.022 MeV, which produce pairs.
+source is fixed during each groupset solve. A photon groupset solved after the
+positron groupset in the same across-groupset iteration applies the new source
+in that iteration. With one groupset, or with the photon groupset solved first,
+the source is lagged by one across-groupset iteration. The across-groupset
+iteration therefore also runs for a problem with one groupset. Only photons
+above 1.022 MeV produce pairs, so physically the annihilation photons produce
+no positrons. The multigroup equations can still couple them back weakly: a
+photon makes an electron in a charged group wide enough to radiate photons
+above 1.022 MeV, which produce pairs.
 
 The across-groupset iteration uses its usual test, with one groupset as with
 several. The source enters the right-hand side of the photon groups, so the
 residual that each solve of the photon groupset measures includes the source
 from the latest positron solve. A change of the source also changes the flux
-of the next pass, which the change tests measure. The flux of the first pass of
-a solve lacks the source that this pass computes, and an absolute test such as
-``l2`` can pass on it when the flux is small, so the iteration makes at least
-two passes.
+of the pass that applies it, which the change tests measure. When the source is
+lagged, the flux of the first pass of a solve lacks the source that this pass
+computes, and an absolute test such as ``l2`` can pass on it when the flux is
+small. The iteration therefore makes at least two passes, in either order.
 
 Particle balance
 ----------------

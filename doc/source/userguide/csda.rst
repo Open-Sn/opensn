@@ -113,15 +113,26 @@ type is supported.
 When a problem has a positron block and a photon group containing 0.511 MeV,
 OpenSn adds the annihilation photons of positrons that slow down through the
 cutoff, which CSDA libraries leave out (see
-:doc:`../theory/csda`). The source is updated once per across-groupset
-iteration, so these problems run the across-groupset iteration even with one
-groupset, and it converges by the test that ``ags_convergence_check`` selects
-(see :doc:`iterative_methods`). Each test includes the annihilation photons:
-the residual of the photon groups includes the latest annihilation source, and
-a change of that source changes the flux of the next iteration. The first
-iteration of a solve computes a source that only the next one applies, so the
-solve makes at least two iterations. Keep ``max_ags_iterations`` above 1. The solve reports convergence of this
-iteration, so a solve that stops at the limit is not converged.
+:doc:`../theory/csda`). The source is updated at the end of each solve of the
+positron groupset. A photon groupset solved later in the same across-groupset
+iteration applies it in that iteration. With one groupset, or with the photon
+groupset solved first, the next iteration applies it. These problems therefore
+run the across-groupset iteration even with one groupset, and it converges by
+the test that ``ags_convergence_check`` selects (see :doc:`iterative_methods`).
+Each test includes the annihilation photons: the residual of the photon groups
+includes the latest annihilation source, and a change of that source changes
+the flux of the iteration that applies it. The solve makes at least two
+iterations in either order. Keep ``max_ags_iterations`` above 1. The solve
+reports convergence of this iteration, so a solve that stops at the limit is
+not converged.
+
+Restart data hold the flux moments and the angular fluxes, but not the energy
+slope of the CSDA flux or the annihilation source, which only a sweep computes.
+Reading restart data leaves both as they were, zero in a problem that has not
+been solved, and the next solve recomputes them from the restored flux, so its
+result is unaffected. The CSDA balances and derived field functions use the
+slope, and the balances and :py:meth:`LBSProblem.CreateAndWriteSourceMoments`
+use the annihilation source, so call them after that solve.
 
 Materials without stopping power remain ordinary transport materials. Materials
 with stopping power must provide one stopping-power value per energy group.
