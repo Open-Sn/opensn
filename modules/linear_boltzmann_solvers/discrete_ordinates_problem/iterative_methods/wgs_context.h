@@ -182,7 +182,8 @@ struct WGSContext : public LinearSystemContext
    * Whether the solver's Krylov vectors live in device memory. The delayed angular unknowns, which
    * are host data of the angle aggregation, then pass through delayed_staging, which the solver
    * sizes to their local count. An operator applied on the host stages the whole input vector and
-   * action through krylov_in and krylov_out, which MatrixAction allocates on first use.
+   * action through krylov_in and krylov_out, which MatrixAction allocates on first use. The DSA
+   * preconditioner stages its vector through krylov_in in the same way.
    */
   bool device_krylov = false;
   std::vector<double> delayed_staging;

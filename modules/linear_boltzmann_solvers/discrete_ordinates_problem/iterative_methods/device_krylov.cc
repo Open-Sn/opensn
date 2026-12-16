@@ -6,8 +6,6 @@
 #include "framework/utils/error.h"
 #include "framework/runtime.h"
 #include <algorithm>
-#include <cstdlib>
-#include <string_view>
 
 namespace opensn
 {
@@ -16,8 +14,7 @@ bool
 UseDeviceKrylovVectors(bool use_gpus)
 {
 #if defined(__OPENSN_WITH_GPU__) && defined(PETSC_HAVE_CUDA)
-  const char* value = std::getenv("OPENSN_DEVICE_KRYLOV");
-  return use_gpus and value != nullptr and std::string_view(value) == "1";
+  return use_gpus;
 #else
   static_cast<void>(use_gpus);
   return false;
@@ -28,8 +25,7 @@ bool
 UseDeviceSourceMoments(bool use_gpus)
 {
 #if defined(__OPENSN_WITH_GPU__)
-  const char* value = std::getenv("OPENSN_DEVICE_SOURCE");
-  return use_gpus and value != nullptr and std::string_view(value) == "1";
+  return use_gpus;
 #else
   static_cast<void>(use_gpus);
   return false;

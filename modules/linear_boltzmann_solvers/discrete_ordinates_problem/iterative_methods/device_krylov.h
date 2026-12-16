@@ -14,16 +14,15 @@ namespace opensn
 {
 
 /**
- * Whether the within-group Krylov vectors of a problem live in device memory. This needs a GPU
- * problem and a PETSc built with CUDA. It is a test switch, enabled by setting the environment
- * variable OPENSN_DEVICE_KRYLOV to 1.
+ * Whether the within-group Krylov vectors of a problem live in device memory. They do in every GPU
+ * problem when OpenSn is built with GPU support and PETSc with CUDA. Otherwise they live in host
+ * memory.
  */
 bool UseDeviceKrylovVectors(bool use_gpus);
 
 /**
- * Whether the within-group operator builds its scattering and fission sources on the GPU. This
- * needs a GPU problem. It is a test switch, enabled by setting the environment variable
- * OPENSN_DEVICE_SOURCE to 1.
+ * Whether the within-group operator builds its scattering and fission sources on the GPU. It does
+ * in every GPU problem.
  */
 bool UseDeviceSourceMoments(bool use_gpus);
 
