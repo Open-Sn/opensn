@@ -49,6 +49,14 @@ if(MPI_C_COMPILER AND MPI_CXX_COMPILER)
   set(MPI_COMPILER_ARGS -DCMAKE_C_COMPILER=${MPI_C_COMPILER} -DCMAKE_CXX_COMPILER=${MPI_CXX_COMPILER})
 endif()
 
+# A make that builds this project in parallel puts its jobserver file descriptors in MAKEFLAGS, but
+# it keeps the descriptors open only for commands it recognizes as sub-makes. ExternalProject runs
+# logged steps through a CMake script, which is not one. A make in a step that does not set -j
+# itself still reads MAKEFLAGS, and when the named descriptors belong to other files in that process
+# it stops with "read jobs pipe: Bad file descriptor". Install steps therefore run without
+# MAKEFLAGS.
+set(NO_JOBSERVER ${CMAKE_COMMAND} -E env --unset=MAKEFLAGS)
+
 # mpicpp-lite install
 if (TARGET mpicpp-lite::mpicpp-lite)
   message(STATUS "Found mpicpp-lite: " ${MPICPP_LITE_VERSION})
@@ -68,7 +76,7 @@ else()
       <SOURCE_DIR>
     BUILD_COMMAND ""
     INSTALL_COMMAND
-      ${CMAKE_COMMAND} --build <BINARY_DIR> --target install --
+      ${NO_JOBSERVER} ${CMAKE_COMMAND} --build <BINARY_DIR> --target install --
     LOG_DOWNLOAD  1
     LOG_UPDATE    1
     LOG_CONFIGURE 1
@@ -140,7 +148,7 @@ if(ENABLE_PETSC)
                         --with-64-bit-indices=yes --CC=${MPI_C_COMPILER} --CXX=${MPI_CXX_COMPILER}
                         --CFLAGS+=-O3 --CXXFLAGS+=-O3
       BUILD_COMMAND ${CMAKE_COMMAND} -E chdir <SOURCE_DIR> make -j${JOBS}
-      INSTALL_COMMAND ${CMAKE_COMMAND} -E chdir <SOURCE_DIR> make install
+      INSTALL_COMMAND ${NO_JOBSERVER} ${CMAKE_COMMAND} -E chdir <SOURCE_DIR> make install
       LOG_DOWNLOAD  1
       LOG_UPDATE    1
       LOG_CONFIGURE 1
@@ -180,7 +188,7 @@ if(ENABLE_HDF5)
       BUILD_COMMAND
         ${CMAKE_COMMAND} --build <BINARY_DIR> -- -j${JOBS}
       INSTALL_COMMAND
-        ${CMAKE_COMMAND} --build <BINARY_DIR> --target install
+        ${NO_JOBSERVER} ${CMAKE_COMMAND} --build <BINARY_DIR> --target install
       LOG_DOWNLOAD  1
       LOG_UPDATE    1
       LOG_CONFIGURE 1
@@ -242,7 +250,7 @@ if(ENABLE_VTK)
                         -DVTK_GROUP_ENABLE_Qt=DONT_WANT -DVTK_MODULE_USE_EXTERNAL_VTK_hdf5=ON
                         ${VTK_HDF5_ARGS} -DCMAKE_BUILD_TYPE=Release <SOURCE_DIR>
       BUILD_COMMAND make -j${JOBS}
-      INSTALL_COMMAND make install
+      INSTALL_COMMAND ${NO_JOBSERVER} make install
       DEPENDS hdf5
       LOG_DOWNLOAD  1
       LOG_UPDATE    1
@@ -277,7 +285,7 @@ if(ENABLE_CALIPER)
         ${MPI_COMPILER_ARGS}
         -DWITH_MPI=ON -DWITH_KOKKOS=OFF -DWITH_GOTCHA=OFF
       BUILD_COMMAND   ${CMAKE_COMMAND} --build <BINARY_DIR> -- -j${JOBS}
-      INSTALL_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --target install --
+      INSTALL_COMMAND ${NO_JOBSERVER} ${CMAKE_COMMAND} --build <BINARY_DIR> --target install --
       LOG_DOWNLOAD  1
       LOG_UPDATE    1
       LOG_CONFIGURE 1
