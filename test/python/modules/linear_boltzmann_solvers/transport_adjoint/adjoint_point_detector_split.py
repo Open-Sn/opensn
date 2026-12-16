@@ -42,9 +42,9 @@ point detector (a line detector in two dimensions) is Ki_1(sigma_t rho) / (2 pi 
 distance to the detector and Ki_1 the Bickley function, and R_u,exact is its integral over the
 source. The ratio of the discrete-ordinates R_u to it measures the angular error of the uncollided
 flux of a point detector (the ray effect in azimuth, and the polar quadrature of the attenuation
-along oblique paths): it is not an identity. With 2 x 32 directions per octant pair it is 1.17
-at r_1 and 1.12 at r_2. An uncollided flux that is ray traced or analytic does not have that error;
-the uncollided generator of OpenSn provides one on three-dimensional meshes only.
+along oblique paths): it is not an identity. With 64 directions (2 polar x 32 azimuthal angles)
+it is 1.17 at r_1 and 1.12 at r_2. An uncollided flux that is ray traced or analytic does not
+have that error; the uncollided generator of OpenSn provides one on three-dimensional meshes only.
 """
 
 import math

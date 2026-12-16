@@ -1,8 +1,9 @@
 [
   {
     "file": "contributon_source_detector.py",
-    "comment": "Contributon density and current of a 2D source-detector problem with a barrier (Test Problem 4 of Yousefi et al., 2018). The checks are identities or the agreement of two independent calculations: forward-adjoint duality, contributon flow through three planes against the response (solver tolerance with upwind traces; discretization error of the cell-average current, which decreases under refinement), the Python PWLD mass matrices against -dR/dsigma_t, the share of the contributon current that crosses the barrier against the loss of response with a black barrier (both above one half), decreasing error of the truncated moment expansions, and the uncollided-collided split. The comparison with published values is printed, not checked.",
+    "comment": "Contributon density and current of a 2D source-detector problem with a barrier (Test Problem 4 of Yousefi et al., 2018). The checks are identities or the agreement of two independent calculations: forward-adjoint duality, contributon flow through three planes against the response (solver tolerance with upwind traces; discretization error of the cell-average current, which decreases under refinement on each plane), the Python PWLD mass matrices against -dR/dsigma_t, the share of the contributon current that crosses the barrier against the loss of response with a black barrier (both above one half), decreasing errors of the truncated moment expansions of the density and the current, and the uncollided-collided split. The comparison with published values is printed, not checked.",
     "num_procs": 4,
+    "weight_class": "intermediate",
     "checks": [
       {
         "type": "ErrorCode",
@@ -96,8 +97,9 @@
   },
   {
     "file": "contributon_iron_water.py",
-    "comment": "Contributon channels of the 2D iron-water shield (Test Problem 5 of Yousefi et al., 2018) with P1 scattering and WGDSA; the response is twelve decades below the source. All checks are identities: duality, contributon flow through five planes, the Python mass matrices against -dR/dsigma_t, decreasing error of the truncated moment expansions, the uncollided-collided split, and equal shares of the two mirror-image side channels. No reference value is published.",
+    "comment": "Contributon channels of the 2D iron-water shield (Test Problem 5 of Yousefi et al., 2018) with P1 scattering and WGDSA; the response is twelve decades below the source. All checks are identities: duality, contributon flow through five planes, the Python mass matrices against -dR/dsigma_t, decreasing errors of the truncated moment expansions of the density and the current, the uncollided-collided split, and equal shares of the two mirror-image side channels. No reference value is published.",
     "num_procs": 4,
+    "weight_class": "intermediate",
     "checks": [
       {
         "type": "ErrorCode",
