@@ -535,7 +535,9 @@ LBSProblem::RequireSourceMoments() const
   if (not options_.use_src_moments)
     return;
   // A rank without cells has no moments either; reduce so that every rank reports the error.
-  const int local_missing = ext_src_moments_local_.size() != phi_old_local_.Size() ? 1 : 0;
+  const bool provided = ext_src_moments_local_.size() == phi_old_local_.Size() or
+                        (ext_src_moments_local_.empty() and SuppliesSourceMoments());
+  const int local_missing = provided ? 0 : 1;
   int missing = 0;
   mpi_comm.all_reduce(local_missing, missing, mpi::op::max<int>());
   if (missing != 0)

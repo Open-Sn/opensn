@@ -506,6 +506,12 @@ protected:
   /// Input parameters based construction.
   explicit LBSProblem(const InputParameters& params);
 
+  /**
+   * Whether the problem supplies its own fixed source with `use_source_moments=True`, so that no
+   * external source moments need to be loaded.
+   */
+  virtual bool SuppliesSourceMoments() const { return false; }
+
   /// Assigns `params` to T's input parameters for constructing a T.
   template <typename T>
   static InputParameters MakeInputParameters(const std::string& object_type,

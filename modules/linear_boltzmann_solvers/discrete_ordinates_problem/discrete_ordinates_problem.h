@@ -384,19 +384,23 @@ public:
   /// sources, external source moments, and incoming-flux boundaries.
   void CheckNoExternalSources(const std::string& reason, std::vector<std::string>& errors) const;
 
-  const std::vector<double>& GetFirstCollisionSourceMoments() const
-  {
-    return first_collision_source_moments_local_;
-  }
+  /**
+   * Adds the first-collision source of the uncollided flux, the scattering and fission sources of
+   * its flux moments, to the source moments, which the within-group solves apply as a fixed source.
+   * The steady-state solver calls this after it zeros the source moments. The uncollided flux is
+   * read from its file one moment at a time and is not kept.
+   */
+  void AddFirstCollisionSourceToQMoments();
 
   double GetUncollidedSourceRate() const { return uncollided_source_rate_; }
   double GetUncollidedOutflowRate() const { return uncollided_outflow_rate_; }
 
   /// Removes a previously applied uncollided scalar flux from the iterative state.
-  /// Returns true when flux was removed.
+  /// Returns true when flux was removed. Reads the uncollided flux file.
   bool RemoveUncollidedFlux();
 
-  /// Adds the uncollided scalar flux to the converged collided scalar flux.
+  /// Adds the uncollided scalar flux to the converged collided scalar flux. Reads the uncollided
+  /// flux file.
   void ComputeFluxFromUncollided();
 
   /**
@@ -414,6 +418,9 @@ protected:
 
   /// Factory-only constructor.
   explicit DiscreteOrdinatesProblem(const InputParameters& params);
+
+  /// The first-collision source of an uncollided flux is passed in the source moments.
+  bool SuppliesSourceMoments() const override { return HasUncollidedFlux(); }
 
   /// Creates the piecewise-linear discontinuous discretization.
   void InitializeSpatialDiscretization() override;
@@ -591,8 +598,6 @@ protected:
   BlockID2XSMap uncollided_xs_map_;
   /// Transport mode the uncollided flux file was loaded in.
   bool uncollided_adjoint_ = false;
-  std::vector<double> uncollided_flux_moments_local_;
-  std::vector<double> first_collision_source_moments_local_;
   double uncollided_source_rate_ = 0.0;
   double uncollided_outflow_rate_ = 0.0;
   bool uncollided_flux_applied_ = false;
@@ -625,6 +630,21 @@ protected:
 private:
   /// Scalar-flux block that sweeps keep in device memory, if any.
   std::optional<std::size_t> sweep_flux_block_on_device_;
+
+  /// Adds `sign` times the uncollided flux to the scalar flux. Reads the uncollided flux file.
+  void AddUncollidedFluxToPhi(double sign);
+
+  /**
+   * Adds the first-collision source of groups `first_group` to `first_group + destination.size() -
+   * 1` at a node of the local cell `cell_local_id`, for flux moment `moment`, to `destination`,
+   * indexed by group relative to `first_group`. `uncollided` holds the uncollided flux of every
+   * group at that node and moment.
+   */
+  void AddFirstCollisionSource(std::uint64_t cell_local_id,
+                               unsigned int moment,
+                               std::span<const double> uncollided,
+                               unsigned int first_group,
+                               std::span<double> destination) const;
 
   /**
    * @name Angular flux field-function helpers

@@ -80,8 +80,10 @@ SteadyStateSourceSolver::ExecuteSolver()
   }
 
   // The within-group solvers add the right-hand-side sources to the source moments they are given,
-  // which other solvers use to pass their own sources. A fixed-source solve has none.
+  // which other solvers use to pass their own sources. A fixed-source solve passes only the
+  // first-collision source of an uncollided flux, if it has one.
   do_problem_->ZeroQMoments();
+  do_problem_->AddFirstCollisionSourceToQMoments();
   do_problem_->RequireSourceMoments();
 
   const auto ags_settings = ApplyAGSSettings();

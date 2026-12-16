@@ -164,7 +164,8 @@ SourceFunction::operator()(const LBSGroupset& groupset,
         // Declare moment src
         fixed_src_moments_ = default_zero_src_.data();
 
-        if (apply_fixed_src_ and lbs_problem_.GetOptions().use_src_moments)
+        if (apply_fixed_src_ and lbs_problem_.GetOptions().use_src_moments and
+            not ext_src_moments_local.empty())
           fixed_src_moments_ = &ext_src_moments_local[uk_map];
 
         // Loop over groupset groups

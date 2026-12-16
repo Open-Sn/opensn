@@ -17,6 +17,7 @@
 #include <fstream>
 #include <functional>
 #include <memory>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <system_error>
@@ -306,11 +307,31 @@ TEST(UncollidedFluxReadTest, ReadsLocalCellsInAnyFileOrder)
   ASSERT_TRUE(WriteFile(file_name, cells, global_cell_count));
 
   // The read is not collective. A failure on one rank is recorded there, and every rank still
-  // reaches the barrier of the remover.
+  // reaches the barrier of the remover. The moments are passed one node at a time, and each node
+  // and moment must be visited once.
+  const auto& views = problem->GetCellTransportViews();
+  std::vector<double> moments(problem->GetPhiNewLocal().Size(), 0.0);
+  std::vector<unsigned int> visits(moments.size() / kNumGroups, 0);
+  std::size_t wrong_group_counts = 0;
+  const auto visit = [&](const unsigned int moment,
+                         const std::uint64_t cell_local_id,
+                         const unsigned int node,
+                         const std::span<const double> groups)
+  {
+    if (groups.size() != kNumGroups)
+    {
+      ++wrong_group_counts;
+      return;
+    }
+    const auto& view = views[cell_local_id];
+    ++visits[view.MapDOF(node, moment, 0) / kNumGroups];
+    for (unsigned int g = 0; g < kNumGroups; ++g)
+      moments[view.MapDOF(node, moment, g)] = groups[g];
+  };
   UncollidedFluxData data;
   try
   {
-    data = DiscreteOrdinatesProblemIO::ReadUncollidedFlux(*problem, file_name);
+    data = DiscreteOrdinatesProblemIO::ReadUncollidedFlux(*problem, file_name, visit);
   }
   catch (const std::exception& error)
   {
@@ -323,18 +344,15 @@ TEST(UncollidedFluxReadTest, ReadsLocalCellsInAnyFileOrder)
   EXPECT_EQ(data.source_rate, 1.0);
   EXPECT_EQ(data.outflow_rate, 0.5);
 
+  EXPECT_EQ(wrong_group_counts, 0U);
+  EXPECT_EQ(std::count_if(visits.begin(), visits.end(), [](unsigned int n) { return n != 1; }), 0);
   const auto& discretization = problem->GetSpatialDiscretization();
-  const auto& views = problem->GetCellTransportViews();
-  EXPECT_EQ(data.local_flux_moments.size(), problem->GetPhiNewLocal().Size());
-  if (data.local_flux_moments.size() != problem->GetPhiNewLocal().Size())
-    return;
   size_t mismatches = 0;
   for (const auto& cell : problem->GetGrid()->GetLocalCells())
     for (size_t i = 0; i < discretization.GetCellNumNodes(*cell); ++i)
       for (size_t m = 0; m < 4; ++m)
         for (size_t g = 0; g < kNumGroups; ++g)
-          if (data.local_flux_moments[views[cell->local_id].MapDOF(i, m, g)] !=
-              FluxValue(cell->global_id, i, m, g))
+          if (moments[views[cell->local_id].MapDOF(i, m, g)] != FluxValue(cell->global_id, i, m, g))
             ++mismatches;
   EXPECT_EQ(mismatches, 0U);
 }

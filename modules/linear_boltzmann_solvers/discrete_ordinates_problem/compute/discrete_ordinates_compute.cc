@@ -165,7 +165,6 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
   const auto time_dependent = do_problem.IsTimeDependent();
   const auto dt = time_dependent ? do_problem.GetTimeStep() : 0.0;
   const auto& psi_local = std::as_const(do_problem).GetPsiNewLocal();
-  const auto& first_collision_source = do_problem.GetFirstCollisionSourceMoments();
 
   // Material source production. The sources are built with the source function, which is
   // flexible, and which adds only to its groupset's block. So the sources of one groupset at a time
@@ -195,10 +194,10 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
         for (size_t i = 0; i < transport_view.GetNumNodes(); ++i)
           for (auto g = groupset.first_group; g <= groupset.last_group; ++g)
           {
+            // The first-collision source of an uncollided flux is passed in the source moments,
+            // which this does not include. The uncollided source rate counts it.
             const auto imap = transport_view.MapDOF(i, 0, g);
-            double q_0g = block_src[imap - offset];
-            if (do_problem.HasUncollidedFlux())
-              q_0g -= first_collision_source[imap];
+            const double q_0g = block_src[imap - offset];
             local_production += q_0g * IntV_shapeI(i);
             if (options.csda_enabled)
               local_csda_energy_production += energy.centers[g] * q_0g * IntV_shapeI(i);

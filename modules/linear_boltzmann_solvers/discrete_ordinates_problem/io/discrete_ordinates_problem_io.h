@@ -12,6 +12,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <span>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -31,14 +32,28 @@ struct UncollidedFluxData
   double outflow_rate = 0.0;
   /// True when the file holds the uncollided flux of adjoint (detector) point sources.
   bool adjoint = false;
-  std::vector<double> local_flux_moments;
 };
+
+/**
+ * Receives the uncollided flux of every group, indexed by group, at node `node` of the local cell
+ * `cell_local_id`, for flux moment `moment`.
+ */
+using UncollidedFluxVisitor = std::function<void(unsigned int moment,
+                                                 std::uint64_t cell_local_id,
+                                                 unsigned int node,
+                                                 std::span<const double> groups)>;
 
 class DiscreteOrdinatesProblemIO
 {
 public:
+  /**
+   * Reads and checks the uncollided flux file of `do_problem`. With `visit`, also reads the flux
+   * moments one moment at a time and passes the values at each local node to `visit`, so that the
+   * moments are never held whole. Without it, only the sizes of the moment datasets are checked.
+   */
   static UncollidedFluxData ReadUncollidedFlux(const DiscreteOrdinatesProblem& do_problem,
-                                               const std::string& file_name);
+                                               const std::string& file_name,
+                                               const UncollidedFluxVisitor& visit = {});
 
   /**
    * Reads the discrete-ordinates part of a restart. Sets `angular_flux_replaced` to whether the
