@@ -390,9 +390,10 @@ A positron that slows down through the cutoff annihilates at rest into two
 0.511 MeV photons. A standard CEPXS library includes these photons in the
 transfer from the last positron group. A CSDA (``MONTE-CARLO``) library moves
 that group's cutoff loss into its stopping power and so has no annihilation
-photons for it. OpenSn adds them. For a positron block :math:`b` with terminal
-group :math:`g_e=g_e(b)` and the photon group :math:`g_a` that contains
-0.511 MeV, the isotropic source at node :math:`k` of cell :math:`i` is
+photons for it. OpenSn adds them. For each positron range of the material in
+cell :math:`i`, with terminal group :math:`g_e`, and the photon group
+:math:`g_a` that contains 0.511 MeV, the isotropic source at node :math:`k` of
+cell :math:`i` is
 
 .. math::
 
@@ -405,8 +406,12 @@ group :math:`g_e=g_e(b)` and the photon group :math:`g_a` that contains
 with the nodal scalar flux :math:`\Phi_{i,k,g_e}` and the cellwise slope
 :math:`\varphi^E_{i,g_e}`. Because :math:`\sum_k v_k\Phi_{i,k,g}=V_i\overline{\Phi}_{i,g}`,
 the cell integral of this source is :math:`2V_iJ^E_{i,g_e}`: two photons for
-each positron that slows down through the cutoff. The term is omitted when the
-problem has no photon group containing 0.511 MeV.
+each positron that slows down through the cutoff. The terminal group belongs to
+the material, not to the problem. A material whose stopping power ends above
+the lowest positron group of another material, or that has two disjoint
+positron ranges, has its own cutoffs. The sweep and the deposition end its
+positrons there, and each of these cutoffs adds the term above. The term is
+omitted when the problem has no photon group containing 0.511 MeV.
 
 The slowing-down density depends on the energy slope :math:`\varphi^E`, which
 only the sweep produces and the Krylov vector does not carry. OpenSn therefore

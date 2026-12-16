@@ -7,6 +7,7 @@
 #include "modules/linear_boltzmann_solvers/lbs_problem/lbs_structs.h"
 #include <algorithm>
 #include <cstddef>
+#include <map>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -87,20 +88,22 @@ ResolveCSDAProblemParticleTypes(const BlockID2XSMap& xs_map, const unsigned int 
 inline constexpr double ELECTRON_REST_ENERGY_MEV = 0.51099895;
 
 /**
- * Annihilation of the positrons that slow down through the cutoff of a positron block. CEPXS-BFP
- * (MONTE-CARLO) libraries put the cutoff loss of the last positron group in its stopping power,
- * so they carry no annihilation photons for it: each positron leaving that group by continuous
- * slowing down emits two photons, isotropically, into the photon group that contains the electron
- * rest energy.
+ * Annihilation of the positrons that slow down through the cutoffs of a positron block. CEPXS-BFP
+ * (MONTE-CARLO) libraries put the cutoff loss of the last group of each positron range in its
+ * stopping power, so they carry no annihilation photons for it: each positron leaving that group
+ * by continuous slowing down emits two photons, isotropically, into the photon group that contains
+ * the electron rest energy. The cutoffs belong to each material, which can stop above the end of
+ * the problem-wide block or have two disjoint ranges within it.
  */
 struct CSDAAnnihilation
 {
-  /// Last (lowest-energy) group of a positron block.
+  /// Last group of the problem-wide positron block. It identifies the owning groupset.
   unsigned int positron_group = 0;
   /// Photon group containing ELECTRON_REST_ENERGY_MEV.
   unsigned int photon_group = 0;
-  /// Energy width of the positron group (MeV).
-  double positron_group_width = 0.0;
+
+  /// Terminal groups and their widths (MeV) in this block, keyed by material block ID.
+  std::map<unsigned int, std::vector<std::pair<unsigned int, double>>> material_cutoffs;
 
   bool operator==(const CSDAAnnihilation&) const = default;
 };
@@ -116,7 +119,7 @@ FindCSDAAnnihilations(const BlockID2XSMap& xs_map, const unsigned int num_groups
   std::vector<CSDAAnnihilation> annihilations;
   const auto particle_types = ResolveCSDAProblemParticleTypes(xs_map, num_groups);
   const auto energy = MultiGroupXS::ResolveEnergyGroupStructure(xs_map, num_groups);
-  for (const auto& [_, g_end] : FindCSDAProblemChargedGroupRanges(xs_map, num_groups))
+  for (const auto& [g_begin, g_end] : FindCSDAProblemChargedGroupRanges(xs_map, num_groups))
   {
     const unsigned int positron_group = g_end - 1;
     if (particle_types[positron_group] != ParticleType::POSITRON)
@@ -128,7 +131,17 @@ FindCSDAAnnihilations(const BlockID2XSMap& xs_map, const unsigned int num_groups
       if (particle_types[g] == ParticleType::PHOTON and lower <= ELECTRON_REST_ENERGY_MEV and
           ELECTRON_REST_ENERGY_MEV < upper)
       {
-        annihilations.push_back({positron_group, g, energy.widths[positron_group]});
+        // Keep one nodal source per problem block. A material can stop earlier, or have two
+        // disjoint positron ranges where another material slows down continuously.
+        CSDAAnnihilation coupling{positron_group, g, {}};
+        for (const auto& [block_id, xs] : xs_map)
+        {
+          auto& cutoffs = coupling.material_cutoffs[block_id];
+          for (const auto& [begin, end] : xs->GetStoppingPowerGroupRanges())
+            if (begin >= g_begin and end <= g_end)
+              cutoffs.emplace_back(end - 1, energy.widths[end - 1]);
+        }
+        annihilations.push_back(std::move(coupling));
         break;
       }
     }

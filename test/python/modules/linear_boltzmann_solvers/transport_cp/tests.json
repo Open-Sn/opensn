@@ -48,6 +48,36 @@
     ]
   },
   {
+    "file": "csda_material_cutoff.py",
+    "comment": "Each material emits two photons per positron crossing any of its local cutoffs",
+    "num_procs": 1,
+    "weight_class": "short",
+    "outfileprefix": "csda_material_cutoff_np1",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "CSDA_MATERIAL_CUTOFF_MAX_ERROR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      }
+    ]
+  },
+  {
+    "file": "csda_material_cutoff.py",
+    "comment": "Each material emits two photons per positron crossing any of its local cutoffs",
+    "num_procs": 2,
+    "weight_class": "short",
+    "outfileprefix": "csda_material_cutoff_np2",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "CSDA_MATERIAL_CUTOFF_MAX_ERROR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      }
+    ]
+  },
+  {
     "file": "csda_void.py",
     "num_procs": 1,
     "outfileprefix": "csda_void_np1",

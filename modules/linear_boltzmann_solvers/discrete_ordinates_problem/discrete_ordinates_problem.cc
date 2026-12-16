@@ -845,7 +845,8 @@ DiscreteOrdinatesProblem::UpdateCSDAAnnihilationSource(const LBSGroupset& groups
 {
   for (size_t a = 0; a < csda_annihilations_.size(); ++a)
   {
-    const auto& [g_pos, g_photon, width] = csda_annihilations_[a];
+    const auto& coupling = csda_annihilations_[a];
+    const auto g_pos = coupling.positron_group;
     if (g_pos < groupset.first_group or g_pos > groupset.last_group)
       continue;
 
@@ -855,16 +856,19 @@ DiscreteOrdinatesProblem::UpdateCSDAAnnihilationSource(const LBSGroupset& groups
     {
       const auto& transport_view = cell_transport_views_[cell->local_id];
       const auto& stopping_power = block_id_to_xs_map_.at(cell->block_id)->GetStoppingPower();
-      const double S = stopping_power.empty() ? 0.0 : stopping_power[g_pos];
-      const double phi_e = phi_e_new_local_[cell->local_id * num_groups_ + g_pos];
+      const auto& cutoffs = coupling.material_cutoffs.at(cell->block_id);
       for (int i = 0; i < transport_view.GetNumNodes(); ++i)
       {
-        // Positrons leaving the last group through the cutoff, two photons each.
+        // Positrons leaving each cutoff of the cell's material, two photons each. The problem-wide
+        // block lies in one groupset, so every cutoff group is in the flux block of g_pos.
         const auto node = discretization_->MapDOFLocal(*cell, i);
-        const double emission =
-          S > MultiGroupXS::STOPPING_POWER_TOLERANCE
-            ? 2.0 * S * (phi[transport_view.MapBlockDOF(i, 0, g_pos)] / width - phi_e)
-            : 0.0;
+        double emission = 0.0;
+        for (const auto& [g, width] : cutoffs)
+        {
+          const double phi_e = phi_e_new_local_[cell->local_id * num_groups_ + g];
+          emission +=
+            2.0 * stopping_power[g] * (phi[transport_view.MapBlockDOF(i, 0, g)] / width - phi_e);
+        }
         source[node] = emission;
       }
     }
