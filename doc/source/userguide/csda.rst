@@ -214,9 +214,9 @@ OpenSn developers for more information.
 
 The particle names in the file set the species of each group, so
 ``particle_order`` is not needed. Radiant writes the particles in the order of
-its particle list. With electrons and positrons, list photons between them so
-that each charged species has its own group range. Each species keeps its own
-group structure, including its maximum energy. OpenSn imports the same data as for CEPXS:
+its particle list, in which each particle may appear only once. Electron and
+positron blocks may be adjacent. Each species keeps its own group structure,
+including its maximum energy. OpenSn imports the same data as for CEPXS:
 transfer data, ``charge_deposition``, energy deposition, and stopping power. The
 ``cepxs_energy_deposition`` field function uses the imported Radiant energy
 deposition. OpenSn rejects libraries with momentum transfer, and libraries with

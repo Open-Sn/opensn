@@ -879,11 +879,10 @@ Cautions and Best Practices
 * When importing from OpenMC, request only the extra named datasets that you
   actually need as custom XS.
 * When importing CEPXS data for CSDA, use ``csda_format=True`` and keep each
-  contiguous charged-particle group range inside one groupset.
+  contiguous group range of one charged species inside one groupset.
 * When importing Radiant data for CSDA, generate the library in Radiant's OpenSn
-  CSDA mode and keep each contiguous charged-particle group range inside one
-  groupset. With electrons and positrons, list photons between them in Radiant's
-  particle list.
+  CSDA mode and keep each contiguous group range of one charged species inside
+  one groupset.
 
 .. note::
 

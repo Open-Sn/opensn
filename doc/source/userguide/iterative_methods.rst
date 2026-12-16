@@ -125,7 +125,8 @@ while that solver executes. Two solvers of the same problem can use different
 values. ``max_ags_iterations`` defaults to ``100`` for the steady-state and
 transient solvers and for the initial power iterations of the nonlinear solver.
 It defaults to ``1`` per power iteration for the power iteration solver. With a
-single groupset these controls have no effect.
+single groupset these controls have no effect, except in a CSDA problem with
+positron annihilation, whose annihilation source AGS iterates (see :doc:`csda`).
 
 They are solver parameters, not problem options. A problem rejects them in its
 ``options``.
@@ -1590,7 +1591,8 @@ Recommendations
   significantly increase memory usage.
 - Use ``classic_richardson`` when a simple source-iteration style solve is
   desired, especially for studies and debugging.
-- Treat AGS settings as important only when the problem has multiple groupsets.
+- Treat AGS settings as important only when the problem has multiple groupsets
+  or CSDA positron annihilation.
 - Try WGDSA before TGDSA when the main issue is slow scattering convergence.
 - Tighten tolerances only as far as the quantities of interest actually require.
 - Revisit the iterative-method settings when changing problem difficulty,

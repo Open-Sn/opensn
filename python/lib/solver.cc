@@ -2645,8 +2645,10 @@ WrapSteadyState(py::module& slv)
     R"(
     Return True if the transport solve of the last :meth:`Execute` converged.
 
-    With more than one groupset this is the across-groupset iteration, otherwise the
-    within-group solve of the single groupset. Returns False if the iteration limit was
+    With more than one groupset, or with one groupset and CSDA positron annihilation, this is
+    the across-groupset iteration, otherwise the within-group solve of the single groupset. The
+    first pass of a problem with annihilation never converges its lagged annihilation source, so
+    with ``max_ags_iterations = 1`` this returns False. Returns False if the iteration limit was
     reached or the solve failed, if the solve applied no convergence test (a single sweep,
     ``petsc_richardson`` with ``l_max_its = 1``), and before the first :meth:`Execute`.
     )"
