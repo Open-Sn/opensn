@@ -133,6 +133,8 @@ operations such as:
 * read-only views of the local flux moments, in node, moment, group order, with
   :py:meth:`GetPhiOldLocal` and :py:meth:`GetPhiNewLocal` (a copy when the problem has
   several groupsets)
+* the local cells, node locations, and cell mass matrices of the spatial discretization,
+  in the node order of the flux views, with :py:meth:`GetLocalCellData`
 * flux/source I/O helpers
 * source and material reassignment with :py:meth:`SetPointSources`,
   :py:meth:`SetVolumetricSources`, and :py:meth:`SetXSMap`

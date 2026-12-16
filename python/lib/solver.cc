@@ -4,6 +4,7 @@
 #include "python/lib/py_wrappers.h"
 #include <pybind11/functional.h>
 #include "framework/logging/log.h"
+#include "framework/utils/error.h"
 #include <pybind11/stl.h>
 #include "framework/runtime.h"
 #include "framework/utils/error.h"
@@ -486,6 +487,107 @@ WrapLBS(py::module& slv)
     a solve, or after a call that reconfigures the problem (such as changing boundary options,
     the mode, adjoint mode, or cross sections), instead of reusing an earlier view: such a call
     can move the storage, which leaves an earlier aliasing view invalid.
+    )"
+  );
+  lbs_problem.def(
+    "GetLocalCellData",
+    [](const LBSProblem& self)
+    {
+      const auto& grid = *self.GetGrid();
+      const auto& discretization = self.GetSpatialDiscretization();
+      const auto& unit_cell_matrices = self.GetUnitCellMatrices();
+      const auto& cells = grid.GetLocalCells();
+      const auto num_cells = static_cast<py::ssize_t>(cells.size());
+
+      py::ssize_t num_nodes = 0;
+      py::ssize_t num_matrix_entries = 0;
+      for (const auto& cell : cells)
+      {
+        const auto n = static_cast<py::ssize_t>(discretization.GetCellNumNodes(*cell));
+        num_nodes += n;
+        num_matrix_entries += n * n;
+      }
+
+      py::array_t<std::int64_t> global_ids(num_cells);
+      py::array_t<std::int64_t> block_ids(num_cells);
+      py::array_t<std::int64_t> num_cell_nodes(num_cells);
+      py::array_t<double> node_locations({num_nodes, py::ssize_t{3}});
+      py::array_t<double> mass_matrices(num_matrix_entries);
+      auto ids = global_ids.mutable_unchecked<1>();
+      auto blocks = block_ids.mutable_unchecked<1>();
+      auto counts = num_cell_nodes.mutable_unchecked<1>();
+      auto locations = node_locations.mutable_unchecked<2>();
+      auto* entry = mass_matrices.mutable_data();
+
+      py::ssize_t node = 0;
+      py::ssize_t c = 0;
+      for (const auto& cell : cells)
+      {
+        OpenSnLogicalErrorIf(std::cmp_not_equal(cell->local_id, c),
+                             "GetLocalCellData: local cells are not in local id order.");
+        ids(c) = static_cast<std::int64_t>(cell->global_id);
+        blocks(c) = static_cast<std::int64_t>(cell->block_id);
+        const auto& cell_nodes = discretization.GetCellNodeLocations(*cell);
+        counts(c) = static_cast<std::int64_t>(cell_nodes.size());
+        for (const auto& point : cell_nodes)
+        {
+          locations(node, 0) = point.x;
+          locations(node, 1) = point.y;
+          locations(node, 2) = point.z;
+          ++node;
+        }
+        const auto& mass = unit_cell_matrices[cell->local_id].intV_shapeI_shapeJ;
+        OpenSnLogicalErrorIf(mass.Rows() != cell_nodes.size() or
+                               mass.Columns() != cell_nodes.size(),
+                             "GetLocalCellData: mass matrix size differs from the node count.");
+        for (std::size_t i = 0; i < mass.Rows(); ++i)
+          for (std::size_t j = 0; j < mass.Columns(); ++j)
+            *entry++ = mass(i, j);
+        ++c;
+      }
+
+      py::dict data;
+      data["global_ids"] = global_ids;
+      data["block_ids"] = block_ids;
+      data["num_cell_nodes"] = num_cell_nodes;
+      data["node_locations"] = node_locations;
+      data["mass_matrices"] = mass_matrices;
+      return data;
+    },
+    R"(
+    Get the cells, node locations, and mass matrices of the spatial discretization on this rank.
+
+    Returns
+    -------
+    dict
+        NumPy arrays (copies) that describe the local cells, in local cell order:
+
+        - ``global_ids``: ``int64`` array, the global id of each local cell.
+        - ``block_ids``: ``int64`` array, the block id of each local cell.
+        - ``num_cell_nodes``: ``int64`` array, the number of nodes of each local cell.
+        - ``node_locations``: ``float64`` array of shape ``(num_local_nodes, 3)``, the
+          coordinates of the nodes, cell by cell.
+        - ``mass_matrices``: ``float64`` array, the mass matrix
+          :math:`M_{ij} = \int_K b_i b_j \, dV` of each cell :math:`K`, cell by cell, each
+          stored row by row. A cell with :math:`n` nodes contributes :math:`n^2` values.
+
+    Notes
+    -----
+    The nodes are numbered as in :py:meth:`GetPhiNewLocal` and
+    :py:meth:`pyopensn.solver.DiscreteOrdinatesProblem.GetPsi`: cell by cell in local cell
+    order, and within a cell in the order of ``node_locations``. The integral over cell
+    :math:`K` of the product of two discrete functions with nodal values :math:`u` and
+    :math:`v` is therefore :math:`u^T M_K v`. Ghost cells are not included.
+
+    For a mesh whose cells all have :math:`n` nodes, ``mass_matrices.reshape(-1, n, n)`` gives
+    one matrix per cell. Otherwise,
+    ``numpy.split(mass_matrices, numpy.cumsum(num_cell_nodes**2)[:-1])`` gives the flat matrix
+    of each cell, and ``numpy.split(node_locations, numpy.cumsum(num_cell_nodes)[:-1])`` its
+    nodes.
+
+    In curvilinear coordinates the integrals include the weight of the coordinate system,
+    :math:`r` for cylindrical and :math:`r^2` for spherical coordinates, without the factor
+    :math:`2\pi` or :math:`4\pi`.
     )"
   );
   lbs_problem.def(
