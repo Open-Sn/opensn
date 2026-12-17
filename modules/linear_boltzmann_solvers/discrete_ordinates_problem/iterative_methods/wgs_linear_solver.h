@@ -44,7 +44,8 @@ protected:
   void SetInitialGuess() override;
   void PostSolveCallback() override;
 
-  /// Work vector for the preconditioned right-hand side; a view of the context's source scratch.
+  /// Work vector for the preconditioned right-hand side. With host Krylov vectors it views the
+  /// context's source scratch. With device Krylov vectors it is a device vector of its own.
   Vec rhs_preconditioned_work_;
   /**
    * True when x_ and b_ view the groupset's owned blocks of phi_old and phi_new, extended into the

@@ -14,6 +14,7 @@
 #include "framework/runtime.h"
 #include "framework/data_types/allowable_range.h"
 #include "framework/utils/error.h"
+#include "framework/utils/collective_error.h"
 #include "framework/utils/caliper_scopes.h"
 #include "caliper/cali.h"
 #include <algorithm>
@@ -549,17 +550,27 @@ LBSProblem::SetExtSrcMomentsFrom(std::vector<double>&& ext_src_moments)
 }
 
 void
-LBSProblem::RequireSourceMoments() const
+LBSProblem::RequireSourceMoments(const std::optional<std::string>& local_error) const
 {
+  // Without source moments, no rank-local work sets them up, so an error cannot come from another
+  // rank.
   if (not options_.use_src_moments)
+  {
+    if (local_error)
+      throw std::runtime_error(*local_error);
     return;
-  // A rank without cells has no moments either; reduce so that every rank reports the error.
+  }
+  // A rank without cells has no moments either; reduce so that every rank reports the error. The
+  // same reduction reports a rank-local error.
   const bool provided = ext_src_moments_local_.size() == phi_old_local_.Size() or
                         (ext_src_moments_local_.empty() and SuppliesSourceMoments());
-  const int local_missing = provided ? 0 : 1;
-  int missing = 0;
-  mpi_comm.all_reduce(local_missing, missing, mpi::op::max<int>());
-  if (missing != 0)
+  constexpr int local_failure = 2;
+  const int local_state = local_error ? local_failure : (provided ? 0 : 1);
+  int state = 0;
+  mpi_comm.all_reduce(local_state, state, mpi::op::max<int>());
+  if (state == local_failure)
+    ThrowLocalErrorOnEveryRank(local_error);
+  if (state != 0)
     throw std::invalid_argument(
       GetName() + ": `use_source_moments=True` requires source moments, but none have been "
                   "provided. Load them (e.g. with ReadSourceMoments or "

@@ -484,6 +484,8 @@ MaterialSourceCarrier::Apply(const LBSGroupset& groupset,
   auto stream = crb::Stream::get_null_stream();
 #if defined(__NVCC__) || defined(__HIPCC__)
   MaterialSourceKernel<<<grid, block>>>(args);
+  // A launch that fails is reported only by the last error, not by the synchronization below.
+  crb::impl::check_error(::GPU_API(GetLastError)());
 #elif defined(SYCL_LANGUAGE_VERSION) && defined(__INTEL_LLVM_COMPILER)
   stream.parallel_for(sycl::nd_range<3>(grid * block, block),
                       [=](sycl::nd_item<3> work_index)

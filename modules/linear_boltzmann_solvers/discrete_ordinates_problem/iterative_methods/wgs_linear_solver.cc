@@ -331,15 +331,22 @@ WGSLinearSolver::SetRHS()
   Vec rhs = single_richardson ? x_ : b_;
   // A single Richardson iteration sweeps the initial iterate in place, so it is kept to measure the
   // change of the sweep, which is the residual of the initial iterate. It needs its own storage:
-  // the work vector views the source scratch, which the sources overwrite.
+  // the work vector views the source scratch, which the sources overwrite. A device x_ is copied,
+  // because a host checkout would allocate a host copy that PETSc keeps.
   std::vector<double> initial_iterate;
   if (single_richardson)
   {
-    ScopedVecArray<true> x_checkout(x_);
     PetscInt local_size = 0;
     OpenSnPETScCall(VecGetLocalSize(x_, &local_size));
-    initial_iterate.assign(x_checkout.Get(), x_checkout.Get() + local_size);
-    x_checkout.Restore();
+    initial_iterate.resize(static_cast<std::size_t>(local_size));
+    if (device_krylov_)
+      CopyVecToHost(x_, initial_iterate);
+    else
+    {
+      ScopedVecArray<true> x_checkout(x_);
+      std::copy_n(x_checkout.Get(), initial_iterate.size(), initial_iterate.begin());
+      x_checkout.Restore();
+    }
   }
 
   auto& phi_new = do_problem.GetPhiNewLocal();
@@ -431,11 +438,21 @@ WGSLinearSolver::SetRHS()
   else
   {
     double local_sum = 0.0;
+    const auto add_change = [&](const double* x)
     {
-      ScopedVecArray<true> x_checkout(x_);
-      const PetscScalar* x = x_checkout.Get();
       for (std::size_t i = 0; i < initial_iterate.size(); ++i)
         local_sum += (x[i] - initial_iterate[i]) * (x[i] - initial_iterate[i]);
+    };
+    if (device_krylov_)
+    {
+      std::vector<double> final_iterate(initial_iterate.size());
+      CopyVecToHost(x_, final_iterate);
+      add_change(final_iterate.data());
+    }
+    else
+    {
+      ScopedVecArray<true> x_checkout(x_);
+      add_change(x_checkout.Get());
       x_checkout.Restore();
     }
     double global_sum = 0.0;

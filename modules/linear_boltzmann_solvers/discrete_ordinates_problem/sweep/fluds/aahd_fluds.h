@@ -71,7 +71,8 @@ struct AAHD_DelayedLocalBank : public AAHD_Bank
 
   /// Host storage for old delayed bank.
   crb::HostVector<double> host_old_storage;
-  /// Device storage for old delayed bank.
+  /// Device storage for old delayed bank. It is always allocated: the sweep reads the old values
+  /// from it, with or without integrated memory, while it writes the new values to device_storage.
   crb::DeviceMemory<double> device_old_storage;
 };
 

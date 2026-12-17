@@ -70,7 +70,7 @@ public:
   /// destination on the device and copy all of it back, so they never zero the host destination.
   void PrepareForSweep(bool use_boundary_source,
                        bool zero_incoming_delayed_psi,
-                       bool zero_destination_phi = true);
+                       bool zero_destination_phi);
 
 private:
   /// Applies a first-in-first-out sweep scheduling.

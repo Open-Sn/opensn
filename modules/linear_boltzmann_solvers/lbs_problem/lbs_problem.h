@@ -27,6 +27,7 @@
 #include <chrono>
 #include <functional>
 #include <optional>
+#include <string>
 #include <span>
 
 namespace opensn
@@ -357,9 +358,12 @@ public:
    * With `use_source_moments=true`, throws std::invalid_argument unless source moments matching the
    * flux-moment layout have been provided (e.g. with ReadSourceMoments). Called before a solve that
    * reads them, not at construction, because they are provided after the problem is created.
+   * `local_error` is the error, on this rank, of the rank-local work that set up the source moments
+   * (see CaptureLocalError). If any rank has one, every rank throws std::runtime_error with the
+   * error of the lowest such rank, so that no rank waits in a collective for a rank that failed.
    * Collective.
    */
-  void RequireSourceMoments() const;
+  void RequireSourceMoments(const std::optional<std::string>& local_error = std::nullopt) const;
 
   /// Read/write access to last updated flux vector.
   GroupsetBlockedVector& GetPhiOldLocal();
