@@ -311,8 +311,10 @@ job_manager.PrintCaughtWarnings(warning_manager1, "Warnings during test configur
 print()
 
 test_tree = job_manager.SnapshotTestTree(argv.directory)
-# Exit normally on SIGTERM, as when CI cancels a job, so that running tests are stopped and their
-# working directories removed
+# Exit normally on SIGTERM, as from kill, timeout, or a batch scheduler, so that running tests are
+# stopped and their working directories removed. A cancelled or timed-out GitHub Actions job signals
+# only the step's shell, not this process. The runner kills the tests at the end of the job, and the
+# next checkout removes their files.
 signal.signal(signal.SIGTERM, lambda signum, frame: sys.exit(128 + signum))
 with warnings.catch_warnings(record=True) as warning_manager2:
     retval = job_manager.RunTests(tests, argv)
