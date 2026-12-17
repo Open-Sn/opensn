@@ -7,6 +7,7 @@
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
 #include "framework/math/spatial_discretization/finite_element/unit_cell_matrices.h"
 #include <gtest/gtest.h>
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -172,4 +173,37 @@ TEST(MassWeightedSource, StorageHasOneHolderAtATime)
   EXPECT_EQ(storage.Acquire(&second, 20).size(), 20U);
   storage.Release(&second);
   EXPECT_THROW(storage.Acquire(nullptr, 1), std::logic_error);
+}
+
+TEST(MassWeightedSource, StorageWorkersGiveTheSameResult)
+{
+  const Fixture fixture(two_groupsets, 4096);
+  const std::size_t size = fixture.layout.GetNumLocalNodes() * Fixture::num_moments * 3;
+  std::vector<double> reference(size);
+  ComputeMassWeightedSource(fixture.matrices,
+                            fixture.views,
+                            fixture.SourceBlock(2),
+                            Fixture::num_moments,
+                            2,
+                            3,
+                            reference,
+                            1);
+  MassWeightedSourceStorage storage;
+  const int holder = 0;
+  for (int sweep = 0; sweep < 3; ++sweep)
+  {
+    const auto values = storage.Acquire(&holder, size);
+    ComputeMassWeightedSource(fixture.matrices,
+                              fixture.views,
+                              fixture.SourceBlock(2),
+                              Fixture::num_moments,
+                              2,
+                              3,
+                              values,
+                              4,
+                              &storage.GetWorkers());
+    EXPECT_TRUE(std::equal(values.begin(), values.end(), reference.begin())) << "sweep " << sweep;
+    storage.Release(&holder);
+  }
+  EXPECT_GE(storage.GetWorkers().GetSize(), 1U);
 }
