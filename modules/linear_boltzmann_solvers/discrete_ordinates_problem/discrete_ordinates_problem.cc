@@ -685,7 +685,19 @@ DiscreteOrdinatesProblem::CheckCSDA(std::vector<std::string>& errors) const
         }
   }
 
-  const auto charged_ranges = FindCSDAProblemChargedGroupRanges(xs_map, num_groups_);
+  // The problem's particle-species map, as InitializeMaterials will store it. Materials that
+  // disagree are reported by LBSProblem::CheckConfigurationErrors; their groups are left unknown
+  // here, which leaves the charged ranges unsplit.
+  std::vector<ParticleType> particle_types(num_groups_, ParticleType::UNKNOWN);
+  try
+  {
+    particle_types = ResolveParticleTypes(xs_map, num_groups_);
+  }
+  catch (const std::invalid_argument&)
+  {
+  }
+  const auto charged_ranges =
+    FindCSDAProblemChargedGroupRanges(xs_map, num_groups_, particle_types);
   if (charged_ranges.empty())
     errors.emplace_back("CSDA requires at least one charged-particle group with nonzero stopping "
                         "power. Load CSDA-format cross sections with LoadFromCEPXS(..., "
@@ -834,7 +846,7 @@ DiscreteOrdinatesProblem::InitializeSourceFunction()
   // The emission is solution state, like the flux it comes from: a rebuild keeps it unless the
   // couplings change.
   auto annihilations = options_.csda_enabled
-                         ? FindCSDAAnnihilations(GetBlockID2XSMap(), num_groups_)
+                         ? FindCSDAAnnihilations(GetBlockID2XSMap(), num_groups_, particle_types_)
                          : std::vector<CSDAAnnihilation>{};
   if (annihilations != csda_annihilations_ or
       csda_annihilation_source_.size() != annihilations.size())
