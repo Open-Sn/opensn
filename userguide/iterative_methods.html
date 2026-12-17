@@ -585,7 +585,7 @@ the inner solve is only one part of the total iteration process.</p>
 </section>
 <section id="gmres-restart-interval">
 <h3><span class="section-number">8.4.3. </span>GMRES restart interval<a class="headerlink" href="#gmres-restart-interval" title="Link to this heading"></a></h3>
-<p><code class="docutils literal notranslate"><span class="pre">gmres_restart_interval</span></code> only matters for <code class="docutils literal notranslate"><span class="pre">petsc_gmres</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">gmres_restart_interval</span></code> applies to both <code class="docutils literal notranslate"><span class="pre">petsc_gmres</span></code> and <code class="docutils literal notranslate"><span class="pre">petsc_fgmres</span></code>.</p>
 <p>Smaller restart values use less Krylov storage but may slow or degrade
 convergence. Larger restart values can improve robustness but cost more memory
 and work per restart cycle.</p>

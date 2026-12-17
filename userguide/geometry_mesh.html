@@ -292,7 +292,7 @@ orthogonal mesh directly in Python.</p>
 <p>Important constructor parameters:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">node_sets</span></code>: required list of coordinate arrays</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">coord_sys</span></code>: <code class="docutils literal notranslate"><span class="pre">&quot;cartesian&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;cylindrical&quot;</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">coord_sys</span></code>: <code class="docutils literal notranslate"><span class="pre">&quot;cartesian&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;cylindrical&quot;</span></code>, or <code class="docutils literal notranslate"><span class="pre">&quot;spherical&quot;</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">inputs</span></code>: optional list of preceding mesh generators</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">partitioner</span></code>: optional graph partitioner</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">replicated_mesh</span></code>: optional replicated/distributed choice</p></li>
@@ -309,15 +309,13 @@ orthogonal mesh directly in Python.</p>
 <span class="p">)</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
 </pre></div>
 </div>
-<p>For orthogonal meshes, it is necessary to assign the boundary and material ids
-after creation:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">mesh</span><span class="o">.</span><span class="n">SetOrthogonalBoundaries</span><span class="p">()</span>
-<span class="n">mesh</span><span class="o">.</span><span class="n">SetUniformBlockID</span><span class="p">(</span><span class="n">N</span><span class="p">)</span>
+<p>The generator assigns boundary ids and names, including when
+<code class="docutils literal notranslate"><span class="pre">distributed_generation=True</span></code>. The three-dimensional mesh above has boundaries
+<code class="docutils literal notranslate"><span class="pre">xmin</span></code>, <code class="docutils literal notranslate"><span class="pre">xmax</span></code>, <code class="docutils literal notranslate"><span class="pre">ymin</span></code>, <code class="docutils literal notranslate"><span class="pre">ymax</span></code>, <code class="docutils literal notranslate"><span class="pre">zmin</span></code>, and <code class="docutils literal notranslate"><span class="pre">zmax</span></code>. Assign block ids
+consistent with the material map. This example uses one material in block 0.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">mesh</span><span class="o">.</span><span class="n">SetUniformBlockID</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>This creates the usual named boundaries such as <code class="docutils literal notranslate"><span class="pre">xmin</span></code>, <code class="docutils literal notranslate"><span class="pre">xmax</span></code>, <code class="docutils literal notranslate"><span class="pre">ymin</span></code>,
-<code class="docutils literal notranslate"><span class="pre">ymax</span></code>, <code class="docutils literal notranslate"><span class="pre">zmin</span></code>, <code class="docutils literal notranslate"><span class="pre">zmax</span></code>, and sets the block id of all cells to the integer
-value N.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>Orthogonal meshes are often the best way to start a new transport model.
@@ -353,6 +351,7 @@ never used <code class="docutils literal notranslate"><span class="pre">scale</s
 CAD or geometry tools.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">.msh</span></code>: Gmsh, in MSH format 2.2 (ASCII) or 4.1 (ASCII or binary), with first-order
 tetrahedra, hexahedra, prisms, and pyramids in 3D, or triangles and quadrilaterals in 2D.
+Node tags may be sparse or out of order. The reader maps them to compact vertex indices.
 The physical tag of each cell becomes its block ID. Cells of an entity without a physical
 tag get block ID 0. Named physical surfaces (curves in 2D) become named boundaries. Gmsh
 numbers physical groups separately in each dimension, so a boundary group may have the same
@@ -501,13 +500,23 @@ construction choice for new users.</p>
 </section>
 <section id="coordinate-systems">
 <h2><span class="section-number">4.4. </span>Coordinate Systems<a class="headerlink" href="#coordinate-systems" title="Link to this heading"></a></h2>
-<p>Several mesh generators accept <code class="docutils literal notranslate"><span class="pre">coord_sys</span></code>:</p>
+<p><a class="reference internal" href="../pyapi/generated/pyopensn.mesh.OrthogonalMeshGenerator.html#pyopensn.mesh.OrthogonalMeshGenerator" title="pyopensn.mesh.OrthogonalMeshGenerator"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.mesh.OrthogonalMeshGenerator</span></code></a> and
+<a class="reference internal" href="../pyapi/generated/pyopensn.mesh.FromFileMeshGenerator.html#pyopensn.mesh.FromFileMeshGenerator" title="pyopensn.mesh.FromFileMeshGenerator"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.mesh.FromFileMeshGenerator</span></code></a> accept <code class="docutils literal notranslate"><span class="pre">coord_sys</span></code>.</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">&quot;cartesian&quot;</span></code></p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">&quot;cylindrical&quot;</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;cartesian&quot;</span></code> (default) for Cartesian geometry</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;cylindrical&quot;</span></code> for 2D axisymmetric <code class="docutils literal notranslate"><span class="pre">r-z</span></code> transport</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;spherical&quot;</span></code> for 1D radial transport</p></li>
 </ul>
-<p>Cartesian is the default for ordinary <code class="docutils literal notranslate"><span class="pre">x</span></code>, <code class="docutils literal notranslate"><span class="pre">y</span></code>, <code class="docutils literal notranslate"><span class="pre">z</span></code> geometry. Use
-<code class="docutils literal notranslate"><span class="pre">&quot;cylindrical&quot;</span></code> for axisymmetric <code class="docutils literal notranslate"><span class="pre">r-z</span></code> style meshes and problems.</p>
+<p>For a sphere, supply one array of radii and use <code class="docutils literal notranslate"><span class="pre">zmin</span></code> and <code class="docutils literal notranslate"><span class="pre">zmax</span></code> for the
+inner and outer surfaces. The center at radius zero needs no boundary condition.
+On an orthogonal <code class="docutils literal notranslate"><span class="pre">r-z</span></code> mesh, use <code class="docutils literal notranslate"><span class="pre">rmin</span></code>, <code class="docutils literal notranslate"><span class="pre">rmax</span></code>, <code class="docutils literal notranslate"><span class="pre">zmin</span></code>, and <code class="docutils literal notranslate"><span class="pre">zmax</span></code>
+for the transport boundary conditions. On an imported unstructured mesh, use the
+boundary names from the file.</p>
+<p>Set <code class="docutils literal notranslate"><span class="pre">coord_sys</span></code> on the generator that creates or imports the mesh.
+<a class="reference internal" href="../pyapi/generated/pyopensn.mesh.DistributedMeshGenerator.html#pyopensn.mesh.DistributedMeshGenerator" title="pyopensn.mesh.DistributedMeshGenerator"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.mesh.DistributedMeshGenerator</span></code></a> and
+<a class="reference internal" href="../pyapi/generated/pyopensn.mesh.SplitFileMeshGenerator.html#pyopensn.mesh.SplitFileMeshGenerator" title="pyopensn.mesh.SplitFileMeshGenerator"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.mesh.SplitFileMeshGenerator</span></code></a> preserve the coordinate system
+and boundary names when partitioning that mesh. A read-only split-file load
+restores them from the partition files.</p>
 <p>Examples:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">mesh</span> <span class="o">=</span> <span class="n">OrthogonalMeshGenerator</span><span class="p">(</span>
     <span class="n">node_sets</span><span class="o">=</span><span class="p">[</span><span class="n">x_nodes</span><span class="p">,</span> <span class="n">y_nodes</span><span class="p">,</span> <span class="n">z_nodes</span><span class="p">],</span>
@@ -517,6 +526,11 @@ construction choice for new users.</p>
 <span class="n">mesh</span> <span class="o">=</span> <span class="n">OrthogonalMeshGenerator</span><span class="p">(</span>
     <span class="n">node_sets</span><span class="o">=</span><span class="p">[</span><span class="n">r_nodes</span><span class="p">,</span> <span class="n">z_nodes</span><span class="p">],</span>
     <span class="n">coord_sys</span><span class="o">=</span><span class="s2">"cylindrical"</span><span class="p">,</span>
+<span class="p">)</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
+
+<span class="n">mesh</span> <span class="o">=</span> <span class="n">OrthogonalMeshGenerator</span><span class="p">(</span>
+    <span class="n">node_sets</span><span class="o">=</span><span class="p">[</span><span class="n">r_nodes</span><span class="p">],</span>
+    <span class="n">coord_sys</span><span class="o">=</span><span class="s2">"spherical"</span><span class="p">,</span>
 <span class="p">)</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
 
 <span class="n">mesh</span> <span class="o">=</span> <span class="n">FromFileMeshGenerator</span><span class="p">(</span>
@@ -733,8 +747,9 @@ below are primarily for use with orthogonal meshes constructed via the input.</p
 <li><p><code class="xref py py-meth docutils literal notranslate"><span class="pre">SetBoundaryIDFromLogicalVolume()</span></code></p></li>
 <li><p><code class="xref py py-meth docutils literal notranslate"><span class="pre">SetOrthogonalBoundaries()</span></code></p></li>
 </ul>
-<p>For orthogonal meshes, <code class="docutils literal notranslate"><span class="pre">SetOrthogonalBoundaries</span></code> is usually the simplest
-choice.</p>
+<p>Use <code class="docutils literal notranslate"><span class="pre">SetOrthogonalBoundaries</span></code> to reassign the standard names by face
+orientation when every boundary face lies on the corresponding side of
+the mesh’s bounding box.</p>
 <p>For more general workflows, logical-volume boundary assignment is often the
 most practical way to label selected surfaces.</p>
 <div class="admonition note">

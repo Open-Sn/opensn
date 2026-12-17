@@ -352,17 +352,17 @@ Problem
    1. Set ``options={'adjoint': ...}`` in the problem constructor.
    2. Call ``problem.SetAdjoint(...)`` after construction.
 
-   A mode transition triggers:
+   A mode change clears point and volumetric sources and source moments,
+   replaces isotropic and arbitrary boundary sources with vacuum, and zeros
+   the fluxes and precursor concentrations. Vacuum and reflecting boundaries
+   are preserved. Before solving, supply the driving terms for the new mode.
+   With ``use_source_moments=True``, read new source moments.
+   See :doc:`/userguide/adjoint_response`.
 
-   - reinitializes the problem's materials in the new mode (a transition to
-     forward mode leaves the mapped cross-section objects in adjoint mode, and
-     the problem reads their forward data),
-   - clears point and volumetric sources,
-   - clears boundary conditions,
-   - zeros scalar and angular flux state.
-
-   The block-id to cross-section map is preserved. After switching mode, reapply
-   the desired driving terms (sources and boundaries) before solving.
+   OpenSn reinitializes the materials for the new mode and preserves the
+   block-id to cross-section map. When switching back to forward mode, the
+   problem reads the forward data of the mapped cross-section objects even
+   though those objects stay in adjoint mode.
 
    Adjoint mode is applied to the mapped ``MultiGroupXS`` objects themselves,
    which builds their transposed transfer and production data. The transport

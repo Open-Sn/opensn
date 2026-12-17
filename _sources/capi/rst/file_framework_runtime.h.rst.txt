@@ -58,6 +58,8 @@ Included By
 
 - :ref:`file_framework_utils_collective_error.h`
 
+- :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_io_moment_order.h`
+
 - :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_iterative_methods_iteration_logging.h`
 
 - :ref:`file_modules_linear_boltzmann_solvers_response_evaluator_surface_response_data.h`

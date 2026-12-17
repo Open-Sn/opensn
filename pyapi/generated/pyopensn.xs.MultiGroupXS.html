@@ -146,10 +146,17 @@ modified.</p>
 <ul class="simple">
 <li><p>Raw XS terms are density-weighted sums:
 <span class="math notranslate nohighlight">\(\sigma = \sum_i d_i \sigma_i\)</span>
-(e.g. total, absorption, fission, transfer, production).</p></li>
+(e.g. total, absorption, transfer).</p></li>
+<li><p>If the density weights of the fissionable inputs sum to less than
+<span class="math notranslate nohighlight">\(10^{-12}\)</span>, the mixture is nonfissionable and omits fission
+and precursor data. At or above this cutoff, fission cross sections
+and production matrices use the same linear weights as the total.
+If any fissionable input supplies precursor data in this case, all
+fissionable inputs must supply them, including those with zero weight.</p></li>
 <li><p>Named custom 1D XS are preserved and combined with the same density weighting.</p></li>
 <li><p>Fission spectra and precursor yields are weighted by fissile density
-fraction so their sums remain normalized.</p></li>
+fraction. If any fissionable input with nonzero weight lacks a total
+spectrum, the result has an empty <code class="docutils literal notranslate"><span class="pre">chi</span></code>.</p></li>
 <li><p>All inputs must have the same number of groups. Inputs may omit energy
 bounds; all supplied bounds must match per group, and the result keeps them.</p></li>
 <li><p>CEPXS stopping power and energy-deposition responses are density-weighted
@@ -352,7 +359,7 @@ energy-group bounds are unchanged.</p>
 <dl class="py property">
 <dt class="sig sig-object py" id="pyopensn.xs.MultiGroupXS.chi">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">chi</span></span><a class="headerlink" href="#pyopensn.xs.MultiGroupXS.chi" title="Link to this definition"></a></dt>
-<dd><p>Get neutron fission spectrum.</p>
+<dd><p>Get the total neutron fission spectrum, or an empty vector if unavailable.</p>
 </dd></dl>
 
 <dl class="py method">

@@ -217,6 +217,8 @@ incoming partial current, integrated over the corresponding boundary surface. On
 vacuum boundary this equals the outgoing current; on a boundary with an incident flux it
 is reduced by the inflow and can be negative; on a reflecting boundary it vanishes at
 convergence. In RZ geometry the surface integral covers the full revolution.
+After a transient step both partial currents are evaluated at the time of the transport
+solve. This is the midpoint for Crank-Nicolson and the endpoint for backward Euler and BDF2.
 In adjoint mode the sweep runs along the opposite directions, so the value is the net
 adjoint current entering the domain: the adjoint flux in the directions that enter the
 domain minus that in the directions that leave it, each weighted by
@@ -317,10 +319,10 @@ automatically updated by later solves or timesteps.</p>
 <dt class="sig sig-object py" id="pyopensn.solver.DiscreteOrdinatesCurvilinearProblem.GetAngularFieldFunctionList">
 <span class="sig-name descname"><span class="pre">GetAngularFieldFunctionList</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="pyopensn.solver.DiscreteOrdinatesProblem.html#pyopensn.solver.DiscreteOrdinatesProblem" title="pyopensn.solver.DiscreteOrdinatesProblem"><span class="pre">pyopensn.solver.DiscreteOrdinatesProblem</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">groups</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">list</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">angles</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">list</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">list</span></span></span><a class="headerlink" href="#pyopensn.solver.DiscreteOrdinatesCurvilinearProblem.GetAngularFieldFunctionList" title="Link to this definition"></a></dt>
 <dd><p>Create field functions for selected angular flux components.</p>
-<p>Note: You must enable angular flux storage (<code class="docutils literal notranslate"><span class="pre">save_angular_flux=True</span></code>) in
-the problem options. For transient problems this is required. The angular
-flux is also stored when <code class="docutils literal notranslate"><span class="pre">deterministic_sweeps=True</span></code>. If neither option
-is set, the returned field functions will remain zero.</p>
+<p>For steady-state problems, either <code class="docutils literal notranslate"><span class="pre">save_angular_flux=True</span></code> or
+<code class="docutils literal notranslate"><span class="pre">deterministic_sweeps=True</span></code> stores the angular flux. With both options
+off, the returned field functions contain zeros. Transient problems
+require <code class="docutils literal notranslate"><span class="pre">save_angular_flux=True</span></code> even with deterministic sweeps.</p>
 <p class="rubric">Example</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">solver</span><span class="o">.</span><span class="n">Initialize</span><span class="p">()</span>
 <span class="n">solver</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
@@ -505,7 +507,11 @@ within each group (inner index = moment, outer index = group).</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="pyopensn.solver.DiscreteOrdinatesCurvilinearProblem.ReadFluxMoments">
 <span class="sig-name descname"><span class="pre">ReadFluxMoments</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="pyopensn.solver.LBSProblem.html#pyopensn.solver.LBSProblem" title="pyopensn.solver.LBSProblem"><span class="pre">pyopensn.solver.LBSProblem</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">file_base</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">single_file_flag</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#pyopensn.solver.DiscreteOrdinatesCurvilinearProblem.ReadFluxMoments" title="Link to this definition"></a></dt>
-<dd><p>Read flux moment data.</p>
+<dd><p>Read flux moments into the previous iterate (<a class="reference internal" href="pyopensn.solver.LBSProblem.html#pyopensn.solver.LBSProblem.GetPhiOldLocal" title="pyopensn.solver.LBSProblem.GetPhiOldLocal"><code class="xref py py-meth docutils literal notranslate"><span class="pre">LBSProblem.GetPhiOldLocal()</span></code></a>).</p>
+<p>In a forward problem, the current iterate used by
+<a class="reference internal" href="pyopensn.solver.LBSProblem.html#pyopensn.solver.LBSProblem.GetScalarFluxFieldFunction" title="pyopensn.solver.LBSProblem.GetScalarFluxFieldFunction"><code class="xref py py-meth docutils literal notranslate"><span class="pre">LBSProblem.GetScalarFluxFieldFunction()</span></code></a> and <a class="reference internal" href="pyopensn.solver.LBSProblem.html#pyopensn.solver.LBSProblem.WriteFluxMoments" title="pyopensn.solver.LBSProblem.WriteFluxMoments"><code class="xref py py-meth docutils literal notranslate"><span class="pre">LBSProblem.WriteFluxMoments()</span></code></a>
+stays unchanged. Use <a class="reference internal" href="pyopensn.solver.LBSProblem.html#pyopensn.solver.LBSProblem.ReadFluxMomentsAndMakeSourceMoments" title="pyopensn.solver.LBSProblem.ReadFluxMomentsAndMakeSourceMoments"><code class="xref py py-meth docutils literal notranslate"><span class="pre">LBSProblem.ReadFluxMomentsAndMakeSourceMoments()</span></code></a> to build
+source moments from the file.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -919,7 +925,7 @@ to each problem: problems that share a <code class="docutils literal notranslate
 <dl class="py method">
 <dt class="sig sig-object py" id="pyopensn.solver.DiscreteOrdinatesCurvilinearProblem.WriteFluxMoments">
 <span class="sig-name descname"><span class="pre">WriteFluxMoments</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="pyopensn.solver.LBSProblem.html#pyopensn.solver.LBSProblem" title="pyopensn.solver.LBSProblem"><span class="pre">pyopensn.solver.LBSProblem</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">file_base</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#pyopensn.solver.DiscreteOrdinatesCurvilinearProblem.WriteFluxMoments" title="Link to this definition"></a></dt>
-<dd><p>Write flux moments to file.</p>
+<dd><p>Write the current flux-moment iterate (<a class="reference internal" href="pyopensn.solver.LBSProblem.html#pyopensn.solver.LBSProblem.GetPhiNewLocal" title="pyopensn.solver.LBSProblem.GetPhiNewLocal"><code class="xref py py-meth docutils literal notranslate"><span class="pre">LBSProblem.GetPhiNewLocal()</span></code></a>) to file.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>file_base</strong> (<em>str</em>) – File basename.</p>
@@ -944,9 +950,9 @@ Each interior surface is written under two tags: ‘&lt;name&gt;_u’ for faces 
 aligns with the positive axis and ‘&lt;name&gt;_d’ for faces with the opposite orientation.
 An interior surface must lie inside the mesh, on cell faces (it may not cut through a
 cell), must match at least one cell face, and may not share a plane with another interior
-surface. Neither its name nor its
-generated tags may equal a requested boundary name. It may not coincide with an exterior
-boundary; export that boundary by name using boundary_surfaces instead.</p></li>
+surface. Use a nonempty name. Neither the name nor its generated tags may equal a
+requested boundary name. An interior surface may not coincide with an exterior boundary.
+Export that boundary by name using boundary_surfaces instead.</p></li>
 </ul>
 </dd>
 </dl>
@@ -979,10 +985,11 @@ such restriction.</p>
     completed solve; if the problem is in adjoint mode and its solution is not in the physical
     orientation left by an adjoint solve; if a boundary name is
     unknown or not on the mesh; if the angular flux comes from a time step with <code class="docutils literal notranslate"><span class="pre">theta</span> <span class="pre">&lt;</span> <span class="pre">1</span></code>
-    and a requested boundary was not a vacuum boundary in that step; or if an interior surface has an invalid axis, lies outside the
-    mesh, cuts through a cell, shares a plane with another interior surface, coincides with an
-    exterior boundary, matches no mesh faces, or has a name or generated tag equal to a requested boundary
-    name.
+    and a requested boundary was not a vacuum boundary in that step.
+    An interior surface is also rejected if it has an empty name or an invalid axis, lies
+    outside the mesh, cuts through a cell, shares a plane with another interior surface,
+    coincides with an exterior boundary, matches no mesh faces, or has a name or generated
+    tag equal to a requested boundary name.
     A problem with an uncollided flux is also rejected, because its stored angular flux holds
     only the collided part.</p></li>
 <li><p><strong>RuntimeError</strong> – If no rank requests a surface, or if the file cannot be written.</p></li>
@@ -1027,7 +1034,8 @@ acceleration are not supported. Integrated quantities are reported for the full 
 the mesh – e.g. from the <code class="docutils literal notranslate"><span class="pre">coord_sys</span></code> argument used to build it with a mesh
 generator. There is no separate <code class="docutils literal notranslate"><span class="pre">coord_system</span></code> parameter on this class; supplying
 one is rejected as an unknown parameter.</p></li>
-<li><p><strong>num_groups</strong> (<em>int</em>) – The total number of energy groups.</p></li>
+<li><p><strong>num_groups</strong> (<em>int</em>) – The number of energy groups to transport. Materials can have more groups, provided that
+no group beyond <code class="docutils literal notranslate"><span class="pre">num_groups</span></code> scatters or produces particles into a transported group.</p></li>
 <li><p><strong>groupsets</strong> (<em>list</em><em> of </em><em>dict</em>) – <p>A list of input parameter blocks, each block provides the iterative properties for a
 groupset. Each dictionary supports:</p>
 <blockquote>
@@ -1372,11 +1380,11 @@ are discarded.</p></li>
 <li><p>delayed_neutrons: bool, default=True
 Alias of <code class="docutils literal notranslate"><span class="pre">use_precursors</span></code>. Give at most one of the two names.</p></li>
 <li><p>use_source_moments: bool, default=False
-Use the problem’s source moments as the fixed source instead of its
-volumetric and point sources. Provide them (e.g. with <code class="docutils literal notranslate"><span class="pre">ReadSourceMoments</span></code>)
-after creating the problem and before solving; a solve without them raises
-<code class="docutils literal notranslate"><span class="pre">ValueError</span></code>. They are an external source, so the k-eigenvalue solvers
-reject a problem with this option.</p></li>
+Use the problem’s source moments in place of volumetric, point and prescribed
+incident sources. Reflecting boundaries remain active. Provide the moments
+(e.g. with <code class="docutils literal notranslate"><span class="pre">ReadSourceMoments</span></code>) after creating the problem and before solving.
+A solve without them raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>. They are an external source, so the
+k-eigenvalue solvers reject a problem with this option.</p></li>
 <li><p>save_angular_flux: bool, default=False
 Store angular flux state (<cite>psi</cite>) for transient mode, angular-flux
 field functions, and angular-flux I/O.</p></li>

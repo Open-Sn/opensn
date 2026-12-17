@@ -212,8 +212,11 @@ is upwind for the adjoint because it travels along <span class="math notranslate
 source scores), its response equals the detector response if <span class="math notranslate nohighlight">\(n_f\)</span> points from the source
 side to the detector side, and the negative of it otherwise. Request the surface by the tag of
 the side the source is on to get the positive value: <code class="docutils literal notranslate"><span class="pre">&lt;name&gt;_u</span></code> when the source is on the
-negative side of the surface, <code class="docutils literal notranslate"><span class="pre">&lt;name&gt;_d</span></code> when it is on the positive side. A surface that does
-not separate them gives zero.</p>
+negative side of the surface, <code class="docutils literal notranslate"><span class="pre">&lt;name&gt;_d</span></code> when it is on the positive side. If the source and
+detector both lie entirely on the same side, the total is zero. For extended sources and
+detectors, split each into its parts on the two sides. Along the positive normal, the total
+is the response of the positive-side detector to the negative-side source minus the response
+of the negative-side detector to the positive-side source.</p>
 <p>Each response is split by the sign of <span class="math notranslate nohighlight">\(\mu_{f,d}\)</span>: <code class="docutils literal notranslate"><span class="pre">outgoing</span></code> sums the directions
 with <span class="math notranslate nohighlight">\(\mu_{f,d} &gt; 0\)</span>, which cross along <span class="math notranslate nohighlight">\(n_f\)</span>, and <code class="docutils literal notranslate"><span class="pre">incoming</span></code> those with
 <span class="math notranslate nohighlight">\(\mu_{f,d} &lt; 0\)</span>, which cross back; <code class="docutils literal notranslate"><span class="pre">total</span></code> is their sum, <span class="math notranslate nohighlight">\(R\)</span>. For an interior

@@ -690,17 +690,16 @@ In Python there are two valid ways to set mode:</p>
 <li><p>Set <code class="docutils literal notranslate"><span class="pre">options={'adjoint':</span> <span class="pre">...}</span></code> in the problem constructor.</p></li>
 <li><p>Call <code class="docutils literal notranslate"><span class="pre">problem.SetAdjoint(...)</span></code> after construction.</p></li>
 </ol>
-<p>A mode transition triggers:</p>
-<ul class="simple">
-<li><p>reinitializes the problem’s materials in the new mode (a transition to
-forward mode leaves the mapped cross-section objects in adjoint mode, and
-the problem reads their forward data),</p></li>
-<li><p>clears point and volumetric sources,</p></li>
-<li><p>clears boundary conditions,</p></li>
-<li><p>zeros scalar and angular flux state.</p></li>
-</ul>
-<p>The block-id to cross-section map is preserved. After switching mode, reapply
-the desired driving terms (sources and boundaries) before solving.</p>
+<p>A mode change clears point and volumetric sources and source moments,
+replaces isotropic and arbitrary boundary sources with vacuum, and zeros
+the fluxes and precursor concentrations. Vacuum and reflecting boundaries
+are preserved. Before solving, supply the driving terms for the new mode.
+With <code class="docutils literal notranslate"><span class="pre">use_source_moments=True</span></code>, read new source moments.
+See <a class="reference internal" href="../userguide/adjoint_response.html"><span class="doc">Adjoint Problems and Response Evaluation</span></a>.</p>
+<p>OpenSn reinitializes the materials for the new mode and preserves the
+block-id to cross-section map. When switching back to forward mode, the
+problem reads the forward data of the mapped cross-section objects even
+though those objects stay in adjoint mode.</p>
 <p>Adjoint mode is applied to the mapped <code class="docutils literal notranslate"><span class="pre">MultiGroupXS</span></code> objects themselves,
 which builds their transposed transfer and production data. The transport
 mode belongs to each problem, so problems that share a cross-section object
@@ -898,7 +897,7 @@ set these.</p>
 <table class="autosummary longtable docutils align-default">
 <tbody>
 <tr class="row-odd"><td><p><a class="reference internal" href="generated/pyopensn.context.SetVerbosityLevel.html#pyopensn.context.SetVerbosityLevel" title="pyopensn.context.SetVerbosityLevel"><code class="xref py py-obj docutils literal notranslate"><span class="pre">context.SetVerbosityLevel</span></code></a></p></td>
-<td><p>Set verbosity level (0 to 3).</p></td>
+<td><p>Set the logging verbosity threshold.</p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="generated/pyopensn.context.UseColor.html#pyopensn.context.UseColor" title="pyopensn.context.UseColor"><code class="xref py py-obj docutils literal notranslate"><span class="pre">context.UseColor</span></code></a></p></td>
 <td><p>Enable/disable color output.</p></td>

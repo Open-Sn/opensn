@@ -119,6 +119,12 @@
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">pyopensn.solver.</span></span><span class="sig-name descname"><span class="pre">NonLinearKEigenSolver</span></span><a class="headerlink" href="#pyopensn.solver.NonLinearKEigenSolver" title="Link to this definition"></a></dt>
 <dd><p>Non-linear k-eigenvalue solver.</p>
 <p>Wrapper of <a class="reference internal" href="../../capi/rst/classopensn_1_1_non_linear_k_eigen_solver.html#_CPPv4N6opensn21NonLinearKEigenSolverE" title="opensn::NonLinearKEigenSolver"><code class="xref cpp cpp-class docutils literal notranslate"><span class="pre">opensn::NonLinearKEigenSolver</span></code></a>.</p>
+<p>With <code class="docutils literal notranslate"><span class="pre">read_restart_path</span></code> set, <code class="docutils literal notranslate"><span class="pre">Initialize</span></code> reads the restart, and the next <code class="docutils literal notranslate"><span class="pre">Execute</span></code>
+starts from its flux and eigenvalue. The eigenvalue must be finite and positive. A reset of
+the problem’s flux before that <code class="docutils literal notranslate"><span class="pre">Execute</span></code>, such as <code class="docutils literal notranslate"><span class="pre">SetAdjoint</span></code>, discards the restart.
+With <code class="docutils literal notranslate"><span class="pre">restart_writes_enabled=True</span></code>, <code class="docutils literal notranslate"><span class="pre">Execute</span></code>
+writes a restart when the nonlinear solve ends. These restarts are compatible with
+<code class="docutils literal notranslate"><span class="pre">PowerIterationKEigenSolver</span></code>.</p>
 <p>Supports one or more groupsets when the groupsets run without WGDSA/TGDSA.
 If WGDSA or TGDSA is enabled on any groupset, the nonlinear k-eigen solve
 must use a single groupset; otherwise <code class="docutils literal notranslate"><span class="pre">Initialize()</span></code> raises a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p>
@@ -145,8 +151,13 @@ This is a collective operation and must be called on all ranks.</p>
 <dd class="field-odd"><p><p>Dictionary with the following entries:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">absorption_rate</span></code>:
-Global absorption rate, approximately <code class="docutils literal notranslate"><span class="pre">integral</span> <span class="pre">sigma_a</span> <span class="pre">*</span> <span class="pre">phi</span> <span class="pre">dV</span></code> summed over
-groups and the full domain.</p></li>
+Global integral of <code class="docutils literal notranslate"><span class="pre">sigma_a</span> <span class="pre">*</span> <span class="pre">phi</span></code> summed over groups. In adjoint mode,
+<code class="docutils literal notranslate"><span class="pre">phi</span></code> is the adjoint flux and the coefficient of group <code class="docutils literal notranslate"><span class="pre">g</span></code> is
+<code class="docutils literal notranslate"><span class="pre">sigma_t[g]</span></code> minus the forward P0 scattering into <code class="docutils literal notranslate"><span class="pre">g</span></code> from all groups.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">inactive_transfer_rate</span></code>:
+Present when a material has more groups than the problem transports.
+Signed rate of P0 scattering from simulated groups to omitted groups,
+using the transfer matrix of the solve.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">production_rate</span></code>:
 Global volumetric production/source rate used by the solver,
 approximately <code class="docutils literal notranslate"><span class="pre">integral</span> <span class="pre">Q</span> <span class="pre">dV</span></code> summed over groups and the full domain.</p></li>
@@ -171,7 +182,8 @@ uncollided flux, which <code class="docutils literal notranslate"><span class="p
 <code class="xref py py-meth docutils literal notranslate"><span class="pre">ComputeLeakage()</span></code> does not.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">balance</span></code>:
 Rate balance,
-<code class="docutils literal notranslate"><span class="pre">production_rate</span> <span class="pre">+</span> <span class="pre">inflow_rate</span> <span class="pre">-</span> <span class="pre">absorption_rate</span> <span class="pre">-</span> <span class="pre">outflow_rate</span></code>.</p></li>
+<code class="docutils literal notranslate"><span class="pre">production_rate</span> <span class="pre">+</span> <span class="pre">inflow_rate</span> <span class="pre">-</span> <span class="pre">absorption_rate</span> <span class="pre">-</span> <span class="pre">outflow_rate</span></code>
+less <code class="docutils literal notranslate"><span class="pre">inactive_transfer_rate</span></code> when present.</p></li>
 </ul>
 </p>
 </dd>

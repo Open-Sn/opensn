@@ -160,10 +160,11 @@ again clears the previous initialized state first.</p>
 <li><p><strong>problem</strong> (<a class="reference internal" href="pyopensn.solver.UncollidedProblem.html#pyopensn.solver.UncollidedProblem" title="pyopensn.solver.UncollidedProblem"><em>pyopensn.solver.UncollidedProblem</em></a>) – Existing uncollided problem instance.</p></li>
 <li><p><strong>file_name</strong> (<em>str</em>) – Output HDF5 file containing uncollided flux moments, mesh and total
 cross-section metadata, and production/removal/outflow balance terms.</p></li>
-<li><p><strong>progress_interval</strong> (<em>int</em><em>, </em><em>default=5</em>) – Percentage interval for source-point progress reports. Reports include
-completed source points, elapsed time, and estimated remaining time.
-Set to zero to disable progress reporting. Valid values are integers in
-<code class="docutils literal notranslate"><span class="pre">[0,</span> <span class="pre">100]</span></code>.</p></li>
+<li><p><strong>progress_interval</strong> (<em>int</em><em>, </em><em>default=5</em>) – Percentage interval for progress reports, from 0 to 100. Zero
+disables reports. Point-source progress counts physical source
+points. Projection progress counts cells on rank zero for volumetric
+sources and local cell visits for reflected images. Elapsed and
+estimated remaining times refer to the reported phase on rank zero.</p></li>
 <li><p><strong>diagnostics_file</strong> (<em>str</em><em>, </em><em>default=''</em>) – Name of a second HDF5 file with per-cell results of the conservation
 correction, written when not empty. For each physical source <code class="docutils literal notranslate"><span class="pre">s</span></code>, in
 the order of <code class="docutils literal notranslate"><span class="pre">point_sources</span></code>, it holds the global ids of the

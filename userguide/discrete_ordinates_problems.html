@@ -669,9 +669,10 @@ transport state.</p>
 <p>This treatment is useful for localized sources in optically thin or weakly
 scattering regions where a conventional angular quadrature would otherwise
 produce strong ray effects.</p>
-<p>Only the scalar flux receives the uncollided component. The stored angular flux
-is the collided part, so the outputs that would stand for the full angular flux
-are not available with an uncollided flux: <code class="docutils literal notranslate"><span class="pre">WriteAngularFluxes</span></code>,
+<p>The solver adds the uncollided contribution to every retained flux moment,
+including the scalar flux. The stored angular flux contains only the collided
+component. Operations requiring the full angular flux are unavailable.
+In particular, <code class="docutils literal notranslate"><span class="pre">WriteAngularFluxes</span></code>,
 <code class="docutils literal notranslate"><span class="pre">WriteSurfaceAngularFluxes</span></code>, and <code class="docutils literal notranslate"><span class="pre">sigma_t</span></code> cross-section sensitivities that
 take the forward or adjoint angular flux from the problem raise <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.
 <code class="docutils literal notranslate"><span class="pre">GetPsi</span></code> returns the collided part. <code class="docutils literal notranslate"><span class="pre">ComputeLeakage</span></code> returns the leakage of
@@ -703,16 +704,22 @@ quality warning about negative-volume sub-elements. A ray that passes exactly
 through an edge or a vertex, or along a face, is traced with its ends displaced
 by a few units in the last place of the coordinates, which changes the traced
 lengths by that much.</p>
-<p>The solver reports source-point progress every 5 percent by default. Each
-update includes the number of completed source points, elapsed time, and
-estimated remaining time. Set <code class="docutils literal notranslate"><span class="pre">progress_interval</span></code> on
-<a class="reference internal" href="../pyapi/generated/pyopensn.solver.UncollidedSolver.html#pyopensn.solver.UncollidedSolver" title="pyopensn.solver.UncollidedSolver"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.UncollidedSolver</span></code></a> to another percentage, or to zero
-to disable progress reporting.</p>
+<p>The solver reports progress every 5 percent by default. Set
+<code class="docutils literal notranslate"><span class="pre">progress_interval</span></code> on <a class="reference internal" href="../pyapi/generated/pyopensn.solver.UncollidedSolver.html#pyopensn.solver.UncollidedSolver" title="pyopensn.solver.UncollidedSolver"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.UncollidedSolver</span></code></a> to
+another integer percentage, or to zero to disable progress reporting.
+Each phase counts its own work. The physical point-source phase counts
+source points. Volumetric projection counts local cells. Reflected-image
+projection counts local cell visits, which can include a pass over the
+cells for each physical source with images.</p>
+<p>The projection percentages and time estimates describe the work on MPI
+rank zero. Other ranks can still be working when rank zero reaches 100
+percent. A phase reports its last completed item even if the percentage
+interval does not divide 100.</p>
 <p>Internal threading used by the uncollided solver is capped by the environment
 variable <code class="docutils literal notranslate"><span class="pre">OPENSN_NUM_THREADS</span></code>. If the variable is unset or invalid, OpenSn
 uses <code class="docutils literal notranslate"><span class="pre">1</span></code> thread. The uncollided implementation applies this cap to the ray
-tracing of the near-source cells, to reflected-image projection, and to the
-bulk-sweep group solve. The result does not depend on the number of threads.</p>
+tracing of the near-source cells, to reflected-image and volumetric projection,
+and to the bulk-sweep group solve. The result does not depend on the number of threads.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.aquad</span><span class="w"> </span><span class="kn">import</span> <span class="n">GLCProductQuadrature3DXYZ</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.logvol</span><span class="w"> </span><span class="kn">import</span> <span class="n">RPPLogicalVolume</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.solver</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
@@ -1019,9 +1026,12 @@ which is built once per source and rank and belongs to no cell.</p>
 </section>
 <section id="source-support">
 <h3><span class="section-number">11.8.7. </span>Source support<a class="headerlink" href="#source-support" title="Link to this heading"></a></h3>
-<p>The uncollided generator supports:</p>
+<p>The uncollided generator supports two kinds of steady, isotropic sources.</p>
 <ul class="simple">
-<li><p>explicit isotropic <a class="reference internal" href="../pyapi/generated/pyopensn.source.PointSource.html#pyopensn.source.PointSource" title="pyopensn.source.PointSource"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.source.PointSource</span></code></a> objects.</p></li>
+<li><p><a class="reference internal" href="../pyapi/generated/pyopensn.source.PointSource.html#pyopensn.source.PointSource" title="pyopensn.source.PointSource"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.source.PointSource</span></code></a> specifies a point source.</p></li>
+<li><p><a class="reference internal" href="../pyapi/generated/pyopensn.source.VolumetricSource.html#pyopensn.source.VolumetricSource" title="pyopensn.source.VolumetricSource"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.source.VolumetricSource</span></code></a> specifies uniform emission
+within each listed block. It requires <code class="docutils literal notranslate"><span class="pre">method=&quot;ray_trace&quot;</span></code> and
+<code class="docutils literal notranslate"><span class="pre">ray_tracer=&quot;material_hull&quot;</span></code>.</p></li>
 </ul>
 <p>The group-wise point-source strengths are total angle-integrated emission
 rates. Angular distributions are not currently supported by the uncollided
@@ -1090,10 +1100,14 @@ singular where the true source is smooth.</p>
 constant in each block can instead be given directly as
 <a class="reference internal" href="../pyapi/generated/pyopensn.source.VolumetricSource.html#pyopensn.source.VolumetricSource" title="pyopensn.source.VolumetricSource"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.source.VolumetricSource</span></code></a> objects with <code class="docutils literal notranslate"><span class="pre">block_ids</span></code> and
 <code class="docutils literal notranslate"><span class="pre">group_strength</span></code>, without a start or end time; a block listed twice counts
-once. Each quadrature point then integrates the emission along
-rays over an angular quadrature (<code class="docutils literal notranslate"><span class="pre">volumetric_source_directions</span></code>), exactly
-along each ray, so the flux inside the source is as accurate as outside. This
-flux is not corrected for conservation.</p>
+once within a source. Contributions from separate sources add. At each
+spatial quadrature point OpenSn integrates the emission exactly along each
+ray. The angular quadrature for these rays is set by
+<code class="docutils literal notranslate"><span class="pre">volumetric_source_directions</span></code>, independently of the groupset quadrature
+used for the collided solve. The first two entries give the polar and
+azimuthal counts near the source, and the last two give the counts for the
+cone of directions farther away. See <a class="reference internal" href="../theory/material_hull_tracer.html#material-hull-tracer"><span class="std std-ref">Material-Hull Segment Tracing</span></a> for the
+integration rule. This flux is not corrected for conservation.</p>
 </section>
 <section id="reflecting-boundaries">
 <h3><span class="section-number">11.8.8. </span>Reflecting boundaries<a class="headerlink" href="#reflecting-boundaries" title="Link to this heading"></a></h3>
@@ -1361,6 +1375,12 @@ diagnostics:</p>
 <a class="reference internal" href="../pyapi/generated/pyopensn.solver.PowerIterationKEigenSolver.html#pyopensn.solver.PowerIterationKEigenSolver" title="pyopensn.solver.PowerIterationKEigenSolver"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.PowerIterationKEigenSolver</span></code></a>, and
 <a class="reference internal" href="../pyapi/generated/pyopensn.solver.NonLinearKEigenSolver.html#pyopensn.solver.NonLinearKEigenSolver" title="pyopensn.solver.NonLinearKEigenSolver"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.NonLinearKEigenSolver</span></code></a>. It computes the particle
 balance for the problem and returns a dictionary of balance terms.</p>
+<p>When a material has more energy groups than the problem transports, the
+table includes <code class="docutils literal notranslate"><span class="pre">inactive_transfer_rate</span></code>. This is the signed P0 scattering
+rate from simulated groups into the omitted groups, using the transposed
+matrix for an adjoint solve. The balance subtracts this loss separately
+from <code class="docutils literal notranslate"><span class="pre">absorption_rate</span></code>, which still refers to the full material. If all
+material groups are simulated, the table omits this entry.</p>
 <p>Example:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">balance</span> <span class="o">=</span> <span class="n">solver</span><span class="o">.</span><span class="n">ComputeBalanceTable</span><span class="p">()</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">balance</span><span class="p">[</span><span class="s2">"balance"</span><span class="p">])</span>
@@ -1386,6 +1406,10 @@ names to group-wise NumPy arrays.</p>
 with an incident flux (isotropic or arbitrary) it is reduced by the inflow and
 can be negative, and on a reflecting boundary it vanishes at convergence. The
 balance table’s <code class="docutils literal notranslate"><span class="pre">outflow_rate</span></code> instead sums only the outgoing partial currents.
+With <code class="docutils literal notranslate"><span class="pre">use_source_moments=True</span></code>, the sweep uses the loaded source moments
+in place of volumetric, point and prescribed incident sources. The balance
+table and leakage then count zero prescribed inflow. Reflecting boundaries
+continue to return the outgoing flux.
 Leakage is computed from the face outflow tallies of the last sweeps and the
 incident boundary fluxes, so it does not require <code class="docutils literal notranslate"><span class="pre">save_angular_flux=True</span></code>.
 If the last solve stored the angular flux (<code class="docutils literal notranslate"><span class="pre">save_angular_flux=True</span></code>,
@@ -1428,9 +1452,21 @@ overwrite it, until a solve completes.</p>
 <li><p>response studies,</p></li>
 <li><p>source-driven workflows that reuse previously computed fields.</p></li>
 </ul>
+<p><code class="docutils literal notranslate"><span class="pre">WriteFluxMoments</span></code> saves the current iterate (<code class="docutils literal notranslate"><span class="pre">GetPhiNewLocal()</span></code>).
+<code class="docutils literal notranslate"><span class="pre">ReadFluxMoments</span></code> loads the previous iterate (<code class="docutils literal notranslate"><span class="pre">GetPhiOldLocal()</span></code>). After a
+forward solve, <code class="docutils literal notranslate"><span class="pre">GetScalarFluxFieldFunction()</span></code> and <code class="docutils literal notranslate"><span class="pre">WriteFluxMoments</span></code> still
+use the current solution.
+Use <code class="docutils literal notranslate"><span class="pre">ReadFluxMomentsAndMakeSourceMoments</span></code> to build source moments directly
+from a saved flux, or the restart interface to restore a solver state.</p>
 <p>Flux-moment and angular-flux files are written one per rank (<code class="docutils literal notranslate"><span class="pre">&lt;file_base&gt;&lt;rank&gt;.h5</span></code>)
-and must be read with the same rank count and mesh partition. Angular-flux files
-also record each groupset’s quadrature directions and weights, and a file whose
+and must be read with the same rank count and mesh partition. Flux and source
+moment files store the degree and order of every spherical harmonic in
+<code class="docutils literal notranslate"><span class="pre">moment_harmonics</span></code>. The reader matches these pairs to the current problem, so a
+different ordering of the same harmonics preserves the direction of the current.
+It rejects duplicate or incompatible pairs. For older files without labels, use
+the same moment order as the writer. The reader assumes this order and warns
+when there is more than one moment.</p>
+<p>Angular-flux files also record each groupset’s quadrature directions and weights, and a file whose
 quadrature differs from the problem’s is rejected even when the number of
 directions matches. Problem-owned solution files also record whether the solution
 is forward or adjoint and, for an adjoint, whether it is in the internal sweep or
@@ -1476,13 +1512,20 @@ carried in the -x direction.</p>
 the detector scored by the adjoint source equals the detector response when
 the normal points from the source side to the detector side, and its negative
 otherwise. Name the side the source is on: <code class="docutils literal notranslate"><span class="pre">x20_u</span></code> when the source is at
-x &lt; 20, <code class="docutils literal notranslate"><span class="pre">x20_d</span></code> when it is at x &gt; 20. A surface that does not separate the
-source from the detector gives zero, its outgoing and incoming parts
-cancelling. The <a class="reference internal" href="../tutorials/applications/detector_response/surface_response/surface_resp.html"><span class="doc">surface-response tutorial</span></a>
+x &lt; 20, <code class="docutils literal notranslate"><span class="pre">x20_d</span></code> when it is at x &gt; 20. If the source and detector both
+lie entirely on the same side, the outgoing and incoming parts cancel.
+The <a class="reference internal" href="../tutorials/applications/detector_response/surface_response/surface_resp.html"><span class="doc">surface-response tutorial</span></a>
 works through both cases for two detectors on opposite sides of a source.</p>
-<p>Interior surfaces must lie on cell faces: a plane that cuts through a cell is
-rejected, because the surface would have a hole there and would no longer
-separate the source from the detector.</p>
+<p>If the source or detector extends across the plane, split each into its
+contributions on the two sides. For <code class="docutils literal notranslate"><span class="pre">x20_u</span></code>, the total is the response of
+the right detector to the left source minus the response of the left detector
+to the right source, where left means x &lt; 20 and right means x &gt; 20.
+The two same-side pairs each give zero net current. The total can therefore
+be nonzero even when both the source and detector span the plane.</p>
+<p>Give each interior surface a nonempty name. Interior
+surfaces must lie on cell faces. OpenSn rejects a plane that cuts through a
+cell because a hole in the surface would prevent it from separating the
+source from the detector.</p>
 <p>A boundary, written with <code class="docutils literal notranslate"><span class="pre">boundary_surfaces</span></code>, pairs upwind values, which the
 file stores for boundary tags: the boundary-condition value of each problem (0
 for a vacuum boundary, the incoming flux of an isotropic or arbitrary boundary,
@@ -1549,8 +1592,10 @@ geometries, selected by the <code class="docutils literal notranslate"><span cla
 problem class has no coordinate-system parameter of its own):</p>
 <ul class="simple">
 <li><p>2D cylindrical (<code class="docutils literal notranslate"><span class="pre">r-z</span></code>) geometry: a 2D mesh with <code class="docutils literal notranslate"><span class="pre">coord_sys=&quot;cylindrical&quot;</span></code>
-and <a class="reference internal" href="../pyapi/generated/pyopensn.aquad.GLCProductQuadrature2DRZ.html#pyopensn.aquad.GLCProductQuadrature2DRZ" title="pyopensn.aquad.GLCProductQuadrature2DRZ"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.aquad.GLCProductQuadrature2DRZ</span></code></a>. The boundaries are
-<code class="docutils literal notranslate"><span class="pre">rmin</span></code>, <code class="docutils literal notranslate"><span class="pre">rmax</span></code>, <code class="docutils literal notranslate"><span class="pre">zmin</span></code>, and <code class="docutils literal notranslate"><span class="pre">zmax</span></code>.</p></li>
+and <a class="reference internal" href="../pyapi/generated/pyopensn.aquad.GLCProductQuadrature2DRZ.html#pyopensn.aquad.GLCProductQuadrature2DRZ" title="pyopensn.aquad.GLCProductQuadrature2DRZ"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.aquad.GLCProductQuadrature2DRZ</span></code></a>. Orthogonal meshes
+use <code class="docutils literal notranslate"><span class="pre">rmin</span></code>, <code class="docutils literal notranslate"><span class="pre">rmax</span></code>, <code class="docutils literal notranslate"><span class="pre">zmin</span></code>, and <code class="docutils literal notranslate"><span class="pre">zmax</span></code>. Imported unstructured meshes
+use the boundary names in the file. Each boundary face must be at constant
+<code class="docutils literal notranslate"><span class="pre">r</span></code> or constant <code class="docutils literal notranslate"><span class="pre">z</span></code>.</p></li>
 <li><p>1D spherical geometry: a 1D mesh along the radius with
 <code class="docutils literal notranslate"><span class="pre">coord_sys=&quot;spherical&quot;</span></code> and
 <a class="reference internal" href="../pyapi/generated/pyopensn.aquad.GLProductQuadrature1DSpherical.html#pyopensn.aquad.GLProductQuadrature1DSpherical" title="pyopensn.aquad.GLProductQuadrature1DSpherical"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.aquad.GLProductQuadrature1DSpherical</span></code></a>. The boundaries are
@@ -1570,16 +1615,22 @@ a sequence in that order, so the angle sets of a sequence are swept in order on
 every rank.</p>
 <p>Requirements and current limitations:</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">angle_aggregation_type</span></code> must be <code class="docutils literal notranslate"><span class="pre">&quot;single&quot;</span></code> (the default) or
-<code class="docutils literal notranslate"><span class="pre">&quot;azimuthal&quot;</span></code>. In 1D spherical geometry <code class="docutils literal notranslate"><span class="pre">&quot;azimuthal&quot;</span></code> forms one inward and
-one outward angle set.</p></li>
+<li><p>Unstructured <code class="docutils literal notranslate"><span class="pre">r-z</span></code> meshes require <code class="docutils literal notranslate"><span class="pre">angle_aggregation_type=&quot;single&quot;</span></code>
+(the default). Orthogonal <code class="docutils literal notranslate"><span class="pre">r-z</span></code> meshes and 1D spherical meshes also
+support <code class="docutils literal notranslate"><span class="pre">&quot;azimuthal&quot;</span></code>. In 1D spherical geometry <code class="docutils literal notranslate"><span class="pre">&quot;azimuthal&quot;</span></code> forms one
+inward and one outward angle set.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">sweep_type</span></code> may be <code class="docutils literal notranslate"><span class="pre">&quot;AAH&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;CBC&quot;</span></code> in both geometries on the CPU.
 CBC requires an acyclic spatial sweep graph, which the 1D radial mesh satisfies.
 Both sweep types use the same angular redistribution, starting
 direction, and boundary treatment.</p></li>
 <li><p>In <code class="docutils literal notranslate"><span class="pre">r-z</span></code>, reflecting boundaries are supported only on the symmetry axis
-(<code class="docutils literal notranslate"><span class="pre">rmin</span></code> at <span class="math notranslate nohighlight">\(r = 0\)</span>) and on constant-<code class="docutils literal notranslate"><span class="pre">z</span></code> boundaries. An inner radial
-boundary at <span class="math notranslate nohighlight">\(r &gt; 0\)</span> (an annulus) may be vacuum or isotropic.</p></li>
+(<code class="docutils literal notranslate"><span class="pre">rmin</span></code> at <span class="math notranslate nohighlight">\(r = 0\)</span>) and on constant-<code class="docutils literal notranslate"><span class="pre">z</span></code> boundaries. Both the inner
+and outer radial walls of an annulus accept <code class="docutils literal notranslate"><span class="pre">&quot;vacuum&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;isotropic&quot;</span></code>, and
+<code class="docutils literal notranslate"><span class="pre">&quot;arbitrary&quot;</span></code>. For an angular callback, tabulate the axisymmetric inflow
+using the groupset quadrature. In <code class="docutils literal notranslate"><span class="pre">quad.omegas[direction_index]</span></code>, <code class="docutils literal notranslate"><span class="pre">x</span></code>,
+<code class="docutils literal notranslate"><span class="pre">y</span></code>, and <code class="docutils literal notranslate"><span class="pre">z</span></code> are the radial, axial, and azimuthal direction cosines.
+The quadrature represents both signs of the azimuthal component with
+one nonnegative value.</p></li>
 <li><p>In 1D spherical geometry the outer surface may be reflecting
 (<span class="math notranslate nohighlight">\(\mu \to -\mu\)</span>); it is lagged by one sweep, so the inner iteration
 resolves it.</p></li>

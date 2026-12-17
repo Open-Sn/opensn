@@ -172,6 +172,7 @@
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a83267a6e1df77a97b0010a4d12450360.html">Template Function opensn::Dot(const Vector&lt;TYPE&gt;&amp;, const Vector&lt;TYPE&gt;&amp;)</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a7ceed89aee4a14a696ee2ffe7a165221.html">Function opensn::Dot(const std::vector&lt;double&gt;&amp;, const std::vector&lt;double&gt;&amp;)</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1acfe964f705282490bf6b39df3b6e7368.html">Function opensn::DSABoundaryClosureFromString</a></li>
+<li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a988c0761775e946f323dfdcb62ec80dd.html">Function opensn::EvaluatePointShapeValues</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1adf398020636958c11f5a2d212701008c.html">Function opensn::FaceOrthogonalLength</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a15c029147fd75d72e63aa20fd6dd778a.html">Function opensn::FaceSideLength</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a492515f691acf2d47441a235a6e1c2a5.html">Function opensn::FaceTraceConstant</a></li>
@@ -316,6 +317,8 @@
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1aedd0f5ead795b19fced71e8a58ebf554.html">Template Function opensn::Range</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a314e3bf1b467cff4ed3195442a549642.html">Template Function opensn::ReadBinaryValue</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1ab528b3b12aa0dd29d8b502dbbacb69e2.html">Function opensn::ReadDecimalNumber</a></li>
+<li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1adb04c10cb79ec8db64168de1d883e59b.html">Function opensn::ReadGmshQuotedName</a></li>
+<li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a2367c072f0a28b2e1c453fd2187040e1.html">Function opensn::ReadGmshSectionLine</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a2756e9bbc9dfdfbeb86ec4ae8b726e3f.html">Function opensn::RemoveCyclicDependencies</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a10e325f57903a54cb707924c913e7f17.html">Function opensn::ResolveCSDAProblemParticleTypes</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1ad7498692cdd3514d11c457bac5afe9de.html">Function opensn::RestoreGhostVectorLocalViewRead</a></li>
@@ -435,11 +438,11 @@
     - \frac{1 - \theta_f}{2} \int_f D (\partial_n \delta\, v + \partial_n v\, \delta),
 \]</div>
  which for <span class="math notranslate nohighlight">\(\theta_f = 1\)</span> is the Marshak condition with the quadrature’s half-range moment (coefficient <span class="math notranslate nohighlight">\(2\beta_f\)</span>, no gradient terms; equal to the Marshak coefficient 1/2 only when <span class="math notranslate nohighlight">\(\beta_f = 1/4\)</span>) and for <span class="math notranslate nohighlight">\(\theta_f = 0\)</span> the half-range transport moment (coefficient <span class="math notranslate nohighlight">\(\beta_f\)</span>, half-strength gradient terms). The blend is     <div class="math notranslate nohighlight">
-\[  \theta_f = \max\left(\min\left(1, (s_0 / \sigma_t h_f)^2\right), \theta_{coer}\right),
+\[  \theta_f = \max\left(\min\left(1, (s_0 / \tau_f)^2\right), \theta_{coer}\right),
   \qquad \frac{(1 - \theta_{coer})^2}{1 + \theta_{coer}} =
-         \frac{6 \beta_f \sigma_t h_f}{C_{grad}\, n_{f}},
+         \min\left(1,\frac{6 \beta_f \tau_f}{C_{grad}\,n_f}\right),
 \]</div>
- where <span class="math notranslate nohighlight">\(\sigma_t = 1/(3D)\)</span>, <span class="math notranslate nohighlight">\(h_f\)</span> is the face-dependent orthogonal length, <span class="math notranslate nohighlight">\(C_{grad}\)</span> the discrete normal-derivative trace constant of the basis on the face, <span class="math notranslate nohighlight">\(n_f\)</span> the number of faces of the cell carrying the closure and <span class="math notranslate nohighlight">\(s_0 = 1 + p/2\)</span>. The second condition is the coercivity bound of the cell form with a safety factor 2, so the operator is SPD for every cell thickness. Half-range moment of a quadrature on a face with unit normal <code class="docutils literal notranslate"><span class="pre">normal</span></code>: <span class="math notranslate nohighlight">\(\beta_f = \frac12 \sum_d w_d |\Omega_d \cdot n| / \sum_d w_d\)</span>, the outgoing partial current per unit scalar flux of an isotropic angular flux (1/4 for the exact angular integral). </p>
+ where <span class="math notranslate nohighlight">\(\theta_{coer}\in[0,1]\)</span> and <span class="math notranslate nohighlight">\(\tau_f = h_f/(3D)\)</span> for the diffusion coefficient of the correction ( <span class="math notranslate nohighlight">\(\tau_f=\infty\)</span> for <span class="math notranslate nohighlight">\(D\le 0\)</span>). Here <span class="math notranslate nohighlight">\(h_f\)</span> is the uncapped face-dependent orthogonal length, <span class="math notranslate nohighlight">\(C_{grad}\)</span> the discrete normal-derivative trace constant of the basis on the face, <span class="math notranslate nohighlight">\(n_f\)</span> the number of faces of the cell carrying the closure and <span class="math notranslate nohighlight">\(s_0 = 1 + p/2\)</span>. The second condition is the coercivity bound of the cell form with a safety factor 2, so the operator is SPD for every cell thickness. Half-range moment of a quadrature on a face with unit normal <code class="docutils literal notranslate"><span class="pre">normal</span></code>: <span class="math notranslate nohighlight">\(\beta_f = \frac12 \sum_d w_d |\Omega_d \cdot n| / \sum_d w_d\)</span>, the outgoing partial current per unit scalar flux of an isotropic angular flux (1/4 for the exact angular integral). </p>
 </dd></dl>
 
 </section>

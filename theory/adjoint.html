@@ -253,11 +253,14 @@ for which <span class="math notranslate nohighlight">\(P_\ell(-\mu)=(-1)^\ell P_
 only moments with <span class="math notranslate nohighlight">\(\ell+m\)</span> even, for which the factor <span class="math notranslate nohighlight">\((-1)^m\)</span>
 produced by <span class="math notranslate nohighlight">\((-\Omega_x, -\Omega_y, \Omega_z)\)</span> equals
 <span class="math notranslate nohighlight">\((-1)^\ell\)</span>.</p>
-<p>Groupsets are iterated in the same order in forward and adjoint mode. Within a
-groupset, all groups are solved together, so the order does not matter. With
-several groupsets, the transposed transfer matrices couple mostly from
-higher to lower group indices, so the forward groupset order can require more
-AGS iterations in adjoint mode. The converged solution is the same.</p>
+<p>The across-groupset (AGS) iteration visits groupsets in ascending index order
+by default in both modes. Setting <code class="docutils literal notranslate"><span class="pre">ags_groupset_order=&quot;auto&quot;</span></code> selects ascending
+order in forward mode and descending order in adjoint mode. Within a groupset,
+all groups are solved together. Between groupsets, transposition reverses each
+transfer. For example, if the only transfer between groupsets is downscatter,
+an adjoint sweep through the groupsets in descending order can resolve the
+coupling in one pass. The order affects convergence but preserves the solution.
+See <a class="reference internal" href="../userguide/iterative_methods.html"><span class="doc">Iterative Methods</span></a>.</p>
 <p>A moment source <span class="math notranslate nohighlight">\(Q\)</span> enters the discrete equations for each direction as
 <span class="math notranslate nohighlight">\(Q/W\)</span>, where <span class="math notranslate nohighlight">\(W=\sum_n w_n\)</span> is the quadrature weight sum. Responses
 expressed through angular fluxes therefore carry a factor <span class="math notranslate nohighlight">\(W\)</span>, for example

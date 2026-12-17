@@ -132,13 +132,13 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn6MeshIO5ToOBJERKNSt10shared_ptrI4MeshEEPKcb">
 <span class="target" id="classopensn_1_1_mesh_i_o_1ace229e2bae65235be942b42250d10d2f"></span><span class="k"><span class="pre">static</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ToOBJ</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">shared_ptr</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="classopensn_1_1_mesh.html#_CPPv4N6opensn4MeshE" title="opensn::Mesh"><span class="n"><span class="pre">Mesh</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">grid</span></span>, <span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="kt"><span class="pre">char</span></span><span class="w"> </span><span class="p"><span class="pre">*</span></span><span class="n sig-param"><span class="pre">file_name</span></span>, <span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">per_material</span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">false</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn6MeshIO5ToOBJERKNSt10shared_ptrI4MeshEEPKcb" title="Link to this definition"></a><br /></dt>
-<dd><p>Write grid cells into an OBJ file. </p>
+<dd><p>Write the exterior faces of the local polyhedral cells to one Wavefront OBJ file. </p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>grid</strong> – Grid to be stored </p></li>
+<li><p><strong>grid</strong> – Grid to export </p></li>
 <li><p><strong>file_name</strong> – Name of the output file </p></li>
-<li><p><strong>per_material</strong> – Create one file per material </p></li>
+<li><p><strong>per_material</strong> – Must be false. Separate files per material are not supported. </p></li>
 </ul>
 </dd>
 </dl>
@@ -147,15 +147,14 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn6MeshIO10ToExodusIIERKNSt10shared_ptrI4MeshEERKNSt6stringEbb">
 <span class="target" id="classopensn_1_1_mesh_i_o_1a53438b0dadb63eb36578b8bc0713dc49"></span><span class="k"><span class="pre">static</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ToExodusII</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">shared_ptr</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="classopensn_1_1_mesh.html#_CPPv4N6opensn4MeshE" title="opensn::Mesh"><span class="n"><span class="pre">Mesh</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">grid</span></span>, <span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">string</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">file_name</span></span>, <span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">write_node_sets</span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">true</span></span>, <span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">write_side_sets</span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">true</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn6MeshIO10ToExodusIIERKNSt10shared_ptrI4MeshEERKNSt6stringEbb" title="Link to this definition"></a><br /></dt>
-<dd><p>Write grid cells into an ExodusII file. </p>
+<dd><p>Write a grid to an ExodusII file in serial. </p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>grid</strong> – Grid to be stored </p></li>
+<li><p><strong>grid</strong> – Grid to export </p></li>
 <li><p><strong>file_name</strong> – Name of the output file </p></li>
-<li><p><strong>per_material</strong> – Create one file per material </p></li>
-<li><p><strong>write_node_sets</strong> – Write node sets into the file </p></li>
-<li><p><strong>write_side_sets</strong> – Write side sets into the file </p></li>
+<li><p><strong>write_node_sets</strong> – Write boundary node sets </p></li>
+<li><p><strong>write_side_sets</strong> – Write boundary side sets </p></li>
 </ul>
 </dd>
 </dl>

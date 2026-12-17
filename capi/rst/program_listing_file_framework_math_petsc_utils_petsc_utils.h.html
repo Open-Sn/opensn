@@ -351,7 +351,8 @@
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">Option</span><span class="o">&gt;</span><span class="w"> </span><span class="n">parsed_options_</span><span class="p">;</span>
 <span class="p">};</span>
 
-<span class="c1">/// General monitor that print the residual norm relative to the right-hand side norm.</span>
+<span class="c1">/// Report the residual norm supplied by PETSc divided by the 2-norm of the right-hand side.</span>
+<span class="c1">/// If PETSc reports a zero right-hand-side norm, report the absolute residual norm instead.</span>
 <span class="n">PetscErrorCode</span><span class="w"> </span><span class="nf">KSPMonitorRelativeToRHS</span><span class="p">(</span><span class="n">KSP</span><span class="w"> </span><span class="n">ksp</span><span class="p">,</span><span class="w"> </span><span class="n">PetscInt</span><span class="w"> </span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="n">PetscReal</span><span class="w"> </span><span class="n">rnorm</span><span class="p">,</span><span class="w"> </span><span class="kt">void</span><span class="o">*</span><span class="w"> </span><span class="n">context</span><span class="p">);</span>
 
 <span class="c1">/// Copies a PETSc vector to a STL vector. Only the local portion is copied.</span>

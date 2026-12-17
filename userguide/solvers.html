@@ -106,8 +106,9 @@
 <li class="toctree-l2"><a class="reference internal" href="#nonlinear-k-eigen-solver">24. Nonlinear k-Eigen Solver</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#id5">24.1. Constructor</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#id6">24.2. GPU support</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#groupsets-and-dsa">24.3. Groupsets and DSA</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#statuses-and-errors">24.4. Statuses and errors</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#restart-options">24.3. Restart options</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#groupsets-and-dsa">24.4. Groupsets and DSA</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#statuses-and-errors">24.5. Statuses and errors</a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="#initialization-order-and-common-patterns">25. Initialization Order and Common Patterns</a></li>
@@ -373,11 +374,37 @@ angular state from flux moments if <code class="docutils literal notranslate"><s
 cellwise flux moments and precursor values. They can be read with a different
 MPI rank count or mesh partition, provided the mesh, discretization, groups,
 moments, and adjoint mode are compatible. This also applies when a steady-state
-restart supplies a transient initial condition.</p>
+restart supplies a transient initial condition. With a different rank count or
+partition, the reader does not load the saved angular flux or the delayed
+angular flux. A transient that starts from such a restart reconstructs its
+angular state from the flux moments. Keep the original rank count and partition
+to reuse the saved angular state when <code class="docutils literal notranslate"><span class="pre">save_angular_flux</span></code> is enabled.</p>
+<p>The <code class="docutils literal notranslate"><span class="pre">moment_harmonics</span></code> dataset lists the degree and order of each moment.
+The reader matches harmonics by these labels, including the previous time
+level of a BDF2 restart. The same set of harmonics can appear in a different
+order. Older files without labels require the original moment order.</p>
 <p>Full transient restarts also contain local and delayed angular-flux state
 whose layout depends on the sweep decomposition. Read such a restart with
 the same MPI rank count and partition used to write it. Restart files in
 the legacy rank-local format have the same restriction.</p>
+<p>When reusing saved angular flux, use the same groupset energy ranges,
+ordered directions and quadrature weights. Two rules with the same number
+of angles can assign different directions to the stored values. This also
+applies to a steady restart that supplies angular flux to a transient.
+For a new quadrature, write a steady initial condition with both
+<code class="docutils literal notranslate"><span class="pre">write_angular_flux_to_restart</span></code> and <code class="docutils literal notranslate"><span class="pre">write_delayed_psi_to_restart</span></code>
+disabled so the transient reconstructs its angular state from moments.
+Reconstruction preserves the saved scalar flux. The angular distribution
+and its higher moments are approximate and can change with the rule.</p>
+<p>Restart files with angular data record the groupset count in
+<code class="docutils literal notranslate"><span class="pre">psi_num_groupsets</span></code>. For each stored groupset, the
+<code class="docutils literal notranslate"><span class="pre">psi_first_group_gsN</span></code> and <code class="docutils literal notranslate"><span class="pre">psi_last_group_gsN</span></code> attributes give the
+inclusive group range, where <code class="docutils literal notranslate"><span class="pre">N</span></code> is the zero-based groupset index.
+The rank-local <code class="docutils literal notranslate"><span class="pre">psi_quadrature_gsN</span></code> dataset contains four doubles per
+direction in angular-flux order, the three unit-vector components followed
+by the normalized weight. The reader warns when an older file lacks this
+information. For such files, check the quadrature against the original
+input before continuing.</p>
 <p>The <code class="docutils literal notranslate"><span class="pre">use_precursors</span></code> setting is treated as user intent and persists across later
 <code class="xref py py-meth docutils literal notranslate"><span class="pre">SetXSMap()</span></code> calls, even if the current cross-section map temporarily has
 no precursor-bearing material. If cross sections are swapped, existing
@@ -475,9 +502,9 @@ problem is currently in the wrong mode.</p>
 </ul>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p><code class="docutils literal notranslate"><span class="pre">save_angular_flux=True</span></code> is primarily a capability switch. It enables
-workflows such as transient solves, angular-field output, and leakage
-postprocessing, but it also increases memory use.</p>
+<p><code class="docutils literal notranslate"><span class="pre">save_angular_flux=True</span></code> stores the angular flux, which workflows such as
+transient solves need, and increases memory use. <code class="docutils literal notranslate"><span class="pre">ComputeLeakage</span></code> does not
+need it. It uses the face outflow tallies and the incident boundary fluxes.</p>
 </div>
 </section>
 <section id="discreteordinatescurvilinearproblem">
@@ -766,8 +793,8 @@ three schemes on problems with exact solutions.</p>
 <p>BDF2 uses the two previous time levels, so it stores one more copy of the
 angular flux, the scalar flux, and the precursors than the theta scheme. Its
 first step after <code class="xref py py-meth docutils literal notranslate"><span class="pre">Initialize()</span></code> is a backward-Euler step, which keeps
-the transient second-order accurate. The exception is a solver that resumes
-from BDF2 restart data, which continues with BDF2 steps (see below). Each later
+the transient second-order accurate. A solver that resumes from a checkpoint
+with compatible BDF2 history continues with BDF2 steps (see below). Each later
 step must be less than <span class="math notranslate nohighlight">\(1 + \sqrt{2} \approx 2.414\)</span> times the previous
 one, the stability limit of variable-step BDF2. In <code class="xref py py-meth docutils literal notranslate"><span class="pre">Advance()</span></code>, a step
 of <span class="math notranslate nohighlight">\(1 + \sqrt{2}\)</span> times the previous one or more raises an error.
@@ -790,10 +817,13 @@ solver with <code class="docutils literal notranslate"><span class="pre">initial
 <code class="docutils literal notranslate"><span class="pre">read_restart_path</span></code>, every <code class="xref py py-meth docutils literal notranslate"><span class="pre">Initialize()</span></code> reads the restart data again
 and discards the changed state, so do not change the state of such a problem
 between BDF2 steps.</p>
-<p>Restart data written by a BDF2 solver holds the previous level, and a BDF2
-solver resumes from it with BDF2 steps. Restart data holds the solver’s <code class="docutils literal notranslate"><span class="pre">dt</span></code>,
-also when it is written after a shortened step, so the resumed steps grow back
-to <code class="docutils literal notranslate"><span class="pre">dt</span></code>.</p>
+<p>A BDF2 restart includes the previous time level, so the resumed solver
+continues with BDF2 steps. If a final post-advance callback changes the size of
+the precursor array with <a class="reference internal" href="../pyapi/generated/pyopensn.solver.LBSProblem.html#pyopensn.solver.LBSProblem.SetXSMap" title="pyopensn.solver.LBSProblem.SetXSMap"><code class="xref py py-meth docutils literal notranslate"><span class="pre">SetXSMap()</span></code></a>, the
+restart omits the previous level and the resumed solver starts with a
+backward-Euler step.</p>
+<p>The restart stores the solver’s nominal <code class="docutils literal notranslate"><span class="pre">dt</span></code> even after a shortened step,
+so the resumed steps can grow back to <code class="docutils literal notranslate"><span class="pre">dt</span></code>.</p>
 <p>Meaning of <code class="docutils literal notranslate"><span class="pre">initial_state</span></code>:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">&quot;existing&quot;</span></code>: start from the current problem state and the problem’s current
@@ -858,7 +888,14 @@ setup is invalid.</p>
 <li><p><code class="xref py py-meth docutils literal notranslate"><span class="pre">SetPreAdvanceCallback()</span></code></p></li>
 <li><p><code class="xref py py-meth docutils literal notranslate"><span class="pre">SetPostAdvanceCallback()</span></code></p></li>
 </ul>
-<p>for work such as adaptive timestep changes, output, or diagnostics.</p>
+<p>for work such as adaptive timestep changes, output, or diagnostics.
+A call to <code class="xref py py-meth docutils literal notranslate"><span class="pre">SetTimeStep()</span></code> updates the solver’s nominal <code class="docutils literal notranslate"><span class="pre">dt</span></code>
+until the next such call or a restart read, including when called from a
+callback. A pre-advance callback changes the step about to be taken. A
+post-advance callback changes the next step. The latest nominal value
+remains in effect after <code class="xref py py-meth docutils literal notranslate"><span class="pre">Execute()</span></code> and is stored in a restart.
+Shortening a step at <code class="docutils literal notranslate"><span class="pre">stop_time</span></code> or for the BDF2 growth limit leaves
+the nominal value unchanged.</p>
 <p>Example:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">solver</span> <span class="o">=</span> <span class="n">TransientSolver</span><span class="p">(</span><span class="n">problem</span><span class="o">=</span><span class="n">phys</span><span class="p">,</span> <span class="n">dt</span><span class="o">=</span><span class="mf">1.0e-3</span><span class="p">,</span> <span class="n">stop_time</span><span class="o">=</span><span class="mf">0.05</span><span class="p">)</span>
 <span class="n">solver</span><span class="o">.</span><span class="n">Initialize</span><span class="p">()</span>
@@ -955,6 +992,8 @@ time march is conceptually fixed and Python only needs hooks. A manual
 summary that includes:</p>
 <ul class="simple">
 <li><p>absorption, production, inflow, and outflow rates</p></li>
+<li><p>transfer to omitted energy groups when a material includes more groups
+than the problem transports</p></li>
 <li><p>initial and final inventory</p></li>
 <li><p>predicted and actual inventory change</p></li>
 <li><p>inventory residual</p></li>
@@ -1252,8 +1291,21 @@ power iteration (see <a class="reference internal" href="iterative_methods.html"
 not be the fundamental mode. A converged solve is checked for a higher mode as
 described in <a class="reference internal" href="#keigen-solution-checks"><span class="std std-ref">Checks of a k-Eigenvalue Solution</span></a>.</p>
 </section>
+<section id="restart-options">
+<span id="nlke-restart-options"></span><h2><span class="section-number">24.3. </span>Restart options<a class="headerlink" href="#restart-options" title="Link to this heading"></a></h2>
+<p><a class="reference internal" href="../pyapi/generated/pyopensn.solver.NonLinearKEigenSolver.html#pyopensn.solver.NonLinearKEigenSolver" title="pyopensn.solver.NonLinearKEigenSolver"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.NonLinearKEigenSolver</span></code></a> reads <code class="docutils literal notranslate"><span class="pre">read_restart_path</span></code>
+during <code class="docutils literal notranslate"><span class="pre">Initialize()</span></code>. The next <code class="docutils literal notranslate"><span class="pre">Execute()</span></code> starts from the saved flux and
+eigenvalue instead of a flat flux, even with <code class="docutils literal notranslate"><span class="pre">reset_phi0=True</span></code>. The saved
+eigenvalue must be finite and positive. A reset of the problem’s flux before
+that <code class="docutils literal notranslate"><span class="pre">Execute()</span></code>, such as a mode change with <code class="docutils literal notranslate"><span class="pre">SetAdjoint</span></code>, discards the
+restart, and <code class="docutils literal notranslate"><span class="pre">reset_phi0</span></code> applies again. With
+<code class="docutils literal notranslate"><span class="pre">restart_writes_enabled=True</span></code>, it writes a restart when the nonlinear solve
+ends. It writes no timed restarts during the solve. The restart data match
+those of <a class="reference internal" href="../pyapi/generated/pyopensn.solver.PowerIterationKEigenSolver.html#pyopensn.solver.PowerIterationKEigenSolver" title="pyopensn.solver.PowerIterationKEigenSolver"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.PowerIterationKEigenSolver</span></code></a>, so either
+solver can resume from a restart written by the other.</p>
+</section>
 <section id="groupsets-and-dsa">
-<h2><span class="section-number">24.3. </span>Groupsets and DSA<a class="headerlink" href="#groupsets-and-dsa" title="Link to this heading"></a></h2>
+<h2><span class="section-number">24.4. </span>Groupsets and DSA<a class="headerlink" href="#groupsets-and-dsa" title="Link to this heading"></a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">NonLinearKEigenSolver</span></code> supports one or more groupsets. When multiple
 groupsets are present, the nonlinear residual operates over the full set of
 groupsets and the groupset-to-groupset coupling is part of the nonlinear solve.</p>
@@ -1278,7 +1330,7 @@ solver method.</p>
 </div>
 </section>
 <section id="statuses-and-errors">
-<h2><span class="section-number">24.4. </span>Statuses and errors<a class="headerlink" href="#statuses-and-errors" title="Link to this heading"></a></h2>
+<h2><span class="section-number">24.5. </span>Statuses and errors<a class="headerlink" href="#statuses-and-errors" title="Link to this heading"></a></h2>
 <p>Like the other PETSc-backed transport solvers, this solver reports PETSc
 convergence reasons through its final status and log output. Iteration limits,
 function-evaluation limits, and failed PETSc convergence reasons are reported as

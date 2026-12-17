@@ -121,13 +121,13 @@
 <dl class="py method">
 <dt class="sig sig-object py" id="pyopensn.mesh.SurfaceMesh.ImportFromMshFiles">
 <span class="sig-name descname"><span class="pre">ImportFromMshFiles</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pyopensn.mesh.SurfaceMesh" title="pyopensn.mesh.SurfaceMesh"><span class="pre">pyopensn.mesh.SurfaceMesh</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">file_name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">as_poly</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">int</span></span></span><a class="headerlink" href="#pyopensn.mesh.SurfaceMesh.ImportFromMshFiles" title="Link to this definition"></a></dt>
-<dd><p>Loads a surface mesh from gmsh’s file format.</p>
+<dd><p>Load linear triangles and quadrilaterals from an ASCII Gmsh MSH 2.2 file.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>file_name</strong> (<em>str</em>) – Surface mesh filename.</p></li>
-<li><p><strong>as_poly</strong> (<em>bool</em>) – Indicate if the surface mesh is allowed to contain polygonal facets (as opposed to only
-triangular faces).</p></li>
+<li><p><strong>file_name</strong> (<em>str</em>) – Path to the mesh file, including its extension, for example <code class="docutils literal notranslate"><span class="pre">&quot;skin.msh&quot;</span></code>.</p></li>
+<li><p><strong>as_poly</strong> (<em>bool</em>) – Required argument. Both values store the triangles and
+quadrilaterals as polygonal faces.</p></li>
 </ul>
 </dd>
 </dl>
@@ -143,7 +143,7 @@ triangular faces).</p></li>
 <li><p><strong>file_name</strong> (<em>str</em>) – Surface mesh filename.</p></li>
 <li><p><strong>as_poly</strong> (<em>bool</em><em>, </em><em>default=False</em>) – Indicate if the surface mesh is allowed to contain polygonal facets (as opposed to only
 triangular faces).</p></li>
-<li><p><strong>translation</strong> (<a class="reference internal" href="pyopensn.math.Vector3.html#pyopensn.math.Vector3" title="pyopensn.math.Vector3"><em>pyopensn.math.Vector3</em></a><em>, </em><em>default=</em><em>(</em><em>0.0</em><em>, </em><em>0.0</em><em>, </em><em>0.0</em><em>)</em>) – Translation to perform on the mesh.</p></li>
+<li><p><strong>transform</strong> (<a class="reference internal" href="pyopensn.math.Vector3.html#pyopensn.math.Vector3" title="pyopensn.math.Vector3"><em>pyopensn.math.Vector3</em></a><em>, </em><em>default=</em><em>(</em><em>0.0</em><em>, </em><em>0.0</em><em>, </em><em>0.0</em><em>)</em>) – Translation to perform on the mesh.</p></li>
 </ul>
 </dd>
 </dl>
@@ -152,13 +152,15 @@ triangular faces).</p></li>
 <dl class="py method">
 <dt class="sig sig-object py" id="pyopensn.mesh.SurfaceMesh.ImportFromTriangleFiles">
 <span class="sig-name descname"><span class="pre">ImportFromTriangleFiles</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pyopensn.mesh.SurfaceMesh" title="pyopensn.mesh.SurfaceMesh"><span class="pre">pyopensn.mesh.SurfaceMesh</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">file_name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">as_poly</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">int</span></span></span><a class="headerlink" href="#pyopensn.mesh.SurfaceMesh.ImportFromTriangleFiles" title="Link to this definition"></a></dt>
-<dd><p>Loads a surface mesh from triangle’s file format.</p>
+<dd><p>Load a planar surface from a pair of Triangle files.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>file_name</strong> (<em>str</em>) – Surface mesh filename.</p></li>
-<li><p><strong>as_poly</strong> (<em>bool</em>) – Indicate if the surface mesh is allowed to contain polygonal facets (as opposed to only
-triangular faces).</p></li>
+<li><p><strong>file_name</strong> (<em>str</em>) – Filename prefix. For example, <code class="docutils literal notranslate"><span class="pre">&quot;plate&quot;</span></code> reads <code class="docutils literal notranslate"><span class="pre">plate.1.node</span></code> and
+<code class="docutils literal notranslate"><span class="pre">plate.1.ele</span></code>. The reader uses the x and y coordinates and the three
+corner nodes of each triangle.</p></li>
+<li><p><strong>as_poly</strong> (<em>bool</em>) – Required argument. Both values store the triangles as
+polygonal faces.</p></li>
 </ul>
 </dd>
 </dl>

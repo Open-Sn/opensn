@@ -20,5 +20,6 @@ Files
 - :ref:`file_framework_field_functions_interpolation_ffinter_point.h`
 - :ref:`file_framework_field_functions_interpolation_ffinter_volume.h`
 - :ref:`file_framework_field_functions_interpolation_ffinterpolation.h`
+- :ref:`file_framework_field_functions_interpolation_point_support.h`
 
 

@@ -108,15 +108,9 @@ Program Listing for File diffusion_mip_solver.h
      /// (OpenSn's original polygon penalty).
      double PolygonPenaltyScale() const;
    
-     /// Maps a face, in a discontinuous sense, using the spatial discretization.
-     int MapFaceNodeDisc(const Cell& cur_cell,
-                         const Cell& adj_cell,
-                         const std::vector<Vector3>& cc_node_locs,
-                         const std::vector<Vector3>& ac_node_locs,
-                         size_t ccf,
-                         size_t acf,
-                         size_t ccfi,
-                         double epsilon = 1.0e-12);
+     /// Match a PWLD face node to the adjacent cell by global vertex ID.
+     int
+     MapFaceNodeDisc(const Cell& cur_cell, const Cell& adj_cell, size_t ccf, size_t acf, size_t ccfi);
    
    private:
      /// CLOSURE_R data of a boundary face.

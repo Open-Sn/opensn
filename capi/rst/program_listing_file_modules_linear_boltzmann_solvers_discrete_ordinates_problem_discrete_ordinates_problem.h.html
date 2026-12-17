@@ -273,9 +273,9 @@
 <span class="cm">   * Whether the stored angular flux mixes two time levels. A time step marks it when it fails</span>
 <span class="cm">   * after its final sweeps began to overwrite psi^n with psi^{n+1}: some groupsets may then hold</span>
 <span class="cm">   * psi^{n+1} and others psi^n. Every transient solver refuses to step, and WriteRestartData()</span>
-<span class="cm">   * refuses to write, until the angular flux is replaced: by ZeroPsi(), by a restart read that</span>
-<span class="cm">   * sets the angular flux of every groupset on every rank, by a solve that completes</span>
-<span class="cm">   * (RecordBoundaryInflow()), or by releasing the storage.</span>
+<span class="cm">   * refuses to write, until the angular flux is replaced: by ZeroPsi(), by a restart read (which</span>
+<span class="cm">   * sets the angular flux of every groupset from the file, or else sets all of it to zero), by a</span>
+<span class="cm">   * solve that completes (RecordBoundaryInflow()), or by releasing the storage.</span>
 <span class="cm">   * Local: a step can fail on some ranks only. The refusals use IsAngularFluxMixedOnAnyRank(), so</span>
 <span class="cm">   * that every rank takes the same decision.</span>
 <span class="cm">   */</span>

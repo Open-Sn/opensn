@@ -743,7 +743,9 @@ stages:</p>
 <span class="n">phys</span><span class="o">.</span><span class="n">ReadFluxMoments</span><span class="p">(</span><span class="s2">"phi_dump"</span><span class="p">,</span> <span class="n">single_file_flag</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>or, when angular-flux storage is enabled:</p>
+<p><code class="docutils literal notranslate"><span class="pre">ReadFluxMoments</span></code> reads into the previous iterate (<code class="docutils literal notranslate"><span class="pre">GetPhiOldLocal()</span></code>),
+not the current solution.</p>
+<p>Or, when angular-flux storage is enabled:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">phys</span><span class="o">.</span><span class="n">WriteAngularFluxes</span><span class="p">(</span><span class="s2">"psi_dump"</span><span class="p">)</span>
 <span class="n">phys</span><span class="o">.</span><span class="n">ReadAngularFluxes</span><span class="p">(</span><span class="s2">"psi_dump"</span><span class="p">)</span>
 </pre></div>
@@ -846,10 +848,11 @@ state layout must match the restart data being read.</p>
 </div>
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>
-<p>Restart files are rank-layout specific. A restart written with <code class="docutils literal notranslate"><span class="pre">mpirun</span> <span class="pre">-np</span>
-<span class="pre">4</span></code> should be read with <code class="docutils literal notranslate"><span class="pre">mpirun</span> <span class="pre">-np</span> <span class="pre">4</span></code> and the same compatible problem
-layout. Reading a serial restart with a parallel run, or changing the MPI
-rank count, is not a supported workflow.</p>
+<p>Full transient restarts and legacy rank-local restarts require the original
+MPI rank count and partition. Current steady-state restarts can use a
+different rank count or partition, including when they initialize a
+transient. In that case, every rank needs access to all the restart files.
+See <a class="reference internal" href="solvers.html"><span class="doc">Solvers</span></a> for compatibility requirements.</p>
 </div>
 </section>
 <section id="example-14-starting-a-transient-from-a-steady-state-restart">

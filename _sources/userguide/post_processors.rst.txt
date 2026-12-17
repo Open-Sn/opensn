@@ -191,7 +191,9 @@ Example:
 Important requirements:
 
 * this is available on :py:class:`pyopensn.solver.DiscreteOrdinatesProblem`
-* angular-flux storage must be enabled with ``save_angular_flux=True``
+* for steady-state problems, either ``save_angular_flux=True`` or
+  ``deterministic_sweeps=True`` stores the angular flux. With both options
+  off, the returned field functions contain zeros
 * the returned field functions are snapshots created from the currently stored
   angular flux
 * if the stored angular flux changes later, call ``Update()`` on the existing
@@ -501,8 +503,14 @@ The name must be a built-in or custom 1D cross section. Materials that do not
 define an optional built-in cross section (for example, ``sigma_f`` of a
 non-fissile material) contribute zero. ``Execute()`` raises an error if no
 material in the problem defines it, so a misspelled or absent reaction is not
-reported as a zero rate. A custom cross section must be defined on every
-material. A definition without one value per group is rejected. Only one of
+reported as a zero rate.
+
+A custom cross section must be defined on every material selected by
+``block_ids``. If ``block_ids`` is empty, this includes every material in the
+problem. A definition must have one value per material group. When a material
+has more groups than the problem transports, both the postprocessor and
+the cross-section field function use just the first ``num_groups`` entries.
+Only one of
 ``multiplier``, ``group_multipliers``, and ``xs_multiplier`` may be specified.
 
 Results
@@ -706,9 +714,17 @@ moments.
 Relative Sensitivities
 ----------------------
 
-By default, results are absolute sensitivities ``dR/dx``. Set
-``relative=True`` to scale by the cross-section value itself, ``x * dR/dx``,
-which is dimensionless and easier to compare across coefficients:
+By default, results are absolute sensitivities ``dR/dx``. With
+``relative=True``, the postprocessor returns ``x * dR/dx``, which has the
+units of the response ``R``. When the selected cells have different cross
+sections, the result is the sum of ``x * dR/dx`` over the materials, with the
+coefficient ``x`` of each material. The result covers only the selected cells.
+For example, a 1% increase in the selected coefficient of every material in the
+selected cells changes ``R`` by approximately ``0.01`` times the result. A
+change of the same coefficient in cells outside the selection is not included.
+To obtain the dimensionless
+fractional sensitivity ``(x / R) * dR/dx``, divide the result by the
+unperturbed response when it is nonzero.
 
 .. code-block:: python
 

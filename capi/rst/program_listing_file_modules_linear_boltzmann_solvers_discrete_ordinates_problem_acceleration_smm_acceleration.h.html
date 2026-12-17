@@ -165,22 +165,6 @@
 <span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">InputParameters</span><span class="w"> </span><span class="n">GetInputParameters</span><span class="p">();</span>
 
 <span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">SMMAcceleration</span><span class="o">&gt;</span><span class="w"> </span><span class="n">Create</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">ParameterBlock</span><span class="o">&amp;</span><span class="w"> </span><span class="n">params</span><span class="p">);</span>
-
-<span class="k">private</span><span class="o">:</span>
-<span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Obtain the index of the associated node on the opposing side of a face.</span>
-<span class="cm">   * Given a node, go through the nodes of a neighbor cell to find a matching</span>
-<span class="cm">   * node. This routine returns the local cell node index of the specified node</span>
-<span class="cm">   * for the neighboring cell.</span>
-<span class="cm">   *</span>
-<span class="cm">   * \param node The node to find an associated node for.</span>
-<span class="cm">   * \param nbr_nodes The cell nodes on a neighbor cell.</span>
-<span class="cm">   * \param epsilon A matching tolerance.</span>
-<span class="cm">   * \return The local cell node index on the neighboring cell.</span>
-<span class="cm">   */</span>
-<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">MapAssociatedFaceNode</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Vector3</span><span class="o">&amp;</span><span class="w"> </span><span class="n">node</span><span class="p">,</span>
-<span class="w">                                   </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">Vector3</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">nbr_nodes</span><span class="p">,</span>
-<span class="w">                                   </span><span class="kt">double</span><span class="w"> </span><span class="n">epsilon</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1.0e-12</span><span class="p">);</span>
 <span class="p">};</span>
 
 <span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn</span>

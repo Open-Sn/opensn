@@ -246,14 +246,26 @@ boundary conditions are evaluated at <span class="math notranslate nohighlight">
 <p>and the delayed source of the step is its implicit part proportional to
 <span class="math notranslate nohighlight">\(\phi^{n+1}\)</span> plus
 <span class="math notranslate nohighlight">\(\chi_{d,j}\lambda_j \hat C_j/(1+\theta_n\Delta t\lambda_j)\)</span>.</p>
-<p>The first step after the solver is initialized has no previous level and uses
-<span class="math notranslate nohighlight">\(\omega = 0\)</span>, which is backward Euler. Its local error is
-<span class="math notranslate nohighlight">\(O(\Delta t^2)\)</span>, so the transient remains second-order accurate. The
-method is zero-stable for <span class="math notranslate nohighlight">\(\omega &lt; 1 + \sqrt{2}\)</span>, and the solver
-rejects a step with <span class="math notranslate nohighlight">\(\omega \ge 1 + \sqrt{2}\)</span>. BDF2 is L-stable: it damps modes much faster
-than the time step, which Crank-Nicolson does not. For smooth solutions and
-constant steps, its error is about four times that of Crank-Nicolson: the
-leading local errors per unit time are
+<p>A fresh solve has no previous level. Its first step uses <span class="math notranslate nohighlight">\(\omega = 0\)</span>,
+which gives backward Euler. A restart with compatible BDF2 history uses both
+saved levels on the first resumed step. Without that history, the first
+resumed step uses backward Euler.</p>
+<p>For a smooth solution, the <span class="math notranslate nohighlight">\(O(\Delta t^2)\)</span> local error of one
+backward-Euler startup step preserves second-order accuracy. A jump in a
+source or material coefficient can make the time derivative discontinuous.
+Using a level from before the jump in the first BDF2 step after it can
+reduce the observed order to one, even when a step ends exactly at the jump.
+To start a new history there, initialize a fresh solver on the current
+problem with <code class="docutils literal notranslate"><span class="pre">initial_state=&quot;existing&quot;</span></code> and no <code class="docutils literal notranslate"><span class="pre">read_restart_path</span></code>.</p>
+<p>When using BDF2 history, OpenSn enforces the zero-stability bound
+<span class="math notranslate nohighlight">\(\omega &lt; 1 + \sqrt{2}\)</span>.
+<a class="reference internal" href="../pyapi/generated/pyopensn.solver.TransientSolver.html#pyopensn.solver.TransientSolver.Advance" title="pyopensn.solver.TransientSolver.Advance"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Advance()</span></code></a> rejects a step at or above
+this limit. <a class="reference internal" href="../pyapi/generated/pyopensn.solver.TransientSolver.html#pyopensn.solver.TransientSolver.Execute" title="pyopensn.solver.TransientSolver.Execute"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Execute()</span></code></a> limits the
+step to twice the previous step without changing the nominal <code class="docutils literal notranslate"><span class="pre">dt</span></code>.</p>
+<p>BDF2 is L-stable and damps modes much faster than the time step.
+Crank-Nicolson lacks this damping. For smooth solutions and constant steps,
+the BDF2 error is about four times the Crank-Nicolson error. The leading
+local errors per unit time are
 <span class="math notranslate nohighlight">\(\tfrac{1}{3}\Delta t^2\,\partial_t^3\psi\)</span> and
 <span class="math notranslate nohighlight">\(\tfrac{1}{12}\Delta t^2\,\partial_t^3\psi\)</span> in magnitude.</p>
 <p>With the rates <span class="math notranslate nohighlight">\(R = P + I - A - L\)</span> evaluated at <span class="math notranslate nohighlight">\(t^{n+1}\)</span>, the

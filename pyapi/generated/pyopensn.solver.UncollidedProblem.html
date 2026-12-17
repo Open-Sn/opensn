@@ -120,9 +120,10 @@
 <dt class="sig sig-object py" id="pyopensn.solver.UncollidedProblem">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">pyopensn.solver.</span></span><span class="sig-name descname"><span class="pre">UncollidedProblem</span></span><a class="headerlink" href="#pyopensn.solver.UncollidedProblem" title="Link to this definition"></a></dt>
 <dd><p>Define an uncollided transport problem for a first-collision calculation.</p>
-<p>The problem stores the mesh, materials, point sources, boundaries, and
-near-source regions used by <a class="reference internal" href="pyopensn.solver.UncollidedSolver.html#pyopensn.solver.UncollidedSolver" title="pyopensn.solver.UncollidedSolver"><code class="xref py py-class docutils literal notranslate"><span class="pre">UncollidedSolver</span></code></a>. Its near-source
-ray-tracing and conservation treatment follow C. Woodsford, J. C. Ragusa,
+<p>The problem stores the mesh, materials, point and volumetric sources,
+boundaries, and near-source regions used by <a class="reference internal" href="pyopensn.solver.UncollidedSolver.html#pyopensn.solver.UncollidedSolver" title="pyopensn.solver.UncollidedSolver"><code class="xref py py-class docutils literal notranslate"><span class="pre">UncollidedSolver</span></code></a>.
+Its near-source ray-tracing and conservation treatment follow
+C. Woodsford, J. C. Ragusa,
 and J. E. Morel, “Sweep-based uncollided-flux treatment on unstructured
 grids,” Progress in Nuclear Energy, vol. 200, 106524, 2026,
 <a class="reference external" href="https://doi.org/10.1016/j.pnucene.2026.106524">https://doi.org/10.1016/j.pnucene.2026.106524</a>.</p>
@@ -385,7 +386,11 @@ within each group (inner index = moment, outer index = group).</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="pyopensn.solver.UncollidedProblem.ReadFluxMoments">
 <span class="sig-name descname"><span class="pre">ReadFluxMoments</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="pyopensn.solver.LBSProblem.html#pyopensn.solver.LBSProblem" title="pyopensn.solver.LBSProblem"><span class="pre">pyopensn.solver.LBSProblem</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">file_base</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">single_file_flag</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#pyopensn.solver.UncollidedProblem.ReadFluxMoments" title="Link to this definition"></a></dt>
-<dd><p>Read flux moment data.</p>
+<dd><p>Read flux moments into the previous iterate (<a class="reference internal" href="pyopensn.solver.LBSProblem.html#pyopensn.solver.LBSProblem.GetPhiOldLocal" title="pyopensn.solver.LBSProblem.GetPhiOldLocal"><code class="xref py py-meth docutils literal notranslate"><span class="pre">LBSProblem.GetPhiOldLocal()</span></code></a>).</p>
+<p>In a forward problem, the current iterate used by
+<a class="reference internal" href="pyopensn.solver.LBSProblem.html#pyopensn.solver.LBSProblem.GetScalarFluxFieldFunction" title="pyopensn.solver.LBSProblem.GetScalarFluxFieldFunction"><code class="xref py py-meth docutils literal notranslate"><span class="pre">LBSProblem.GetScalarFluxFieldFunction()</span></code></a> and <a class="reference internal" href="pyopensn.solver.LBSProblem.html#pyopensn.solver.LBSProblem.WriteFluxMoments" title="pyopensn.solver.LBSProblem.WriteFluxMoments"><code class="xref py py-meth docutils literal notranslate"><span class="pre">LBSProblem.WriteFluxMoments()</span></code></a>
+stays unchanged. Use <a class="reference internal" href="pyopensn.solver.LBSProblem.html#pyopensn.solver.LBSProblem.ReadFluxMomentsAndMakeSourceMoments" title="pyopensn.solver.LBSProblem.ReadFluxMomentsAndMakeSourceMoments"><code class="xref py py-meth docutils literal notranslate"><span class="pre">LBSProblem.ReadFluxMomentsAndMakeSourceMoments()</span></code></a> to build
+source moments from the file.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -708,7 +713,7 @@ to each problem: problems that share a <code class="docutils literal notranslate
 <dl class="py method">
 <dt class="sig sig-object py" id="pyopensn.solver.UncollidedProblem.WriteFluxMoments">
 <span class="sig-name descname"><span class="pre">WriteFluxMoments</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="pyopensn.solver.LBSProblem.html#pyopensn.solver.LBSProblem" title="pyopensn.solver.LBSProblem"><span class="pre">pyopensn.solver.LBSProblem</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">file_base</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#pyopensn.solver.UncollidedProblem.WriteFluxMoments" title="Link to this definition"></a></dt>
-<dd><p>Write flux moments to file.</p>
+<dd><p>Write the current flux-moment iterate (<a class="reference internal" href="pyopensn.solver.LBSProblem.html#pyopensn.solver.LBSProblem.GetPhiNewLocal" title="pyopensn.solver.LBSProblem.GetPhiNewLocal"><code class="xref py py-meth docutils literal notranslate"><span class="pre">LBSProblem.GetPhiNewLocal()</span></code></a>) to file.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>file_base</strong> (<em>str</em>) – File basename.</p>
@@ -733,9 +738,9 @@ Each interior surface is written under two tags: ‘&lt;name&gt;_u’ for faces 
 aligns with the positive axis and ‘&lt;name&gt;_d’ for faces with the opposite orientation.
 An interior surface must lie inside the mesh, on cell faces (it may not cut through a
 cell), must match at least one cell face, and may not share a plane with another interior
-surface. Neither its name nor its
-generated tags may equal a requested boundary name. It may not coincide with an exterior
-boundary; export that boundary by name using boundary_surfaces instead.</p></li>
+surface. Use a nonempty name. Neither the name nor its generated tags may equal a
+requested boundary name. An interior surface may not coincide with an exterior boundary.
+Export that boundary by name using boundary_surfaces instead.</p></li>
 </ul>
 </dd>
 </dl>
@@ -768,10 +773,11 @@ such restriction.</p>
     completed solve; if the problem is in adjoint mode and its solution is not in the physical
     orientation left by an adjoint solve; if a boundary name is
     unknown or not on the mesh; if the angular flux comes from a time step with <code class="docutils literal notranslate"><span class="pre">theta</span> <span class="pre">&lt;</span> <span class="pre">1</span></code>
-    and a requested boundary was not a vacuum boundary in that step; or if an interior surface has an invalid axis, lies outside the
-    mesh, cuts through a cell, shares a plane with another interior surface, coincides with an
-    exterior boundary, matches no mesh faces, or has a name or generated tag equal to a requested boundary
-    name.
+    and a requested boundary was not a vacuum boundary in that step.
+    An interior surface is also rejected if it has an empty name or an invalid axis, lies
+    outside the mesh, cuts through a cell, shares a plane with another interior surface,
+    coincides with an exterior boundary, matches no mesh faces, or has a name or generated
+    tag equal to a requested boundary name.
     A problem with an uncollided flux is also rejected, because its stored angular flux holds
     only the collided part.</p></li>
 <li><p><strong>RuntimeError</strong> – If no rank requests a surface, or if the file cannot be written.</p></li>
@@ -795,8 +801,11 @@ such restriction.</p>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>mesh</strong> (<a class="reference internal" href="pyopensn.mesh.Mesh.html#pyopensn.mesh.Mesh" title="pyopensn.mesh.Mesh"><em>Mesh</em></a>) – Cartesian three-dimensional spatial mesh.</p></li>
 <li><p><strong>num_groups</strong> (<em>int</em>) – Number of energy groups.</p></li>
-<li><p><strong>groupsets</strong> (<em>List</em><em>[</em><em>Dict</em><em>]</em><em>, </em><em>default=</em><em>[</em><em>]</em>) – Groupset definitions required by the common LBS problem interface. The
-uncollided calculation itself does not use an angular quadrature.</p></li>
+<li><p><strong>groupsets</strong> (<em>List</em><em>[</em><em>Dict</em><em>]</em><em>, </em><em>default=</em><em>[</em><em>]</em>) – Groupset definitions required by the common LBS problem interface.
+The uncollided calculation does not require a groupset angular
+quadrature. For volumetric sources, <code class="docutils literal notranslate"><span class="pre">volumetric_source_directions</span></code>
+sets the angular quadrature for the rays independently of the
+groupset quadrature used in the collided solve.</p></li>
 <li><p><strong>xs_map</strong> (<em>List</em><em>[</em><em>Dict</em><em>]</em><em>, </em><em>default=</em><em>[</em><em>]</em>) – Block-to-cross-section mappings. Total cross sections are used for
 attenuation and are recorded in the output file for compatibility
 checking by the collided problem.</p></li>
@@ -835,8 +844,8 @@ scalar flux and the moments follow from the angular quadrature. The
 flux inside a source is then as accurate as outside, unlike point
 sources placed at quadrature points of the source. The flux of the
 volumetric sources is not corrected for conservation, whatever
-<code class="docutils literal notranslate"><span class="pre">conservation_correction</span></code>: the balance table includes it as
-projected and does not close to round-off.</p></li>
+<code class="docutils literal notranslate"><span class="pre">conservation_correction</span></code>. The balance table includes this flux as
+projected, so closure to round-off is not guaranteed.</p></li>
 <li><p><strong>volumetric_source_directions</strong> (<em>List</em><em>[</em><em>int</em><em>]</em><em>, </em><em>default=</em><em>[</em><em>32</em><em>, </em><em>64</em><em>, </em><em>16</em><em>, </em><em>32</em><em>]</em>) – Angular quadrature of the volumetric sources: the numbers of polar
 (Gauss-Legendre) and azimuthal (uniform) directions over the whole
 sphere at points within 1.25 radii of the centre of the sphere that

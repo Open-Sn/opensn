@@ -143,8 +143,8 @@ Program Listing for File spatial_discretization.h
       * For each cell, for each face of that cell, for each node on that face, maps to which local
       * node on the adjacent cell that node position corresponds.
       *
-      * \param tolerance double. Tolerance to use to determine if two node locations are
-      *                            equal. [Default: 1.0e-12]
+      * \param tolerance Strict upper bound on the squared distance to the nearest matching
+      *                  node in the adjacent cell. [Default: 1.0e-12]
       *
       *  For example consider two adjacent quadrilaterals.
       *

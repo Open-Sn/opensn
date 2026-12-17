@@ -379,7 +379,11 @@ within each group (inner index = moment, outer index = group).</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="pyopensn.solver.LBSProblem.ReadFluxMoments">
 <span class="sig-name descname"><span class="pre">ReadFluxMoments</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pyopensn.solver.LBSProblem" title="pyopensn.solver.LBSProblem"><span class="pre">pyopensn.solver.LBSProblem</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">file_base</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">single_file_flag</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">bool</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#pyopensn.solver.LBSProblem.ReadFluxMoments" title="Link to this definition"></a></dt>
-<dd><p>Read flux moment data.</p>
+<dd><p>Read flux moments into the previous iterate (<a class="reference internal" href="#pyopensn.solver.LBSProblem.GetPhiOldLocal" title="pyopensn.solver.LBSProblem.GetPhiOldLocal"><code class="xref py py-meth docutils literal notranslate"><span class="pre">LBSProblem.GetPhiOldLocal()</span></code></a>).</p>
+<p>In a forward problem, the current iterate used by
+<a class="reference internal" href="#pyopensn.solver.LBSProblem.GetScalarFluxFieldFunction" title="pyopensn.solver.LBSProblem.GetScalarFluxFieldFunction"><code class="xref py py-meth docutils literal notranslate"><span class="pre">LBSProblem.GetScalarFluxFieldFunction()</span></code></a> and <a class="reference internal" href="#pyopensn.solver.LBSProblem.WriteFluxMoments" title="pyopensn.solver.LBSProblem.WriteFluxMoments"><code class="xref py py-meth docutils literal notranslate"><span class="pre">LBSProblem.WriteFluxMoments()</span></code></a>
+stays unchanged. Use <a class="reference internal" href="#pyopensn.solver.LBSProblem.ReadFluxMomentsAndMakeSourceMoments" title="pyopensn.solver.LBSProblem.ReadFluxMomentsAndMakeSourceMoments"><code class="xref py py-meth docutils literal notranslate"><span class="pre">LBSProblem.ReadFluxMomentsAndMakeSourceMoments()</span></code></a> to build
+source moments from the file.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -702,7 +706,7 @@ to each problem: problems that share a <code class="docutils literal notranslate
 <dl class="py method">
 <dt class="sig sig-object py" id="pyopensn.solver.LBSProblem.WriteFluxMoments">
 <span class="sig-name descname"><span class="pre">WriteFluxMoments</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pyopensn.solver.LBSProblem" title="pyopensn.solver.LBSProblem"><span class="pre">pyopensn.solver.LBSProblem</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">file_base</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#pyopensn.solver.LBSProblem.WriteFluxMoments" title="Link to this definition"></a></dt>
-<dd><p>Write flux moments to file.</p>
+<dd><p>Write the current flux-moment iterate (<a class="reference internal" href="#pyopensn.solver.LBSProblem.GetPhiNewLocal" title="pyopensn.solver.LBSProblem.GetPhiNewLocal"><code class="xref py py-meth docutils literal notranslate"><span class="pre">LBSProblem.GetPhiNewLocal()</span></code></a>) to file.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>file_base</strong> (<em>str</em>) – File basename.</p>
@@ -727,9 +731,9 @@ Each interior surface is written under two tags: ‘&lt;name&gt;_u’ for faces 
 aligns with the positive axis and ‘&lt;name&gt;_d’ for faces with the opposite orientation.
 An interior surface must lie inside the mesh, on cell faces (it may not cut through a
 cell), must match at least one cell face, and may not share a plane with another interior
-surface. Neither its name nor its
-generated tags may equal a requested boundary name. It may not coincide with an exterior
-boundary; export that boundary by name using boundary_surfaces instead.</p></li>
+surface. Use a nonempty name. Neither the name nor its generated tags may equal a
+requested boundary name. An interior surface may not coincide with an exterior boundary.
+Export that boundary by name using boundary_surfaces instead.</p></li>
 </ul>
 </dd>
 </dl>
@@ -762,10 +766,11 @@ such restriction.</p>
     completed solve; if the problem is in adjoint mode and its solution is not in the physical
     orientation left by an adjoint solve; if a boundary name is
     unknown or not on the mesh; if the angular flux comes from a time step with <code class="docutils literal notranslate"><span class="pre">theta</span> <span class="pre">&lt;</span> <span class="pre">1</span></code>
-    and a requested boundary was not a vacuum boundary in that step; or if an interior surface has an invalid axis, lies outside the
-    mesh, cuts through a cell, shares a plane with another interior surface, coincides with an
-    exterior boundary, matches no mesh faces, or has a name or generated tag equal to a requested boundary
-    name.
+    and a requested boundary was not a vacuum boundary in that step.
+    An interior surface is also rejected if it has an empty name or an invalid axis, lies
+    outside the mesh, cuts through a cell, shares a plane with another interior surface,
+    coincides with an exterior boundary, matches no mesh faces, or has a name or generated
+    tag equal to a requested boundary name.
     A problem with an uncollided flux is also rejected, because its stored angular flux holds
     only the collided part.</p></li>
 <li><p><strong>RuntimeError</strong> – If no rank requests a surface, or if the file cannot be written.</p></li>

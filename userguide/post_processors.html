@@ -341,7 +341,9 @@ to create field functions for selected angular-flux components.</p>
 <p>Important requirements:</p>
 <ul class="simple">
 <li><p>this is available on <a class="reference internal" href="../pyapi/generated/pyopensn.solver.DiscreteOrdinatesProblem.html#pyopensn.solver.DiscreteOrdinatesProblem" title="pyopensn.solver.DiscreteOrdinatesProblem"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.DiscreteOrdinatesProblem</span></code></a></p></li>
-<li><p>angular-flux storage must be enabled with <code class="docutils literal notranslate"><span class="pre">save_angular_flux=True</span></code></p></li>
+<li><p>for steady-state problems, either <code class="docutils literal notranslate"><span class="pre">save_angular_flux=True</span></code> or
+<code class="docutils literal notranslate"><span class="pre">deterministic_sweeps=True</span></code> stores the angular flux. With both options
+off, the returned field functions contain zeros</p></li>
 <li><p>the returned field functions are snapshots created from the currently stored
 angular flux</p></li>
 <li><p>if the stored angular flux changes later, call <code class="docutils literal notranslate"><span class="pre">Update()</span></code> on the existing
@@ -611,8 +613,13 @@ uniform multiplier:</p>
 define an optional built-in cross section (for example, <code class="docutils literal notranslate"><span class="pre">sigma_f</span></code> of a
 non-fissile material) contribute zero. <code class="docutils literal notranslate"><span class="pre">Execute()</span></code> raises an error if no
 material in the problem defines it, so a misspelled or absent reaction is not
-reported as a zero rate. A custom cross section must be defined on every
-material. A definition without one value per group is rejected. Only one of
+reported as a zero rate.</p>
+<p>A custom cross section must be defined on every material selected by
+<code class="docutils literal notranslate"><span class="pre">block_ids</span></code>. If <code class="docutils literal notranslate"><span class="pre">block_ids</span></code> is empty, this includes every material in the
+problem. A definition must have one value per material group. When a material
+has more groups than the problem transports, both the postprocessor and
+the cross-section field function use just the first <code class="docutils literal notranslate"><span class="pre">num_groups</span></code> entries.
+Only one of
 <code class="docutils literal notranslate"><span class="pre">multiplier</span></code>, <code class="docutils literal notranslate"><span class="pre">group_multipliers</span></code>, and <code class="docutils literal notranslate"><span class="pre">xs_multiplier</span></code> may be specified.</p>
 </section>
 <section id="results">
@@ -797,9 +804,17 @@ moments.</p>
 </section>
 <section id="relative-sensitivities">
 <h3><span class="section-number">28.9.5. </span>Relative Sensitivities<a class="headerlink" href="#relative-sensitivities" title="Link to this heading"></a></h3>
-<p>By default, results are absolute sensitivities <code class="docutils literal notranslate"><span class="pre">dR/dx</span></code>. Set
-<code class="docutils literal notranslate"><span class="pre">relative=True</span></code> to scale by the cross-section value itself, <code class="docutils literal notranslate"><span class="pre">x</span> <span class="pre">*</span> <span class="pre">dR/dx</span></code>,
-which is dimensionless and easier to compare across coefficients:</p>
+<p>By default, results are absolute sensitivities <code class="docutils literal notranslate"><span class="pre">dR/dx</span></code>. With
+<code class="docutils literal notranslate"><span class="pre">relative=True</span></code>, the postprocessor returns <code class="docutils literal notranslate"><span class="pre">x</span> <span class="pre">*</span> <span class="pre">dR/dx</span></code>, which has the
+units of the response <code class="docutils literal notranslate"><span class="pre">R</span></code>. When the selected cells have different cross
+sections, the result is the sum of <code class="docutils literal notranslate"><span class="pre">x</span> <span class="pre">*</span> <span class="pre">dR/dx</span></code> over the materials, with the
+coefficient <code class="docutils literal notranslate"><span class="pre">x</span></code> of each material. The result covers only the selected cells.
+For example, a 1% increase in the selected coefficient of every material in the
+selected cells changes <code class="docutils literal notranslate"><span class="pre">R</span></code> by approximately <code class="docutils literal notranslate"><span class="pre">0.01</span></code> times the result. A
+change of the same coefficient in cells outside the selection is not included.
+To obtain the dimensionless
+fractional sensitivity <code class="docutils literal notranslate"><span class="pre">(x</span> <span class="pre">/</span> <span class="pre">R)</span> <span class="pre">*</span> <span class="pre">dR/dx</span></code>, divide the result by the
+unperturbed response when it is nonzero.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">sens</span> <span class="o">=</span> <span class="n">CrossSectionSensitivityPostprocessor</span><span class="p">(</span>
     <span class="n">problem</span><span class="o">=</span><span class="n">phys</span><span class="p">,</span>
     <span class="n">sensitivity_type</span><span class="o">=</span><span class="s2">"sigma_t"</span><span class="p">,</span>

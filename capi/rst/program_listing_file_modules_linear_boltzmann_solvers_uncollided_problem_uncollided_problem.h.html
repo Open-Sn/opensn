@@ -953,7 +953,7 @@
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Build the material hull, its tracer and the hull data of the source points.</span>
 <span class="cm">   *</span>
-<span class="cm">   * With reflecting boundaries, also builds the unfolded hull and its tracer. Collective.</span>
+<span class="cm">   * With point-source images, also builds the unfolded hull and its tracer. Collective.</span>
 <span class="cm">   *</span>
 <span class="cm">   * \throw std::invalid_argument If a point source lies on an interface between two materials.</span>
 <span class="cm">   */</span>
@@ -1113,7 +1113,7 @@
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">hull_reflecting_triangles_</span><span class="p">;</span>
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Hull mirrored across every combination of the reflecting planes.</span>
-<span class="cm">   * Built with reflecting boundaries only, without the triangles on the reflecting planes.</span>
+<span class="cm">   * Built only for point-source images, without the triangles on the reflecting planes.</span>
 <span class="cm">   * The path from a point to an image source is the mirror image of the straight path from the</span>
 <span class="cm">   * mirrored point to the physical source, which is traced in this hull.</span>
 <span class="cm">   */</span>

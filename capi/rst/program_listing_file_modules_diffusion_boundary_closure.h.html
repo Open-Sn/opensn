@@ -113,11 +113,13 @@
 <span class="cm"> * \f$\beta_f = 1/4\f$) and for \f$\theta_f = 0\f$ the half-range transport moment (coefficient</span>
 <span class="cm"> * \f$\beta_f\f$, half-strength gradient terms). The blend is</span>
 <span class="cm"> * \f[</span>
-<span class="cm"> *   \theta_f = \max\left(\min\left(1, (s_0 / \sigma_t h_f)^2\right), \theta_{coer}\right),</span>
+<span class="cm"> *   \theta_f = \max\left(\min\left(1, (s_0 / \tau_f)^2\right), \theta_{coer}\right),</span>
 <span class="cm"> *   \qquad \frac{(1 - \theta_{coer})^2}{1 + \theta_{coer}} =</span>
-<span class="cm"> *          \frac{6 \beta_f \sigma_t h_f}{C_{grad}\, n_{f}},</span>
+<span class="cm"> *          \min\left(1,\frac{6 \beta_f \tau_f}{C_{grad}\,n_f}\right),</span>
 <span class="cm"> * \f]</span>
-<span class="cm"> * where \f$\sigma_t = 1/(3D)\f$, \f$h_f\f$ is the face-dependent orthogonal length, \f$C_{grad}\f$</span>
+<span class="cm"> * where \f$\theta_{coer}\in[0,1]\f$ and \f$\tau_f = h_f/(3D)\f$ for the diffusion coefficient</span>
+<span class="cm"> * of the correction (\f$\tau_f=\infty\f$ for \f$D\le 0\f$).</span>
+<span class="cm"> * Here \f$h_f\f$ is the uncapped face-dependent orthogonal length, \f$C_{grad}\f$</span>
 <span class="cm"> * the discrete normal-derivative trace constant of the basis on the face, \f$n_f\f$ the number of</span>
 <span class="cm"> * faces of the cell carrying the closure and \f$s_0 = 1 + p/2\f$. The second condition is the</span>
 <span class="cm"> * coercivity bound of the cell form with a safety factor 2, so the operator is SPD for every cell</span>
@@ -177,7 +179,7 @@
 <span class="w">                         </span><span class="n">CoordinateSystemType</span><span class="w"> </span><span class="n">coord_sys</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">CoordinateSystemType</span><span class="o">::</span><span class="n">CARTESIAN</span><span class="p">);</span>
 
 <span class="cm">/**</span>
-<span class="cm"> * Blend \f$\theta_f\f$ of closure R from \f$\beta_f\f$, \f$\sigma_t h_f\f$, \f$C_{grad}\f$, the</span>
+<span class="cm"> * Blend \f$\theta_f\f$ of closure R from \f$\beta_f\f$, \f$\tau_f\f$, \f$C_{grad}\f$, the</span>
 <span class="cm"> * number of closure faces of the cell and \f$s_0\f$ (see above). Returns a value in [0, 1].</span>
 <span class="cm"> */</span>
 <span class="kt">double</span><span class="w"> </span><span class="nf">ClosureRTheta</span><span class="p">(</span>

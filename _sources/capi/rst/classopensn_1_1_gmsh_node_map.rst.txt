@@ -1,0 +1,17 @@
+.. _exhale_class_classopensn_1_1_gmsh_node_map:
+
+Class GmshNodeMap
+=================
+
+- Defined in :ref:`file_framework_mesh_io_gmsh_node_map.h`
+
+
+Class Documentation
+-------------------
+
+
+.. doxygenclass:: opensn::GmshNodeMap
+   :project: opensn
+   :members:
+   :protected-members:
+   :undoc-members:

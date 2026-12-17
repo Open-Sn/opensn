@@ -639,7 +639,7 @@
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn17UncollidedProblem17BuildMaterialHullEv">
 <span class="target" id="classopensn_1_1_uncollided_problem_1a1719d888c95068be48634972632e0c3e"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">BuildMaterialHull</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn17UncollidedProblem17BuildMaterialHullEv" title="Link to this definition"></a><br /></dt>
 <dd><p>Build the material hull, its tracer and the hull data of the source points. </p>
-<p>With reflecting boundaries, also builds the unfolded hull and its tracer. Collective.</p>
+<p>With point-source images, also builds the unfolded hull and its tracer. Collective.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Throws<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">invalid_argument</span></span></span> – If a point source lies on an interface between two materials. </p>
@@ -899,7 +899,7 @@
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn17UncollidedProblem14unfolded_hull_E">
 <span class="target" id="classopensn_1_1_uncollided_problem_1ab92245e3209a46f9cbc872e31638b3fd"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">shared_ptr</span></span><span class="p"><span class="pre">&lt;</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_material_hull.html#_CPPv4N6opensn12MaterialHullE" title="opensn::MaterialHull"><span class="n"><span class="pre">MaterialHull</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">unfolded_hull_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn17UncollidedProblem14unfolded_hull_E" title="Link to this definition"></a><br /></dt>
 <dd><p>Hull mirrored across every combination of the reflecting planes. </p>
-<p>Built with reflecting boundaries only, without the triangles on the reflecting planes. The path from a point to an image source is the mirror image of the straight path from the mirrored point to the physical source, which is traced in this hull. </p>
+<p>Built only for point-source images, without the triangles on the reflecting planes. The path from a point to an image source is the mirror image of the straight path from the mirrored point to the physical source, which is traced in this hull. </p>
 </dd></dl>
 
 <dl class="cpp var">

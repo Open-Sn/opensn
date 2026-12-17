@@ -274,6 +274,12 @@ for the groupset.</p>
 <li><p>the direction weights,</p></li>
 <li><p>the moment operators used with those directions.</p></li>
 </ul>
+<p>All groupsets must use the same scattering order, and their quadratures must
+list the same spherical harmonics <span class="math notranslate nohighlight">\((\ell,m)\)</span> in the same order. Their
+directions and weights may differ. A Galerkin rule can select fewer harmonics
+than another rule with the same scattering order, or order them differently.
+Compare <code class="docutils literal notranslate"><span class="pre">GetMomentToHarmonicsIndexMap()</span></code> of the quadratures if OpenSn
+rejects a combination.</p>
 <p>See <a class="reference internal" href="angular_quadratures.html"><span class="doc">Angular Quadratures</span></a> for the quadrature families and selection rules.</p>
 </section>
 </section>
@@ -535,13 +541,19 @@ after <code class="docutils literal notranslate"><span class="pre">wgdsa_l_max_i
 process, <code class="docutils literal notranslate"><span class="pre">&quot;direct&quot;</span></code> requires a PETSc build with a parallel LU package.
 <code class="docutils literal notranslate"><span class="pre">&quot;petsc_options&quot;</span></code> lets <code class="docutils literal notranslate"><span class="pre">wgdsa_petsc_options</span></code> define the KSP/PC setup. The
 default threshold is <code class="docutils literal notranslate"><span class="pre">20000</span></code> global unknowns.</p>
-<p><code class="docutils literal notranslate"><span class="pre">wgdsa_petsc_options</span></code> is given to the groupset’s WGDSA solver with every
-policy. The solver reads only the options that carry its prefix, the
-problem <code class="docutils literal notranslate"><span class="pre">name</span></code> followed by <code class="docutils literal notranslate"><span class="pre">_WGDSA</span></code>. For a problem with the default name,
-<code class="docutils literal notranslate"><span class="pre">&quot;-DiscreteOrdinatesProblem_WGDSAksp_type</span> <span class="pre">gmres&quot;</span></code> selects GMRES. The prefix
-is <code class="docutils literal notranslate"><span class="pre">_TGDSA</span></code> for TGDSA. In a groupset with charged-particle groups it is
-<code class="docutils literal notranslate"><span class="pre">_WGDSA_g</span></code> followed by the global group index, since each group has its own
-solver. Each solver puts its options in the PETSc options database only while
+<p>OpenSn passes <code class="docutils literal notranslate"><span class="pre">wgdsa_petsc_options</span></code> to the groupset’s WGDSA solver with
+every policy. Each solver reads only options that carry its prefix. The
+prefix starts with the problem <code class="docutils literal notranslate"><span class="pre">name</span></code> followed by <code class="docutils literal notranslate"><span class="pre">_WGDSA</span></code> for a
+single WGDSA solver or <code class="docutils literal notranslate"><span class="pre">_TGDSA</span></code> for TGDSA. For a problem with the default
+name, <code class="docutils literal notranslate"><span class="pre">&quot;-DiscreteOrdinatesProblem_WGDSAksp_type</span> <span class="pre">gmres&quot;</span></code> selects GMRES for
+the single WGDSA solver.</p>
+<p>With <code class="docutils literal notranslate"><span class="pre">wgdsa_energy_coupling</span></code>, or with <code class="docutils literal notranslate"><span class="pre">csda_enabled</span></code> and charged-particle
+groups in the groupset, WGDSA uses one solver per group. Its prefix is the
+problem name followed by <code class="docutils literal notranslate"><span class="pre">_WGDSA_g</span></code> and the global group index. For
+example, in a groupset spanning groups 2 through 4,
+<code class="docutils literal notranslate"><span class="pre">&quot;-DiscreteOrdinatesProblem_WGDSA_g2ksp_type</span> <span class="pre">gmres&quot;</span></code> selects GMRES for
+the first group of the groupset.</p>
+<p>Each solver puts its options in the PETSc options database only while
 it sets up or solves, so the options of one groupset do not reach the solvers
 of the other groupsets, which have the same prefix, or of a later problem with
 the same name. PETSc objects that the solver creates, such as the block solvers
@@ -579,11 +591,18 @@ angles and <span class="math notranslate nohighlight">\(1/(2\sqrt{3}) \approx 0.
 quadrature. On cells many mean free paths thick <span class="math notranslate nohighlight">\(\theta_f \to 0\)</span> gives
 the half-range transport form, whose
 leakage coefficient matches the transport sweep. The blend is
-<span class="math notranslate nohighlight">\(\theta_f = \max(\min(1, (s_0/\sigma_t h_f)^2), \theta_{coer})\)</span> with
-<span class="math notranslate nohighlight">\(s_0 = 1.5\)</span>, <span class="math notranslate nohighlight">\(h_f\)</span> the face-dependent orthogonal length and
-<span class="math notranslate nohighlight">\(\theta_{coer}\)</span> the smallest value that keeps the operator positive
-definite (computed from the cell matrices). With <code class="docutils literal notranslate"><span class="pre">&quot;closure_r&quot;</span></code> the floor of
-the interior penalty is <span class="math notranslate nohighlight">\(\beta_f\)</span> of each face instead of 1/4.
+<span class="math notranslate nohighlight">\(\theta_f = \max(\min(1, (s_0/\tau_f)^2), \theta_{coer})\)</span> with
+<span class="math notranslate nohighlight">\(s_0 = 1.5\)</span> and <span class="math notranslate nohighlight">\(\tau_f = h_f/(3D)\)</span> for the diffusion coefficient
+<span class="math notranslate nohighlight">\(D\)</span> used by the correction. Take <span class="math notranslate nohighlight">\(\tau_f = \infty\)</span> if <span class="math notranslate nohighlight">\(D \le 0\)</span>.
+The length <span class="math notranslate nohighlight">\(h_f\)</span> is the uncapped face-dependent orthogonal length,
+independent of the penalty length convention. The floor <span class="math notranslate nohighlight">\(\theta_{coer}\)</span>
+uses the cell matrices and a safety factor to keep the operator positive definite.</p>
+<p>WGDSA uses the group diffusion coefficient, including the P1 transport
+correction. In void groups it uses the material coefficient described in
+<a class="reference internal" href="../theory/iterative.html#theory-dsa-void-diffusion"><span class="std std-ref">Diffusion Coefficient in Voids</span></a>. TGDSA uses the diffusion coefficient
+collapsed with its two-grid spectrum. Both include time absorption when
+applicable. With <code class="docutils literal notranslate"><span class="pre">&quot;closure_r&quot;</span></code> the floor of the interior penalty is
+<span class="math notranslate nohighlight">\(\beta_f\)</span> of each face instead of 1/4.
 <code class="docutils literal notranslate"><span class="pre">&quot;marshak&quot;</span></code> is the simpler condition: it converges at the same rate as
 <code class="docutils literal notranslate"><span class="pre">&quot;closure_r&quot;</span></code> when every boundary cell is thin, and can save one or two
 iterations on boundary cells 2 to 3 mean free paths thick, where the blend lies

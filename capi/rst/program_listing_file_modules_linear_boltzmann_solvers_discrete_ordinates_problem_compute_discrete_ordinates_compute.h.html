@@ -129,6 +129,8 @@
 <span class="w">  </span><span class="c1">/// Outflow of the uncollided flux, which outflow_rate includes. Present only for a problem with</span>
 <span class="w">  </span><span class="c1">/// an uncollided flux. ComputeLeakage does not include it.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">uncollided_outflow_rate</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// P0 scattering from simulated groups to omitted material groups, when any are omitted.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">inactive_transfer_rate</span><span class="p">;</span>
 <span class="p">};</span>
 
 <span class="cm">/**</span>

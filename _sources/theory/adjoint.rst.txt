@@ -172,11 +172,14 @@ only moments with :math:`\ell+m` even, for which the factor :math:`(-1)^m`
 produced by :math:`(-\Omega_x, -\Omega_y, \Omega_z)` equals
 :math:`(-1)^\ell`.
 
-Groupsets are iterated in the same order in forward and adjoint mode. Within a
-groupset, all groups are solved together, so the order does not matter. With
-several groupsets, the transposed transfer matrices couple mostly from
-higher to lower group indices, so the forward groupset order can require more
-AGS iterations in adjoint mode. The converged solution is the same.
+The across-groupset (AGS) iteration visits groupsets in ascending index order
+by default in both modes. Setting ``ags_groupset_order="auto"`` selects ascending
+order in forward mode and descending order in adjoint mode. Within a groupset,
+all groups are solved together. Between groupsets, transposition reverses each
+transfer. For example, if the only transfer between groupsets is downscatter,
+an adjoint sweep through the groupsets in descending order can resolve the
+coupling in one pass. The order affects convergence but preserves the solution.
+See :doc:`../userguide/iterative_methods`.
 
 A moment source :math:`Q` enters the discrete equations for each direction as
 :math:`Q/W`, where :math:`W=\sum_n w_n` is the quadrature weight sum. Responses

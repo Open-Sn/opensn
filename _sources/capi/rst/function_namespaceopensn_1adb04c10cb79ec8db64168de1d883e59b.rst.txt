@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1adb04c10cb79ec8db64168de1d883e59b:
+
+Function opensn::ReadGmshQuotedName
+===================================
+
+- Defined in :ref:`file_framework_mesh_io_gmsh_section_line.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::ReadGmshQuotedName(std::istream&, std::string&)
+   :project: opensn

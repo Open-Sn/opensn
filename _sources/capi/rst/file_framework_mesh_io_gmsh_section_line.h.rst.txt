@@ -1,0 +1,56 @@
+
+.. _file_framework_mesh_io_gmsh_section_line.h:
+
+File gmsh_section_line.h
+========================
+
+|exhale_lsh| :ref:`Parent directory <dir_framework_mesh_io>` (``framework/mesh/io``)
+
+.. |exhale_lsh| unicode:: U+021B0 .. UPWARDS ARROW WITH TIP LEFTWARDS
+
+
+.. contents:: Contents
+   :local:
+   :backlinks: none
+
+Definition (``framework/mesh/io/gmsh_section_line.h``)
+------------------------------------------------------
+
+
+.. toctree::
+   :maxdepth: 1
+
+   program_listing_file_framework_mesh_io_gmsh_section_line.h.rst
+
+
+
+
+
+Includes
+--------
+
+
+- ``istream``
+
+- ``string`` (:ref:`file_framework_logging_stringstream_color.h`)
+
+
+
+
+
+
+Namespaces
+----------
+
+
+- :ref:`namespace_opensn`
+
+
+Functions
+---------
+
+
+- :ref:`exhale_function_namespaceopensn_1adb04c10cb79ec8db64168de1d883e59b`
+
+- :ref:`exhale_function_namespaceopensn_1a2367c072f0a28b2e1c453fd2187040e1`
+

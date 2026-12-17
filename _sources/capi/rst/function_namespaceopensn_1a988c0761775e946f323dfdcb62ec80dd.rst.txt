@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a988c0761775e946f323dfdcb62ec80dd:
+
+Function opensn::EvaluatePointShapeValues
+=========================================
+
+- Defined in :ref:`file_framework_field_functions_interpolation_point_support.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::EvaluatePointShapeValues(const CellMapping&, const Vector3&, Vector<double>&)
+   :project: opensn

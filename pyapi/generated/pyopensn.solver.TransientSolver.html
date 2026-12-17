@@ -155,6 +155,10 @@ This is a collective operation and must be called on all ranks.</p>
 <li><p><code class="docutils literal notranslate"><span class="pre">absorption_rate</span></code>:
 Global absorption rate, approximately <code class="docutils literal notranslate"><span class="pre">integral</span> <span class="pre">sigma_a</span> <span class="pre">*</span> <span class="pre">phi</span> <span class="pre">dV</span></code> summed over
 groups and the full domain.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">inactive_transfer_rate</span></code>:
+Present when a material has more groups than the problem transports.
+Signed rate of P0 scattering from simulated groups to omitted groups,
+using the transfer matrix of the solve.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">production_rate</span></code>:
 Global volumetric production/source rate used by the solver,
 approximately <code class="docutils literal notranslate"><span class="pre">integral</span> <span class="pre">Q</span> <span class="pre">dV</span></code> summed over groups and the full domain.</p></li>
@@ -179,7 +183,8 @@ uncollided flux, which <code class="docutils literal notranslate"><span class="p
 <code class="xref py py-meth docutils literal notranslate"><span class="pre">ComputeLeakage()</span></code> does not.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">balance</span></code>:
 Rate balance,
-<code class="docutils literal notranslate"><span class="pre">production_rate</span> <span class="pre">+</span> <span class="pre">inflow_rate</span> <span class="pre">-</span> <span class="pre">absorption_rate</span> <span class="pre">-</span> <span class="pre">outflow_rate</span></code>.</p></li>
+<code class="docutils literal notranslate"><span class="pre">production_rate</span> <span class="pre">+</span> <span class="pre">inflow_rate</span> <span class="pre">-</span> <span class="pre">absorption_rate</span> <span class="pre">-</span> <span class="pre">outflow_rate</span></code>
+less <code class="docutils literal notranslate"><span class="pre">inactive_transfer_rate</span></code> when present.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">initial_inventory</span></code>:
 Total particle inventory at the start of the timestep, computed as
 <code class="docutils literal notranslate"><span class="pre">integral</span> <span class="pre">(1</span> <span class="pre">/</span> <span class="pre">v_g)</span> <span class="pre">*</span> <span class="pre">phi_old</span> <span class="pre">dV</span></code> summed over groups and the full domain.</p></li>
@@ -406,12 +411,19 @@ different from a steady-state initial-condition restart read with
 angular flux state in the restart file; if the problem has delayed sweep
 angular state, including partitioned parallel, reflected-boundary, or
 cyclic-sweep cases, continuation also requires delayed sweep angular-flux
-buffers in the restart. Restart files are rank-layout specific: use the same MPI rank
-count and compatible problem definition when reading files written by a
-previous run.</p>
+buffers in the restart. Full transient restarts and legacy rank-local restarts
+require the original MPI rank count and partition. When a current steady-state
+restart supplies the initial condition, the rank count or partition may change
+if every rank can read all the files and the problem definition is compatible.
+With a changed rank count or partition, the reader does not load the saved angular
+flux or the delayed angular flux, and the transient reconstructs its angular state
+from the loaded flux moments. Keep the original rank count and partition to reuse
+the saved angular state when <code class="docutils literal notranslate"><span class="pre">save_angular_flux</span></code> is enabled.</p>
 <p>Restart data written by a BDF2 solver includes the state of the previous step, so the
-resumed transient continues with BDF2 steps. A solver whose <code class="docutils literal notranslate"><span class="pre">time_scheme</span></code> differs from
-the one that wrote the restart data rejects it.</p>
+resumed transient continues with BDF2 steps. If a final post-advance callback changed the
+size of the precursor array, the restart omits that state and the resumed transient starts
+with a backward-Euler step.
+A solver whose <code class="docutils literal notranslate"><span class="pre">time_scheme</span></code> differs from the one that wrote the restart data rejects it.</p>
 </dd></dl>
 
 </dd></dl>

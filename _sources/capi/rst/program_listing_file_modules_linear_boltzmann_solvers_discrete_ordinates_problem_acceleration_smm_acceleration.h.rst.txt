@@ -90,22 +90,6 @@ Program Listing for File smm_acceleration.h
      static InputParameters GetInputParameters();
    
      static std::shared_ptr<SMMAcceleration> Create(const ParameterBlock& params);
-   
-   private:
-     /**
-      * Obtain the index of the associated node on the opposing side of a face.
-      * Given a node, go through the nodes of a neighbor cell to find a matching
-      * node. This routine returns the local cell node index of the specified node
-      * for the neighboring cell.
-      *
-      * \param node The node to find an associated node for.
-      * \param nbr_nodes The cell nodes on a neighbor cell.
-      * \param epsilon A matching tolerance.
-      * \return The local cell node index on the neighboring cell.
-      */
-     static int MapAssociatedFaceNode(const Vector3& node,
-                                      const std::vector<Vector3>& nbr_nodes,
-                                      double epsilon = 1.0e-12);
    };
    
    } // namespace opensn

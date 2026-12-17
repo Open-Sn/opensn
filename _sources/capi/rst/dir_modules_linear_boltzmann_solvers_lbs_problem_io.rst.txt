@@ -17,5 +17,6 @@ Files
 -----
 
 - :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_io_lbs_problem_io.h`
+- :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_io_moment_order.h`
 
 

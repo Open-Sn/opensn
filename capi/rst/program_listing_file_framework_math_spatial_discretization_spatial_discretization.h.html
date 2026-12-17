@@ -218,8 +218,8 @@
 <span class="cm">   * For each cell, for each face of that cell, for each node on that face, maps to which local</span>
 <span class="cm">   * node on the adjacent cell that node position corresponds.</span>
 <span class="cm">   *</span>
-<span class="cm">   * \param tolerance double. Tolerance to use to determine if two node locations are</span>
-<span class="cm">   *                            equal. [Default: 1.0e-12]</span>
+<span class="cm">   * \param tolerance Strict upper bound on the squared distance to the nearest matching</span>
+<span class="cm">   *                  node in the adjacent cell. [Default: 1.0e-12]</span>
 <span class="cm">   *</span>
 <span class="cm">   *  For example consider two adjacent quadrilaterals.</span>
 <span class="cm">   *</span>

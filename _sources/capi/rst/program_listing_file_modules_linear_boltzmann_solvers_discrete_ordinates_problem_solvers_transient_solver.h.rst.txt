@@ -117,9 +117,12 @@ Program Listing for File transient_solver.h
      bool theta_specified_ = false;
      double stop_time_ = 0.1;
      double current_time_ = 0.0;
+     /// Rounding remainder of the clock. The accumulated time is current_time_ + time_remainder_.
+     double time_remainder_ = 0.0;
      /// Time-discretization parameters used by the most recent completed Advance.
      double last_dt_ = 0.0;
      double last_theta_ = 0.0;
+     double last_solve_time_ = 0.0;
      /// Size of the solve of the last step (theta_n dt for BDF2) and its BDF2 history weight w.
      double last_solve_dt_ = 0.0;
      double last_history_weight_ = 0.0;

@@ -193,7 +193,7 @@ source, which shows where the response passes through the problem.</p>
 <section id="Geometry">
 <h2><span class="section-number">6.2.5.2. </span>Geometry<a class="headerlink" href="#Geometry" title="Link to this heading"></a></h2>
 <p>The geometry is that of the glovebox examples: a Cf-252 source encased in 0.1 cm of SS-316 at <span class="math notranslate nohighlight">\((27, 10)\)</span> cm, and two He-3 detectors in SS-316 sleeves, each embedded in a <span class="math notranslate nohighlight">\(10\text{cm}\times 10\text{cm}\)</span> block of high-density polyethylene (HDPE), at <span class="math notranslate nohighlight">\((7, 10)\)</span> cm (detector-1) and <span class="math notranslate nohighlight">\((47, 10)\)</span> cm (detector-2):</p>
-<p><img alt="231af3cb8bfc40e58936707eea46b20e" src="../../../../_images/glovebox_geom.png" /></p>
+<p><img alt="dbc94115338e4e148c1182db2e0ac920" src="../../../../_images/glovebox_geom.png" /></p>
 </section>
 <section id="Mesh">
 <h2><span class="section-number">6.2.5.3. </span>Mesh<a class="headerlink" href="#Mesh" title="Link to this heading"></a></h2>
@@ -211,7 +211,7 @@ source, which shows where the response passes through the problem.</p>
 </pre></div>
 </div>
 </div>
-<p><img alt="bb09198b4dcf43d4b53836b96a2128fe" src="../../../../_images/glovebox_mesh_slices.png" /></p>
+<p><img alt="560d4034206348cbb56652e747e406b1" src="../../../../_images/glovebox_mesh_slices.png" /></p>
 <section id="Cross-Sections">
 <h3><span class="section-number">6.2.5.3.1. </span>Cross Sections<a class="headerlink" href="#Cross-Sections" title="Link to this heading"></a></h3>
 <p>In this problem we are running a multigroup problem for the absorption reaction rate in a He-3 glovebox. This begins with importing our multigroup cross sections. In this case we will be using the WIMS69 group structure for 5 materials:</p>
@@ -476,7 +476,7 @@ negative when it points the other way. So the rule is to <strong>name the side t
 <ul class="simple">
 <li><p>for detector-1, at <span class="math notranslate nohighlight">\(x = 7\)</span> cm, <span class="math notranslate nohighlight">\(x = 20\)</span> separates the source from the detector and <code class="docutils literal notranslate"><span class="pre">x20_d</span></code> measures toward the detector, while the bare <code class="docutils literal notranslate"><span class="pre">x20</span></code> would give the negative of its response;</p></li>
 <li><p>for detector-2, at <span class="math notranslate nohighlight">\(x = 47\)</span> cm, <span class="math notranslate nohighlight">\(x = 40\)</span> separates the source from the detector and <code class="docutils literal notranslate"><span class="pre">x40_u</span></code> measures toward the detector;</p></li>
-<li><p>a plane that does not separate the source from a detector gives zero, because everything it carries toward the detector also returns across it.</p></li>
+<li><p>a plane with the source and detector entirely on the same side gives zero, because its outgoing and incoming parts cancel.</p></li>
 </ul>
 <p>Both planes together, <code class="docutils literal notranslate"><span class="pre">surfaces=[&quot;x20_d&quot;,</span> <span class="pre">&quot;x40_u&quot;]</span></code>, enclose the source between the vacuum boundaries <span class="math notranslate nohighlight">\(y = 0\)</span> and <span class="math notranslate nohighlight">\(y = 20\)</span> cm, so their sum gives the response of either detector.</p>
 </section>

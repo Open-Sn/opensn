@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a2367c072f0a28b2e1c453fd2187040e1:
+
+Function opensn::ReadGmshSectionLine
+====================================
+
+- Defined in :ref:`file_framework_mesh_io_gmsh_section_line.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::ReadGmshSectionLine(std::istream&, std::string&)
+   :project: opensn

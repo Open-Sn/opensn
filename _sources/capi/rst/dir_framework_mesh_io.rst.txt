@@ -16,6 +16,8 @@ Directory io
 Files
 -----
 
+- :ref:`file_framework_mesh_io_gmsh_node_map.h`
+- :ref:`file_framework_mesh_io_gmsh_section_line.h`
 - :ref:`file_framework_mesh_io_mesh_io.h`
 
 
