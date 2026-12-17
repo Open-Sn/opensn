@@ -825,7 +825,6 @@ DiscreteOrdinatesProblem::RebuildRuntimeObjects()
 void
 DiscreteOrdinatesProblem::InitializeSourceFunction()
 {
-  using namespace std::placeholders;
   // The emission is solution state, like the flux it comes from: a rebuild keeps it unless the
   // couplings change.
   auto annihilations = options_.csda_enabled
@@ -836,18 +835,14 @@ DiscreteOrdinatesProblem::InitializeSourceFunction()
     csda_annihilation_source_.assign(annihilations.size(),
                                      std::vector<double>(discretization_->GetNumLocalNodes(), 0.0));
   csda_annihilations_ = std::move(annihilations);
+
+  if (active_set_source_function_ and not IsBuiltinSource(active_set_source_function_))
+    return;
+
   if (IsTimeDependent())
-  {
-    auto src_function = std::make_shared<TransientSourceFunction>(*this);
-    SetActiveSetSourceFunction(
-      std::bind(&TransientSourceFunction::operator(), src_function, _1, _2, _3, _4)); // NOLINT
-  }
+    SetActiveSetSourceFunction(BuiltinSource{std::make_shared<TransientSourceFunction>(*this)});
   else
-  {
-    auto src_function = std::make_shared<SourceFunction>(*this);
-    SetActiveSetSourceFunction(
-      std::bind(&SourceFunction::operator(), src_function, _1, _2, _3, _4)); // NOLINT
-  }
+    SetActiveSetSourceFunction(BuiltinSource{std::make_shared<SourceFunction>(*this)});
 }
 
 void

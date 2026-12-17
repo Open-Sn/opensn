@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "modules/linear_boltzmann_solvers/lbs_problem/lbs_problem.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/source_functions/source_function.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/point_source/point_source.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/groupset/lbs_groupset.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/compute/lbs_compute.h"
@@ -635,6 +636,15 @@ void
 LBSProblem::SetActiveSetSourceFunction(SetSourceFunction source_function)
 {
   active_set_source_function_ = std::move(source_function);
+}
+
+void
+LBSProblem::BuiltinSource::operator()(const LBSGroupset& groupset,
+                                      const GroupsetBlockedSpan<double>& q,
+                                      const GroupsetBlockedSpan<const double>& phi,
+                                      SourceFlags flags) const
+{
+  (*function)(groupset, q, phi, flags);
 }
 
 std::pair<std::uint64_t, std::uint64_t>
