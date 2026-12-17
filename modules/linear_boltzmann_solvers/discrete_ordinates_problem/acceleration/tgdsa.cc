@@ -79,6 +79,7 @@ TGDSA::Init(DiscreteOrdinatesProblem& do_problem, LBSGroupset& groupset)
                                                        bcs,
                                                        matid_2_mgxs_map,
                                                        unit_cell_matrices,
+                                                       do_problem.GetUnitCellDiffusionMatrices(),
                                                        false,
                                                        true);
 

@@ -50,6 +50,26 @@ ComputeGroupBlockSize(size_t gs_size)
   return target;
 }
 
+/**
+ * Number of groups that the scratch of a sweep kernel holds: a whole number of group blocks of
+ * `group_block_size` groups, at least 64 groups, or the whole groupset if it is smaller.
+ *
+ * A kernel walks the upwind terms, outgoing face nodes, and flux moments of a cell and direction
+ * once per scratch block, so a block of one SIMD group block, a few groups, repeats that work
+ * too often. A block of 64 groups keeps the scratch of a cell to a few kilobytes. Because the block
+ * is a whole number of group blocks, the same groups take the SIMD and the scalar solves as they
+ * do in group blocks.
+ */
+inline unsigned int
+ComputeScratchBlockSize(unsigned int group_block_size, unsigned int gs_size)
+{
+  constexpr unsigned int min_scratch_groups = 64;
+  if (group_block_size == 0)
+    return std::min(min_scratch_groups, gs_size);
+  const unsigned int num_blocks = (min_scratch_groups + group_block_size - 1) / group_block_size;
+  return std::min(num_blocks * group_block_size, gs_size);
+}
+
 namespace detail
 {
 

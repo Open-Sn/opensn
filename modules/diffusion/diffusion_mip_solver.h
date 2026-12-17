@@ -15,7 +15,7 @@ class Mesh;
 class Cell;
 struct Vector3;
 class SpatialDiscretization;
-struct UnitCellMatrices;
+class UnitCellMatrixStore;
 
 /**
  * Generalized diffusion solver for both WGDSA and TGDSA based on the MIP-method
@@ -24,14 +24,16 @@ struct UnitCellMatrices;
 class DiffusionMIPSolver : public DiffusionSolver
 {
 public:
-  DiffusionMIPSolver(std::string name,
-                     const opensn::SpatialDiscretization& sdm,
-                     const UnknownManager& uk_man,
-                     std::map<uint64_t, BoundaryCondition> bcs,
-                     MatID2XSMap map_mat_id_2_xs,
-                     const std::vector<UnitCellMatrices>& unit_cell_matrices,
-                     bool suppress_bcs,
-                     bool verbose);
+  DiffusionMIPSolver(
+    std::string name,
+    const opensn::SpatialDiscretization& sdm,
+    const UnknownManager& uk_man,
+    std::map<uint64_t, BoundaryCondition> bcs,
+    MatID2XSMap map_mat_id_2_xs,
+    const UnitCellMatrixStore& unit_cell_matrices,
+    std::shared_ptr<const std::vector<UnitCellDiffusionMatrices>> unit_cell_diffusion_matrices,
+    bool suppress_bcs,
+    bool verbose);
   ~DiffusionMIPSolver() override = default;
 
   void SetSourceFunction(const ScalarSpatialFunction& function) { source_function_ = function; }

@@ -24,6 +24,7 @@ CBC_Sweep_FixedN(SweepChunkT& sweep_chunk, AngleSet& angle_set)
   const auto& groupset = sweep_chunk.groupset_;
   const auto gs_size = groupset.GetNumGroups();
   const auto gs_gi = groupset.first_group;
+  const auto block_size = ComputeScratchBlockSize(sweep_chunk.group_block_size_, gs_size);
   const auto num_angles_in_as = angle_set.GetNumAngles();
   const auto group_angle_stride = gs_size * num_angles_in_as;
   const auto& cell = *sweep_chunk.cell_;
@@ -32,13 +33,13 @@ CBC_Sweep_FixedN(SweepChunkT& sweep_chunk, AngleSet& angle_set)
   const auto& cell_transport_view = sweep_chunk.cell_transport_views_[cell_local_id];
   auto& cell_outflow_view = sweep_chunk.cell_outflow_views_[cell_local_id];
   const std::size_t cell_num_faces = cell.faces.size();
-  const auto& unit_mats = sweep_chunk.unit_cell_matrices_[cell_local_id];
+  const auto unit_mats = sweep_chunk.unit_cell_matrices_[cell_local_id];
   auto& fluds = *sweep_chunk.fluds_;
   const auto& common_data = fluds.GetCommonData();
   const auto& G = unit_mats.intV_shapeI_gradshapeJ;
   const auto& M = unit_mats.intV_shapeI_shapeJ;
-  const auto& M_surf = unit_mats.intS_shapeI_shapeJ;
-  const auto& IntS_shapeI = unit_mats.intS_shapeI;
+  const auto& M_surf = unit_mats.intS_shapeFI_shapeFJ;
+  const auto& IntS_shapeI = unit_mats.intS_shapeFI;
   const auto& m2d_op = groupset.quadrature->GetMomentToDiscreteOperator();
   const auto& d2m_op = groupset.quadrature->GetDiscreteToMomentOperator();
 
@@ -58,23 +59,20 @@ CBC_Sweep_FixedN(SweepChunkT& sweep_chunk, AngleSet& angle_set)
       mass_matrix[Idx(i, j)] = M(i, j);
   }
 
-  auto& moment_dof_map = sweep_chunk.workspace_.moment_dof_map;
-  moment_dof_map.resize(static_cast<std::size_t>(sweep_chunk.num_moments_) * NumNodes);
-  for (unsigned int m = 0; m < sweep_chunk.num_moments_; ++m)
-  {
-    PRAGMA_UNROLL
-    for (std::size_t i = 0; i < NumNodes; ++i)
-      moment_dof_map[static_cast<std::size_t>(m) * NumNodes + i] =
-        cell_transport_view.MapBlockDOF(i, m, gs_gi);
-  }
-
+  // Scratch of one block of groups, reused across cells: the solution b[k * N + i] of group g0 + k
+  // at node i, and the angular source nodal_angular_source[i * block_len + k].
+  auto& workspace = sweep_chunk.workspace_;
   std::array<double, matrix_size> Amat{};
-  auto& b = sweep_chunk.workspace_.rhs_values;
-  b.resize(static_cast<std::size_t>(gs_size) * NumNodes);
-  auto& sigma_block = sweep_chunk.workspace_.sigma_t_group_block;
-  sigma_block.reserve(sweep_chunk.group_block_size_);
-  auto& face_mu_values = sweep_chunk.workspace_.face_mu_values;
+  auto& b = workspace.rhs_values;
+  b.resize(static_cast<std::size_t>(block_size) * NumNodes);
+  auto& sigma_block = workspace.sigma_t_group_block;
+  sigma_block.reserve(block_size);
+  auto& face_mu_values = workspace.face_mu_values;
   face_mu_values.resize(cell_num_faces);
+  auto& nodal_angular_source = workspace.nodal_angular_source;
+  nodal_angular_source.resize(static_cast<std::size_t>(NumNodes) * block_size);
+  auto& upwind_psi = workspace.upwind_psi;
+  auto& downwind_psi = workspace.downwind_psi;
 
   std::vector<double> tau_gsg;
   if constexpr (time_dependent)
@@ -97,7 +95,7 @@ CBC_Sweep_FixedN(SweepChunkT& sweep_chunk, AngleSet& angle_set)
     psi_store != nullptr ? &AsCpuPsiLocalStorage(*psi_store) : nullptr;
 
   const auto& as_angle_indices = angle_set.GetAngleIndices();
-  PrepareNonlocalOutgoingPsi(sweep_chunk.workspace_,
+  PrepareNonlocalOutgoingPsi(workspace,
                              fluds,
                              cell,
                              cell_local_id,
@@ -112,12 +110,10 @@ CBC_Sweep_FixedN(SweepChunkT& sweep_chunk, AngleSet& angle_set)
     const auto& omega = groupset.quadrature->GetOmega(direction_num);
     const auto wt = groupset.quadrature->GetWeight(direction_num);
 
-    // psi_old of this cell and direction, group-major like b: group g at node i is g * N + i.
+    // psi_old of this cell and direction, group-major: group g at node i is g * N + i.
     const double* psi_old = nullptr;
     if constexpr (time_dependent)
       psi_old = sweep_chunk.psi_old_.GetCellAngleData(cell_local_id, direction_num, groupset.id);
-
-    std::fill(b.begin(), b.end(), 0.0);
 
     PRAGMA_UNROLL
     for (std::size_t i = 0; i < NumNodes; ++i)
@@ -130,6 +126,8 @@ CBC_Sweep_FixedN(SweepChunkT& sweep_chunk, AngleSet& angle_set)
     for (std::size_t f = 0; f < cell_num_faces; ++f)
       face_mu_values[f] = omega.Dot(cell.faces[f].normal);
 
+    // Add the incoming face terms to Amat and find the upwind angular flux of each face node.
+    upwind_psi.clear();
     for (std::size_t f = 0; f < cell_num_faces; ++f)
     {
       if (face_orientations[f] != FaceOrientation::INCOMING)
@@ -147,7 +145,7 @@ CBC_Sweep_FixedN(SweepChunkT& sweep_chunk, AngleSet& angle_set)
           ? CBC_FLUDSCommonData::INVALID_FACE_SLOT
           : common_data.IncomingFaceSlot(cell_local_id, static_cast<unsigned int>(f));
 
-      const auto& Ms_f = M_surf[f];
+      const auto Ms_f = M_surf[f];
       const std::size_t num_face_nodes = cell_mapping.GetNumFaceNodes(f);
       const double mu_f = -face_mu_values[f];
 
@@ -171,19 +169,46 @@ CBC_Sweep_FixedN(SweepChunkT& sweep_chunk, AngleSet& angle_set)
                                       fj,
                                       0,
                                       sweep_chunk.IsSurfaceSourceActive());
+        upwind_psi.push_back(psi);
 
         for (std::size_t fi = 0; fi < num_face_nodes; ++fi)
         {
           const int i = cell_mapping.MapFaceNode(f, fi);
-          const double mu_Nij = mu_f * Ms_f(i, j);
-          Amat[Idx(i, j)] += mu_Nij;
-
-          if (not psi)
-            continue;
-
-          for (std::size_t gsg = 0; gsg < gs_size; ++gsg)
-            b[gsg * NumNodes + i] += psi[gsg] * mu_Nij;
+          Amat[Idx(i, j)] += mu_f * Ms_f(fi, fj);
         }
+      }
+    }
+
+    // Find where the angular flux of each outgoing face node goes, or nullptr for a boundary that
+    // does not reflect.
+    downwind_psi.clear();
+    for (std::size_t f = 0; f < cell_num_faces; ++f)
+    {
+      if (face_orientations[f] != FaceOrientation::OUTGOING)
+        continue;
+
+      const auto& face = cell.faces[f];
+      const bool is_local_face = cell_transport_view.IsFaceLocal(f);
+      const bool is_boundary_face = not face.has_neighbor;
+      const bool is_reflecting_boundary_face =
+        (is_boundary_face and angle_set.GetBoundaries()[face.neighbor_id]->IsReflecting());
+
+      const std::size_t num_face_nodes = cell_mapping.GetNumFaceNodes(f);
+      std::vector<double>* psi_nonlocal_outgoing = nullptr;
+      if (not is_boundary_face and not is_local_face)
+        psi_nonlocal_outgoing = &workspace.outgoing_psi_by_face[f]->data;
+
+      for (std::size_t fi = 0; fi < num_face_nodes; ++fi)
+      {
+        const int i = cell_mapping.MapFaceNode(f, fi);
+        double* psi = nullptr;
+        if (is_local_face)
+          psi = fluds.OutgoingPsi(cell, i, as_ss_idx);
+        else if (not is_boundary_face)
+          psi = fluds.NLOutgoingPsi(psi_nonlocal_outgoing, fi, as_ss_idx);
+        else if (is_reflecting_boundary_face)
+          psi = angle_set.PsiReflected(face.neighbor_id, direction_num, cell_local_id, f, fi);
+        downwind_psi.push_back(psi);
       }
     }
 
@@ -192,22 +217,57 @@ CBC_Sweep_FixedN(SweepChunkT& sweep_chunk, AngleSet& angle_set)
     const double* __restrict m2d_row = m2d_op.data() + dir_moment_offset;
     const double* __restrict d2m_row = d2m_op.data() + dir_moment_offset;
 
-    auto& nodal_angular_source = sweep_chunk.workspace_.nodal_angular_source;
-    nodal_angular_source.resize(static_cast<std::size_t>(NumNodes) * gs_size);
-    ComputeAngularSource(cell_transport_view,
-                         NumNodes,
-                         sweep_chunk.num_moments_,
-                         gs_gi,
-                         gs_size,
-                         m2d_row,
-                         sweep_chunk.source_moments_,
-                         nodal_angular_source.data());
+    // The storage holds a cell and direction group-major, like b. It can be psi_old, so it is not
+    // restrict: a block writes only its own groups, after it has read them.
+    double* psi_new =
+      destination_psi != nullptr
+        ? destination_psi->GetCellAngleData(cell_local_id, direction_num, groupset.id)
+        : nullptr;
 
-    for (unsigned int g0 = 0; g0 < gs_size; g0 += sweep_chunk.group_block_size_)
+    for (unsigned int g0 = 0; g0 < gs_size; g0 += block_size)
     {
-      const auto g1 = std::min(g0 + sweep_chunk.group_block_size_, gs_size);
+      const auto g1 = std::min(g0 + block_size, gs_size);
       const auto block_len = g1 - g0;
       sigma_block.resize(block_len);
+      std::fill_n(b.begin(), static_cast<std::size_t>(block_len) * NumNodes, 0.0);
+
+      // Upwind angular flux.
+      std::size_t upwind_index = 0;
+      for (std::size_t f = 0; f < cell_num_faces; ++f)
+      {
+        if (face_orientations[f] != FaceOrientation::INCOMING)
+          continue;
+
+        const auto Ms_f = M_surf[f];
+        const std::size_t num_face_nodes = cell_mapping.GetNumFaceNodes(f);
+        const double mu_f = -face_mu_values[f];
+
+        for (std::size_t fj = 0; fj < num_face_nodes; ++fj)
+        {
+          const double* psi = upwind_psi[upwind_index++];
+          if (not psi)
+            continue;
+          psi += g0;
+
+          for (std::size_t fi = 0; fi < num_face_nodes; ++fi)
+          {
+            const int i = cell_mapping.MapFaceNode(f, fi);
+            const double mu_Nij = mu_f * Ms_f(fi, fj);
+            for (std::size_t rel = 0; rel < block_len; ++rel)
+              b[rel * NumNodes + i] += psi[rel] * mu_Nij;
+          }
+        }
+      }
+
+      ComputeAngularSourceBlock(cell_transport_view,
+                                NumNodes,
+                                sweep_chunk.num_moments_,
+                                gs_gi,
+                                g0,
+                                g1,
+                                m2d_row,
+                                sweep_chunk.source_moments_,
+                                nodal_angular_source.data());
 
       for (unsigned int gsg = g0; gsg < g1; ++gsg)
       {
@@ -217,11 +277,11 @@ CBC_Sweep_FixedN(SweepChunkT& sweep_chunk, AngleSet& angle_set)
           sigma_tg += tau_gsg[gsg];
         sigma_block[rel] = sigma_tg;
 
-        auto* __restrict bg = &b[static_cast<std::size_t>(gsg) * NumNodes];
+        auto* __restrict bg = &b[rel * NumNodes];
         std::array<double, NumNodes> nodal_source{};
         PRAGMA_UNROLL
         for (std::size_t i = 0; i < NumNodes; ++i)
-          nodal_source[i] = nodal_angular_source[i * gs_size + gsg];
+          nodal_source[i] = nodal_angular_source[i * block_len + rel];
 
         if constexpr (time_dependent)
         {
@@ -250,11 +310,10 @@ CBC_Sweep_FixedN(SweepChunkT& sweep_chunk, AngleSet& angle_set)
 
       for (; k + Simd::size <= block_len; k += Simd::size)
         detail::SimdBatchSolve<NumNodes>(
-          Amat.data(), mass_matrix.data(), &sigma_block[k], &b[(g0 + k) * NumNodes]);
+          Amat.data(), mass_matrix.data(), &sigma_block[k], &b[k * NumNodes]);
 
       for (; k < block_len; ++k)
       {
-        const std::size_t gsg = g0 + k;
         const double sigma_tg = sigma_block[k];
 
         std::array<double, matrix_size> A{};
@@ -266,7 +325,7 @@ CBC_Sweep_FixedN(SweepChunkT& sweep_chunk, AngleSet& angle_set)
             A[Idx(i, j)] = Amat[Idx(i, j)] + sigma_tg * mass_matrix[Idx(i, j)];
         }
 
-        auto* __restrict bg = &b[gsg * NumNodes];
+        auto* __restrict bg = &b[k * NumNodes];
 
         for (std::size_t pivot = 0; pivot < NumNodes; ++pivot)
         {
@@ -289,88 +348,71 @@ CBC_Sweep_FixedN(SweepChunkT& sweep_chunk, AngleSet& angle_set)
           bg[pivot] /= A[Idx(pivot, pivot)];
         }
       }
-    }
 
-    // Add the angular flux to the flux moments of each node for all groups. The moments of a node
-    // are contiguous in memory, so this writes them in order.
-    for (std::size_t i = 0; i < NumNodes; ++i)
-    {
-      for (unsigned int m = 0; m < sweep_chunk.num_moments_; ++m)
+      // Add the angular flux to the flux moments of each node for the block's groups. The moments
+      // of a node are contiguous in memory, so this writes them in order.
+      for (std::size_t i = 0; i < NumNodes; ++i)
       {
-        const double w = d2m_row[m];
-        double* __restrict phi =
-          &sweep_chunk.destination_phi_[moment_dof_map[static_cast<std::size_t>(m) * NumNodes + i]];
-        for (unsigned int gsg = 0; gsg < gs_size; ++gsg)
-          phi[gsg] += w * b[static_cast<std::size_t>(gsg) * NumNodes + i];
-      }
-    }
-
-    if (destination_psi != nullptr)
-    {
-      // The storage holds a cell and direction group-major, like b, so the save is sequential.
-      // psi_new can be psi_old, so it is not restrict.
-      double* psi_new =
-        destination_psi->GetCellAngleData(cell_local_id, direction_num, groupset.id);
-      const std::size_t num_values = static_cast<std::size_t>(gs_size) * NumNodes;
-      if constexpr (time_dependent)
-      {
-        const double theta = sweep_chunk.problem_.GetTheta();
-        const double inv_theta = 1.0 / theta;
-        for (std::size_t k = 0; k < num_values; ++k)
+        for (unsigned int m = 0; m < sweep_chunk.num_moments_; ++m)
         {
-          const double psi_old_val = psi_old ? psi_old[k] : 0.0;
-          psi_new[k] = inv_theta * (b[k] + (theta - 1.0) * psi_old_val);
+          const double w = d2m_row[m];
+          double* __restrict phi =
+            &sweep_chunk.destination_phi_[cell_transport_view.MapBlockDOF(i, m, gs_gi) + g0];
+          for (unsigned int rel = 0; rel < block_len; ++rel)
+            phi[rel] += w * b[static_cast<std::size_t>(rel) * NumNodes + i];
         }
       }
-      else
-        std::copy_n(b.data(), num_values, psi_new);
-    }
 
-    for (std::size_t f = 0; f < cell_num_faces; ++f)
-    {
-      if (face_orientations[f] != FaceOrientation::OUTGOING)
-        continue;
-
-      const auto& face = cell.faces[f];
-      const bool is_local_face = cell_transport_view.IsFaceLocal(f);
-      const bool is_boundary_face = not face.has_neighbor;
-      const bool is_reflecting_boundary_face =
-        (is_boundary_face and angle_set.GetBoundaries()[face.neighbor_id]->IsReflecting());
-      const auto& IntF_shapeI = IntS_shapeI[f];
-
-      const std::size_t num_face_nodes = cell_mapping.GetNumFaceNodes(f);
-      std::vector<double>* psi_nonlocal_outgoing = nullptr;
-      if (not is_boundary_face and not is_local_face)
-        psi_nonlocal_outgoing = &sweep_chunk.workspace_.outgoing_psi_by_face[f]->data;
-
-      const double mu_wt_f = wt * face_mu_values[f];
-
-      for (std::size_t fi = 0; fi < num_face_nodes; ++fi)
+      if (psi_new != nullptr)
       {
-        const int i = cell_mapping.MapFaceNode(f, fi);
-
-        const double flux_i = mu_wt_f * IntF_shapeI(i);
-        for (std::size_t gsg = 0; gsg < gs_size; ++gsg)
-          cell_outflow_view.Add(f, gs_gi + gsg, flux_i * b[gsg * NumNodes + i]);
-
-        double* psi = nullptr;
-        if (is_local_face)
-          psi = fluds.OutgoingPsi(cell, i, as_ss_idx);
-        else if (not is_boundary_face)
-          psi = fluds.NLOutgoingPsi(psi_nonlocal_outgoing, fi, as_ss_idx);
-        else if (is_reflecting_boundary_face)
-          psi = angle_set.PsiReflected(face.neighbor_id, direction_num, cell_local_id, f, fi);
-
-        if (psi != nullptr)
+        const std::size_t block_offset = static_cast<std::size_t>(g0) * NumNodes;
+        const std::size_t num_values = static_cast<std::size_t>(block_len) * NumNodes;
+        if constexpr (time_dependent)
         {
-          for (std::size_t gsg = 0; gsg < gs_size; ++gsg)
-            psi[gsg] = b[gsg * NumNodes + i];
+          const double theta = sweep_chunk.problem_.GetTheta();
+          const double inv_theta = 1.0 / theta;
+          for (std::size_t v = 0; v < num_values; ++v)
+          {
+            const double psi_old_val = psi_old ? psi_old[block_offset + v] : 0.0;
+            psi_new[block_offset + v] = inv_theta * (b[v] + (theta - 1.0) * psi_old_val);
+          }
+        }
+        else
+          std::copy_n(b.data(), num_values, psi_new + block_offset);
+      }
+
+      // Outflow and downwind angular flux.
+      std::size_t downwind_index = 0;
+      for (std::size_t f = 0; f < cell_num_faces; ++f)
+      {
+        if (face_orientations[f] != FaceOrientation::OUTGOING)
+          continue;
+
+        const auto IntF_shapeI = IntS_shapeI[f];
+        const std::size_t num_face_nodes = cell_mapping.GetNumFaceNodes(f);
+        const double mu_wt_f = wt * face_mu_values[f];
+
+        for (std::size_t fi = 0; fi < num_face_nodes; ++fi)
+        {
+          const int i = cell_mapping.MapFaceNode(f, fi);
+
+          const double flux_i = mu_wt_f * IntF_shapeI(fi);
+          for (std::size_t rel = 0; rel < block_len; ++rel)
+            cell_outflow_view.Add(f, gs_gi + g0 + rel, flux_i * b[rel * NumNodes + i]);
+
+          double* psi = downwind_psi[downwind_index++];
+          if (psi != nullptr)
+          {
+            psi += g0;
+            for (std::size_t rel = 0; rel < block_len; ++rel)
+              psi[rel] = b[rel * NumNodes + i];
+          }
         }
       }
     }
   }
 
-  QueueNonlocalOutgoingPsi(sweep_chunk.workspace_, *sweep_chunk.async_comm_);
+  QueueNonlocalOutgoingPsi(workspace, *sweep_chunk.async_comm_);
 }
 
 template <unsigned int NumNodes>

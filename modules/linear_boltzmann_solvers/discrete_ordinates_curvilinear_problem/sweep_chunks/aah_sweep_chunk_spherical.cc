@@ -113,7 +113,7 @@ AAHSweepChunkSpherical::Sweep_Generic(AngleSet& angle_set)
     const auto& sigma_t = xs_.at(cell.block_id)->GetSigmaTotal();
     const auto& G = unit_cell_matrices_[cell_local_id].intV_shapeI_gradshapeJ;
     const auto& M = unit_cell_matrices_[cell_local_id].intV_shapeI_shapeJ;
-    const auto& M_surf = unit_cell_matrices_[cell_local_id].intS_shapeI_shapeJ;
+    const auto& M_surf = unit_cell_matrices_[cell_local_id].intS_shapeFI_shapeFJ;
     const auto& M_r = secondary_unit_cell_matrices_[cell_local_id].intV_shapeI_shapeJ;
 
     const auto ni_deploc_face_counter = deploc_face_counter;
@@ -198,7 +198,7 @@ AAHSweepChunkSpherical::Sweep_Generic(AngleSet& angle_set)
           for (size_t fj = 0; fj < num_face_nodes; ++fj)
           {
             const int j = cell_mapping.MapFaceNode(f, fj);
-            const double mu_Nij = -face_mu_values[f] * M_surf[f](i, j);
+            const double mu_Nij = -face_mu_values[f] * M_surf[f](fi, fj);
             Amat(i, j) += mu_Nij;
 
             const double* psi = upwind_psi_[fj];
@@ -280,7 +280,7 @@ AAHSweepChunkSpherical::Sweep_Generic(AngleSet& angle_set)
         const bool is_boundary_face = not face.has_neighbor;
         const bool is_reflecting_boundary_face =
           (is_boundary_face and angle_set.GetBoundaries()[face.neighbor_id]->IsReflecting());
-        const auto& IntF_shapeI = unit_cell_matrices_[cell_local_id].intS_shapeI[f];
+        const auto& IntF_shapeI = unit_cell_matrices_[cell_local_id].intS_shapeFI[f];
 
         if (not is_boundary_face and not is_local_face)
           ++deploc_face_counter;
@@ -291,7 +291,7 @@ AAHSweepChunkSpherical::Sweep_Generic(AngleSet& angle_set)
           const int i = cell_mapping.MapFaceNode(f, fi);
           for (size_t gsg = 0; gsg < gs_size; ++gsg)
             cell_outflow_view.Add(
-              f, gs_gi + gsg, wt * face_mu_values[f] * b[gsg](i) * IntF_shapeI(i));
+              f, gs_gi + gsg, wt * face_mu_values[f] * b[gsg](i) * IntF_shapeI(fi));
 
           double* psi = nullptr;
           if (is_local_face)
@@ -364,7 +364,7 @@ AAHSweepChunkSpherical::Sweep_FixedN(AngleSet& angle_set)
     const auto& sigma_t = xs_.at(cell.block_id)->GetSigmaTotal();
     const auto& G = unit_cell_matrices_[cell_local_id].intV_shapeI_gradshapeJ;
     const auto& M = unit_cell_matrices_[cell_local_id].intV_shapeI_shapeJ;
-    const auto& M_surf = unit_cell_matrices_[cell_local_id].intS_shapeI_shapeJ;
+    const auto& M_surf = unit_cell_matrices_[cell_local_id].intS_shapeFI_shapeFJ;
     const auto& M_r = secondary_unit_cell_matrices_[cell_local_id].intV_shapeI_shapeJ;
 
     std::array<double, matrix_size> mass_matrix{};
@@ -473,7 +473,7 @@ AAHSweepChunkSpherical::Sweep_FixedN(AngleSet& angle_set)
           for (size_t fj = 0; fj < num_face_nodes; ++fj)
           {
             const int j = cell_mapping.MapFaceNode(f, fj);
-            const double mu_Nij = -face_mu_values[f] * M_surf[f](i, j);
+            const double mu_Nij = -face_mu_values[f] * M_surf[f](fi, fj);
             Amat[idx(i, j)] += mu_Nij;
 
             const double* psi = upwind_psi[fj];
@@ -576,7 +576,7 @@ AAHSweepChunkSpherical::Sweep_FixedN(AngleSet& angle_set)
         const bool is_boundary_face = not face.has_neighbor;
         const bool is_reflecting_boundary_face =
           (is_boundary_face and angle_set.GetBoundaries()[face.neighbor_id]->IsReflecting());
-        const auto& IntF_shapeI = unit_cell_matrices_[cell_local_id].intS_shapeI[f];
+        const auto& IntF_shapeI = unit_cell_matrices_[cell_local_id].intS_shapeFI[f];
 
         if (not is_boundary_face and not is_local_face)
           ++deploc_face_counter;
@@ -587,7 +587,7 @@ AAHSweepChunkSpherical::Sweep_FixedN(AngleSet& angle_set)
           const int i = cell_mapping.MapFaceNode(f, fi);
           for (size_t gsg = 0; gsg < gs_size; ++gsg)
             cell_outflow_view.Add(
-              f, gs_gi + gsg, wt * face_mu_values[f] * b[gsg * NumNodes + i] * IntF_shapeI(i));
+              f, gs_gi + gsg, wt * face_mu_values[f] * b[gsg * NumNodes + i] * IntF_shapeI(fi));
 
           double* psi = nullptr;
           if (is_local_face)

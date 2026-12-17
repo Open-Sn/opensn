@@ -471,7 +471,7 @@ ResponseEvaluator::EvaluateResponse(const std::string& data_name) const
                 for (size_t fi = 0; fi < num_face_nodes; ++fi)
                 {
                   const auto i = cell_mapping.MapFaceNode(f, fi);
-                  const auto& intF_shapeI = fe_values.intS_shapeI[f](i);
+                  const auto& intF_shapeI = fe_values.intS_shapeFI[f](fi);
 
                   for (size_t n = 0; n < num_gs_angles; ++n)
                   {

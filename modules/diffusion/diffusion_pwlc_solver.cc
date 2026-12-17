@@ -5,6 +5,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/acceleration.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/lbs_structs.h"
 #include "framework/math/spatial_discretization/finite_element/unit_cell_matrices.h"
+#include "framework/math/spatial_discretization/finite_element/unit_cell_matrix_store.h"
 #include "framework/math/spatial_discretization/spatial_discretization.h"
 #include "framework/math/petsc_utils/petsc_utils.h"
 #include "framework/mesh/mesh/mesh.h"
@@ -63,20 +64,23 @@ DirichletVertexValues(const Mesh& grid, const std::map<uint64_t, BoundaryConditi
 
 } // namespace
 
-DiffusionPWLCSolver::DiffusionPWLCSolver(std::string name,
-                                         const opensn::SpatialDiscretization& sdm,
-                                         const UnknownManager& uk_man,
-                                         std::map<uint64_t, BoundaryCondition> bcs,
-                                         MatID2XSMap map_mat_id_2_xs,
-                                         const std::vector<UnitCellMatrices>& unit_cell_matrices,
-                                         const bool suppress_bcs,
-                                         const bool verbose)
+DiffusionPWLCSolver::DiffusionPWLCSolver(
+  std::string name,
+  const opensn::SpatialDiscretization& sdm,
+  const UnknownManager& uk_man,
+  std::map<uint64_t, BoundaryCondition> bcs,
+  MatID2XSMap map_mat_id_2_xs,
+  const UnitCellMatrixStore& unit_cell_matrices,
+  std::shared_ptr<const std::vector<UnitCellDiffusionMatrices>> unit_cell_diffusion_matrices,
+  const bool suppress_bcs,
+  const bool verbose)
   : DiffusionSolver(std::move(name),
                     sdm,
                     uk_man,
                     std::move(bcs),
                     std::move(map_mat_id_2_xs),
                     unit_cell_matrices,
+                    std::move(unit_cell_diffusion_matrices),
                     suppress_bcs,
                     true,
                     verbose),
@@ -115,7 +119,8 @@ DiffusionPWLCSolver::AssembleAand_b(const std::vector<double>& q_vector)
     const auto cc_nodes = cell_mapping.GetNodeLocations();
     const auto& unit_cell_matrices = unit_cell_matrices_[cell->local_id];
 
-    const auto& intV_gradshapeI_gradshapeJ = unit_cell_matrices.intV_gradshapeI_gradshapeJ;
+    const auto& intV_gradshapeI_gradshapeJ =
+      (*unit_cell_diffusion_matrices_)[cell->local_id].intV_gradshapeI_gradshapeJ;
     const auto& intV_shapeI_shapeJ = unit_cell_matrices.intV_shapeI_shapeJ;
 
     const auto& xs = mat_id_2_xs_map_.at(cell->block_id);
@@ -183,8 +188,9 @@ DiffusionPWLCSolver::AssembleAand_b(const std::vector<double>& q_vector)
         const auto& face = cell->faces[f];
         const size_t num_face_nodes = cell_mapping.GetNumFaceNodes(f);
 
-        const auto& intS_shapeI_shapeJ = unit_cell_matrices.intS_shapeI_shapeJ[f];
-        const auto& intS_shapeI = unit_cell_matrices.intS_shapeI[f];
+        // Indexed by face node (UnitCellMatrices).
+        const auto& intS_shapeFI_shapeFJ = unit_cell_matrices.intS_shapeFI_shapeFJ[f];
+        const auto& intS_shapeFI = unit_cell_matrices.intS_shapeFI[f];
 
         if (not face.has_neighbor and not suppress_bcs_)
         {
@@ -214,7 +220,7 @@ DiffusionPWLCSolver::AssembleAand_b(const std::vector<double>& q_vector)
                 {
                   const int j = cell_mapping.MapFaceNode(f, fj);
 
-                  const double aij = (aval / bval) * intS_shapeI_shapeJ(i, j);
+                  const double aij = (aval / bval) * intS_shapeFI_shapeFJ(fi, fj);
 
                   if (not node_is_dirichlet[j].first)
                     cell_A(i, j) += aij;
@@ -225,7 +231,7 @@ DiffusionPWLCSolver::AssembleAand_b(const std::vector<double>& q_vector)
 
               if (std::fabs(fval) >= 1.0e-12)
               {
-                const double rhs_val = (fval / bval) * intS_shapeI(i);
+                const double rhs_val = (fval / bval) * intS_shapeFI(fi);
 
                 cell_rhs(i) += rhs_val;
               } // if f nonzero
@@ -303,7 +309,8 @@ DiffusionPWLCSolver::Assemble_b(const std::vector<double>& q_vector)
     const auto cc_nodes = cell_mapping.GetNodeLocations();
     const auto& unit_cell_matrices = unit_cell_matrices_[cell->local_id];
 
-    const auto& intV_gradshapeI_gradshapeJ = unit_cell_matrices.intV_gradshapeI_gradshapeJ;
+    const auto& intV_gradshapeI_gradshapeJ =
+      (*unit_cell_diffusion_matrices_)[cell->local_id].intV_gradshapeI_gradshapeJ;
     const auto& intV_shapeI_shapeJ = unit_cell_matrices.intV_shapeI_shapeJ;
     const auto& intV_shapeI = unit_cell_matrices.intV_shapeI;
 
@@ -367,8 +374,9 @@ DiffusionPWLCSolver::Assemble_b(const std::vector<double>& q_vector)
         const auto& face = cell->faces[f];
         const size_t num_face_nodes = cell_mapping.GetNumFaceNodes(f);
 
-        const auto& intS_shapeI_shapeJ = unit_cell_matrices.intS_shapeI_shapeJ[f];
-        const auto& intS_shapeI = unit_cell_matrices.intS_shapeI[f];
+        // Indexed by face node (UnitCellMatrices).
+        const auto& intS_shapeFI_shapeFJ = unit_cell_matrices.intS_shapeFI_shapeFJ[f];
+        const auto& intS_shapeFI = unit_cell_matrices.intS_shapeFI[f];
 
         if (not face.has_neighbor and not suppress_bcs_)
         {
@@ -399,12 +407,12 @@ DiffusionPWLCSolver::Assemble_b(const std::vector<double>& q_vector)
                   const int j = cell_mapping.MapFaceNode(f, fj);
                   if (node_is_dirichlet[j].first)
                     cell_rhs(i) -=
-                      (aval / bval) * intS_shapeI_shapeJ(i, j) * node_is_dirichlet[j].second;
+                      (aval / bval) * intS_shapeFI_shapeFJ(fi, fj) * node_is_dirichlet[j].second;
                 }
 
               if (std::fabs(fval) >= 1.0e-12)
               {
-                const double rhs_val = (fval / bval) * intS_shapeI(i);
+                const double rhs_val = (fval / bval) * intS_shapeFI(fi);
 
                 cell_rhs(i) += rhs_val;
               } // if f nonzero

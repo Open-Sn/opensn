@@ -10,6 +10,7 @@
 #include "framework/math/spatial_discretization/finite_element/finite_element_data.h"
 #include "framework/math/spatial_discretization/spatial_discretization.h"
 #include "framework/math/spatial_discretization/finite_element/unit_cell_matrices.h"
+#include "framework/math/spatial_discretization/finite_element/unit_cell_matrix_store.h"
 #include "framework/math/petsc_utils/petsc_utils.h"
 #include "framework/math/functions/function.h"
 #include "framework/runtime.h"
@@ -20,20 +21,23 @@
 namespace opensn
 {
 
-DiffusionMIPSolver::DiffusionMIPSolver(std::string name,
-                                       const opensn::SpatialDiscretization& sdm,
-                                       const UnknownManager& uk_man,
-                                       std::map<uint64_t, BoundaryCondition> bcs,
-                                       MatID2XSMap map_mat_id_2_xs,
-                                       const std::vector<UnitCellMatrices>& unit_cell_matrices,
-                                       const bool suppress_bcs,
-                                       const bool verbose)
+DiffusionMIPSolver::DiffusionMIPSolver(
+  std::string name,
+  const opensn::SpatialDiscretization& sdm,
+  const UnknownManager& uk_man,
+  std::map<uint64_t, BoundaryCondition> bcs,
+  MatID2XSMap map_mat_id_2_xs,
+  const UnitCellMatrixStore& unit_cell_matrices,
+  std::shared_ptr<const std::vector<UnitCellDiffusionMatrices>> unit_cell_diffusion_matrices,
+  const bool suppress_bcs,
+  const bool verbose)
   : DiffusionSolver(std::move(name),
                     sdm,
                     uk_man,
                     std::move(bcs),
                     std::move(map_mat_id_2_xs),
                     unit_cell_matrices,
+                    std::move(unit_cell_diffusion_matrices),
                     suppress_bcs,
                     false,
                     verbose)
@@ -647,8 +651,9 @@ DiffusionMIPSolver::AssembleAand_b(const std::vector<double>& q_vector)
     const auto& cell_mapping = sdm_.GetCellMapping(*cell);
     const auto num_nodes = cell_mapping.GetNumNodes();
     const auto& unit_cell_matrices = unit_cell_matrices_[cell->local_id];
+    const auto& diffusion_matrices = (*unit_cell_diffusion_matrices_)[cell->local_id];
 
-    const auto& intV_gradshapeI_gradshapeJ = unit_cell_matrices.intV_gradshapeI_gradshapeJ;
+    const auto& intV_gradshapeI_gradshapeJ = diffusion_matrices.intV_gradshapeI_gradshapeJ;
     const auto& intV_shapeI_shapeJ = unit_cell_matrices.intV_shapeI_shapeJ;
 
     const auto [closure_faces, num_closure_faces] = ComputeClosureFaceData(*cell);
@@ -702,9 +707,11 @@ DiffusionMIPSolver::AssembleAand_b(const std::vector<double>& q_vector)
         const auto& n_f = face.normal;
         const auto num_face_nodes = cell_mapping.GetNumFaceNodes(f);
 
-        const auto& intS_shapeI_shapeJ = unit_cell_matrices.intS_shapeI_shapeJ[f];
-        const auto& intS_shapeI_gradshapeJ = unit_cell_matrices.intS_shapeI_gradshapeJ[f];
-        const auto& intS_shapeI = unit_cell_matrices.intS_shapeI[f];
+        // Face integrals are indexed by face node (UnitCellMatrices); the gradient factor of
+        // intS_shapeFI_gradshapeJ is indexed by cell node.
+        const auto& intS_shapeFI_shapeFJ = unit_cell_matrices.intS_shapeFI_shapeFJ[f];
+        const auto& intS_shapeFI_gradshapeJ = diffusion_matrices.intS_shapeFI_gradshapeJ[f];
+        const auto& intS_shapeFI = unit_cell_matrices.intS_shapeFI[f];
 
         const double hm = HPerpendicular(*cell, f);
 
@@ -748,7 +755,7 @@ DiffusionMIPSolver::AssembleAand_b(const std::vector<double>& q_vector)
             {
               const int jm = cell_mapping.MapFaceNode(f, fj); // j-minus
 
-              const double aij = kappa * intS_shapeI_shapeJ(i, jm);
+              const double aij = kappa * intS_shapeFI_shapeFJ(fi, fj);
 
               cell_A(i, jm) += aij;
               adj_A(i, fj) -= aij;
@@ -766,7 +773,7 @@ DiffusionMIPSolver::AssembleAand_b(const std::vector<double>& q_vector)
             {
               const int jm = cell_mapping.MapFaceNode(f, fj); // j-minus
 
-              const double aij = -0.5 * Dg * n_f.Dot(intS_shapeI_gradshapeJ(jm, i));
+              const double aij = -0.5 * Dg * n_f.Dot(intS_shapeFI_gradshapeJ(fj, i));
 
               cell_A(i, jm) += aij;
               adj_A(i, fj) -= aij;
@@ -780,7 +787,7 @@ DiffusionMIPSolver::AssembleAand_b(const std::vector<double>& q_vector)
 
             for (size_t j = 0; j < num_nodes; ++j)
             {
-              const double aij = -0.5 * Dg * n_f.Dot(intS_shapeI_gradshapeJ(im, j));
+              const double aij = -0.5 * Dg * n_f.Dot(intS_shapeFI_gradshapeJ(fi, j));
 
               cell_A(im, j) += aij;
               adj_AT(fi, j) -= aij;
@@ -824,7 +831,7 @@ DiffusionMIPSolver::AssembleAand_b(const std::vector<double>& q_vector)
               {
                 const int jm = cell_mapping.MapFaceNode(f, fj);
 
-                const double aij = kappa * intS_shapeI_shapeJ(i, jm);
+                const double aij = kappa * intS_shapeFI_shapeFJ(fi, fj);
                 const double aij_bc_value = aij * bc_value;
 
                 cell_A(i, jm) += aij;
@@ -837,6 +844,14 @@ DiffusionMIPSolver::AssembleAand_b(const std::vector<double>& q_vector)
             // Dk = n dot nabla bk
 
             // D* n dot (b_j^+ - b_j^-)*nabla b_i^-
+            // The loops run over all cell nodes in the order they had before the face integrals
+            // were stored by face node; a node off the face contributes an exact zero, as then.
+            const auto face_node_of = MapCellNodesToFaceNodes(cell_mapping, f);
+            const auto intS_shapeI_gradshapeJ = [&](size_t i, size_t j)
+            {
+              const int fi = face_node_of[i];
+              return fi < 0 ? Vector3() : intS_shapeFI_gradshapeJ(fi, j);
+            };
             for (size_t i = 0; i < num_nodes; ++i)
             {
               for (size_t j = 0; j < num_nodes; ++j)
@@ -869,7 +884,7 @@ DiffusionMIPSolver::AssembleAand_b(const std::vector<double>& q_vector)
                 {
                   const int j = cell_mapping.MapFaceNode(f, fj);
 
-                  const double aij = (aval / bval) * intS_shapeI_shapeJ(i, j);
+                  const double aij = (aval / bval) * intS_shapeFI_shapeFJ(fi, fj);
 
                   cell_A(i, j) += aij;
                 } // for fj
@@ -877,7 +892,7 @@ DiffusionMIPSolver::AssembleAand_b(const std::vector<double>& q_vector)
 
               if (std::fabs(fval) >= 1.0e-12)
               {
-                const double rhs_val = (fval / bval) * intS_shapeI(i);
+                const double rhs_val = (fval / bval) * intS_shapeFI(fi);
 
                 cell_rhs(i) += rhs_val;
               } // if f nonzero
@@ -898,11 +913,18 @@ DiffusionMIPSolver::AssembleAand_b(const std::vector<double>& q_vector)
               for (size_t fj = 0; fj < num_face_nodes; ++fj)
               {
                 const int j = cell_mapping.MapFaceNode(f, fj);
-                cell_A(i, j) += cf.beta * (1.0 + theta) * intS_shapeI_shapeJ(i, j);
+                cell_A(i, j) += cf.beta * (1.0 + theta) * intS_shapeFI_shapeFJ(fi, fj);
               }
             }
 
-            // -(1 - theta)/2 D int_f (b_i n.grad b_j + b_j n.grad b_i)
+            // -(1 - theta)/2 D int_f (b_i n.grad b_j + b_j n.grad b_i), over all cell nodes as for
+            // the Dirichlet gradient terms
+            const auto face_node_of = MapCellNodesToFaceNodes(cell_mapping, f);
+            const auto intS_shapeI_gradshapeJ = [&](size_t i, size_t j)
+            {
+              const int fi = face_node_of[i];
+              return fi < 0 ? Vector3() : intS_shapeFI_gradshapeJ(fi, j);
+            };
             if (theta < 1.0)
               for (size_t i = 0; i < num_nodes; ++i)
                 for (size_t j = 0; j < num_nodes; ++j)
@@ -976,6 +998,7 @@ DiffusionMIPSolver::Assemble_b(const std::vector<double>& q_vector)
     const auto num_nodes = cell_mapping.GetNumNodes();
     const auto cc_nodes = cell_mapping.GetNodeLocations();
     const auto& unit_cell_matrices = unit_cell_matrices_[cell->local_id];
+    const auto& diffusion_matrices = (*unit_cell_diffusion_matrices_)[cell->local_id];
 
     const auto& intV_shapeI_shapeJ = unit_cell_matrices.intV_shapeI_shapeJ;
 
@@ -1013,9 +1036,11 @@ DiffusionMIPSolver::Assemble_b(const std::vector<double>& q_vector)
         const auto& n_f = face.normal;
         const size_t num_face_nodes = cell_mapping.GetNumFaceNodes(f);
 
-        const auto& intS_shapeI_shapeJ = unit_cell_matrices.intS_shapeI_shapeJ[f];
-        const auto& intS_shapeI_gradshapeJ = unit_cell_matrices.intS_shapeI_gradshapeJ[f];
-        const auto& intS_shapeI = unit_cell_matrices.intS_shapeI[f];
+        // Face integrals are indexed by face node (UnitCellMatrices); the gradient factor of
+        // intS_shapeFI_gradshapeJ is indexed by cell node.
+        const auto& intS_shapeFI_shapeFJ = unit_cell_matrices.intS_shapeFI_shapeFJ[f];
+        const auto& intS_shapeFI_gradshapeJ = diffusion_matrices.intS_shapeFI_gradshapeJ[f];
+        const auto& intS_shapeFI = unit_cell_matrices.intS_shapeFI[f];
 
         const double hm = HPerpendicular(*cell, f);
 
@@ -1045,9 +1070,7 @@ DiffusionMIPSolver::Assemble_b(const std::vector<double>& q_vector)
 
               for (size_t fj = 0; fj < num_face_nodes; ++fj)
               {
-                const int jm = cell_mapping.MapFaceNode(f, fj);
-
-                const double aij = kappa * intS_shapeI_shapeJ(i, jm);
+                const double aij = kappa * intS_shapeFI_shapeFJ(fi, fj);
                 const double aij_bc_value = aij * bc_value;
 
                 cell_rhs(i) += aij_bc_value;
@@ -1059,6 +1082,14 @@ DiffusionMIPSolver::Assemble_b(const std::vector<double>& q_vector)
             // Dk = n dot nabla bk
 
             // D* n dot (b_j^+ - b_j^-)*nabla b_i^-
+            // The loops run over all cell nodes in the order they had before the face integrals
+            // were stored by face node; a node off the face contributes an exact zero, as then.
+            const auto face_node_of = MapCellNodesToFaceNodes(cell_mapping, f);
+            const auto intS_shapeI_gradshapeJ = [&](size_t i, size_t j)
+            {
+              const int fi = face_node_of[i];
+              return fi < 0 ? Vector3() : intS_shapeFI_gradshapeJ(fi, j);
+            };
             for (size_t i = 0; i < num_nodes; ++i)
             {
               for (size_t j = 0; j < num_nodes; ++j)
@@ -1085,7 +1116,7 @@ DiffusionMIPSolver::Assemble_b(const std::vector<double>& q_vector)
 
               if (std::fabs(fval) >= 1.0e-12)
               {
-                const double rhs_val = (fval / bval) * intS_shapeI(i);
+                const double rhs_val = (fval / bval) * intS_shapeFI(fi);
 
                 cell_rhs(i) += rhs_val;
               } // if f nonzero
@@ -1129,6 +1160,7 @@ DiffusionMIPSolver::Assemble_b(Vec petsc_q_vector)
     const auto num_nodes = cell_mapping.GetNumNodes();
     const auto cc_nodes = cell_mapping.GetNodeLocations();
     const auto& unit_cell_matrices = unit_cell_matrices_[cell->local_id];
+    const auto& diffusion_matrices = (*unit_cell_diffusion_matrices_)[cell->local_id];
 
     const auto& intV_shapeI_shapeJ = unit_cell_matrices.intV_shapeI_shapeJ;
 
@@ -1166,9 +1198,11 @@ DiffusionMIPSolver::Assemble_b(Vec petsc_q_vector)
         const auto& n_f = face.normal;
         const size_t num_face_nodes = cell_mapping.GetNumFaceNodes(f);
 
-        const auto& intS_shapeI_shapeJ = unit_cell_matrices.intS_shapeI_shapeJ[f];
-        const auto& intS_shapeI_gradshapeJ = unit_cell_matrices.intS_shapeI_gradshapeJ[f];
-        const auto& intS_shapeI = unit_cell_matrices.intS_shapeI[f];
+        // Face integrals are indexed by face node (UnitCellMatrices); the gradient factor of
+        // intS_shapeFI_gradshapeJ is indexed by cell node.
+        const auto& intS_shapeFI_shapeFJ = unit_cell_matrices.intS_shapeFI_shapeFJ[f];
+        const auto& intS_shapeFI_gradshapeJ = diffusion_matrices.intS_shapeFI_gradshapeJ[f];
+        const auto& intS_shapeFI = unit_cell_matrices.intS_shapeFI[f];
 
         const double hm = HPerpendicular(*cell, f);
 
@@ -1198,9 +1232,7 @@ DiffusionMIPSolver::Assemble_b(Vec petsc_q_vector)
 
               for (size_t fj = 0; fj < num_face_nodes; ++fj)
               {
-                const int jm = cell_mapping.MapFaceNode(f, fj);
-
-                const double aij = kappa * intS_shapeI_shapeJ(i, jm);
+                const double aij = kappa * intS_shapeFI_shapeFJ(fi, fj);
                 const double aij_bc_value = aij * bc_value;
 
                 cell_rhs(i) += aij_bc_value;
@@ -1212,6 +1244,14 @@ DiffusionMIPSolver::Assemble_b(Vec petsc_q_vector)
             // Dk = n dot nabla bk
 
             // D* n dot (b_j^+ - b_j^-)*nabla b_i^-
+            // The loops run over all cell nodes in the order they had before the face integrals
+            // were stored by face node; a node off the face contributes an exact zero, as then.
+            const auto face_node_of = MapCellNodesToFaceNodes(cell_mapping, f);
+            const auto intS_shapeI_gradshapeJ = [&](size_t i, size_t j)
+            {
+              const int fi = face_node_of[i];
+              return fi < 0 ? Vector3() : intS_shapeFI_gradshapeJ(fi, j);
+            };
             for (size_t i = 0; i < num_nodes; ++i)
             {
               for (size_t j = 0; j < num_nodes; ++j)
@@ -1238,7 +1278,7 @@ DiffusionMIPSolver::Assemble_b(Vec petsc_q_vector)
 
               if (std::fabs(fval) >= 1.0e-12)
               {
-                const double rhs_val = (fval / bval) * intS_shapeI(i);
+                const double rhs_val = (fval / bval) * intS_shapeFI(fi);
 
                 cell_rhs(i) += rhs_val;
               } // if f nonzero
@@ -1363,11 +1403,12 @@ DiffusionMIPSolver::ComputeClosureFaceData(const Cell& cell) const
     cf.h = FaceOrthogonalLength(cell, f);
 
     // The unit cell matrices carry the coordinate weight (r in RZ); the face matrix must too.
-    cf.c_grad = FaceTraceConstant(cell_mapping,
-                                  cell,
-                                  f,
-                                  unit_cell_matrices_[cell.local_id].intV_gradshapeI_gradshapeJ,
-                                  grid_->GetCoordinateSystem());
+    cf.c_grad =
+      FaceTraceConstant(cell_mapping,
+                        cell,
+                        f,
+                        (*unit_cell_diffusion_matrices_)[cell.local_id].intV_gradshapeI_gradshapeJ,
+                        grid_->GetCoordinateSystem());
   }
   return {data, count};
 }

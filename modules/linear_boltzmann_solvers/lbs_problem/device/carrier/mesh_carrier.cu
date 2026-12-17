@@ -27,7 +27,7 @@ MeshCarrier::ComputeSize(LBSProblem& lbs_problem)
   alloc_size += sizeof(std::uint64_t);
   // offset of the data of each cell wrt to the origin pointer
   Mesh& mesh = *(lbs_problem.GetGrid());
-  const std::vector<UnitCellMatrices>& unit_cell_matrices = lbs_problem.GetUnitCellMatrices();
+  const UnitCellMatrixStore& unit_cell_matrices = lbs_problem.GetUnitCellMatrices();
   const SpatialDiscretization& discretization = lbs_problem.GetSpatialDiscretization();
   alloc_size += mesh.GetLocalCellCount() * sizeof(std::uint64_t);
   saved_psi_offset.reserve(mesh.GetLocalCellCount());
@@ -43,9 +43,9 @@ MeshCarrier::ComputeSize(LBSProblem& lbs_problem)
     // offset for saved angular flux
     alloc_size += sizeof(std::uint64_t);
     // G and M matrix
-    const UnitCellMatrices& unit_matrices = unit_cell_matrices[cell->local_id];
-    const DenseMatrix<double>& M = unit_matrices.intV_shapeI_shapeJ;
-    alloc_size += M.size() * (4 * sizeof(double));
+    const auto unit_matrices = unit_cell_matrices[cell->local_id];
+    const auto& M = unit_matrices.intV_shapeI_shapeJ;
+    alloc_size += M.Rows() * M.Columns() * (4 * sizeof(double));
     // offset to the data of each face
     std::size_t cell_num_faces = cell->faces.size();
     alloc_size += cell_num_faces * sizeof(std::uint64_t);
@@ -78,7 +78,7 @@ MeshCarrier::Assemble(LBSProblem& lbs_problem, TotalXSCarrier& xs, OutflowCarrie
 {
   // get information
   Mesh& mesh = *(lbs_problem.GetGrid());
-  const std::vector<UnitCellMatrices>& unit_cell_matrices = lbs_problem.GetUnitCellMatrices();
+  const UnitCellMatrixStore& unit_cell_matrices = lbs_problem.GetUnitCellMatrices();
   const SpatialDiscretization& discretization = lbs_problem.GetSpatialDiscretization();
   const std::vector<CellLBSView>& cell_transport_views = lbs_problem.GetCellTransportViews();
   // number of cells in the mesh
@@ -129,9 +129,9 @@ MeshCarrier::Assemble(LBSProblem& lbs_problem, TotalXSCarrier& xs, OutflowCarrie
     saved_psi_index += cell_num_nodes;
     cell_data = reinterpret_cast<char*>(saved_psi_index_data);
     // GM matrices (G and M matrices are combined into one single Matrix of double4)
-    const UnitCellMatrices& unit_matrices = unit_cell_matrices[cell->local_id];
-    const DenseMatrix<Vector3>& G = unit_matrices.intV_shapeI_gradshapeJ;
-    const DenseMatrix<double>& M = unit_matrices.intV_shapeI_shapeJ;
+    const auto unit_matrices = unit_cell_matrices[cell->local_id];
+    const auto& G = unit_matrices.intV_shapeI_gradshapeJ;
+    const auto& M = unit_matrices.intV_shapeI_shapeJ;
     double* GM_data = reinterpret_cast<double*>(cell_data);
     for (std::size_t i_row = 0; i_row < cell_num_nodes; ++i_row)
     {
@@ -148,8 +148,8 @@ MeshCarrier::Assemble(LBSProblem& lbs_problem, TotalXSCarrier& xs, OutflowCarrie
     // face data
     std::uint64_t* offset_face_data = reinterpret_cast<std::uint64_t*>(cell_data);
     cell_data = reinterpret_cast<char*>(offset_face_data + cell_num_faces);
-    const std::vector<DenseMatrix<double>>& M_surf_matrices = unit_matrices.intS_shapeI_shapeJ;
-    const std::vector<Vector<double>>& IntS_shapeI_vectors = unit_matrices.intS_shapeI;
+    const auto& M_surf_matrices = unit_matrices.intS_shapeFI_shapeFJ;
+    const auto& IntS_shapeI_vectors = unit_matrices.intS_shapeFI;
     const std::vector<std::vector<int>>& face_node_mappings = cell_mapping.GetFaceNodeMappings();
     char* face_data = cell_data;
     for (std::size_t f = 0; f < cell_num_faces; ++f)
@@ -176,25 +176,16 @@ MeshCarrier::Assemble(LBSProblem& lbs_problem, TotalXSCarrier& xs, OutflowCarrie
       face_data = reinterpret_cast<char*>(normal_vector_data);
       // M_surf matrix (matrices are in row major)
       double* M_surf_data = reinterpret_cast<double*>(face_data);
-      const DenseMatrix<double>& M_surf = M_surf_matrices[f];
+      const auto M_surf = M_surf_matrices[f];
       for (std::size_t fi = 0; fi < num_face_nodes; ++fi)
-      {
-        const int i = cell_mapping.MapFaceNode(f, fi);
         for (std::size_t fj = 0; fj < num_face_nodes; ++fj)
-        {
-          const int j = cell_mapping.MapFaceNode(f, fj);
-          *(M_surf_data++) = M_surf(i, j);
-        }
-      }
+          *(M_surf_data++) = M_surf(fi, fj);
       face_data = reinterpret_cast<char*>(M_surf_data);
       // IntS_shapeI
       double* IntS_shapeI_data = reinterpret_cast<double*>(face_data);
-      const Vector<double>& IntS_shapeI = IntS_shapeI_vectors[f];
+      const auto IntS_shapeI = IntS_shapeI_vectors[f];
       for (std::size_t fi = 0; fi < num_face_nodes; ++fi)
-      {
-        const int i = cell_mapping.MapFaceNode(f, fi);
-        *(IntS_shapeI_data++) = IntS_shapeI(i);
-      }
+        *(IntS_shapeI_data++) = IntS_shapeI(fi);
       face_data = reinterpret_cast<char*>(IntS_shapeI_data);
       // cell mapping data
       std::uint32_t* cell_mapping_data = reinterpret_cast<std::uint32_t*>(face_data);

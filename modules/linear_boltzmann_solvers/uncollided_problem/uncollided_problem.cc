@@ -2577,7 +2577,7 @@ UncollidedProblem::ProjectReflectedImageSources(const unsigned int progress_inte
 
           for (size_t g = 0; g < num_groups_; ++g)
           {
-            auto mass_matrix = unit_matrices.intV_shapeI_shapeJ;
+            auto mass_matrix = unit_matrices.intV_shapeI_shapeJ.ToDenseMatrix();
             GaussElimination(mass_matrix, image_phi[g], static_cast<int>(cell_num_nodes));
 
             double projected_integral = 0.0;
@@ -2658,7 +2658,7 @@ UncollidedProblem::ProjectReflectedImageSources(const unsigned int progress_inte
         for (size_t moment_index = 0; moment_index < num_moments; ++moment_index)
           for (size_t g = 0; g < num_groups_; ++g)
           {
-            auto mass_matrix = unit_matrices.intV_shapeI_shapeJ;
+            auto mass_matrix = unit_matrices.intV_shapeI_shapeJ.ToDenseMatrix();
             GaussElimination(
               mass_matrix, moment_rhs[moment_index][g], static_cast<int>(cell_num_nodes));
             for (size_t i = 0; i < cell_num_nodes; ++i)
@@ -3156,7 +3156,7 @@ UncollidedProblem::ProjectVolumetricSources(const unsigned int progress_interval
         for (size_t g = 0; g < num_groups_; ++g)
         {
           cell_production[cell_index] += hull_source_[material][g] * volume;
-          auto mass_matrix = unit_matrices.intV_shapeI_shapeJ;
+          auto mass_matrix = unit_matrices.intV_shapeI_shapeJ.ToDenseMatrix();
           GaussElimination(mass_matrix, cell_phi[g], static_cast<int>(cell_num_nodes));
           for (size_t i = 0; i < cell_num_nodes; ++i)
           {
@@ -3168,7 +3168,7 @@ UncollidedProblem::ProjectVolumetricSources(const unsigned int progress_interval
         for (size_t moment_index = 0; moment_index < num_moments; ++moment_index)
           for (size_t g = 0; g < num_groups_; ++g)
           {
-            auto mass_matrix = unit_matrices.intV_shapeI_shapeJ;
+            auto mass_matrix = unit_matrices.intV_shapeI_shapeJ.ToDenseMatrix();
             GaussElimination(
               mass_matrix, moment_rhs[moment_index][g], static_cast<int>(cell_num_nodes));
             for (size_t i = 0; i < cell_num_nodes; ++i)
@@ -4266,7 +4266,7 @@ UncollidedProblem::TraceNearSourceCell(const SourcePoint& source_point,
     // Invert mass matrix
     for (size_t g = 0; g < num_groups_; ++g)
     {
-      auto mass_matrix = unit_cell_matrices_[c].intV_shapeI_shapeJ;
+      auto mass_matrix = unit_cell_matrices_[c].intV_shapeI_shapeJ.ToDenseMatrix();
       GaussElimination(mass_matrix, phi[g], static_cast<int>(cell_num_nodes));
     }
 

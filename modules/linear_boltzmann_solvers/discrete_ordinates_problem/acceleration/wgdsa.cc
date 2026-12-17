@@ -70,12 +70,11 @@ TallyDelayedSource(const DiscreteOrdinatesProblem& do_problem,
       return;
     const auto& cell = *grid.GetLocalCells()[cell_local_id];
     const auto& cell_mapping = sdm.GetCellMapping(cell);
-    const auto& face_mass = unit_cell_matrices[cell_local_id].intS_shapeI_shapeJ[face];
-    const auto j = cell_mapping.MapFaceNode(face, face_node);
+    const auto& face_mass = unit_cell_matrices[cell_local_id].intS_shapeFI_shapeFJ[face];
     for (size_t fi = 0; fi < cell_mapping.GetNumFaceNodes(face); ++fi)
     {
       const auto i = cell_mapping.MapFaceNode(face, fi);
-      add(cell, i, group_idx, face_mass(i, j) * current);
+      add(cell, i, group_idx, face_mass(fi, face_node) * current);
     }
   };
 
@@ -145,6 +144,7 @@ InitEnergyOrdered(DiscreteOrdinatesProblem& do_problem,
                                                        bcs,
                                                        matid_2_mgxs_map,
                                                        do_problem.GetUnitCellMatrices(),
+                                                       do_problem.GetUnitCellDiffusionMatrices(),
                                                        false,
                                                        true);
     SetSolverOptions(*solver, groupset);
@@ -324,6 +324,7 @@ WGDSA::Init(DiscreteOrdinatesProblem& do_problem, LBSGroupset& groupset)
                                                        bcs,
                                                        matid_2_mgxs_map,
                                                        do_problem.GetUnitCellMatrices(),
+                                                       do_problem.GetUnitCellDiffusionMatrices(),
                                                        false,
                                                        true);
     SetSolverOptions(*solver, groupset);
