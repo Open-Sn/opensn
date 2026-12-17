@@ -4,7 +4,10 @@
 #pragma once
 
 #include "hdf5.h"
+#include <algorithm>
+#include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <vector>
 #include <string>
 #include <type_traits>
@@ -486,6 +489,232 @@ H5ReadDataset1DRanges(hid_t id,
   }
   return true;
 }
+
+/// Size in bytes of the buffer of an H5Dataset1DStream, unless its caller gives another size.
+inline constexpr std::size_t H5_STREAM_BLOCK_BYTES = std::size_t{1} << 20U;
+
+/**
+ * Sequential access to a 1D dataset through one buffer, so that a dataset is written or read
+ * without a copy of the whole of it. The buffer holds at most `block_size` elements, and never
+ * more than the dataset has. Each buffer is transferred as one contiguous hyperslab.
+ *
+ * A stream made by Create writes: Append adds the next element, and Finish writes the elements
+ * that do not fill a block. A stream made by Open reads: Next returns the next element, and Skip
+ * passes over elements without reading the blocks that it passes whole. Where a block ends is
+ * hidden from the caller.
+ *
+ * Position counts the elements appended, read, or skipped. A failed HDF5 call, an element beyond
+ * the end of the dataset, or a read call on a writing stream or the reverse, makes the stream
+ * fail. Ok then returns false from that call on, Next returns T{}, and nothing more is written.
+ * A caller checks Finish, or Ok, before it relies on what it read or wrote.
+ */
+template <typename T>
+class H5Dataset1DStream
+{
+  static_assert(!std::is_same_v<T, bool>,
+                "H5Dataset1DStream does not support bool. Use unsigned char.");
+
+public:
+  /// The number of elements of a buffer of H5_STREAM_BLOCK_BYTES.
+  static constexpr std::size_t DEFAULT_BLOCK_SIZE =
+    std::max<std::size_t>(1, H5_STREAM_BLOCK_BYTES / sizeof(T));
+
+  /**
+   * Creates the 1D dataset `name` of `size` elements under `id`, with the type and contiguous
+   * layout that H5WriteDataset1D gives it, and returns a stream that writes it. The stream fails
+   * if the dataset cannot be created. A `block_size` of 0 is taken as 1.
+   */
+  static H5Dataset1DStream Create(hid_t id,
+                                  const std::string& name,
+                                  std::uint64_t size,
+                                  std::size_t block_size = DEFAULT_BLOCK_SIZE)
+  {
+    H5Dataset1DStream stream(true, block_size);
+    const hsize_t extent = size;
+    const H5IdHandle dataspace(H5Screate_simple(1, &extent, nullptr), H5Sclose);
+    if (dataspace.Id() == H5I_INVALID_HID)
+      return stream;
+    stream.dataset_ = H5Dcreate2(
+      id, name.c_str(), get_datatype<T>(), dataspace.Id(), H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT);
+    if (stream.dataset_ == H5I_INVALID_HID)
+      return stream;
+    stream.size_ = size;
+    stream.ok_ = true;
+    stream.buffer_.reserve(
+      static_cast<std::size_t>(std::min<std::uint64_t>(stream.block_size_, size)));
+    return stream;
+  }
+
+  /**
+   * Opens the dataset `name` under `id` and returns a stream that reads it. The stream fails if
+   * `name` is not a 1D dataset. A `block_size` of 0 is taken as 1.
+   */
+  static H5Dataset1DStream
+  Open(hid_t id, const std::string& name, std::size_t block_size = DEFAULT_BLOCK_SIZE)
+  {
+    H5Dataset1DStream stream(false, block_size);
+    stream.dataset_ = H5Dopen2(id, name.c_str(), H5P_DEFAULT);
+    if (stream.dataset_ == H5I_INVALID_HID)
+      return stream;
+    const H5IdHandle dataspace(H5Dget_space(stream.dataset_), H5Sclose);
+    if (dataspace.Id() == H5I_INVALID_HID or H5Sget_simple_extent_ndims(dataspace.Id()) != 1)
+      return stream;
+    const auto npoints = H5Sget_simple_extent_npoints(dataspace.Id());
+    if (npoints < 0)
+      return stream;
+    stream.size_ = static_cast<std::uint64_t>(npoints);
+    stream.ok_ = true;
+    return stream;
+  }
+
+  H5Dataset1DStream(const H5Dataset1DStream&) = delete;
+  H5Dataset1DStream& operator=(const H5Dataset1DStream&) = delete;
+  H5Dataset1DStream& operator=(H5Dataset1DStream&&) = delete;
+
+  H5Dataset1DStream(H5Dataset1DStream&& other) noexcept
+    : writing_(other.writing_),
+      ok_(std::exchange(other.ok_, false)),
+      dataset_(std::exchange(other.dataset_, H5I_INVALID_HID)),
+      size_(other.size_),
+      position_(other.position_),
+      block_size_(other.block_size_),
+      buffer_(std::move(other.buffer_)),
+      cursor_(std::exchange(other.cursor_, 0))
+  {
+    other.buffer_.clear();
+  }
+
+  /// Closes the dataset. Elements appended since the last full block are written only by Finish.
+  ~H5Dataset1DStream()
+  {
+    if (dataset_ >= 0)
+      H5Dclose(dataset_);
+  }
+
+  /// False once any call has failed.
+  bool Ok() const { return ok_; }
+
+  /// The number of elements of the dataset.
+  std::uint64_t Size() const { return size_; }
+
+  /// The number of elements appended, read, or skipped so far.
+  std::uint64_t Position() const { return position_; }
+
+  /// Writes `value` as the next element. A full buffer is written to the file.
+  void Append(const T& value)
+  {
+    if (not writing_ or position_ >= size_)
+      ok_ = false;
+    Advance(1);
+    if (not ok_)
+      return;
+    buffer_.push_back(value);
+    if (buffer_.size() == block_size_)
+      Flush();
+  }
+
+  /// Returns the next element, reading the next block when the buffer is used up.
+  T Next()
+  {
+    const auto index = position_;
+    if (writing_ or index >= size_)
+      ok_ = false;
+    Advance(1);
+    if (not ok_)
+      return T{};
+    if (cursor_ == buffer_.size())
+    {
+      const auto count =
+        static_cast<std::size_t>(std::min<std::uint64_t>(block_size_, size_ - index));
+      buffer_.resize(count);
+      cursor_ = 0;
+      ok_ = Transfer(index, count, buffer_.data());
+      if (not ok_)
+        return T{};
+    }
+    return buffer_[cursor_++];
+  }
+
+  /// Passes over the next `n` elements. A block that is passed whole is not read.
+  void Skip(std::uint64_t n)
+  {
+    if (writing_ or position_ > size_ or n > size_ - position_)
+      ok_ = false;
+    Advance(n);
+    if (not ok_)
+      return;
+    if (n <= buffer_.size() - cursor_)
+      cursor_ += static_cast<std::size_t>(n);
+    else
+    {
+      // The next read starts a new block at the new position.
+      buffer_.clear();
+      cursor_ = 0;
+    }
+  }
+
+  /**
+   * Writes the elements of a writing stream that are still in the buffer. Returns true if every
+   * call succeeded and the position is at the end of the dataset, so that a writer appended, or a
+   * reader read and skipped, exactly the elements of the dataset.
+   */
+  bool Finish()
+  {
+    if (writing_)
+      Flush();
+    return ok_ and position_ == size_;
+  }
+
+private:
+  H5Dataset1DStream(bool writing, std::size_t block_size)
+    : writing_(writing), block_size_(std::max<std::size_t>(1, block_size))
+  {
+  }
+
+  void Advance(std::uint64_t n)
+  {
+    position_ = n > std::numeric_limits<std::uint64_t>::max() - position_
+                  ? std::numeric_limits<std::uint64_t>::max()
+                  : position_ + n;
+  }
+
+  /// Writes the buffer to the elements that precede the position.
+  void Flush()
+  {
+    if (ok_ and not buffer_.empty())
+      ok_ = Transfer(position_ - buffer_.size(), buffer_.size(), buffer_.data());
+    buffer_.clear();
+  }
+
+  /// Writes or reads the `count` elements of the dataset that start at `first`.
+  bool Transfer(std::uint64_t first, std::size_t count, T* data) const
+  {
+    const hsize_t start = first;
+    const hsize_t block = count;
+    const H5IdHandle file_space(H5Dget_space(dataset_), H5Sclose);
+    const H5IdHandle memory_space(H5Screate_simple(1, &block, nullptr), H5Sclose);
+    if (file_space.Id() == H5I_INVALID_HID or memory_space.Id() == H5I_INVALID_HID or
+        H5Sselect_hyperslab(file_space.Id(), H5S_SELECT_SET, &start, nullptr, &block, nullptr) < 0)
+      return false;
+    const auto status =
+      writing_
+        ? H5Dwrite(
+            dataset_, get_datatype<T>(), memory_space.Id(), file_space.Id(), H5P_DEFAULT, data)
+        : H5Dread(
+            dataset_, get_datatype<T>(), memory_space.Id(), file_space.Id(), H5P_DEFAULT, data);
+    return status >= 0;
+  }
+
+  bool writing_;
+  bool ok_ = false;
+  hid_t dataset_ = H5I_INVALID_HID;
+  std::uint64_t size_ = 0;
+  std::uint64_t position_ = 0;
+  std::size_t block_size_;
+  std::vector<T> buffer_;
+  /// The index in the buffer of the next element to read.
+  std::size_t cursor_ = 0;
+};
 
 template <typename T>
 bool

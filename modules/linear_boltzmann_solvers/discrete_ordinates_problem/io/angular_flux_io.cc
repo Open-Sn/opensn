@@ -21,6 +21,7 @@
 #include <optional>
 #include <random>
 #include <set>
+#include <span>
 #include <tuple>
 #include <utility>
 
@@ -94,39 +95,10 @@ DiscreteOrdinatesProblemIO::WriteAngularFluxes(
   success &=
     H5CreateAttribute(file.Id(), "adjoint_orientation", static_cast<unsigned int>(orientation));
 
-  // Store Mesh Information
-  std::vector<uint64_t> cell_ids, num_cell_nodes;
-  cell_ids.reserve(num_local_cells);
-  num_cell_nodes.reserve(num_local_cells);
-
-  std::vector<double> nodes_x, nodes_y, nodes_z;
-  nodes_x.reserve(num_local_nodes);
-  nodes_y.reserve(num_local_nodes);
-  nodes_z.reserve(num_local_nodes);
-
-  for (const auto& cell : grid->GetLocalCells())
-  {
-    cell_ids.push_back(cell->global_id);
-    num_cell_nodes.push_back(discretization.GetCellNumNodes(*cell));
-
-    const auto& nodes = discretization.GetCellNodeLocations(*cell);
-    for (const auto& node : nodes)
-    {
-      nodes_x.push_back(node.x);
-      nodes_y.push_back(node.y);
-      nodes_z.push_back(node.z);
-    }
-  }
-
   // Write mesh data to h5 inside the mesh group
-  success &= H5CreateGroup(file.Id(), "mesh");
+  success &= LBSSolverIO::WriteFileMesh(file.Id(), *grid, discretization);
   success &= H5CreateAttribute(file.Id(), "mesh/num_local_cells", num_local_cells);
   success &= H5CreateAttribute(file.Id(), "mesh/num_local_nodes", num_local_nodes);
-  success &= H5WriteDataset1D(file.Id(), "mesh/cell_ids", cell_ids);
-  success &= H5WriteDataset1D(file.Id(), "mesh/num_cell_nodes", num_cell_nodes);
-  success &= H5WriteDataset1D(file.Id(), "mesh/nodes_x", nodes_x);
-  success &= H5WriteDataset1D(file.Id(), "mesh/nodes_y", nodes_y);
-  success &= H5WriteDataset1D(file.Id(), "mesh/nodes_z", nodes_z);
 
   // Go through each groupset
   for (const auto& groupset : groupsets)
@@ -152,8 +124,10 @@ DiscreteOrdinatesProblemIO::WriteAngularFluxes(
     success &= H5WriteDataset1D(file.Id(), group_name + "/omegas", omegas);
     success &= H5WriteDataset1D(file.Id(), group_name + "/weights", quadrature->GetWeights());
 
-    // Write the groupset angular flux data
-    std::vector<double> values;
+    // Write the groupset angular flux data in [cell][node][direction][group] order, one block at
+    // a time
+    auto values = H5Dataset1DStream<double>::Create(
+      file.Id(), group_name + "/values", discretization.GetNumLocalDOFs(uk_man));
     for (const auto& cell : grid->GetLocalCells())
     {
       for (uint64_t i = 0; i < discretization.GetCellNumNodes(*cell); ++i)
@@ -163,17 +137,17 @@ DiscreteOrdinatesProblemIO::WriteAngularFluxes(
             if (src)
             {
               const auto dof_map = discretization.MapDOFLocal(*cell, i, uk_man, n, g);
-              values.push_back((*src)[groupset_id][dof_map]);
+              values.Append((*src)[groupset_id][dof_map]);
             }
             else
-              values.push_back(problem_psi.Get(cell->local_id,
-                                               static_cast<std::uint32_t>(n),
-                                               groupset_id,
-                                               g,
-                                               static_cast<std::uint32_t>(i)));
+              values.Append(problem_psi.Get(cell->local_id,
+                                            static_cast<std::uint32_t>(n),
+                                            groupset_id,
+                                            g,
+                                            static_cast<std::uint32_t>(i)));
           }
     }
-    success &= H5WriteDataset1D(file.Id(), group_name + "/values", values);
+    success &= values.Finish();
   }
   success = success and H5Fflush(file.Id(), H5F_SCOPE_LOCAL) >= 0;
   OpenSnLogicalErrorIf(not success,
@@ -193,187 +167,225 @@ DiscreteOrdinatesProblemIO::ReadAngularFluxes(
 
   log.Log() << "Reading angular flux file from " << file_base;
 
-  // Each rank validates its own file; a failure on any rank is raised on every rank. The result is
-  // published only after the whole file has been validated.
+  // Where read_file puts the values: nowhere, when it only checks the file; into new vectors in
+  // `result`; or into the problem's angular flux.
+  enum class Sink
+  {
+    NONE,
+    VECTORS,
+    PROBLEM
+  };
+
+  // Reads this rank's file, one block at a time. With Sink::NONE, the file is checked as when
+  // storing and nothing is stored. A missing quadrature is reported in the first pass only.
   std::vector<std::vector<double>> result;
-  RunWithCollectiveErrors(
-    [&]
+  const auto read_file = [&](const Sink sink)
+  {
+    const H5FileHandle file(H5Fopen(file_name.c_str(), H5F_ACC_RDONLY, H5P_DEFAULT));
+    OpenSnLogicalErrorIf(file.Id() < 0, "Failed to open " + file_name + ".");
+
+    uint64_t file_num_groupsets = 0;
+    uint64_t file_num_local_cells = 0;
+    uint64_t file_num_local_nodes = 0;
+    OpenSnLogicalErrorIf(
+      not H5ReadAttribute(file.Id(), "num_groupsets", file_num_groupsets) or
+        not H5ReadAttribute(file.Id(), "mesh/num_local_cells", file_num_local_cells) or
+        not H5ReadAttribute(file.Id(), "mesh/num_local_nodes", file_num_local_nodes),
+      "Failed to read the angular-flux metadata from " + file_name + ".");
+
+    auto file_role = static_cast<unsigned int>(FluxSolutionRole::UNSPECIFIED);
+    auto file_orientation = static_cast<unsigned int>(AdjointFluxOrientation::UNSPECIFIED);
+    const bool has_role = H5Aexists(file.Id(), "solution_role") > 0;
+    const bool has_orientation = H5Aexists(file.Id(), "adjoint_orientation") > 0;
+    if (has_role)
+      OpenSnLogicalErrorIf(not H5ReadAttribute(file.Id(), "solution_role", file_role),
+                           "Failed to read the solution role from " + file_name + ".");
+    if (has_orientation)
+      OpenSnLogicalErrorIf(not H5ReadAttribute(file.Id(), "adjoint_orientation", file_orientation),
+                           "Failed to read the adjoint orientation from " + file_name + ".");
+    OpenSnLogicalErrorIf(has_role != has_orientation,
+                         "Incomplete solution provenance in " + file_name + ".");
+    OpenSnLogicalErrorIf(file_role > static_cast<unsigned int>(FluxSolutionRole::ADJOINT),
+                         "Invalid solution role in " + file_name + ".");
+    OpenSnLogicalErrorIf(file_orientation >
+                           static_cast<unsigned int>(AdjointFluxOrientation::PHYSICAL),
+                         "Invalid adjoint orientation in " + file_name + ".");
+    OpenSnLogicalErrorIf(
+      has_role and
+        ((file_role == static_cast<unsigned int>(FluxSolutionRole::ADJOINT)) !=
+         (file_orientation != static_cast<unsigned int>(AdjointFluxOrientation::UNSPECIFIED))),
+      "Inconsistent solution role and adjoint orientation in " + file_name + ".");
+    OpenSnLogicalErrorIf(expected_role != FluxSolutionRole::UNSPECIFIED and
+                           (not has_role or file_role != static_cast<unsigned int>(expected_role)),
+                         "The solution role in " + file_name +
+                           " does not match the requested role.");
+    OpenSnLogicalErrorIf(expected_orientation != AdjointFluxOrientation::UNSPECIFIED and
+                           file_role == static_cast<unsigned int>(FluxSolutionRole::ADJOINT) and
+                           file_orientation != static_cast<unsigned int>(expected_orientation),
+                         "The adjoint orientation in " + file_name +
+                           " does not match the requested orientation.");
+    if (not opt_dest.has_value() and has_role)
     {
-      const H5FileHandle file(H5Fopen(file_name.c_str(), H5F_ACC_RDONLY, H5P_DEFAULT));
-      OpenSnLogicalErrorIf(file.Id() < 0, "Failed to open " + file_name + ".");
+      const auto problem_role =
+        do_problem.IsAdjoint() ? FluxSolutionRole::ADJOINT : FluxSolutionRole::FORWARD;
+      OpenSnLogicalErrorIf(file_role != static_cast<unsigned int>(problem_role),
+                           "The solution role in " + file_name +
+                             " does not match the problem mode.");
+      OpenSnLogicalErrorIf(
+        do_problem.IsAdjoint() and
+          file_orientation != static_cast<unsigned int>(AdjointFluxOrientation::SOLVER),
+        "A physical adjoint flux in " + file_name +
+          " cannot be loaded as problem state; use the restart interface so all solution "
+          "vectors are restored to solver orientation together.");
+    }
 
-      uint64_t file_num_groupsets = 0;
-      uint64_t file_num_local_cells = 0;
-      uint64_t file_num_local_nodes = 0;
-      OpenSnLogicalErrorIf(
-        not H5ReadAttribute(file.Id(), "num_groupsets", file_num_groupsets) or
-          not H5ReadAttribute(file.Id(), "mesh/num_local_cells", file_num_local_cells) or
-          not H5ReadAttribute(file.Id(), "mesh/num_local_nodes", file_num_local_nodes),
-        "Failed to read the angular-flux metadata from " + file_name + ".");
+    const auto& grid = do_problem.GetGrid();
+    const auto& discretization = do_problem.GetSpatialDiscretization();
+    const auto& groupsets = do_problem.GetGroupsets();
 
-      auto file_role = static_cast<unsigned int>(FluxSolutionRole::UNSPECIFIED);
-      auto file_orientation = static_cast<unsigned int>(AdjointFluxOrientation::UNSPECIFIED);
-      const bool has_role = H5Aexists(file.Id(), "solution_role") > 0;
-      const bool has_orientation = H5Aexists(file.Id(), "adjoint_orientation") > 0;
-      if (has_role)
-        OpenSnLogicalErrorIf(not H5ReadAttribute(file.Id(), "solution_role", file_role),
-                             "Failed to read the solution role from " + file_name + ".");
-      if (has_orientation)
-        OpenSnLogicalErrorIf(
-          not H5ReadAttribute(file.Id(), "adjoint_orientation", file_orientation),
-          "Failed to read the adjoint orientation from " + file_name + ".");
-      OpenSnLogicalErrorIf(has_role != has_orientation,
-                           "Incomplete solution provenance in " + file_name + ".");
-      OpenSnLogicalErrorIf(file_role > static_cast<unsigned int>(FluxSolutionRole::ADJOINT),
-                           "Invalid solution role in " + file_name + ".");
-      OpenSnLogicalErrorIf(file_orientation >
-                             static_cast<unsigned int>(AdjointFluxOrientation::PHYSICAL),
-                           "Invalid adjoint orientation in " + file_name + ".");
+    OpenSnLogicalErrorIf(file_num_local_cells != grid->GetLocalCellCount(),
+                         "Incompatible number of cells found in " + file_name +
+                           ". Angular-flux files must be read with the rank count and partition "
+                           "that wrote them.");
+    OpenSnLogicalErrorIf(file_num_local_nodes != discretization.GetNumLocalNodes(),
+                         "Incompatible number of local nodes found in file " + file_name + ".");
+    OpenSnLogicalErrorIf(file_num_groupsets != groupsets.size(),
+                         "Incompatible number of groupsets found in file " + file_name + ".");
+
+    // Reads and validates the angular fluxes of the groupset at `gs_index`.
+    auto& problem_psi = do_problem.GetPsiNewLocal();
+    const auto read_groupset = [&](const size_t gs_index, const LBSGroupset& groupset)
+    {
+      const auto gs = std::to_string(groupset.id);
+      const auto group_name = "groupset_" + gs;
+      const auto& uk_man = groupset.psi_uk_man_;
+      const auto& quadrature = groupset.quadrature;
+      const auto num_gs_dirs = quadrature->GetNumAngles();
+      const auto num_gs_groups = groupset.GetNumGroups();
+
+      uint64_t file_num_gs_dirs = 0;
+      unsigned int file_num_gs_groups = 0;
       OpenSnLogicalErrorIf(
-        has_role and
-          ((file_role == static_cast<unsigned int>(FluxSolutionRole::ADJOINT)) !=
-           (file_orientation != static_cast<unsigned int>(AdjointFluxOrientation::UNSPECIFIED))),
-        "Inconsistent solution role and adjoint orientation in " + file_name + ".");
-      OpenSnLogicalErrorIf(
-        expected_role != FluxSolutionRole::UNSPECIFIED and
-          (not has_role or file_role != static_cast<unsigned int>(expected_role)),
-        "The solution role in " + file_name + " does not match the requested role.");
-      OpenSnLogicalErrorIf(expected_orientation != AdjointFluxOrientation::UNSPECIFIED and
-                             file_role == static_cast<unsigned int>(FluxSolutionRole::ADJOINT) and
-                             file_orientation != static_cast<unsigned int>(expected_orientation),
-                           "The adjoint orientation in " + file_name +
-                             " does not match the requested orientation.");
-      if (not opt_dest.has_value() and has_role)
+        not H5ReadAttribute(file.Id(), group_name + "/num_directions", file_num_gs_dirs) or
+          not H5ReadAttribute(file.Id(), group_name + "/num_groups", file_num_gs_groups),
+        "Failed to read the metadata of groupset " + gs + " from " + file_name + ".");
+      OpenSnLogicalErrorIf(file_num_gs_dirs != num_gs_dirs,
+                           "Incompatible number of groupset angles found in file " + file_name +
+                             " for groupset " + gs + ".");
+      OpenSnLogicalErrorIf(file_num_gs_groups != num_gs_groups,
+                           "Incompatible number of groupset groups found in file " + file_name +
+                             " for groupset " + gs + ".");
+
+      // A quadrature with the same number of directions is not necessarily the same quadrature.
+      const bool has_omegas = H5Has(file.Id(), group_name + "/omegas");
+      const bool has_weights = H5Has(file.Id(), group_name + "/weights");
+      OpenSnLogicalErrorIf(has_omegas != has_weights,
+                           "Incomplete angular quadrature for groupset " + gs + " in " + file_name +
+                             ". Both directions and weights are required.");
+      if (has_omegas)
       {
-        const auto problem_role =
-          do_problem.IsAdjoint() ? FluxSolutionRole::ADJOINT : FluxSolutionRole::FORWARD;
-        OpenSnLogicalErrorIf(file_role != static_cast<unsigned int>(problem_role),
-                             "The solution role in " + file_name +
-                               " does not match the problem mode.");
+        std::vector<double> omegas, weights;
         OpenSnLogicalErrorIf(
-          do_problem.IsAdjoint() and
-            file_orientation != static_cast<unsigned int>(AdjointFluxOrientation::SOLVER),
-          "A physical adjoint flux in " + file_name +
-            " cannot be loaded as problem state; use the restart interface so all solution "
-            "vectors are restored to solver orientation together.");
-      }
-
-      const auto& grid = do_problem.GetGrid();
-      const auto& discretization = do_problem.GetSpatialDiscretization();
-      const auto& groupsets = do_problem.GetGroupsets();
-
-      OpenSnLogicalErrorIf(file_num_local_cells != grid->GetLocalCellCount(),
-                           "Incompatible number of cells found in " + file_name +
-                             ". Angular-flux files must be read with the rank count and partition "
-                             "that wrote them.");
-      OpenSnLogicalErrorIf(file_num_local_nodes != discretization.GetNumLocalNodes(),
-                           "Incompatible number of local nodes found in file " + file_name + ".");
-      OpenSnLogicalErrorIf(file_num_groupsets != groupsets.size(),
-                           "Incompatible number of groupsets found in file " + file_name + ".");
-
-      const auto mesh = LBSSolverIO::ReadFileMeshNodes(file.Id(), file_name, *grid, discretization);
-
-      // Reads and validates one groupset's angular fluxes into result.
-      const auto read_groupset = [&](const LBSGroupset& groupset)
-      {
-        const auto gs = std::to_string(groupset.id);
-        const auto group_name = "groupset_" + gs;
-        const auto& uk_man = groupset.psi_uk_man_;
-        const auto& quadrature = groupset.quadrature;
-        const auto num_gs_dirs = quadrature->GetNumAngles();
-        const auto num_gs_groups = groupset.GetNumGroups();
-
-        uint64_t file_num_gs_dirs = 0;
-        unsigned int file_num_gs_groups = 0;
-        OpenSnLogicalErrorIf(
-          not H5ReadAttribute(file.Id(), group_name + "/num_directions", file_num_gs_dirs) or
-            not H5ReadAttribute(file.Id(), group_name + "/num_groups", file_num_gs_groups),
-          "Failed to read the metadata of groupset " + gs + " from " + file_name + ".");
-        OpenSnLogicalErrorIf(file_num_gs_dirs != num_gs_dirs,
-                             "Incompatible number of groupset angles found in file " + file_name +
-                               " for groupset " + gs + ".");
-        OpenSnLogicalErrorIf(file_num_gs_groups != num_gs_groups,
-                             "Incompatible number of groupset groups found in file " + file_name +
-                               " for groupset " + gs + ".");
-
-        // A quadrature with the same number of directions is not necessarily the same quadrature.
-        const bool has_omegas = H5Has(file.Id(), group_name + "/omegas");
-        const bool has_weights = H5Has(file.Id(), group_name + "/weights");
-        OpenSnLogicalErrorIf(has_omegas != has_weights,
-                             "Incomplete angular quadrature for groupset " + gs + " in " +
-                               file_name + ". Both directions and weights are required.");
-        if (has_omegas)
+          not H5ReadDataset1D<double>(file.Id(), group_name + "/omegas", omegas) or
+            not H5ReadDataset1D<double>(file.Id(), group_name + "/weights", weights) or
+            omegas.size() != 3 * num_gs_dirs or weights.size() != num_gs_dirs,
+          "Failed to read the quadrature of groupset " + gs + " from " + file_name + ".");
+        OpenSnLogicalErrorIf(std::any_of(omegas.begin(),
+                                         omegas.end(),
+                                         [](double value) { return not std::isfinite(value); }) or
+                               std::any_of(weights.begin(),
+                                           weights.end(),
+                                           [](double value) { return not std::isfinite(value); }),
+                             "The quadrature of groupset " + gs + " in " + file_name +
+                               " contains a non-finite value.");
+        const auto& problem_weights = quadrature->GetWeights();
+        size_t mismatch = num_gs_dirs;
+        for (size_t n = 0; n < num_gs_dirs and mismatch == num_gs_dirs; ++n)
         {
-          std::vector<double> omegas, weights;
-          OpenSnLogicalErrorIf(
-            not H5ReadDataset1D<double>(file.Id(), group_name + "/omegas", omegas) or
-              not H5ReadDataset1D<double>(file.Id(), group_name + "/weights", weights) or
-              omegas.size() != 3 * num_gs_dirs or weights.size() != num_gs_dirs,
-            "Failed to read the quadrature of groupset " + gs + " from " + file_name + ".");
-          OpenSnLogicalErrorIf(std::any_of(omegas.begin(),
-                                           omegas.end(),
-                                           [](double value) { return not std::isfinite(value); }) or
-                                 std::any_of(weights.begin(),
-                                             weights.end(),
-                                             [](double value) { return not std::isfinite(value); }),
-                               "The quadrature of groupset " + gs + " in " + file_name +
-                                 " contains a non-finite value.");
-          const auto& problem_weights = quadrature->GetWeights();
-          size_t mismatch = num_gs_dirs;
-          for (size_t n = 0; n < num_gs_dirs and mismatch == num_gs_dirs; ++n)
-          {
-            const Vector3 file_omega(omegas[3 * n], omegas[3 * n + 1], omegas[3 * n + 2]);
-            if ((quadrature->GetOmega(n) - file_omega).NormSquare() > 1.0e-20 or
-                std::fabs(weights[n] - problem_weights[n]) >
-                  1.0e-10 * std::fabs(problem_weights[n]))
-              mismatch = n;
-          }
-          OpenSnLogicalErrorIf(mismatch < num_gs_dirs,
-                               "The angular quadrature of groupset " + gs + " in " + file_name +
-                                 " differs from the problem's quadrature (direction " +
-                                 std::to_string(mismatch) + ").");
+          const Vector3 file_omega(omegas[3 * n], omegas[3 * n + 1], omegas[3 * n + 2]);
+          if ((quadrature->GetOmega(n) - file_omega).NormSquare() > 1.0e-20 or
+              std::fabs(weights[n] - problem_weights[n]) > 1.0e-10 * std::fabs(problem_weights[n]))
+            mismatch = n;
         }
-        else
-          log.Log0Warning() << file_name << " was written without the quadrature of groupset " << gs
-                            << "; it cannot be checked against the problem's quadrature";
+        OpenSnLogicalErrorIf(mismatch < num_gs_dirs,
+                             "The angular quadrature of groupset " + gs + " in " + file_name +
+                               " differs from the problem's quadrature (direction " +
+                               std::to_string(mismatch) + ").");
+      }
+      else if (sink != Sink::PROBLEM)
+        log.Log0Warning() << file_name << " was written without the quadrature of groupset " << gs
+                          << "; it cannot be checked against the problem's quadrature";
 
-        std::vector<double> values;
-        OpenSnLogicalErrorIf(not H5ReadDataset1D<double>(file.Id(), group_name + "/values", values),
-                             "Failed to read the angular fluxes of groupset " + gs + " from " +
-                               file_name + ".");
-        OpenSnLogicalErrorIf(values.size() != file_num_local_nodes * num_gs_dirs * num_gs_groups,
-                             "The angular fluxes of groupset " + gs + " in " + file_name +
-                               " do not match the nodes, directions, and groups in its metadata.");
-        OpenSnLogicalErrorIf(std::any_of(values.begin(),
-                                         values.end(),
-                                         [](double value) { return not std::isfinite(value); }),
-                             "The angular fluxes of groupset " + gs + " in " + file_name +
-                               " contain a non-finite value.");
+      // The values are read one block at a time, in the order of the file cells. The mesh is
+      // read again for each groupset, so that no node maps are kept.
+      auto values = H5Dataset1DStream<double>::Open(file.Id(), group_name + "/values");
+      const auto read_error =
+        "Failed to read the angular fluxes of groupset " + gs + " from " + file_name + ".";
+      OpenSnLogicalErrorIf(not values.Ok(), read_error);
+      OpenSnLogicalErrorIf(values.Size() != file_num_local_nodes * num_gs_dirs * num_gs_groups,
+                           "The angular fluxes of groupset " + gs + " in " + file_name +
+                             " do not match the nodes, directions, and groups in its metadata.");
 
-        auto& psi = result.emplace_back(discretization.GetNumLocalDOFs(uk_man), 0.0);
-        uint64_t v = 0;
-        for (size_t c = 0; c < mesh.cell_ids.size(); ++c)
+      const auto non_finite_error = "The angular fluxes of groupset " + gs + " in " + file_name +
+                                    " contain a non-finite value.";
+      std::vector<double>* psi_vector = nullptr;
+      if (sink == Sink::VECTORS)
+        psi_vector = &result.emplace_back(discretization.GetNumLocalDOFs(uk_man), 0.0);
+      else if (sink == Sink::PROBLEM)
+      {
+        problem_psi.Allocate(gs_index);
+        problem_psi.Zero(gs_index);
+      }
+      LBSSolverIO::ForEachFileMeshCell(
+        file.Id(),
+        file_name,
+        *grid,
+        discretization,
+        [&](const Cell& cell, std::span<const size_t> node_map)
         {
-          const auto& cell = grid->GetGlobalCell(mesh.cell_ids[c]);
-          for (const auto node : mesh.node_maps[c])
+          for (const auto node : node_map)
             for (uint64_t n = 0; n < num_gs_dirs; ++n)
               for (unsigned int g = 0; g < num_gs_groups; ++g)
-                psi[discretization.MapDOFLocal(cell, node, uk_man, n, g)] = values[v++];
-        }
-      };
-      for (const auto& groupset : groupsets)
-        read_groupset(groupset);
-    });
+              {
+                const double value = values.Next();
+                OpenSnLogicalErrorIf(not std::isfinite(value), non_finite_error);
+                if (psi_vector != nullptr)
+                  (*psi_vector)[discretization.MapDOFLocal(cell, node, uk_man, n, g)] = value;
+                else if (sink == Sink::PROBLEM)
+                  problem_psi.Get(static_cast<std::uint32_t>(cell.local_id),
+                                  static_cast<std::uint32_t>(n),
+                                  gs_index,
+                                  g,
+                                  static_cast<std::uint32_t>(node)) = value;
+              }
+        });
+      OpenSnLogicalErrorIf(not values.Finish(), read_error);
+      // The values were written on the host; a storage with a device copy uploads them.
+      if (sink == Sink::PROBLEM)
+        problem_psi.CopyToDeviceIfHostChanged(gs_index);
+    };
+    for (size_t gs = 0; gs < groupsets.size(); ++gs)
+      read_groupset(gs, groupsets[gs]);
+  };
 
+  // Each rank checks its own file; a failure on any rank is raised on every rank.
   if (opt_dest.has_value())
   {
+    // The values go into new vectors, which replace the caller's only when every rank accepted its
+    // file. They are the result itself, so they are not a second copy.
+    RunWithCollectiveErrors([&] { read_file(Sink::VECTORS); });
     opt_dest.value().get() = std::move(result);
     return;
   }
-  // The file holds the nodal order; the storage converts it to its own layout.
-  auto& psi = do_problem.GetPsiNewLocal();
-  for (size_t gs = 0; gs < result.size(); ++gs)
-    psi.SetNodalVector(gs, result[gs]);
+
+  // The file is read twice, so that a rejected file leaves the angular flux unchanged without a
+  // copy of it: the first pass checks the file and stores nothing, and once every rank has
+  // accepted its file, the second stores the values in the problem's angular flux, which converts
+  // the file's nodal order to its own layout. Only a file that changes or cannot be read between
+  // the two passes fails the second pass. That error is raised on its rank alone, and an uncaught
+  // exception aborts every rank; the angular flux is then partly loaded.
+  RunWithCollectiveErrors([&] { read_file(Sink::NONE); });
+  read_file(Sink::PROBLEM);
   do_problem.RestoreAdjointSolutionOrientation();
   do_problem.ClearBoundaryInflow();
 }
