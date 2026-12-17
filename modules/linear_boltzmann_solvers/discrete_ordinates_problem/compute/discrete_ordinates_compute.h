@@ -23,8 +23,13 @@ struct SpeciesBalanceTable
   double production_rate = 0.0;
   double inflow_rate = 0.0;
   double outflow_rate = 0.0;
-  /// Rate of transfers from groups of other species into the species' groups (P0 only).
+  /// Rate of transfers from groups of other species into the species' groups: the P0 transfers
+  /// and, with CSDA positron annihilation, the annihilation photons (annihilation_photon_rate).
   double cross_species_transfer_rate = 0.0;
+  /// Annihilation photons emitted into the species' groups by positrons slowing down through the
+  /// cutoffs, the part of cross_species_transfer_rate that the total counts in production_rate.
+  /// Present only for a species that receives annihilation photons.
+  std::optional<double> annihilation_photon_rate;
   /// production + inflow + cross-species transfer - absorption - outflow.
   double balance = 0.0;
   /// Particles slowing down out of the terminal groups of the species' charged-particle blocks.
@@ -44,9 +49,13 @@ struct SpeciesBalanceTable
   std::optional<double> csda_energy_collision_loss_rate;
   /// CSDA continuous energy loss of the species' charged-particle blocks.
   std::optional<double> csda_energy_continuous_loss_rate;
-  /// Transfers from groups of other species into the species' groups (P0 only), each weighted by
-  /// the midpoint energy of the receiving group.
+  /// Transfers from groups of other species into the species' groups, the P0 transfers and the
+  /// annihilation photons, each weighted by the midpoint energy of the receiving group.
   std::optional<double> csda_energy_cross_species_transfer_rate;
+  /// The annihilation photons of annihilation_photon_rate weighted by the midpoint energy of the
+  /// receiving group, the part of csda_energy_cross_species_transfer_rate that the total counts in
+  /// csda_energy_production_rate. Present with annihilation_photon_rate.
+  std::optional<double> csda_energy_annihilation_photon_rate;
   /// Signed energy residual divided by energy production plus boundary inflow plus the magnitude of
   /// the energy cross-species transfer. Zero gain gives zero for a zero residual, otherwise signed
   /// infinity.
@@ -100,7 +109,9 @@ struct BalanceTable
    * One table per particle species, in the group order of first appearance, for a problem whose
    * groups have particle types; empty otherwise. In a problem with particle types, absorption_rate
    * above is absorption net of the cross-species transfers, the sum of the species absorption rates
-   * minus the sum of their cross-species transfer rates, so the totals keep their meaning.
+   * minus the sum of their cross-species transfer rates less their annihilation photon rates, so
+   * the totals keep their meaning. The annihilation photons, a cross-species transfer of the
+   * species that receives them, are production in the total, as without particle types.
    */
   std::vector<SpeciesBalanceTable> species;
 };

@@ -91,6 +91,8 @@ BalanceTableToDict(const BalanceTable& table)
       rates["inflow_rate"] = species_table.inflow_rate;
       rates["outflow_rate"] = species_table.outflow_rate;
       rates["cross_species_transfer_rate"] = species_table.cross_species_transfer_rate;
+      if (species_table.annihilation_photon_rate.has_value())
+        rates["annihilation_photon_rate"] = species_table.annihilation_photon_rate.value();
       // As in the total, the balance without CSDA deposition is omitted for CSDA runs.
       if (not species_table.csda_particle_balance.has_value())
         rates["balance"] = species_table.balance;
@@ -114,6 +116,9 @@ BalanceTableToDict(const BalanceTable& table)
       if (species_table.csda_energy_cross_species_transfer_rate.has_value())
         rates["csda_energy_cross_species_transfer_rate"] =
           species_table.csda_energy_cross_species_transfer_rate.value();
+      if (species_table.csda_energy_annihilation_photon_rate.has_value())
+        rates["csda_energy_annihilation_photon_rate"] =
+          species_table.csda_energy_annihilation_photon_rate.value();
       if (species_table.csda_energy_balance.has_value())
         rates["csda_energy_balance"] = species_table.csda_energy_balance.value();
       if (species_table.initial_inventory.has_value())
@@ -2745,14 +2750,16 @@ WrapSteadyState(py::module& slv)
           in a problem whose groups have particle types, from the groups of the same
           species. In a problem whose groups have particle types, the absorption net
           of the cross-species transfers: the sum of the species absorption rates
-          minus the sum of their ``cross_species_transfer_rate`` (see ``species``).
+          minus the sum of their ``cross_species_transfer_rate`` less their
+          ``annihilation_photon_rate`` (see ``species``).
         - ``inactive_transfer_rate``:
           Present when a material has more groups than the problem transports.
           Signed rate of P0 scattering from simulated groups to omitted groups,
           using the transfer matrix of the solve.
         - ``production_rate``:
           Global volumetric production/source rate used by the solver,
-          approximately ``integral Q dV`` summed over groups and the full domain.
+          approximately ``integral Q dV`` summed over groups and the full domain,
+          with the photons of CSDA positron annihilation.
         - ``inflow_rate``:
           Global incoming boundary contribution integrated over incoming
           angular flux on boundaries. On reflecting boundaries the outgoing partial
@@ -2793,7 +2800,11 @@ WrapSteadyState(py::module& slv)
           outflow of the species' groups, and ``uncollided_outflow_rate`` holds that
           outflow. With CSDA each species' dictionary omits
           ``balance`` and holds the CSDA entries below over the species' own groups, with
-          the species' cross-species transfers as a gain: ``csda_particle_deposition_rate``
+          the species' cross-species transfers as a gain. With positron annihilation the
+          ``cross_species_transfer_rate`` of the species that receives the annihilation
+          photons also counts them, and its ``annihilation_photon_rate`` holds that part,
+          which the total counts in ``production_rate``. The CSDA entries are
+          ``csda_particle_deposition_rate``
           of its charged-particle blocks; ``csda_particle_balance``, ``balance -
           csda_particle_deposition_rate`` divided by ``production_rate + inflow_rate +
           abs(cross_species_transfer_rate)``; ``csda_energy_production_rate``,
@@ -2801,14 +2812,18 @@ WrapSteadyState(py::module& slv)
           ``csda_energy_collision_loss_rate``, the collision energy loss with transfers into
           the species' own groups only; ``csda_energy_continuous_loss_rate``;
           ``csda_energy_cross_species_transfer_rate``, the transfers from groups of other
-          species, each weighted by the midpoint energy of the receiving group; and
+          species and the annihilation photons, each weighted by the midpoint energy of
+          the receiving group; ``csda_energy_annihilation_photon_rate``, with
+          ``annihilation_photon_rate``, the annihilation part, which the total counts in
+          ``csda_energy_production_rate``; and
           ``csda_energy_balance``, energy production plus boundary inflow plus the energy
           transfer, minus boundary outflow and the two losses, divided by
           ``csda_energy_production_rate + csda_energy_inflow_rate +
           abs(csda_energy_cross_species_transfer_rate)``; the denominators take the
           magnitude of the transfer, which negative transfer entries can make negative.
-          The species' collision and continuous losses less their energy transfers add up
-          to the total collision and continuous energy loss.
+          The species' collision and continuous losses less their energy transfers other
+          than the annihilation photons add up to the total collision and continuous
+          energy loss.
         - ``csda_particle_deposition_rate``:
           Present only when CSDA is enabled. Rate at which particles slow down
           out of the lowest-energy group of each charged-particle block. Electron

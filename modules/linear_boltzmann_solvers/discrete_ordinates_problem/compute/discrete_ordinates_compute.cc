@@ -260,6 +260,7 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
     double out_flow = 0.0;
     double net_in_flow = 0.0;
     double transfer = 0.0;
+    double annihilation = 0.0;
     double initial_inventory = 0.0;
     double final_inventory = 0.0;
     double csda_particle_deposition = 0.0;
@@ -270,6 +271,7 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
     double csda_energy_out_flow = 0.0;
     double csda_energy_net_in_flow = 0.0;
     double csda_energy_transfer = 0.0;
+    double csda_energy_annihilation = 0.0;
   };
   std::vector<SpeciesRates> local_species(species_types.size());
 
@@ -552,6 +554,14 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
           IntV_shapeI(i);
         local_production += emitted;
         local_csda_energy_production += energy.centers[annihilations[a].photon_group] * emitted;
+        // Per species, the photons are a transfer from the positrons into the photon group. The
+        // positrons that emit them are deposited at the cutoff.
+        if (typed)
+        {
+          auto& rates = local_species[group_species[annihilations[a].photon_group]];
+          rates.annihilation += emitted;
+          rates.csda_energy_annihilation += energy.centers[annihilations[a].photon_group] * emitted;
+        }
       }
 
     if (compute_csda_energy_balance)
@@ -740,7 +750,7 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
 
   // Species rates. The total absorption is net of the cross-species transfers, so the totals keep
   // their meaning.
-  constexpr size_t num_species_rates = 16;
+  constexpr size_t num_species_rates = 18;
   std::vector<SpeciesBalanceTable> species_tables;
   if (typed)
   {
@@ -755,7 +765,8 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
                                  rates.net_in_flow,
                                  rates.transfer,
                                  rates.initial_inventory,
-                                 rates.final_inventory})
+                                 rates.final_inventory,
+                                 rates.annihilation})
         local_species_table.push_back(value * measure_scale);
       // The CSDA entries are not scaled, as their totals are not.
       for (const double value : {rates.csda_particle_deposition,
@@ -765,7 +776,8 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
                                  rates.csda_energy_in_flow,
                                  rates.csda_energy_out_flow,
                                  rates.csda_energy_net_in_flow,
-                                 rates.csda_energy_transfer})
+                                 rates.csda_energy_transfer,
+                                 rates.csda_energy_annihilation})
         local_species_table.push_back(value);
     }
     std::vector<double> global_species_table(local_species_table.size(), 0.0);
@@ -793,6 +805,11 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
       }
     }
 
+    // The species that receive annihilation photons.
+    std::vector<bool> has_annihilation_photons(species_types.size(), false);
+    for (const auto& annihilation : do_problem.GetCSDAAnnihilations())
+      has_annihilation_photons[group_species[annihilation.photon_group]] = true;
+
     double global_transfer = 0.0;
     for (size_t s = 0; s < species_types.size(); ++s)
     {
@@ -814,7 +831,12 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
       species_table.production_rate = production * scaling_factor;
       species_table.inflow_rate = global_species_table[offset + 2];
       species_table.outflow_rate = outflow;
-      species_table.cross_species_transfer_rate = global_species_table[offset + 5];
+      // The annihilation photons are a transfer into the species that receives them (photons).
+      const double p0_transfer = global_species_table[offset + 5];
+      const double annihilation = global_species_table[offset + 8];
+      species_table.cross_species_transfer_rate = p0_transfer + annihilation;
+      if (has_annihilation_photons[s])
+        species_table.annihilation_photon_rate = annihilation;
       species_table.balance = (species_table.production_rate - species_table.absorption_rate) +
                               net_in_flow + species_table.cross_species_transfer_rate;
       if (time_dependent)
@@ -835,14 +857,15 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
         // The CSDA balances of the total, with the species' cross-species transfers as a gain in
         // the residual. The denominator takes their magnitude: transfers with negative entries
         // (CEPXS) can make a species' net transfer negative.
-        const double deposition = global_species_table[offset + 8];
-        const double energy_collision_loss = global_species_table[offset + 9];
-        const double energy_continuous_loss = global_species_table[offset + 10];
-        const double energy_production = global_species_table[offset + 11] * scaling_factor;
-        const double energy_in_flow = global_species_table[offset + 12];
-        const double energy_out_flow = global_species_table[offset + 13];
-        const double energy_net_in_flow = global_species_table[offset + 14];
-        const double energy_transfer = global_species_table[offset + 15];
+        const double deposition = global_species_table[offset + 9];
+        const double energy_collision_loss = global_species_table[offset + 10];
+        const double energy_continuous_loss = global_species_table[offset + 11];
+        const double energy_production = global_species_table[offset + 12] * scaling_factor;
+        const double energy_in_flow = global_species_table[offset + 13];
+        const double energy_out_flow = global_species_table[offset + 14];
+        const double energy_net_in_flow = global_species_table[offset + 15];
+        const double energy_transfer = global_species_table[offset + 16];
+        const double energy_annihilation = global_species_table[offset + 17];
         species_table.csda_particle_deposition_rate = deposition;
         species_table.csda_particle_balance =
           ComputeSignedRelativeBalance(species_table.production_rate + species_table.inflow_rate +
@@ -853,13 +876,19 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
         species_table.csda_energy_outflow_rate = energy_out_flow;
         species_table.csda_energy_collision_loss_rate = energy_collision_loss;
         species_table.csda_energy_continuous_loss_rate = energy_continuous_loss;
-        species_table.csda_energy_cross_species_transfer_rate = energy_transfer;
+        species_table.csda_energy_cross_species_transfer_rate =
+          energy_transfer + energy_annihilation;
+        if (has_annihilation_photons[s])
+          species_table.csda_energy_annihilation_photon_rate = energy_annihilation;
         species_table.csda_energy_balance = ComputeSignedRelativeBalance(
-          energy_production + energy_in_flow + std::abs(energy_transfer),
+          energy_production + energy_in_flow +
+            std::abs(species_table.csda_energy_cross_species_transfer_rate.value()),
           (energy_production - energy_collision_loss - energy_continuous_loss) +
-            energy_net_in_flow + energy_transfer);
+            energy_net_in_flow + species_table.csda_energy_cross_species_transfer_rate.value());
       }
-      global_transfer += species_table.cross_species_transfer_rate;
+      // The total counts the annihilation photons in production, so only the P0 transfers are
+      // netted out of its absorption.
+      global_transfer += p0_transfer;
       species_tables.push_back(species_table);
     }
     global_absorption -= global_transfer;
@@ -1046,6 +1075,11 @@ LogBalanceTable(const BalanceTable& table, const double dt)
                 << "\n";
     log.Log() << std::setprecision(6) << std::scientific
               << " Cross-species transfer rate = " << species.cross_species_transfer_rate << "\n";
+    // The annihilation photons, part of the transfer, follow it.
+    if (species.annihilation_photon_rate.has_value())
+      log.Log() << std::setprecision(6) << std::scientific
+                << "  of which annihilation      = " << species.annihilation_photon_rate.value()
+                << "\n";
     // As in the total, the balance without CSDA deposition is not reported with CSDA.
     if (not species.csda_particle_balance.has_value())
       log.Log() << std::setprecision(6) << std::scientific
