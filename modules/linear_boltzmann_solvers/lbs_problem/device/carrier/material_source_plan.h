@@ -70,6 +70,17 @@ PackDeviceSourceTransferRows(const std::vector<const MultiGroupXS*>& materials,
                              bool adjoint);
 
 /**
+ * Pack the represented production matrix by output row, transposed for an adjoint solve.
+ * An empty delayed spectrum includes only prompt production. Otherwise the spectrum
+ * includes the precursor yields and, for a transient, the time integration weights.
+ */
+void PackDeviceProductionMatrix(const MultiGroupXS& xs,
+                                unsigned int groups,
+                                bool adjoint,
+                                std::span<const double> delayed_spectrum,
+                                std::vector<double>& matrix);
+
+/**
  * Relative tolerance with which FactorProductionMatrix accepts a rank-one factor.
  *
  * Cross-section data gives F[g][gp] = chi[g] nu_sigma_f[gp] with at most k = 3 roundings per entry

@@ -306,10 +306,12 @@ SweepWGSContext::PostSolveCallback()
                                                 device_rebuild_inputs->flux,
                                                 {},
                                                 device_rebuild_inputs->rhs_sources);
-        OpenSnLogicalErrorIf(not built, "SweepWGSContext: the GPU did not build the rebuild sources.");
+        OpenSnLogicalErrorIf(not built,
+                             "SweepWGSContext: the GPU did not build the rebuild sources.");
       }
       sweep_chunk->IncludeRHSTimeTerm(sweep_chunk->IsTimeDependent());
       ApplyInverseTransportOperator(scope);
+      ++sweep_stats_.num_rhs_reuses;
     }
     else
       AssembleAndSweep(scope, false, sweep_chunk->IsTimeDependent());

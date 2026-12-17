@@ -123,7 +123,7 @@ public:
    */
   virtual PsiLocalStorage* GetAngularFluxStore()
   {
-    return SaveAngularFluxEnabled() ? &destination_psi_ : nullptr;
+    return SaveAngularFluxEnabled() and not omit_angular_store_ ? &destination_psi_ : nullptr;
   }
 
   /**
@@ -132,6 +132,9 @@ public:
    * Device sweep chunks override it; host chunks write the host values directly.
    */
   virtual void MarkDestinationPsiChanged() {}
+
+  /// Omit the steady angular store for an intermediate sweep followed by reconstruction.
+  void OmitAngularStore(bool omit) { omit_angular_store_ = omit; }
 
   /// Activates or deactivates the surface src flag.
   void SetBoundarySourceActiveFlag(bool flag_value) { surface_source_active_ = flag_value; }
@@ -372,6 +375,7 @@ protected:
   const Cell* cell_;
 
 private:
+  bool omit_angular_store_ = false;
   /// Number of (node, moment) pairs of the moments; zero until EnableCompactGroupsetMoments.
   std::size_t num_node_moments_ = 0;
   /// Index of node 0, moment 0 of the groupset's first group in the groupset's block.

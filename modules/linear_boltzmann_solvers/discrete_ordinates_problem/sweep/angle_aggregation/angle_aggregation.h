@@ -134,6 +134,12 @@ public:
   /// Assembles angular unknowns into the reference vector.
   void SetNewDelayedAngularDOFsFromArray(int64_t& index, const double* x_ref);
 
+  /// Copy the CBC lagged banks to a device vector in the same order as the host array.
+  void CopyNewDelayedAngularDOFsToDevice(std::span<double> destination) const;
+
+  /// Set the CBC lagged banks from a device vector in the same order as the host array.
+  void SetOldDelayedAngularDOFsFromDevice(std::span<const double> source);
+
   /// Gets the current values of the angular unknowns as an STL vector.
   std::vector<double> GetNewDelayedAngularDOFsAsSTLVector();
 
@@ -211,6 +217,10 @@ public:
     virtual void Write(FluxVersion version, std::span<const double> source) = 0;
     /// Copy the other version into the selected destination version.
     virtual void CopyVersion(FluxVersion destination) = 0;
+    /// Read NEW into Count() device doubles.
+    virtual void ReadNewToDevice(double* destination) const = 0;
+    /// Write OLD from Count() device doubles.
+    virtual void WriteOldFromDevice(const double* source) = 0;
     /// Apply the correction to NEW.
     virtual void Correct(const FLUDS::DelayedFluxCorrection& correction) = 0;
     /// Tally NEW, or the difference between NEW and OLD if `subtract_old` is true.

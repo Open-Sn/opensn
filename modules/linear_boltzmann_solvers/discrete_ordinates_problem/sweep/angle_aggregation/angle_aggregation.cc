@@ -226,6 +226,26 @@ AngleAggregation::GetNumDelayedAngularDOFs()
   return number_angular_unknowns_;
 }
 
+void
+AngleAggregation::CopyNewDelayedAngularDOFsToDevice(std::span<double> destination) const
+{
+  const auto count = device_delayed_flux_ ? device_delayed_flux_->Count() : 0;
+  OpenSnLogicalErrorIf(destination.size() != count,
+                       "The device CBC lagged flux extent differs from the WGS vector tail.");
+  if (not destination.empty())
+    device_delayed_flux_->ReadNewToDevice(destination.data());
+}
+
+void
+AngleAggregation::SetOldDelayedAngularDOFsFromDevice(std::span<const double> source)
+{
+  const auto count = device_delayed_flux_ ? device_delayed_flux_->Count() : 0;
+  OpenSnLogicalErrorIf(source.size() != count,
+                       "The device CBC lagged flux extent differs from the WGS vector tail.");
+  if (not source.empty())
+    device_delayed_flux_->WriteOldFromDevice(source.data());
+}
+
 template <class Visit>
 void
 AngleAggregation::VisitHostDelayedFlux(FluxVersion version, const Visit& visit)

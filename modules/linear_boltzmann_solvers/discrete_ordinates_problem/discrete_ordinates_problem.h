@@ -41,7 +41,6 @@ struct BalanceTable;
 struct WGSContext;
 class AngularFluxFunction;
 class BoundaryCarrier;
-class DeviceSource;
 class SourceFunction;
 
 /**
@@ -397,6 +396,14 @@ public:
   /// Device address of scalar-flux block `flux_block`, which a sweep writes.
   double* GetPhiBlockDevicePtr(std::size_t flux_block);
 
+  /// Transfer a compact device vector tail to OLD or from NEW, excluding host reflectors.
+  void ImportDeviceWGSDelayedFlux(const LBSGroupset& groupset, std::span<const double> tail);
+  void ExportDeviceWGSDelayedFlux(const LBSGroupset& groupset, std::span<double> tail);
+
+  /// Borrow a compact device block until the sweep finishes and the guard goes out of scope.
+  [[nodiscard]] ScopedRestore OverrideDeviceWGSSweepFlux(std::size_t block, std::span<double> flux);
+  std::span<double> GetDeviceWGSSweepFlux() const { return device_wgs_sweep_flux_; }
+
   /// Device flux destinations for the current groupset sweep.
   struct DeviceSweepDestination
   {
@@ -404,6 +411,9 @@ public:
     double* phi_to_clear = nullptr;
   };
   using SweepPreparation = std::function<DeviceSweepDestination(bool source_on_device)>;
+
+  /// Only the built-in source can be replaced by the device source kernel.
+  static bool IsBuiltinSource(const SetSourceFunction& source);
 
   /**
    * Assemble source moments for the immediately following within-groupset sweep.
@@ -780,6 +790,7 @@ protected:
 
 private:
   /// Scalar-flux block that sweeps keep in device memory, if any.
+  std::span<double> device_wgs_sweep_flux_;
   std::optional<std::size_t> sweep_flux_block_on_device_;
 
   /// Adds `sign` times the uncollided flux to the scalar flux. Reads the uncollided flux file.
@@ -804,11 +815,6 @@ private:
   std::unique_ptr<PendingSweepRebuild> pending_sweep_rebuild_;
 
   /**
-   * Get the problem-owned device source assembler, constructing it on first use.
-   * \return Reference to the assembler owned by this problem.
-   */
-  DeviceSource& GetOrCreateDeviceSource();
-  /**
    * Assemble supported source terms on the device.
    * \param groupset Destination groupset.
    * \param flags Source terms to assemble.
@@ -831,10 +837,6 @@ private:
    * \return Guard that clears the active base on destruction.
    */
   ScopedRestore BeginDevicePIFissionSource(std::span<const double> phi, double scale);
-  /// Copy the swept flux of the groupset to the device copy of phi_old (see GetDevicePhiOld).
-  void CaptureDeviceSweptFlux(const LBSGroupset& groupset);
-  /// Device source assembler and cached data for this problem.
-  std::shared_ptr<DeviceSource> device_source_;
 
   /**
    * @name Angular flux field-function helpers

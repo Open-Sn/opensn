@@ -61,7 +61,8 @@ struct PreviousPrecursorSource
 
 /**
  * Scalar flux moments in the flux-moment layout.
- * The index of (node, moment, g) is group_base[g] + (node * moments + moment) * group_stride[g].
+ * The index of (node, moment, g) is
+ * group_base[g] - block_offset + (node * moments + moment) * group_stride[g].
  */
 struct FluxMoments
 {
@@ -71,6 +72,7 @@ struct FluxMoments
   const std::size_t* group_base;
   /// Stride between moments for each group.
   const std::size_t* group_stride;
+  std::size_t block_offset = 0;
 };
 
 /// Sum of w[gp] phi(gp) over the columns [0, first) and [end, groups) when `across`, and
@@ -152,6 +154,8 @@ struct SourceArguments
   double fission_scale;
   /// Flux and outflow destinations used by the sweep.
   DiscreteOrdinatesProblem::DeviceSweepDestination destination;
+  // An RHS sweep has a full input layout and a groupset-local PETSc output.
+  std::size_t phi_offset = 0;
 };
 
 /**
@@ -345,7 +349,7 @@ ProductionSums(caribou::Index index,
     const I node_moment = node * moments;
     const auto Read = [&](I gp)
     {
-      return phi.values[static_cast<I>(phi.group_base[gp]) +
+      return phi.values[static_cast<I>(phi.group_base[gp] - phi.block_offset) +
                         node_moment * static_cast<I>(phi.group_stride[gp])];
     };
     sums[node] =
@@ -428,7 +432,7 @@ AssembleRows(caribou::Index index, SourceArguments a)
     const I index = block_offset + work;
     const I material = a.material[node];
     // Unsigned wraparound cancels when subtracting the first group's offset.
-    const I within_base = block_offset + node_moment * width - a.first;
+    const I within_base = block_offset - a.phi_offset + node_moment * width - a.first;
     const auto PhiWithin = [&](I gp) { return a.phi[within_base + gp]; };
     const auto PhiAcross = [&](I gp)
     {
@@ -514,7 +518,7 @@ AssembleTiles(caribou::Index index, SourceArguments a, TileArguments t)
       if (in_groupset ? t.read_within : t.read_across)
       {
         const I node_moment = t.nodes[start + local] * moments + moment;
-        flux[local * t.pitch + column] = a.phi[static_cast<I>(a.group_base[gp]) +
+        flux[local * t.pitch + column] = a.phi[static_cast<I>(a.group_base[gp] - a.phi_offset) +
                                                node_moment * static_cast<I>(a.group_stride[gp])];
       }
     }

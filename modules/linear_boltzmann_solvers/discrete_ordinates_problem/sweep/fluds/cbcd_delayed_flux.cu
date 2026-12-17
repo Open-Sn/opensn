@@ -144,6 +144,26 @@ CBCD_DelayedFlux::Write(FluxVersion version, std::span<const double> source)
 }
 
 void
+CBCD_DelayedFlux::ReadNewToDevice(double* destination) const
+{
+  auto stream = crb::Stream::get_null_stream();
+  VisitBanks(FluxVersion::NEW,
+             [&](const double* data, std::size_t offset, std::size_t size)
+             { crb::copy(destination + offset, data, size, stream); });
+  stream.synchronize();
+}
+
+void
+CBCD_DelayedFlux::WriteOldFromDevice(const double* source)
+{
+  auto stream = crb::Stream::get_null_stream();
+  VisitBanks(FluxVersion::OLD,
+             [&](auto* data, std::size_t offset, std::size_t size)
+             { crb::copy(data, source + offset, size, stream); });
+  stream.synchronize();
+}
+
+void
 CBCD_DelayedFlux::CopyVersion(FluxVersion destination)
 {
   const bool to_old = destination == FluxVersion::OLD;

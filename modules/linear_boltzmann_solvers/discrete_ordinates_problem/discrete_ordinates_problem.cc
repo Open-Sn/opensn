@@ -876,7 +876,6 @@ DiscreteOrdinatesProblem::RebuildRuntimeObjects()
     pending_sweep_rebuild_ = std::move(saved);
   }
 
-  device_source_.reset();
   LBSProblem::RebuildRuntimeObjects();
   InitializeSourceFunction();
   InitializeBoundaries();
@@ -2077,6 +2076,28 @@ DiscreteOrdinatesProblem::ZeroOutflowBalanceVars(LBSGroupset& groupset)
       std::ranges::fill(cell_outflow_views_[cell->local_id].GetWritableFaceGroups(
                           f, groupset.first_group, groupset.GetNumGroups()),
                         0.0);
+}
+
+ScopedRestore
+DiscreteOrdinatesProblem::OverrideDeviceWGSSweepFlux(std::size_t block, std::span<double> flux)
+{
+  OpenSnLogicalErrorIf(flux.size() != GetFluxMomentLayout().GetBlockSize(block),
+                       "Device sweep flux block extent mismatch.");
+  ScopedRestore restore(
+    [this, previous = sweep_flux_block_on_device_, view = device_wgs_sweep_flux_]
+    {
+      sweep_flux_block_on_device_ = previous;
+      device_wgs_sweep_flux_ = view;
+    });
+  sweep_flux_block_on_device_ = block;
+  device_wgs_sweep_flux_ = flux;
+  return restore;
+}
+
+bool
+DiscreteOrdinatesProblem::IsBuiltinSource(const SetSourceFunction& source)
+{
+  return source.target<BuiltinSource>() != nullptr;
 }
 
 void

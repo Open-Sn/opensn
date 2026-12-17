@@ -75,6 +75,13 @@ struct Arguments
     src_moment = src->GetDevicePtr();
     DeviceVectorMirror<double>* scalar_flux = problem.GetPhiPinner();
     phi = scalar_flux->GetDevicePtr();
+    if (const auto flux = problem.GetDeviceWGSSweepFlux(); not flux.empty())
+    {
+      // The source still uses the full layout. The destination starts at the active block.
+      src_moment += phi_groupset_base;
+      phi_groupset_base = 0;
+      phi = flux.data();
+    }
     // Copy groupset data to GPU
     if constexpr (k == SweepKind::AAH)
       boundary_offset = angle_set.GetDeviceBoudnaryOffset();

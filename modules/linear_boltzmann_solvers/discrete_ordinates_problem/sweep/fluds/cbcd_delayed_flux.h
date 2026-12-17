@@ -48,6 +48,8 @@ public:
    * \param source Host input buffer containing all local lagged values.
    */
   void Write(FluxVersion version, std::span<const double> source) override;
+  void ReadNewToDevice(double* destination) const override;
+  void WriteOldFromDevice(const double* source) override;
   /**
    * Copy lagged flux between its device versions.
    * \param destination Version to overwrite.

@@ -17,6 +17,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -47,6 +48,7 @@ MakeScatteringXS(double scattering_scale = 1.0, bool fission = false)
     out << "NUM_GROUPS 3\nNUM_MOMENTS 1\n";
     if (fission)
       out << "NUM_PRECURSORS 1\n"
+          << "INV_VELOCITY_BEGIN\n0 1.0\n1 1.0\n2 1.0\nINV_VELOCITY_END\n"
           << "SIGMA_F_BEGIN\n0 .25\n1 .25\n2 0\nSIGMA_F_END\n"
           << "NU_PROMPT_BEGIN\n0 2.0\n1 2.0\n2 2.0\nNU_PROMPT_END\n"
           << "NU_DELAYED_BEGIN\n0 .4\n1 .8\n2 1.2\nNU_DELAYED_END\n"
@@ -287,6 +289,24 @@ TEST(DeviceSourceTest, DeferredOutflowSurvivesFailedPreparationAndRebuild)
   }
 }
 
+TEST(DeviceSourceTest, CoupledProductionAndItsTranspose)
+{
+  const auto xs = MakeScatteringXS(1.0, true);
+  const std::vector<double> delayed{0.2, 0.4};
+  std::vector<double> matrix, a(2), b(2);
+  // F = (.5, .3) (.5, .5)^T + (.2, .4) (.1, .2)^T. Apply F and F^T to (1, 2).
+  // The two spectra are independent, so these rows require the dense representation.
+  for (bool adjoint : {false, true})
+  {
+    xs->SetAdjointMode(adjoint);
+    PackDeviceProductionMatrix(*xs, 2, adjoint, delayed, matrix);
+    ASSERT_EQ(matrix.size(), 4U);
+    EXPECT_FALSE(FactorProductionMatrix(matrix, 2, a, b));
+    EXPECT_NEAR(matrix[0] + 2.0 * matrix[1], adjoint ? 0.65 : 0.85, 1.0e-14);
+    EXPECT_NEAR(matrix[2] + 2.0 * matrix[3], adjoint ? 0.75 : 0.65, 1.0e-14);
+  }
+}
+
 TEST(DeviceSourceTest, ScaledFissionBaseUsesRepresentedProductionAndRefreshesXS)
 {
   auto problem = MakeProblem(true);
@@ -314,6 +334,55 @@ TEST(DeviceSourceTest, ScaledFissionBaseUsesRepresentedProductionAndRefreshesXS)
       EXPECT_NEAR(
         q[layout.MapDOF(node, 0, 1)], multiplier * 0.5 * (0.3 * 1.5 + 0.4 * 0.5), 1.0e-14);
     }
+  }
+}
+
+TEST(DeviceSourceTest, TransientProductionSeparatesPreviousInventory)
+{
+  auto problem = MakeProblem(true);
+  problem->SetExtSrcMomentsFrom(std::vector<double>(problem->GetQMomentsLocal().Size(), 0.0));
+  problem->SetSaveAngularFlux(true);
+  problem->SetTimeDependentMode();
+  problem->SetTheta(0.5);
+  auto& phi = problem->GetPhiOldLocal();
+  const auto& gs = problem->GetGroupset(1);
+  const auto block = problem->GetFluxBlock(gs);
+  const auto& layout = problem->GetFluxMomentLayout();
+  std::ranges::fill(phi.Block(layout.GetGroupBlock(0)), 1.0);
+  std::ranges::fill(phi.Block(block), 2.0);
+  std::ranges::fill(problem->GetPrecursorsOldLocal(), 3.0);
+  auto& q = problem->GetQMomentsLocal();
+  const auto other = layout.GetGroupBlock(0);
+  q.Fill(-1.0);
+
+  for (const double dt : {2.0, 4.0})
+  {
+    problem->SetTimeStep(dt);
+    // At group 1, the delayed emission coefficient is .4 * lambda / (1 + h * lambda).
+    // The previous inventory is independent of the present flux and carries no factor h.
+    const double h = 0.5 * dt;
+    const double emission = 0.4 * 0.125 / (1.0 + h * 0.125);
+    const auto Check = [&](SourceFlags flags, double expected)
+    {
+      if (problem->UseGPUs())
+      {
+        ASSERT_TRUE(problem->BuildSourceMomentsOnDevice(gs, phi.ConstBlocks(), flags));
+        problem->CopyDeviceSourceMomentsToHost(gs);
+        EXPECT_TRUE(problem->TakeSourceBlockOnDevice(block));
+      }
+      else
+      {
+        std::ranges::fill(q.Block(block), 0.0);
+        problem->GetActiveSetSourceFunction()(gs, q.Blocks(), phi.ConstBlocks(), flags);
+      }
+      for (double value : q.Block(block))
+        EXPECT_NEAR(value, expected, 1.0e-14);
+      for (double value : q.Block(other))
+        EXPECT_EQ(value, -1.0);
+    };
+    Check(APPLY_WGS_FISSION_SOURCES, 0.3 * 1.0 + h * emission * 0.4);
+    Check(APPLY_AGS_FISSION_SOURCES, 0.3 * 0.5 + h * emission * 0.1);
+    Check(APPLY_PREVIOUS_PRECURSOR_SOURCES, emission * 3.0);
   }
 }
 
@@ -379,4 +448,26 @@ TEST(DeviceSourceTest, NonzeroHostBaseAccumulatesInSweep)
     if (problem->UseGPUs())
       EXPECT_EQ(q[g0], 0.75);
   }
+}
+
+// The device source rejects a groupset that the problem does not hold, and a group range outside
+// the problem, before it reads data of the groupset.
+TEST(DeviceSourceTest, RejectsGroupsetOutsideTheProblem)
+{
+  auto problem = MakeProblem();
+  if (not problem->UseGPUs())
+    GTEST_SKIP() << "Requires device sources";
+  const auto& registered = problem->GetGroupset(1);
+  LBSGroupset stray(7);
+  stray.first_group = registered.first_group;
+  stray.last_group = registered.last_group;
+  stray.size = registered.size;
+  stray.quadrature = registered.quadrature;
+  const auto phi = problem->GetPhiOldLocal().ConstBlocks();
+  EXPECT_THROW(problem->BuildSourceMomentsOnDevice(stray, phi, APPLY_WGS_SCATTER_SOURCES),
+               std::invalid_argument);
+  stray.id = registered.id;
+  stray.first_group = stray.last_group = problem->GetNumGroups();
+  EXPECT_THROW(problem->BuildSourceMomentsOnDevice(stray, phi, APPLY_WGS_SCATTER_SOURCES),
+               std::invalid_argument);
 }
