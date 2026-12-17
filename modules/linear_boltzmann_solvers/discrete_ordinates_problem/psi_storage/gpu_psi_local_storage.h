@@ -70,6 +70,12 @@ public:
   void CopyToDevice(std::size_t groupset_id) override;
   void CopyToDeviceIfHostChanged(std::size_t groupset_id) override;
 
+  /// Whether the history has the same groupsets, angular layout and local nodes.
+  bool MatchesHistory(const GpuPsiLocalStorage& history) const;
+
+  /// Form the BDF2 starting state in this groupset and move its former values to history.
+  void FormBDF2StartingState(GpuPsiLocalStorage& history, std::size_t groupset_id, double weight);
+
   /// Device values of a groupset, or nullptr if it is not allocated or holds no values.
   double* GetDeviceData(std::size_t groupset_id)
   {

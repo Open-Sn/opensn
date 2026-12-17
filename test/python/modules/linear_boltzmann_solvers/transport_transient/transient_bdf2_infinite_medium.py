@@ -136,6 +136,7 @@ def build_problem(xs, num_groups, source, source_end, strength_function=None):
     grid.SetUniformBlockID(0)
     return DiscreteOrdinatesProblem(
         mesh=grid,
+        use_gpus=globals().get("use_gpus", False),
         num_groups=num_groups,
         time_dependent=True,
         groupsets=[

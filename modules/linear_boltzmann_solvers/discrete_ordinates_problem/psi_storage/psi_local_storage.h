@@ -237,4 +237,15 @@ protected:
  */
 std::unique_ptr<PsiLocalStorage> MakePsiLocalStorage(bool use_gpus);
 
+#ifdef __OPENSN_WITH_GPU__
+/// Compare the allocation and layout of two GPU angular flux stores.
+bool DevicePsiHistoryMatches(const PsiLocalStorage& current, const PsiLocalStorage& history);
+
+/// Form the BDF2 starting state in the current GPU store and preserve its former values in history.
+void FormDevicePsiBDF2StartingState(PsiLocalStorage& current,
+                                    PsiLocalStorage& history,
+                                    std::size_t groupset_id,
+                                    double weight);
+#endif
+
 } // namespace opensn

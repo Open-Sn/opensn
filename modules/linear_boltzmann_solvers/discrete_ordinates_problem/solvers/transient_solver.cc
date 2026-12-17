@@ -146,6 +146,8 @@ HasPrecursorData(const DiscreteOrdinatesProblem& do_problem)
 
 } // namespace
 
+TransientSolver::~TransientSolver() = default;
+
 InputParameters
 TransientSolver::GetInputParameters()
 {
@@ -355,6 +357,9 @@ TransientSolver::InitializeSolver()
                                    "TransientSolver initialization.");
 
   // BDF2 starts with a backward-Euler step unless restart data restores the history.
+#ifdef __OPENSN_WITH_GPU__
+  device_psi_history_.reset();
+#endif
   std::vector<std::vector<double>>().swap(psi_history_local_);
   std::vector<double>().swap(phi_history_local_);
   std::vector<double>().swap(precursor_history_local_);
@@ -501,6 +506,56 @@ TransientSolver::ExecuteSolver()
 }
 
 void
+TransientSolver::PrepareBDF2AngularFlux(PsiLocalStorage& psi,
+                                        double history_weight,
+                                        [[maybe_unused]] bool use_device_history,
+                                        size_t& num_psi_starting_states)
+{
+#ifdef __OPENSN_WITH_GPU__
+  if (use_device_history)
+  {
+    if (not device_psi_history_)
+    {
+      auto storage = do_problem_->CreateAngularFluxStorage(0);
+      for (size_t gs = 0; gs < psi.GetNumGroupsets(); ++gs)
+      {
+        if (not psi.IsAllocated(gs))
+          storage->Release(gs);
+        else if (history_weight > 0.0)
+          storage->SetNodalVector(gs, psi_history_local_[gs]);
+        else
+          storage->Allocate(gs);
+      }
+      device_psi_history_ = std::move(storage);
+      std::vector<std::vector<double>>().swap(psi_history_local_);
+    }
+    for (size_t gs = 0; gs < psi.GetNumGroupsets(); ++gs)
+    {
+      FormDevicePsiBDF2StartingState(psi, *device_psi_history_, gs, history_weight);
+      ++num_psi_starting_states;
+    }
+    return;
+  }
+#endif
+  // The sweeps read the stored angular flux as the state at the start of the step. Replace
+  // psi^n with the starting state (1 + w) psi^n - w psi^{n-1}, and keep psi^n as the history
+  // of the next step. The history is kept in nodal order, which every storage layout shares.
+  psi_history_local_.resize(psi.GetNumGroupsets());
+  for (size_t gs = 0; gs < psi.GetNumGroupsets(); ++gs)
+  {
+    auto psi_current = psi.GetNodalVector(gs);
+    if (history_weight > 0.0)
+    {
+      FormBDF2StartingState(
+        psi_current, psi_history_local_[gs], history_weight, psi_history_local_[gs]);
+      psi.SetNodalVector(gs, psi_history_local_[gs]);
+    }
+    psi_history_local_[gs] = std::move(psi_current);
+    ++num_psi_starting_states;
+  }
+}
+
+void
 TransientSolver::AdvanceSolver()
 {
   CaliperPhaseScope cali_solve_phase("Solve", CaliperSolvePhaseDepth());
@@ -539,14 +594,29 @@ TransientSolver::AdvanceSolver()
   // A BDF2 step is a backward-Euler solve of size theta_n dt from the starting state
   // (1 + w) y^n - w y^{n-1} (see ComputeBDF2StepCoefficients).
   BDF2StepCoefficients bdf2;
+#ifdef __OPENSN_WITH_GPU__
+  const bool use_device_history =
+    bdf2_ and do_problem_->UseGPUs() and LBSProblem::HasIntegratedMemory();
+#else
+  constexpr bool use_device_history = false;
+#endif
   if (bdf2_)
   {
     if (history_dt_ > 0.0)
     {
-      bool history_matches = phi_history_local_.size() == phi_new_local.Size() and
-                             psi_history_local_.size() == psi.GetNumGroupsets();
-      for (size_t gs = 0; history_matches and gs < psi.GetNumGroupsets(); ++gs)
-        history_matches = psi_history_local_[gs].size() == (psi.IsAllocated(gs) ? psi.Size(gs) : 0);
+      bool history_matches = phi_history_local_.size() == phi_new_local.Size();
+#ifdef __OPENSN_WITH_GPU__
+      if (device_psi_history_)
+        history_matches &=
+          use_device_history and DevicePsiHistoryMatches(psi, *device_psi_history_);
+      else
+#endif
+      {
+        history_matches &= psi_history_local_.size() == psi.GetNumGroupsets();
+        for (size_t gs = 0; history_matches and gs < psi.GetNumGroupsets(); ++gs)
+          history_matches =
+            psi_history_local_[gs].size() == (psi.IsAllocated(gs) ? psi.Size(gs) : 0);
+      }
       if (options.use_precursors)
         history_matches &= precursor_history_local_.size() == precursor_new_local.size();
       if (not history_matches)
@@ -554,6 +624,9 @@ TransientSolver::AdvanceSolver()
         log.Log0Warning() << GetName()
                           << ": the problem's unknowns changed since the last step. BDF2 restarts "
                              "with a backward-Euler step.";
+#ifdef __OPENSN_WITH_GPU__
+        device_psi_history_.reset();
+#endif
         history_dt_ = 0.0;
       }
     }
@@ -617,24 +690,7 @@ TransientSolver::AdvanceSolver()
   try
   {
     if (bdf2_)
-    {
-      // The sweeps read the stored angular flux as the state at the start of the step. Replace
-      // psi^n with the starting state (1 + w) psi^n - w psi^{n-1}, and keep psi^n as the history
-      // of the next step. The history is kept in nodal order, which every storage layout shares.
-      psi_history_local_.resize(psi.GetNumGroupsets());
-      for (size_t gs = 0; gs < psi.GetNumGroupsets(); ++gs)
-      {
-        auto psi_current = psi.GetNodalVector(gs);
-        if (history_weight > 0.0)
-        {
-          FormBDF2StartingState(
-            psi_current, psi_history_local_[gs], history_weight, psi_history_local_[gs]);
-          psi.SetNodalVector(gs, psi_history_local_[gs]);
-        }
-        psi_history_local_[gs] = std::move(psi_current);
-        ++num_psi_starting_states;
-      }
-    }
+      PrepareBDF2AngularFlux(psi, history_weight, use_device_history, num_psi_starting_states);
 
     {
       const ScopedTimeStepSweeps time_step_sweeps(*do_problem_);
@@ -727,7 +783,17 @@ TransientSolver::AdvanceSolver()
       if (not angular_flux_overwritten)
         for (size_t gs = 0; gs < num_psi_starting_states; ++gs)
           if (history_weight > 0.0)
-            psi.SetNodalVector(gs, psi_history_local_[gs]);
+          {
+#ifdef __OPENSN_WITH_GPU__
+            if (device_psi_history_)
+              psi.AdoptFrom(*device_psi_history_, gs);
+            else
+#endif
+              psi.SetNodalVector(gs, psi_history_local_[gs]);
+          }
+#ifdef __OPENSN_WITH_GPU__
+      device_psi_history_.reset();
+#endif
       std::vector<std::vector<double>>().swap(psi_history_local_);
       history_dt_ = 0.0;
     }
@@ -936,6 +1002,10 @@ TransientSolver::ReadRestartData()
       return read;
     });
 
+#ifdef __OPENSN_WITH_GPU__
+  if (success)
+    device_psi_history_.reset();
+#endif
   // A failed read throws on every rank, so the transient never starts from a partly read state.
   current_time_ = do_problem_->GetTime();
   // A resumed transient continues with the time step and theta stored in the restart data.
@@ -977,9 +1047,23 @@ TransientSolver::WriteRestartData()
       written &= H5CreateAttribute<double>(file_id, "bdf2_history_dt", restart_history_dt);
       if (restart_history_dt <= 0.0)
         return written;
-      for (size_t gs = 0; gs < psi_history_local_.size(); ++gs)
-        written &= H5WriteDataset1D<double>(
-          file_id, "bdf2_psi_history_gs" + std::to_string(gs), psi_history_local_[gs]);
+      const auto WritePsiHistory = [file_id](size_t gs, const auto& values)
+      {
+        return H5WriteDataset1D<double>(
+          file_id, "bdf2_psi_history_gs" + std::to_string(gs), values);
+      };
+#ifdef __OPENSN_WITH_GPU__
+      if (device_psi_history_)
+      {
+        for (size_t gs = 0; gs < device_psi_history_->GetNumGroupsets(); ++gs)
+          written &= WritePsiHistory(gs, device_psi_history_->GetNodalVector(gs));
+      }
+      else
+#endif
+      {
+        for (size_t gs = 0; gs < psi_history_local_.size(); ++gs)
+          written &= WritePsiHistory(gs, psi_history_local_[gs]);
+      }
       written &= H5WriteDataset1D<double>(
         file_id,
         "bdf2_phi_history",

@@ -395,6 +395,47 @@ TEST(PsiLocalStorageTest, CopyToDeviceIfHostChangedUploadsHostWrites)
   }
 }
 
+#ifdef __OPENSN_WITH_GPU__
+// The BDF2 starting state needs a separate, allocated history with the same layout. Two groups in
+// the current store and one in history would make the kernel write past the history values.
+TEST(PsiLocalStorageTest, BDF2StartingStateRejectsMismatchedHistory)
+{
+  if (not HasUsableGPU())
+    return;
+  const auto grid = BuildBoxMesh(2.0, 2, 0.0);
+  const auto sdm = PieceWiseLinearDiscontinuous::New(grid);
+  const std::vector<Layout> one_group = {{3, {{2, 0}, {1}, {3, 5, 4}}}, {1, {{1, 3}, {0, 2}}}};
+  auto current = MakePsiLocalStorage(true);
+  auto history = MakePsiLocalStorage(true);
+  current->Configure(*grid, *sdm, two_groupsets);
+  history->Configure(*grid, *sdm, one_group);
+  current->Allocate(1);
+  if (current->Size(1) == 0)
+    return;
+  const auto values = Ramp(current->Size(1), 0.5);
+  current->SetNodalVector(1, values);
+  current->CopyToDevice(1);
+
+  // History not allocated.
+  EXPECT_THROW(FormDevicePsiBDF2StartingState(*current, *history, 1, 0.5), std::invalid_argument);
+  // History with fewer groups.
+  history->Allocate(1);
+  const auto history_values = Ramp(history->Size(1), -1.0);
+  history->SetNodalVector(1, history_values);
+  history->CopyToDevice(1);
+  EXPECT_THROW(FormDevicePsiBDF2StartingState(*current, *history, 1, 0.5), std::invalid_argument);
+  EXPECT_THROW(FormDevicePsiBDF2StartingState(*current, *history, 1, 0.0), std::invalid_argument);
+  // The same store as its own history.
+  EXPECT_THROW(FormDevicePsiBDF2StartingState(*current, *current, 1, 0.5), std::invalid_argument);
+
+  // A rejected call changes neither store: copy the device values back to compare them.
+  current->CopyToHost(1);
+  history->CopyToHost(1);
+  EXPECT_EQ(current->GetNodalVector(1), values);
+  EXPECT_EQ(history->GetNodalVector(1), history_values);
+}
+#endif
+
 // A new angle-set partition of the same directions keeps each value by cell, node, direction,
 // and group; a new group count releases the groupset.
 TEST(PsiLocalStorageTest, ConfigureKeepsValuesAcrossAngleSetChanges)

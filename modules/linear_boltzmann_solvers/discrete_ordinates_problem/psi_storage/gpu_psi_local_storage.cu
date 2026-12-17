@@ -4,10 +4,85 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/psi_storage/gpu_psi_local_storage.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/psi_storage/cpu_psi_local_storage.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/lbs_problem.h"
+#include "framework/utils/error.h"
 #include <algorithm>
+#include <string>
+#include "caribou/device.hpp"
+#include "caribou/kernel.hpp"
 
 namespace opensn
 {
+
+namespace
+{
+__CRB_GLOBAL_FUNC__ void
+CombineBDF2History(
+  caribou::Index index, const double* current, double* history, std::size_t size, double weight)
+{
+  const std::size_t stride = index.get_global_range<0>();
+  for (std::size_t i = index.get_global_id<0>(); i < size; i += stride)
+    history[i] = (1.0 + weight) * current[i] - weight * history[i];
+}
+} // namespace
+
+bool
+GpuPsiLocalStorage::MatchesHistory(const GpuPsiLocalStorage& history) const
+{
+  return layouts_ == history.layouts_ and cell_offsets_ == history.cell_offsets_ and
+         allocated_ == history.allocated_;
+}
+
+void
+GpuPsiLocalStorage::FormBDF2StartingState(GpuPsiLocalStorage& history,
+                                          std::size_t groupset_id,
+                                          double weight)
+{
+  if (not IsAllocated(groupset_id) or Size(groupset_id) == 0)
+    return;
+  OpenSnInvalidArgumentIf(&history == this or not history.IsAllocated(groupset_id) or
+                            layouts_.at(groupset_id) != history.layouts_.at(groupset_id) or
+                            cell_offsets_ != history.cell_offsets_,
+                          "BDF2 history of groupset " + std::to_string(groupset_id) +
+                            " must be a separate, allocated store with the same layout.");
+
+  CopyToDeviceIfHostChanged(groupset_id);
+  auto* current_values = GetDeviceData(groupset_id);
+  auto* history_values = history.GetDeviceData(groupset_id);
+  const auto size = Size(groupset_id);
+  auto stream = crb::Stream::get_null_stream();
+  if (weight == 0.0)
+    crb::copy(history_values, current_values, size, stream);
+  else
+  {
+    history.CopyToDeviceIfHostChanged(groupset_id);
+    const auto block_size = crb::get_warp_size();
+    const auto grid_size = static_cast<unsigned int>(
+      std::min<std::size_t>((size - 1) / block_size + 1, crb::get_max_launch_blocks(block_size)));
+    crb::KernelLauncher<CombineBDF2History>(grid_size, block_size, 0, stream)
+      .launch_checked(current_values, history_values, size, weight);
+  }
+  stream.synchronize();
+  history.MarkDeviceValuesChanged(groupset_id);
+  if (weight != 0.0)
+    AdoptFrom(history, groupset_id);
+}
+
+bool
+DevicePsiHistoryMatches(const PsiLocalStorage& current, const PsiLocalStorage& history)
+{
+  return dynamic_cast<const GpuPsiLocalStorage&>(current).MatchesHistory(
+    dynamic_cast<const GpuPsiLocalStorage&>(history));
+}
+
+void
+FormDevicePsiBDF2StartingState(PsiLocalStorage& current,
+                               PsiLocalStorage& history,
+                               std::size_t groupset_id,
+                               double weight)
+{
+  dynamic_cast<GpuPsiLocalStorage&>(current).FormBDF2StartingState(
+    dynamic_cast<GpuPsiLocalStorage&>(history), groupset_id, weight);
+}
 
 void
 GpuPsiLocalStorage::Allocate(std::size_t groupset_id)
