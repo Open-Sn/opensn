@@ -91,6 +91,8 @@ BalanceTableToDict(const BalanceTable& table)
       rates["inflow_rate"] = species_table.inflow_rate;
       rates["outflow_rate"] = species_table.outflow_rate;
       rates["cross_species_transfer_rate"] = species_table.cross_species_transfer_rate;
+      if (species_table.inactive_transfer_rate.has_value())
+        rates["inactive_transfer_rate"] = species_table.inactive_transfer_rate.value();
       if (species_table.annihilation_photon_rate.has_value())
         rates["annihilation_photon_rate"] = species_table.annihilation_photon_rate.value();
       // As in the total, the balance without CSDA deposition is omitted for CSDA runs.
@@ -2751,7 +2753,8 @@ WrapSteadyState(py::module& slv)
           species. In a problem whose groups have particle types, the absorption net
           of the cross-species transfers: the sum of the species absorption rates
           minus the sum of their ``cross_species_transfer_rate`` less their
-          ``annihilation_photon_rate`` (see ``species``).
+          ``annihilation_photon_rate``, and minus the part of ``inactive_transfer_rate``
+          that goes to omitted groups of other species (see ``species``).
         - ``inactive_transfer_rate``:
           Present when a material has more groups than the problem transports.
           Signed rate of P0 scattering from simulated groups to omitted groups,
@@ -2795,7 +2798,10 @@ WrapSteadyState(py::module& slv)
           transfers from groups of other species into the species' groups, a gain of the
           species; in adjoint mode with the transposed transfer matrices), and
           ``balance``, ``production_rate + inflow_rate + cross_species_transfer_rate -
-          absorption_rate - outflow_rate``. With an uncollided flux, each species'
+          absorption_rate - outflow_rate``, less ``inactive_transfer_rate`` when present:
+          with omitted groups, the P0 scattering from the species' groups to omitted groups
+          of the same species (to omitted groups of other species it is in the species'
+          ``absorption_rate``). With an uncollided flux, each species'
           ``production_rate`` and ``outflow_rate`` include the uncollided source and
           outflow of the species' groups, and ``uncollided_outflow_rate`` holds that
           outflow. With CSDA each species' dictionary omits
@@ -3115,7 +3121,9 @@ WrapTransient(py::module& slv)
           Global absorption rate, approximately ``integral sigma_a * phi dV`` summed over
           groups and the full domain. In a problem whose groups have particle types, the
           absorption net of the cross-species transfers: the sum of the species absorption
-          rates minus the sum of their ``cross_species_transfer_rate`` (see ``species``).
+          rates minus the sum of their ``cross_species_transfer_rate``, and minus the part
+          of ``inactive_transfer_rate`` that goes to omitted groups of other species (see
+          ``species``).
         - ``inactive_transfer_rate``:
           Present when a material has more groups than the problem transports.
           Signed rate of P0 scattering from simulated groups to omitted groups,
@@ -3156,7 +3164,10 @@ WrapTransient(py::module& slv)
           transfers from groups of other species into the species' groups, a gain of the
           species; in adjoint mode with the transposed transfer matrices), and
           ``balance``, ``production_rate + inflow_rate + cross_species_transfer_rate -
-          absorption_rate - outflow_rate``. For a timestep each species' dictionary also
+          absorption_rate - outflow_rate``, less ``inactive_transfer_rate`` when present:
+          with omitted groups, the P0 scattering from the species' groups to omitted groups
+          of the same species (to omitted groups of other species it is in the species'
+          ``absorption_rate``). For a timestep each species' dictionary also
           holds the five inventory entries below, summed over the species' own groups, with
           ``predicted_inventory_change`` the timestep multiplied by the species'
           ``balance``. For ``time_scheme="bdf2"`` it is :math:`\theta_n \Delta t\,` times
@@ -3374,7 +3385,9 @@ WrapNLKEigen(py::module& slv)
           in a problem whose groups have particle types, from the groups of the same
           species. In a problem whose groups have particle types, the absorption net
           of the cross-species transfers: the sum of the species absorption rates
-          minus the sum of their ``cross_species_transfer_rate`` (see ``species``).
+          minus the sum of their ``cross_species_transfer_rate``, and minus the part of
+          ``inactive_transfer_rate`` that goes to omitted groups of other species (see
+          ``species``).
         - ``inactive_transfer_rate``:
           Present when a material has more groups than the problem transports.
           Signed rate of P0 scattering from simulated groups to omitted groups,
@@ -3415,7 +3428,10 @@ WrapNLKEigen(py::module& slv)
           transfers from groups of other species into the species' groups, a gain of the
           species; in adjoint mode with the transposed transfer matrices), and
           ``balance``, ``production_rate + inflow_rate + cross_species_transfer_rate -
-          absorption_rate - outflow_rate``.
+          absorption_rate - outflow_rate``, less ``inactive_transfer_rate`` when present:
+          with omitted groups, the P0 scattering from the species' groups to omitted groups
+          of the same species (to omitted groups of other species it is in the species'
+          ``absorption_rate``).
 
     Notes
     -----
@@ -3664,7 +3680,9 @@ WrapPIteration(py::module& slv)
           in a problem whose groups have particle types, from the groups of the same
           species. In a problem whose groups have particle types, the absorption net
           of the cross-species transfers: the sum of the species absorption rates
-          minus the sum of their ``cross_species_transfer_rate`` (see ``species``).
+          minus the sum of their ``cross_species_transfer_rate``, and minus the part of
+          ``inactive_transfer_rate`` that goes to omitted groups of other species (see
+          ``species``).
         - ``inactive_transfer_rate``:
           Present when a material has more groups than the problem transports.
           Signed rate of P0 scattering from simulated groups to omitted groups,
@@ -3705,7 +3723,10 @@ WrapPIteration(py::module& slv)
           transfers from groups of other species into the species' groups, a gain of the
           species; in adjoint mode with the transposed transfer matrices), and
           ``balance``, ``production_rate + inflow_rate + cross_species_transfer_rate -
-          absorption_rate - outflow_rate``.
+          absorption_rate - outflow_rate``, less ``inactive_transfer_rate`` when present:
+          with omitted groups, the P0 scattering from the species' groups to omitted groups
+          of the same species (to omitted groups of other species it is in the species'
+          ``absorption_rate``).
 
     Notes
     -----

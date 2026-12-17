@@ -261,6 +261,7 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
     double net_in_flow = 0.0;
     double transfer = 0.0;
     double annihilation = 0.0;
+    double inactive_transfer = 0.0;
     double initial_inventory = 0.0;
     double final_inventory = 0.0;
     double csda_particle_deposition = 0.0;
@@ -296,6 +297,45 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
     }
   }
   double local_inactive_transfer = 0.0;
+
+  // With particle types, the absorption of the balance counts a transfer into an omitted group of
+  // another species, as one into a simulated group, as a loss of the sending species. Only the
+  // transfers into omitted groups that it does not count are the sending species' inactive
+  // transfer. The others are netted out of the total absorption, which keeps its meaning, since the
+  // total inactive transfer counts every transfer into an omitted group. The split follows the
+  // absorption: MultiGroupXS::ComputeAbsorption with the material's particle types in forward mode,
+  // ComputeAdjointAbsorption with the problem's in adjoint mode.
+  std::map<const MultiGroupXS*, std::pair<std::vector<double>, std::vector<double>>>
+    inactive_transfer_by_kind;
+  if (typed)
+    for (const auto& entry : inactive_transfer)
+    {
+      const MultiGroupXS* xs_ptr = entry.first;
+      auto& [not_absorbed, absorbed] = inactive_transfer_by_kind[xs_ptr];
+      not_absorbed.assign(num_groups, 0.0);
+      absorbed.assign(num_groups, 0.0);
+      const auto& scatter = xs_ptr->GetTransferMatrices(adjoint);
+      if (scatter.empty())
+        continue;
+      const auto& xs_types = xs_ptr->GetParticleTypes();
+      const bool xs_typed =
+        std::any_of(xs_types.begin(),
+                    xs_types.end(),
+                    [](const ParticleType type) { return type != ParticleType::UNKNOWN; });
+      const auto omitted_type = [&xs_types](const size_t h)
+      { return h < xs_types.size() ? xs_types[h] : ParticleType::UNKNOWN; };
+      const auto& S0 = scatter.front();
+      for (size_t to = num_groups; to < S0.GetNumRows(); ++to)
+        for (const auto& [_, from, value] : S0.Row(to))
+        {
+          if (from >= num_groups)
+            continue;
+          const bool same = adjoint ? omitted_type(to) == particle_types[from]
+                                    : (not xs_typed or omitted_type(to) == omitted_type(from));
+          (same ? not_absorbed : absorbed)[from] += value;
+        }
+    }
+  double local_inactive_transfer_absorbed = 0.0;
 
   // Compute absorption, material-source and in-flow
   double local_out_flow = 0.0;
@@ -488,6 +528,7 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
         ComputeAdjointAbsorption(xs, typed ? particle_types : no_particle_types);
     const auto& sigma_a = adjoint ? adjoint_sigma_a.at(&xs) : xs.GetSigmaAbsorption();
     const auto transfer = inactive_transfer.find(&xs);
+    const auto transfer_by_kind = inactive_transfer_by_kind.find(&xs);
     const auto& inv_vel = xs.GetInverseVelocity();
     const auto& stopping_power = xs_data->GetStoppingPower();
     for (size_t i = 0; i < num_nodes; ++i)
@@ -504,6 +545,13 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
         local_absorption += abs_contrib;
         if (transfer != inactive_transfer.end())
           local_inactive_transfer += transfer->second[g] * phi_0g * IntV_shapeI(i);
+        if (transfer_by_kind != inactive_transfer_by_kind.end())
+        {
+          const auto& [not_absorbed, absorbed] = transfer_by_kind->second;
+          local_species[group_species[g]].inactive_transfer +=
+            not_absorbed[g] * phi_0g * IntV_shapeI(i);
+          local_inactive_transfer_absorbed += absorbed[g] * phi_0g * IntV_shapeI(i);
+        }
         local_production += q_0g * IntV_shapeI(i);
         if (typed)
         {
@@ -750,7 +798,7 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
 
   // Species rates. The total absorption is net of the cross-species transfers, so the totals keep
   // their meaning.
-  constexpr size_t num_species_rates = 18;
+  constexpr size_t num_species_rates = 19;
   std::vector<SpeciesBalanceTable> species_tables;
   if (typed)
   {
@@ -766,7 +814,8 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
                                  rates.transfer,
                                  rates.initial_inventory,
                                  rates.final_inventory,
-                                 rates.annihilation})
+                                 rates.annihilation,
+                                 rates.inactive_transfer})
         local_species_table.push_back(value * measure_scale);
       // The CSDA entries are not scaled, as their totals are not.
       for (const double value : {rates.csda_particle_deposition,
@@ -780,6 +829,7 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
                                  rates.csda_energy_annihilation})
         local_species_table.push_back(value);
     }
+    local_species_table.push_back(local_inactive_transfer_absorbed * measure_scale);
     std::vector<double> global_species_table(local_species_table.size(), 0.0);
     mpi_comm.all_reduce(local_species_table.data(),
                         static_cast<int>(local_species_table.size()),
@@ -839,6 +889,11 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
         species_table.annihilation_photon_rate = annihilation;
       species_table.balance = (species_table.production_rate - species_table.absorption_rate) +
                               net_in_flow + species_table.cross_species_transfer_rate;
+      if (not inactive_transfer.empty())
+      {
+        species_table.inactive_transfer_rate = global_species_table[offset + 9];
+        species_table.balance -= species_table.inactive_transfer_rate.value();
+      }
       if (time_dependent)
       {
         // The same inventory terms as the total, from the species' own groups.
@@ -857,15 +912,15 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
         // The CSDA balances of the total, with the species' cross-species transfers as a gain in
         // the residual. The denominator takes their magnitude: transfers with negative entries
         // (CEPXS) can make a species' net transfer negative.
-        const double deposition = global_species_table[offset + 9];
-        const double energy_collision_loss = global_species_table[offset + 10];
-        const double energy_continuous_loss = global_species_table[offset + 11];
-        const double energy_production = global_species_table[offset + 12] * scaling_factor;
-        const double energy_in_flow = global_species_table[offset + 13];
-        const double energy_out_flow = global_species_table[offset + 14];
-        const double energy_net_in_flow = global_species_table[offset + 15];
-        const double energy_transfer = global_species_table[offset + 16];
-        const double energy_annihilation = global_species_table[offset + 17];
+        const double deposition = global_species_table[offset + 10];
+        const double energy_collision_loss = global_species_table[offset + 11];
+        const double energy_continuous_loss = global_species_table[offset + 12];
+        const double energy_production = global_species_table[offset + 13] * scaling_factor;
+        const double energy_in_flow = global_species_table[offset + 14];
+        const double energy_out_flow = global_species_table[offset + 15];
+        const double energy_net_in_flow = global_species_table[offset + 16];
+        const double energy_transfer = global_species_table[offset + 17];
+        const double energy_annihilation = global_species_table[offset + 18];
         species_table.csda_particle_deposition_rate = deposition;
         species_table.csda_particle_balance =
           ComputeSignedRelativeBalance(species_table.production_rate + species_table.inflow_rate +
@@ -892,6 +947,10 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
       species_tables.push_back(species_table);
     }
     global_absorption -= global_transfer;
+    // Transfers into omitted groups of other species: in the species' absorption and in the total
+    // inactive transfer.
+    if (not inactive_transfer.empty())
+      global_absorption -= global_species_table.back();
   }
 
   std::optional<double> inactive_transfer_rate;
@@ -1079,6 +1138,10 @@ LogBalanceTable(const BalanceTable& table, const double dt)
     if (species.annihilation_photon_rate.has_value())
       log.Log() << std::setprecision(6) << std::scientific
                 << "  of which annihilation      = " << species.annihilation_photon_rate.value()
+                << "\n";
+    if (species.inactive_transfer_rate.has_value())
+      log.Log() << std::setprecision(6) << std::scientific
+                << " Inactive transfer rate      = " << species.inactive_transfer_rate.value()
                 << "\n";
     // As in the total, the balance without CSDA deposition is not reported with CSDA.
     if (not species.csda_particle_balance.has_value())

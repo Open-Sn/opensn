@@ -30,7 +30,12 @@ struct SpeciesBalanceTable
   /// cutoffs, the part of cross_species_transfer_rate that the total counts in production_rate.
   /// Present only for a species that receives annihilation photons.
   std::optional<double> annihilation_photon_rate;
-  /// production + inflow + cross-species transfer - absorption - outflow.
+  /// P0 scattering from the species' groups to omitted groups that absorption_rate does not count,
+  /// those of the same species; transfers to omitted groups of other species are in
+  /// absorption_rate, as to simulated ones. Present when the total inactive_transfer_rate is.
+  std::optional<double> inactive_transfer_rate;
+  /// production + inflow + cross-species transfer - absorption - outflow, less the inactive
+  /// transfer when present.
   double balance = 0.0;
   /// Particles slowing down out of the terminal groups of the species' charged-particle blocks.
   std::optional<double> csda_particle_deposition_rate;
@@ -109,8 +114,10 @@ struct BalanceTable
    * One table per particle species, in the group order of first appearance, for a problem whose
    * groups have particle types; empty otherwise. In a problem with particle types, absorption_rate
    * above is absorption net of the cross-species transfers, the sum of the species absorption rates
-   * minus the sum of their cross-species transfer rates less their annihilation photon rates, so
-   * the totals keep their meaning. The annihilation photons, a cross-species transfer of the
+   * minus the sum of their cross-species transfer rates less their annihilation photon rates, and
+   * minus the transfers into omitted groups of other species, which inactive_transfer_rate counts
+   * (inactive_transfer_rate less the sum of the species' inactive transfer rates), so the totals
+   * keep their meaning. The annihilation photons, a cross-species transfer of the
    * species that receives them, are production in the total, as without particle types.
    */
   std::vector<SpeciesBalanceTable> species;
