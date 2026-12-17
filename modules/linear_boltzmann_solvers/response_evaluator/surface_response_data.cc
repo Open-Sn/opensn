@@ -934,17 +934,27 @@ MatchFaceNodes(const SurfaceShard& anchor,
   std::vector<bool> used(num_face_nodes, false);
   for (std::uint64_t i = 0; i < num_face_nodes; ++i)
   {
-    bool found = false;
-    for (std::uint64_t j = 0; j < num_face_nodes and not found; ++j)
-      if (not used[j] and
-          DistanceSquared(&anchor_coords[3 * i], &partner_coords[3 * j]) <= tolerance_sq)
+    // On a narrow face, several vertices can lie within the tolerance. Match the
+    // nearest unused vertex so that reversing the face ordering preserves the trace.
+    auto match = num_face_nodes;
+    double best_distance_sq = std::numeric_limits<double>::infinity();
+    for (std::uint64_t j = 0; j < num_face_nodes; ++j)
+    {
+      if (used[j])
+        continue;
+      const auto distance_sq = DistanceSquared(&anchor_coords[3 * i], &partner_coords[3 * j]);
+      if (distance_sq <= tolerance_sq and distance_sq < best_distance_sq)
       {
-        node_map[i] = j;
-        used[j] = true;
-        found = true;
+        match = j;
+        best_distance_sq = distance_sq;
+        if (distance_sq == 0.0)
+          break;
       }
-    if (not found)
+    }
+    if (match == num_face_nodes)
       return false;
+    node_map[i] = match;
+    used[match] = true;
   }
   return true;
 }

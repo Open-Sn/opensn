@@ -129,6 +129,12 @@ public:
    * one entry per local flux-moment unknown.
    */
   void ZeroPhi();
+  /**
+   * Number of times the scalar flux was reset to zero by ZeroPhi(), for example by SetAdjoint() or
+   * by a transient solver that starts from a zero state. A solver that holds an initial guess in
+   * the problem compares it to tell whether the guess is still there.
+   */
+  std::uint64_t GetNumSolutionResets() const { return num_solution_resets_; }
   void CopyPhiNewToOld();
   void SetPhiOldFrom(std::span<const double> phi_old);
   void SetPhiNewFrom(std::span<const double> phi_new);
@@ -627,6 +633,7 @@ protected:
 private:
   bool built_ = false;
   bool initial_condition_loaded_ = false;
+  std::uint64_t num_solution_resets_ = 0;
   /**
    * Identity of the restarts that this problem writes: a run ID, which rank 0 chooses at the
    * first write, and a generation that counts the writes. Every rank holds the same values, and

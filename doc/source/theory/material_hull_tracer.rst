@@ -414,9 +414,10 @@ rank 0 and orders them by global cell id.
   exterior is an error: an image source must see every cell through the mesh.
   A path to a physical source in that case gives zero flux, as described below.
 
-The path to an image source is not folded at the reflecting planes. When the
-mesh has reflecting boundaries, ``BuildMaterialHull`` also builds the *unfolded
-hull*: the hull mirrored across every combination of the reflecting planes,
+Volumetric rays fold at reflecting planes and use the original hull. When
+at least one point source has a distinct image, ``BuildMaterialHull`` also
+builds the *unfolded hull*. A path to an image is traced straight in this
+hull. It mirrors the original hull across every combination of the planes,
 which are mutually orthogonal, without the triangles on the planes, whose two
 sides are then the same material. A mirrored triangle keeps its materials; after
 an odd number of reflections two of its vertices are swapped, so that its normal

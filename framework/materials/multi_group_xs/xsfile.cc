@@ -537,8 +537,7 @@ XSFile::Read()
   } // while not EOF, read each lines
 
   OpenSnLogicalErrorIf(not read_num_groups, "Cross-section file is missing required NUM_GROUPS.");
-  OpenSnLogicalErrorIf(sigma_t_.empty() and sigma_a_.empty(),
-                       "Cross-section file must provide at least one of SIGMA_T or SIGMA_A.");
+  OpenSnLogicalErrorIf(sigma_t_.empty(), "Cross-section file is missing required SIGMA_T.");
 
   // Cross-consistency checks for fission data.
   if (not sigma_f_.empty() and not nu_.empty() and not nu_sigma_f_.empty())

@@ -26,11 +26,9 @@ class BenchmarkCase:
     cmfd: str
     nlke: str | None = None
     scdsa: str | None = None
-    smm: str | None = None
     cmfd_args: tuple[str, ...] = ("cmfd_verbose=True",)
     nlke_args: tuple[str, ...] = ("solver_name='nlke'",)
     scdsa_args: tuple[str, ...] = ("solver_name='scdsa'",)
-    smm_args: tuple[str, ...] = ("solver_name='smm'",)
 
 
 @dataclass
@@ -54,7 +52,6 @@ CASES = {
         cmfd="keigenvalue_transport_3d_2g_unstructured_8rank_cmfd_agg.py",
         nlke="keigenvalue_transport_3d_2g_unstructured_8rank.py",
         scdsa="keigenvalue_transport_3d_2g_unstructured_8rank.py",
-        smm="keigenvalue_transport_3d_2g_unstructured_8rank.py",
     ),
 }
 
@@ -188,7 +185,7 @@ def k_difference(reference: RunMetrics, metric: RunMetrics | None) -> float | No
 
 def print_report(
     rows: list[
-        tuple[RunMetrics, RunMetrics, RunMetrics | None, RunMetrics | None, RunMetrics | None]
+        tuple[RunMetrics, RunMetrics, RunMetrics | None, RunMetrics | None]
     ],
 ) -> None:
     header = (
@@ -197,21 +194,17 @@ def print_report(
         "cmfd_sweeps",
         "nlke_evals",
         "scdsa_sweeps",
-        "smm_p0_sweeps",
         "sweep_speedup",
         "pi_time",
         "cmfd_time",
         "nlke_time",
         "scdsa_time",
-        "smm_p0_time",
         "time_speedup",
         "cmfd_vs_nlke",
         "cmfd_vs_scdsa",
-        "cmfd_vs_smm_p0",
         "k_diff",
         "nlke_k_diff",
         "scdsa_k_diff",
-        "smm_p0_k_diff",
         "coarse_unknowns",
         "undersized",
         "avg_faces",
@@ -220,7 +213,7 @@ def print_report(
     )
     print("\nCMFD performance report")
     print(" ".join(f"{column:>16}" for column in header))
-    for baseline, cmfd, nlke, scdsa, smm in rows:
+    for baseline, cmfd, nlke, scdsa in rows:
         sweep_speedup = (
             baseline.sweeps / cmfd.sweeps
             if baseline.sweeps is not None and cmfd.sweeps not in (None, 0)
@@ -237,21 +230,17 @@ def print_report(
             method_work(cmfd),
             method_work(nlke),
             method_work(scdsa),
-            method_work(smm),
             fmt_float(sweep_speedup, 3),
             method_time(baseline),
             method_time(cmfd),
             method_time(nlke),
             method_time(scdsa),
-            method_time(smm),
             fmt_float(relative_time(baseline, cmfd), 3),
             fmt_float(relative_time(nlke, cmfd) if nlke is not None else None, 3),
             fmt_float(relative_time(scdsa, cmfd) if scdsa is not None else None, 3),
-            fmt_float(relative_time(smm, cmfd) if smm is not None else None, 3),
             fmt_float(k_diff, 3),
             fmt_float(k_difference(cmfd, nlke), 3),
             fmt_float(k_difference(cmfd, scdsa), 3),
-            fmt_float(k_difference(cmfd, smm), 3),
             metric_value(cmfd.cmfd_metrics, "coarse_mesh.global_unknowns"),
             metric_value(cmfd.cmfd_metrics, "coarse_mesh.undersized_coarse_cells"),
             metric_value(cmfd.cmfd_metrics, "coarse_mesh.average_faces_per_coarse_cell"),
@@ -280,7 +269,7 @@ def main() -> int:
     selected_cases = [CASES[name] for name in (args.case or ["unstructured8"])]
     all_metrics: list[RunMetrics] = []
     report_rows: list[
-        tuple[RunMetrics, RunMetrics, RunMetrics | None, RunMetrics | None, RunMetrics | None]
+        tuple[RunMetrics, RunMetrics, RunMetrics | None, RunMetrics | None]
     ] = []
     for case in selected_cases:
         baseline = run_case(args.exe, case, "pi", case.baseline, ())
@@ -295,18 +284,13 @@ def main() -> int:
             if case.scdsa is not None
             else None
         )
-        smm = (
-            run_case(args.exe, case, "smm_p0", case.smm, case.smm_args)
-            if case.smm is not None
-            else None
-        )
         all_metrics.extend(
-            metric for metric in (baseline, cmfd, nlke, scdsa, smm) if metric is not None
+            metric for metric in (baseline, cmfd, nlke, scdsa) if metric is not None
         )
-        report_rows.append((baseline, cmfd, nlke, scdsa, smm))
+        report_rows.append((baseline, cmfd, nlke, scdsa))
         failed = any(
             metric is not None and metric.returncode != 0
-            for metric in (baseline, cmfd, nlke, scdsa, smm)
+            for metric in (baseline, cmfd, nlke, scdsa)
         )
         if failed:
             write_outputs(args.output_dir, all_metrics)

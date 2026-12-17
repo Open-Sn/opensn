@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "modules/linear_boltzmann_solvers/lbs_problem/io/lbs_problem_io.h"
+#include "modules/linear_boltzmann_solvers/lbs_problem/io/moment_order.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/lbs_problem.h"
 #include "framework/logging/log.h"
 #include "framework/runtime.h"
@@ -57,6 +58,8 @@ LBSSolverIO::WriteFluxMoments(
                          " values, but the problem has " + std::to_string(num_local_dofs) +
                          " local flux moments.");
 
+  const auto harmonics = detail::MomentHarmonics(lbs_problem);
+
   // Open file only after the arguments are validated, since H5F_ACC_TRUNC discards existing data
   std::string file_name = file_base + std::to_string(opensn::mpi_comm.rank()) + ".h5";
   const H5FileHandle file(H5Fcreate(file_name.c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT));
@@ -66,6 +69,7 @@ LBSSolverIO::WriteFluxMoments(
   bool success = true;
   success &= H5CreateAttribute(file.Id(), "num_moments", num_moments);
   success &= H5CreateAttribute(file.Id(), "num_groups", num_groups);
+  success &= H5WriteDataset1D(file.Id(), "moment_harmonics", harmonics);
   success &= H5CreateAttribute(file.Id(), "solution_role", static_cast<unsigned int>(role));
   success &=
     H5CreateAttribute(file.Id(), "adjoint_orientation", static_cast<unsigned int>(orientation));
@@ -312,6 +316,7 @@ LBSSolverIO::ReadFluxMoments(LBSProblem& lbs_problem,
       OpenSnLogicalErrorIf(file_num_groups != num_groups,
                            "Incompatible number of groups found in file " + file_name + ".");
 
+      const auto order = detail::ReadMomentOrder(file.Id(), lbs_problem, file_name);
       const auto mesh = ReadFileMeshNodes(file.Id(), file_name, *grid, discretization);
 
       std::vector<double> values;
@@ -334,7 +339,7 @@ LBSSolverIO::ReadFluxMoments(LBSProblem& lbs_problem,
         for (const auto node : mesh.node_maps[c])
           for (unsigned int m = 0; m < num_moments; ++m)
             for (unsigned int g = 0; g < num_groups; ++g)
-              result[transport_view.MapDOF(node, m, g)] = values[v++];
+              result[transport_view.MapDOF(node, order[m], g)] = values[v++];
       }
     });
 

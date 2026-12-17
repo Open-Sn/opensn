@@ -517,11 +517,15 @@ DiscreteOrdinatesProblemIO::WriteSurfaceAngularFluxes(
     OUTSIDE_MESH = 0,
     DUPLICATE_PLANE = 1,
     CUTS_CELL = 2,
-    NUM_ERRORS = 3
+    EMPTY_NAME = 3,
+    NUM_ERRORS = 4
   };
   std::array<int, NUM_ERRORS> local_surface_errors{};
   for (auto it = interior_surfs.begin(); it != interior_surfs.end(); ++it)
   {
+    // A bare _u or _d is not a readable interior tag. Reject it before truncating any file.
+    if (it->first.empty())
+      local_surface_errors[EMPTY_NAME] = 1;
     const auto& [axis, slice] = it->second;
     const auto a = AxisIndex(axis);
     if (slice < global_min[a] - surface_tolerance or slice > global_max[a] + surface_tolerance)
@@ -552,6 +556,7 @@ DiscreteOrdinatesProblemIO::WriteSurfaceAngularFluxes(
   std::array<int, NUM_ERRORS> surface_errors{};
   mpi_comm.all_reduce(
     local_surface_errors.data(), NUM_ERRORS, surface_errors.data(), mpi::op::max<int>());
+  OpenSnInvalidArgumentIf(surface_errors[EMPTY_NAME], "Interior surface names must not be empty.");
   OpenSnInvalidArgumentIf(surface_errors[OUTSIDE_MESH],
                           "An interior surface lies outside the mesh.");
   OpenSnInvalidArgumentIf(surface_errors[DUPLICATE_PLANE],

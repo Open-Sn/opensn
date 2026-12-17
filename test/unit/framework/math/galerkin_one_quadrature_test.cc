@@ -4,12 +4,14 @@
 #include "framework/math/quadratures/angular/curvilinear_product_quadrature.h"
 #include "framework/math/quadratures/angular/lebedev_quadrature.h"
 #include "framework/math/quadratures/angular/sldfe_sq_quadrature.h"
+#include "framework/math/math.h"
 #include "framework/data_types/vector3.h"
 #include "gtest/gtest.h"
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <exception>
+#include <limits>
 #include <memory>
 #include <new>
 #include <stdexcept>
@@ -232,6 +234,103 @@ HasInverseOperators(const AngularQuadrature& quadrature, std::size_t num_directi
 }
 
 } // namespace
+
+TEST(SLDFEQuadratureTest, InvalidReferenceDirectionPreservesState)
+{
+  SLDFEsqQuadrature2DXY quadrature(0, 0);
+  SLDFEsqQuadrature2DXY control(0, 0);
+  const Vector3 axis(1.0, -2.0, 3.0);
+  for (auto* rule : {&quadrature, &control})
+    rule->LocallyRefine(axis, 0.6);
+  const auto state = StateOf(control);
+  const double inf = std::numeric_limits<double>::infinity();
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  for (const auto& bad : {Vector3(nan, 1.0, 2.0), Vector3(1.0, inf, 2.0), Vector3(1.0, 2.0, -inf)})
+  {
+    EXPECT_THROW(quadrature.LocallyRefine(bad, 0.3, true), std::invalid_argument);
+    EXPECT_TRUE(SameState(StateOf(quadrature), state));
+  }
+  // A subsequent split also exercises the private spherical quadrilaterals.
+  quadrature.LocallyRefine(axis, 0.4, true);
+  control.LocallyRefine(axis, 0.4, true);
+  EXPECT_TRUE(SameState(StateOf(quadrature), StateOf(control)));
+}
+
+TEST(SLDFEQuadratureTest, RefinedSquareMoments)
+{
+  for (size_t axis = 0; axis < 3; ++axis)
+  {
+    Vector3 pole;
+    pole(axis) = 1.0;
+    SLDFEsqQuadrature3DXYZ quadrature(0, 1);
+    // Split just the four central squares, keeping all other angles coarse.
+    for (int depth = 1; depth <= 12; ++depth)
+    {
+      quadrature.LocallyRefine(pole, std::ldexp(0.8, 1 - depth));
+      ASSERT_EQ(quadrature.GetNumAngles(), 96U + 48U * static_cast<size_t>(depth));
+
+      // One quadrant of the aperture is the projection of [0,h]^2 onto
+      // the unit sphere. Integrate 1 and the axial direction cosine there.
+      const double h = std::ldexp(1.0, -depth);
+      const double area = std::atan2(h * h, std::sqrt(1.0 + 2.0 * h * h));
+      const double slope = h / std::sqrt(1.0 + h * h);
+      const double projected = slope * std::atan(slope);
+      double mass = 0.0;
+      double current = 0.0;
+      size_t selected = 0;
+      for (size_t i = 0; i < quadrature.GetNumAngles(); ++i)
+      {
+        const auto& omega = quadrature.GetOmegas()[i];
+        const double u = omega[(axis + 1) % 3];
+        const double v = omega[(axis + 2) % 3];
+        if (u > 0.0 and v > 0.0 and u < h * omega[axis] and v < h * omega[axis])
+        {
+          const double weight = quadrature.GetWeights()[i];
+          EXPECT_GT(weight, 0.0);
+          mass += weight;
+          current += weight * omega[axis];
+          ++selected;
+        }
+      }
+      EXPECT_EQ(selected, 4U);
+      EXPECT_NEAR(4.0 * M_PI * mass / area, 1.0, 1.e-10);
+      EXPECT_NEAR(4.0 * M_PI * current / projected, 1.0, 1.e-10);
+    }
+  }
+}
+
+TEST(AngularQuadratureTest, DirectionAngles)
+{
+  EXPECT_THROW(OmegaToPhiThetaSafe(Vector3()), std::runtime_error);
+  EXPECT_THROW(OmegaToPhiThetaSafe({0.0, std::numeric_limits<double>::infinity(), 1.0}),
+               std::invalid_argument);
+  const auto [equator, theta] = OmegaToPhiThetaSafe({-1.0, -1.0, 0.0});
+  EXPECT_NEAR(equator, 1.25 * M_PI, 1.e-15);
+  EXPECT_NEAR(theta, M_PI_2, 1.e-15);
+  const auto [phi, polar] = OmegaToPhiThetaSafe({3.e-10, -4.e-10, 1.0});
+  EXPECT_NEAR(phi, 2.0 * M_PI - std::atan2(4.0, 3.0), 1.e-15);
+  EXPECT_NEAR(polar, std::atan(5.e-10), 1.e-24);
+}
+
+// The stored angles must reproduce the directions near both poles after deep local refinement.
+TEST(SLDFEQuadratureTest, PolarDirectionCosines)
+{
+  for (const double sign : {-1.0, 1.0})
+  {
+    SLDFEsqQuadrature3DXYZ q(0, 1);
+    for (int depth = 0; depth < 16; ++depth)
+      q.LocallyRefine({0.0, 0.0, sign}, std::ldexp(0.8, -depth));
+    ASSERT_EQ(q.GetNumAngles(), 96U + 48U * 16U);
+    for (size_t i = 0; i < q.GetNumAngles(); ++i)
+    {
+      const auto& omega = q.GetOmegas()[i];
+      const auto& angle = q.GetAbscissae()[i];
+      ASSERT_NEAR(std::sin(angle.theta) * std::cos(angle.phi), omega.x, 2.e-15);
+      ASSERT_NEAR(std::sin(angle.theta) * std::sin(angle.phi), omega.y, 2.e-15);
+      ASSERT_NEAR(std::cos(angle.theta), omega.z, 2.e-15);
+    }
+  }
+}
 
 TEST(GalerkinOneQuadratureTest, LocallyRefinedSLDFEThrows)
 {

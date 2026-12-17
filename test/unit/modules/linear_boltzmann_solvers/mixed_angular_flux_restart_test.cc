@@ -9,6 +9,7 @@
 #include "framework/runtime.h"
 #include <hdf5.h>
 #include <gtest/gtest.h>
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
@@ -17,6 +18,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 using namespace opensn;
 
@@ -204,9 +206,10 @@ TEST(MixedAngularFluxRestartTest, FailedSolverRestartDataKeepsMark)
   std::filesystem::remove(path);
 }
 
-// A steady-state restart without the angular flux leaves the stored angular flux as it was, so a
-// mixed angular flux stays marked.
-TEST(MixedAngularFluxRestartTest, RestartWithoutAngularFluxKeepsMark)
+// A steady-state restart without the angular flux sets the stored angular flux to zero, so that it
+// does not keep a state that does not match the loaded flux moments. That replaces a mixed angular
+// flux, so the mark ends.
+TEST(MixedAngularFluxRestartTest, RestartWithoutAngularFluxClearsIt)
 {
   const auto stem = MakeRestartStem("mixed_angular_flux_ss_read");
   const auto path = RankRestartFile(stem);
@@ -216,11 +219,15 @@ TEST(MixedAngularFluxRestartTest, RestartWithoutAngularFluxKeepsMark)
   // Every rank reads the header from the file of rank 0.
   mpi_comm.barrier();
 
+  auto& psi = problem->GetPsiNewLocal();
+  ASSERT_TRUE(psi.IsAllocated(0));
+  psi.SetNodalVector(0, std::vector<double>(psi.Size(0), 1.0));
   problem->MarkAngularFluxMixed();
   EXPECT_TRUE(problem->ReadRestartData({}, path));
-  EXPECT_TRUE(problem->IsAngularFluxMixed());
+  EXPECT_FALSE(problem->IsAngularFluxMixed());
+  const auto values = psi.GetNodalVector(0);
+  EXPECT_TRUE(std::all_of(values.begin(), values.end(), [](double v) { return v == 0.0; }));
 
-  problem->ZeroPsi();
   mpi_comm.barrier();
   std::filesystem::remove(path);
 }

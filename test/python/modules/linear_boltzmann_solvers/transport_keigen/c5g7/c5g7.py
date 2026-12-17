@@ -17,7 +17,7 @@ from pyopensn.xs import MultiGroupXS
 from pyopensn.aquad import GLCProductQuadrature2DXY
 from pyopensn.solver import DiscreteOrdinatesProblem, PowerIterationKEigenSolver
 from pyopensn.solver import NonLinearKEigenSolver
-from pyopensn.solver import CMFDAcceleration, SCDSAAcceleration, SMMAcceleration
+from pyopensn.solver import CMFDAcceleration, SCDSAAcceleration
 
 
 def get_bool_option(name, default):
@@ -68,12 +68,11 @@ if __name__ == "__main__":
             print("Error: 'mesh_type' must be one of: 'coarse', 'fine'")
         sys.exit(1)
 
-    k_methods = ['pi', 'pi_cmfd', 'pi_scdsa', 'pi_scdsa_pwlc', 'pi_smm', 'pi_smm_pwld', 'jfnk']
+    k_methods = ['pi', 'pi_cmfd', 'pi_scdsa', 'pi_scdsa_pwlc', 'jfnk']
     if k_method not in k_methods:
         if rank == 0:
             print("Error: 'k_method' must be one of: "
-                  "'pi', 'pi_cmfd', 'pi_scdsa', 'pi_scdsa_pwlc', 'pi_smm', "
-                  "'pi_smm_pwld', 'jfnk'")
+                  "'pi', 'pi_cmfd', 'pi_scdsa', 'pi_scdsa_pwlc', 'jfnk'")
         sys.exit(1)
 
     if rank == 0:
@@ -111,7 +110,7 @@ if __name__ == "__main__":
     pquad = GLCProductQuadrature2DXY(n_polar=4, n_azimuthal=8, scattering_order=0)
 
     # Solver
-    if "scdsa" in k_method or "smm" in k_method:
+    if "scdsa" in k_method:
         inner_linear_method = "classic_richardson"
         l_max_its = 2
     elif k_method == "pi_cmfd":
@@ -134,7 +133,6 @@ if __name__ == "__main__":
         options={
             "verbose_outer_iterations": True,
             "verbose_inner_iterations": True,
-            "save_angular_flux": "smm" in k_method,
             "power_default_kappa": 1.0,
         },
         sweep_type="AAH",
@@ -192,32 +190,6 @@ if __name__ == "__main__":
         k_solver = PowerIterationKEigenSolver(
             problem=phys,
             acceleration=scdsa,
-            k_tol=1.0e-8,
-        )
-    elif k_method == "pi_smm":
-        smm = SMMAcceleration(
-            problem=phys,
-            verbose=True,
-            pi_k_tol=1.0e-8,
-            pi_max_its=30,
-            sdm="pwlc"
-        )
-        k_solver = PowerIterationKEigenSolver(
-            problem=phys,
-            acceleration=smm,
-            k_tol=1.0e-8
-        )
-    elif k_method == "pi_smm_pwld":
-        smm = SMMAcceleration(
-            problem=phys,
-            verbose=True,
-            pi_k_tol=1.0e-8,
-            pi_max_its=30,
-            sdm="pwld"
-        )
-        k_solver = PowerIterationKEigenSolver(
-            problem=phys,
-            acceleration=smm,
             k_tol=1.0e-8,
         )
     elif k_method == "jfnk":

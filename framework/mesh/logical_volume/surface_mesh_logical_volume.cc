@@ -55,6 +55,9 @@ SurfaceMeshLogicalVolume::SurfaceMeshLogicalVolume(const InputParameters& params
   vtkNew<vtkPolygon> polygon;
   vtkNew<vtkIdList> triangle_ids;
   vtkNew<vtkPoints> triangle_points;
+  // VTK scales this tolerance by the polygon diagonal. Its default can
+  // merge distinct vertices of a thin film before the first triangle is cut.
+  polygon->SetTolerance(64.0 * std::numeric_limits<double>::epsilon());
   polygon->GetPoints()->SetDataTypeToDouble();
   for (const auto& face : surface->GetPolygons())
   {

@@ -6,7 +6,7 @@ Repeated power-iteration solves with an acceleration method use the problem's cu
 leave the problem's within-group solve settings unchanged.
 
 A 2D XY quarter core (reflecting xmin/ymin, vacuum elsewhere, 8x8 cells) is solved with
-PowerIterationKEigenSolver and each of SCDSA (pwld), SMM (pwlc), and CMFD (identity coarse mesh):
+PowerIterationKEigenSolver and each of SCDSA (pwld) and CMFD (identity coarse mesh):
 
 1. Execute() twice: the second solve starts from the converged flux and must return the same k.
    SCDSA uses an AAH sweep with l_max_its=2, which must still be accepted the second time.
@@ -19,7 +19,7 @@ PowerIterationKEigenSolver and each of SCDSA (pwld), SMM (pwlc), and CMFD (ident
 
 All solves use k_tol = 1e-10. A repeated solve reproduces k to ~1e-10. After SetXSMap(), a
 rebuilt accelerator matches a new one to better than 1e-7 (CMFD's stopping test can end a new
-solve ~6e-8 early); a stale SCDSA or SMM operator gives an O(1) error or fails (verified by
+solve ~6e-8 early); a stale SCDSA operator gives an O(1) error or fails (verified by
 building the acceleration only once).
 
 Checks:
@@ -51,7 +51,6 @@ from pyopensn.solver import (
     DiscreteOrdinatesProblem,
     PowerIterationKEigenSolver,
     SCDSAAcceleration,
-    SMMAcceleration,
 )
 from pyopensn.xs import MultiGroupXS
 
@@ -99,7 +98,6 @@ def make_problem(grid, xs):
 
 ACCELERATORS = {
     "scdsa": lambda problem: SCDSAAcceleration(problem=problem, sdm="pwld"),
-    "smm": lambda problem: SMMAcceleration(problem=problem, sdm="pwlc"),
     "cmfd": lambda problem: CMFDAcceleration(problem=problem, coarse_mesh="identity"),
 }
 

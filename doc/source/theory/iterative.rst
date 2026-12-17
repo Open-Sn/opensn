@@ -605,6 +605,14 @@ where :math:`A = \Sigma_t - S_D` and :math:`B = S_O` (Jacobi iteration with
 converged within-group scattering). The same spectrum is used with or without
 within-group DSA.
 
+A group whose diagonal of :math:`A` is zero or negative, such as a purely
+elastic group, has no Jacobi update. If another group transfers into it,
+OpenSn warns and uses a flat two-grid spectrum for that material and groupset.
+If no other group transfers into it and the groupset has a positive two-grid
+mode (:math:`\rho > 0`), OpenSn gives it zero weight in the spectrum, as
+described below. Without such a mode, the flat spectrum described below weights
+it like every other group.
+
 :math:`A^{-1}B` is non-negative, so :math:`\rho` is its spectral radius and
 :math:`\xi \ge 0`. Because a Jacobi iteration matrix can also have the
 eigenvalue :math:`-\rho` (for example, two groups coupled by downscatter and
@@ -614,7 +622,19 @@ shifted eigenvalue :math:`\lambda + s` with :math:`\lambda \ne \rho` is smaller 
 magnitude than :math:`\rho + s`. The eigenvector need not be unique: if the
 groups of the groupset form several mutually uncoupled sets with the same
 spectral radius, :math:`\rho` is a multiple eigenvalue, and the iteration,
-started from a flat vector, returns a non-negative vector in its eigenspace.
+started from a flat vector on the retained groups, returns a non-negative
+vector in its eigenspace.
+For :math:`\rho > 0`, a group that no cycle can reach through nonzero
+transfer has exactly zero weight. To see this, repeatedly remove groups
+that receive no input from the remaining groups. The eigenvalue equation
+gives :math:`\xi_g = 0` for each removed group in turn. OpenSn imposes
+these zeros exactly. Conversely, for groups that cannot feed any cycle,
+the same equation determines each weight from its predecessors. Both
+sets can be omitted when computing the shift and iterating for the
+positive eigenmode. OpenSn then evaluates the downstream rows in
+topological order and normalizes the full vector. This retains weak
+nonzero transfers while keeping large one-way couplings out of the
+shift bound.
 If the scattering between the groups of the groupset has no
 cycle and there is no lagged within-group scattering (for example, downscatter
 only or upscatter only), :math:`A^{-1}B` is nilpotent, :math:`\rho = 0`, and
@@ -795,13 +815,21 @@ The implementation is intentionally tied to the discrete-ordinates
 transport data structures. The coarse mesh is built directly from the
 transport mesh. A CMFD coarse cell :math:`I` is either a single
 transport cell (the ``identity`` coarse-mesh option) or an aggregate of
-fine transport cells. Both aggregation options can combine materials.
-The default ``local_aggregation`` builds aggregates independently on each MPI
-rank. The ``global_aggregation`` option may merge undersized rank-local
-aggregates across ranks. A coarse face :math:`f` groups fine faces with
-the same final neighbor or boundary id and the same rounded outward normal.
-The coarse-face area, centroid, normal, neighbor id,
-and neighbor material data are computed from the underlying fine faces.
+fine transport cells. The default ``local_aggregation`` method builds
+face-connected aggregates independently on each MPI rank. The
+``global_aggregation`` method starts with these local aggregates and may
+merge undersized aggregates with neighbors across rank boundaries.
+Both methods allow an aggregate to span material blocks. The coefficient
+calculation retains the material contributions of its fine cells.
+
+For an aggregate or overlay, a coarse face :math:`f` groups fine faces
+that share a neighboring coarse cell or boundary id and have the same
+outward unit normal after rounding each component to the nearest
+multiple of :math:`10^{-10}`. A bent interface between two coarse cells
+can therefore have several coarse faces. The area of each coarse face
+is the sum of its constituent areas. Its centroid is the area-weighted
+mean of the fine-face centroids, and its normal is the normalized sum
+of the fine-face area vectors.
 The default aggregated coarse grid inherits the transport-mesh topology.
 Logical-volume, Cartesian and reactor-lattice overlays instead assign each
 fine cell to a user-defined region by its centroid. A region is split into its

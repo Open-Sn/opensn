@@ -12,6 +12,7 @@
 #include "framework/math/spatial_discretization/finite_element/unit_cell_matrices.h"
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/runtime.h"
+#include "framework/utils/error.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/groupset/lbs_groupset.h"
 
 #include <cmath>
@@ -230,4 +231,71 @@ TEST(DiffusionMIPSidePenalty, GroupsetDefaults)
   EXPECT_EQ(params.GetParamValue<std::string>("tgdsa_boundary_closure"), "closure_r");
   EXPECT_EQ(params.GetParamValue<std::string>("wgdsa_h_perp_convention"), "face_side");
   EXPECT_EQ(params.GetParamValue<std::string>("tgdsa_h_perp_convention"), "face_side");
+}
+
+// On two neighboring rectangular cells, u=y/H is affine and continuous across the x interface.
+// With boundary terms suppressed, u^T A u is exactly V(D/H^2 + sigma_r/3). The shared vertices
+// are distinct even when the same physical geometry is expressed in km.
+TEST(DiffusionMIPSidePenalty, ShortInterfacePreservesAffineEnergy)
+{
+  if (opensn::mpi_comm.size() > 2)
+    GTEST_SKIP() << "The grid has only two cells.";
+
+  for (double scale : {1.0, 1.0e-5})
+    for (bool three_d : {false, true})
+      for (bool quadrature : {false, true})
+      {
+        SCOPED_TRACE(::testing::Message()
+                     << "scale=" << scale << " 3D=" << three_d << " quadrature=" << quadrature);
+        const double width = 0.21 * scale;
+        const double height = 0.075 * scale;
+        const double depth = three_d ? 0.14 * scale : 1.0;
+        const double D = 0.32 * scale;
+        const double removal = 0.15 / scale;
+        std::vector<std::vector<double>> axes = {{0.0, 0.08 * scale, width}, {0.0, height}};
+        if (three_d)
+          axes.push_back({0.0, depth});
+        auto grid = BuildOrthogonalMesh(axes);
+        grid->SetUniformBlockID(0);
+        EXPECT_EQ(grid->GetLocalCellCount(), 2U / opensn::mpi_comm.size());
+        const auto sdm_ptr = PieceWiseLinearDiscontinuous::New(grid);
+        const auto& sdm = *sdm_ptr;
+        const auto& uk = sdm.UNITARY_UNKNOWN_MANAGER;
+        std::vector<double> u(sdm.GetNumLocalDOFs(uk));
+        std::vector<UnitCellMatrices> matrices(grid->GetLocalCellCount());
+        for (const auto& cell : grid->GetLocalCells())
+        {
+          matrices[cell->local_id] = ComputeUnitCellIntegrals(sdm, *cell);
+          const auto& nodes = sdm.GetCellMapping(*cell).GetNodeLocations();
+          for (size_t i = 0; i < nodes.size(); ++i)
+            u[sdm.MapDOFLocal(*cell, i, uk, 0, 0)] = nodes[i].y / height;
+        }
+        std::map<unsigned int, Multigroup_D_and_sigR> xs;
+        xs.emplace(0, Multigroup_D_and_sigR{{D}, {removal}});
+        DiffusionMIPSolver solver("AffineEnergy", sdm, uk, {}, xs, matrices, true, false);
+        solver.options.solver_policy = "direct";
+        solver.Initialize();
+        const std::vector<double> q(u.size(), 0.0);
+        if (quadrature)
+          solver.AssembleAand_b_wQpoints(q);
+        else
+          solver.AssembleAand_b(q);
+
+        const double exact = width * height * depth * (D / (height * height) + removal / 3.0);
+        const auto& A = solver.GetSystemMatrix();
+        PetscBool symmetric = PETSC_FALSE;
+        OpenSnPETScCall(MatIsSymmetric(A, 1.0e-10 * exact, &symmetric));
+        EXPECT_EQ(symmetric, PETSC_TRUE);
+
+        Vec x = nullptr, y = nullptr;
+        OpenSnPETScCall(MatCreateVecs(A, &x, &y));
+        OpenSnPETScCall(VecPlaceArray(x, u.data()));
+        OpenSnPETScCall(MatMult(A, x, y));
+        PetscScalar energy = 0.0;
+        OpenSnPETScCall(VecDot(x, y, &energy));
+        OpenSnPETScCall(VecResetArray(x));
+        OpenSnPETScCall(VecDestroy(&x));
+        OpenSnPETScCall(VecDestroy(&y));
+        EXPECT_NEAR(energy / exact, 1.0, 1.0e-10);
+      }
 }

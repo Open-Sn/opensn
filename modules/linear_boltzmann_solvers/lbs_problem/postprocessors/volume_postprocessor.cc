@@ -402,10 +402,10 @@ VolumePostprocessor::Execute()
       any_block_has_xs = any_block_has_xs or coeffs != nullptr;
       if (not selected)
         continue;
-      OpenSnInvalidArgumentIf(coeffs != nullptr and coeffs->size() != num_groups,
-                              "VolumePostprocessor: cross section \"" + xs_multiplier_.value() +
-                                "\" on block " + std::to_string(block_id) +
-                                " does not have one value per group.");
+      OpenSnInvalidArgumentIf(
+        coeffs != nullptr and (coeffs->size() != xs->GetNumGroups() or coeffs->size() < num_groups),
+        "VolumePostprocessor: cross section \"" + xs_multiplier_.value() + "\" on block " +
+          std::to_string(block_id) + " does not have one value per group.");
     }
     // A material without the cross section contributes zero, but a problem without it would
     // silently report zero.

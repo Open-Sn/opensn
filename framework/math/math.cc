@@ -5,12 +5,14 @@
 #include "framework/runtime.h"
 #include "framework/logging/log.h"
 #include <cassert>
+#include <cmath>
 #include <petscmat.h>
 #include <petscksp.h>
 #include <petscblaslapack.h>
 #include <iostream>
 #include <iomanip>
 #include <limits>
+#include <stdexcept>
 
 namespace opensn
 {
@@ -28,32 +30,17 @@ Factorial(const int x)
 std::pair<double, double>
 OmegaToPhiThetaSafe(const Vector3& omega)
 {
-  // Notes: asin maps [-1,+1] to [-pi/2,+pi/2]
-  //        acos maps [-1,+1] to [0,pi]
-  // This mapping requires some logic for determining the azimuthal angle.
-  //
-  const auto omega_hat = omega.Normalized();
+  if (not std::isfinite(omega.x) or not std::isfinite(omega.y) or not std::isfinite(omega.z))
+    throw std::invalid_argument("Cannot determine angles for a non-finite direction.");
+  if (omega.x == 0.0 and omega.y == 0.0 and omega.z == 0.0)
+    throw std::runtime_error("Cannot determine angles for a zero-length direction.");
 
-  double mu = omega_hat.z;
-  mu = std::min(mu, 1.0);
-  mu = std::max(mu, -1.0);
-
-  double theta = acos(mu);
-
-  // Handling omega aligned to k_hat
-  if (std::fabs(omega_hat.z) < 1.0e-16)
-    return {0.0, theta};
-
-  double cos_phi = omega_hat.x / sin(theta);
-  cos_phi = std::min(cos_phi, 1.0);
-  cos_phi = std::max(cos_phi, -1.0);
-
-  // Computing varphi for NE and NW quadrant
-  if (omega_hat.y >= 0.0)
-    return {acos(cos_phi), theta};
-  // Computing varphi for SE and SW quadrant
-  else
-    return {2.0 * M_PI - acos(cos_phi), theta};
+  // atan2 keeps full relative accuracy near the poles, where acos of the axial cosine does not.
+  const double theta = std::atan2(std::hypot(omega.x, omega.y), omega.z);
+  double phi = std::atan2(omega.y, omega.x);
+  if (phi < 0.0)
+    phi += 2.0 * M_PI;
+  return {phi, theta};
 }
 
 std::vector<std::vector<double>>

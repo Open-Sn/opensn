@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "modules/linear_boltzmann_solvers/lbs_problem/io/lbs_problem_io.h"
+#include "modules/linear_boltzmann_solvers/lbs_problem/io/moment_order.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/lbs_problem.h"
 #include "framework/utils/error.h"
 #include "framework/utils/collective_error.h"
@@ -226,6 +227,14 @@ ReadCellwiseDataset(const std::filesystem::path& current_rank_path,
     OpenSnInvalidArgumentIf(
       file.Id() < 0, problem.GetName() + ": failed to open restart file `" + path.string() + "`.");
 
+    // Each file owns its moment labels, including after a change of partition.
+    const auto order =
+      field == CellwiseField::PHI
+        ? detail::ReadMomentOrder(file.Id(),
+                                  problem,
+                                  path.string(),
+                                  dataset_name == "phi_old" and writer_rank == first_writer_rank)
+        : std::vector<unsigned int>{};
     RestartMeshData data;
     bool success = ReadRestartMeshData(file.Id(), data);
     std::vector<double> values;
@@ -296,7 +305,7 @@ ReadCellwiseDataset(const std::filesystem::path& current_rank_path,
             size_t dof = 0;
             if (field == CellwiseField::PHI)
             {
-              const auto m = component / problem.GetNumGroups();
+              const auto m = order[component / problem.GetNumGroups()];
               const auto g = component % problem.GetNumGroups();
               dof = transport_views[cell.local_id].MapDOF(file_to_local_node[i], m, g);
             }
@@ -877,6 +886,7 @@ LBSProblem::WriteRestartData(const RestartDataHook& extra_writer)
         H5CreateAttribute<std::uint64_t>(file.Id(), "restart_generation", restart_generation_);
       success &= H5CreateAttribute<unsigned int>(file.Id(), "num_moments", GetNumMoments());
       success &= H5CreateAttribute<unsigned int>(file.Id(), "num_groups", GetNumGroups());
+      success &= H5WriteDataset1D(file.Id(), "moment_harmonics", detail::MomentHarmonics(*this));
       success &= H5CreateAttribute<unsigned int>(file.Id(), "num_precursors", GetNumPrecursors());
       success &= H5CreateAttribute<double>(file.Id(), "time", GetTime());
       success &= H5CreateAttribute<double>(file.Id(), "dt", GetTimeStep());

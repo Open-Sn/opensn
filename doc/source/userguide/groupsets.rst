@@ -136,6 +136,13 @@ The quadrature determines:
 * the direction weights,
 * the moment operators used with those directions.
 
+All groupsets must use the same scattering order, and their quadratures must
+list the same spherical harmonics :math:`(\ell,m)` in the same order. Their
+directions and weights may differ. A Galerkin rule can select fewer harmonics
+than another rule with the same scattering order, or order them differently.
+Compare ``GetMomentToHarmonicsIndexMap()`` of the quadratures if OpenSn
+rejects a combination.
+
 See :doc:`angular_quadratures` for the quadrature families and selection rules.
 
 Writing a Minimal Groupset
@@ -424,13 +431,21 @@ process, ``"direct"`` requires a PETSc build with a parallel LU package.
 ``"petsc_options"`` lets ``wgdsa_petsc_options`` define the KSP/PC setup. The
 default threshold is ``20000`` global unknowns.
 
-``wgdsa_petsc_options`` is given to the groupset's WGDSA solver with every
-policy. The solver reads only the options that carry its prefix, the
-problem ``name`` followed by ``_WGDSA``. For a problem with the default name,
-``"-DiscreteOrdinatesProblem_WGDSAksp_type gmres"`` selects GMRES. The prefix
-is ``_TGDSA`` for TGDSA. In a groupset with charged-particle groups it is
-``_WGDSA_g`` followed by the global group index, since each group has its own
-solver. Each solver puts its options in the PETSc options database only while
+OpenSn passes ``wgdsa_petsc_options`` to the groupset's WGDSA solver with
+every policy. Each solver reads only options that carry its prefix. The
+prefix starts with the problem ``name`` followed by ``_WGDSA`` for a
+single WGDSA solver or ``_TGDSA`` for TGDSA. For a problem with the default
+name, ``"-DiscreteOrdinatesProblem_WGDSAksp_type gmres"`` selects GMRES for
+the single WGDSA solver.
+
+With ``wgdsa_energy_coupling``, or with ``csda_enabled`` and charged-particle
+groups in the groupset, WGDSA uses one solver per group. Its prefix is the
+problem name followed by ``_WGDSA_g`` and the global group index. For
+example, in a groupset spanning groups 2 through 4,
+``"-DiscreteOrdinatesProblem_WGDSA_g2ksp_type gmres"`` selects GMRES for
+the first group of the groupset.
+
+Each solver puts its options in the PETSc options database only while
 it sets up or solves, so the options of one groupset do not reach the solvers
 of the other groupsets, which have the same prefix, or of a later problem with
 the same name. PETSc objects that the solver creates, such as the block solvers
@@ -472,11 +487,19 @@ angles and :math:`1/(2\sqrt{3}) \approx 0.289` for an :math:`S_2` slab
 quadrature. On cells many mean free paths thick :math:`\theta_f \to 0` gives
 the half-range transport form, whose
 leakage coefficient matches the transport sweep. The blend is
-:math:`\theta_f = \max(\min(1, (s_0/\sigma_t h_f)^2), \theta_{coer})` with
-:math:`s_0 = 1.5`, :math:`h_f` the face-dependent orthogonal length and
-:math:`\theta_{coer}` the smallest value that keeps the operator positive
-definite (computed from the cell matrices). With ``"closure_r"`` the floor of
-the interior penalty is :math:`\beta_f` of each face instead of 1/4.
+:math:`\theta_f = \max(\min(1, (s_0/\tau_f)^2), \theta_{coer})` with
+:math:`s_0 = 1.5` and :math:`\tau_f = h_f/(3D)` for the diffusion coefficient
+:math:`D` used by the correction. Take :math:`\tau_f = \infty` if :math:`D \le 0`.
+The length :math:`h_f` is the uncapped face-dependent orthogonal length,
+independent of the penalty length convention. The floor :math:`\theta_{coer}`
+uses the cell matrices and a safety factor to keep the operator positive definite.
+
+WGDSA uses the group diffusion coefficient, including the P1 transport
+correction. In void groups it uses the material coefficient described in
+:ref:`theory_dsa_void_diffusion`. TGDSA uses the diffusion coefficient
+collapsed with its two-grid spectrum. Both include time absorption when
+applicable. With ``"closure_r"`` the floor of the interior penalty is
+:math:`\beta_f` of each face instead of 1/4.
 ``"marshak"`` is the simpler condition: it converges at the same rate as
 ``"closure_r"`` when every boundary cell is thin, and can save one or two
 iterations on boundary cells 2 to 3 mean free paths thick, where the blend lies

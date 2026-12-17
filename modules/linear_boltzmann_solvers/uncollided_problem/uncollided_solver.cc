@@ -25,7 +25,8 @@ UncollidedSolver::GetInputParameters()
   params.AddOptionalParameter(
     "progress_interval",
     5,
-    "Percentage interval for source-point progress reports. Set to zero to disable reporting.");
+    "Progress interval in percent for physical source points and rank zero's local projection "
+    "work. Set to zero to disable progress reports.");
   params.AddOptionalParameter(
     "diagnostics_file",
     "",

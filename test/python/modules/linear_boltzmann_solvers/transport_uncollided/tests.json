@@ -578,6 +578,25 @@
     ]
   },
   {
+    "file": "uncollided_volumetric_corner.py",
+    "comment": "Unit outflow in a void octant when volumetric rays reach a vacuum edge at a reflection",
+    "num_procs": 1,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Out-flow rate               =",
+        "goldvalue": 1.0,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
     "file": "uncollided_volumetric_rejected.py",
     "comment": "Volumetric sources are rejected with method sweep and with a logical volume",
     "num_procs": 1,

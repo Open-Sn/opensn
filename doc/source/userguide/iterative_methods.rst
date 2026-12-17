@@ -442,7 +442,7 @@ the inner solve is only one part of the total iteration process.
 GMRES restart interval
 ----------------------
 
-``gmres_restart_interval`` only matters for ``petsc_gmres``.
+``gmres_restart_interval`` applies to both ``petsc_gmres`` and ``petsc_fgmres``.
 
 Smaller restart values use less Krylov storage but may slow or degrade
 convergence. Larger restart values can improve robustness but cost more memory

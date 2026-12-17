@@ -230,6 +230,7 @@ WrapPostprocessors(py::module& post)
     {
       self.ApplyKEigenvalueScaling(k_eff);
     },
+    py::arg("k_eff"),
     R"(
     Scale the previously computed sensitivities to k-eigenvalue sensitivities.
 

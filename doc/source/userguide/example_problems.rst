@@ -639,7 +639,10 @@ stages:
    phys.WriteFluxMoments("phi_dump")
    phys.ReadFluxMoments("phi_dump", single_file_flag=False)
 
-or, when angular-flux storage is enabled:
+``ReadFluxMoments`` reads into the previous iterate (``GetPhiOldLocal()``),
+not the current solution.
+
+Or, when angular-flux storage is enabled:
 
 .. code-block:: python
 
@@ -751,10 +754,11 @@ This is useful when:
 
 .. warning::
 
-   Restart files are rank-layout specific. A restart written with ``mpirun -np
-   4`` should be read with ``mpirun -np 4`` and the same compatible problem
-   layout. Reading a serial restart with a parallel run, or changing the MPI
-   rank count, is not a supported workflow.
+   Full transient restarts and legacy rank-local restarts require the original
+   MPI rank count and partition. Current steady-state restarts can use a
+   different rank count or partition, including when they initialize a
+   transient. In that case, every rank needs access to all the restart files.
+   See :doc:`solvers` for compatibility requirements.
 
 Example 14: Starting a Transient from a Steady-State Restart
 ============================================================

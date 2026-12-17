@@ -128,14 +128,16 @@ SpatialDiscretization::MakeInternalFaceNodeMappings(const double tolerance) cons
         {
           const int i = cell_mapping.MapFaceNode(f, fi);
           const auto& ivec3 = node_locations[i];
-
+          double best_distance_squared = tolerance;
           for (size_t ai = 0; ai < adj_num_nodes; ++ai)
           {
-            const auto& aivec3 = adj_node_locations[ai];
-            if ((ivec3 - aivec3).NormSquare() < tolerance)
+            const auto distance_squared = (ivec3 - adj_node_locations[ai]).NormSquare();
+            if (distance_squared < best_distance_squared)
             {
+              best_distance_squared = distance_squared;
               face_adj_mapping[fi] = static_cast<int>(ai);
-              break;
+              if (distance_squared == 0.0)
+                break;
             }
           } // for ai
           if (face_adj_mapping[fi] < 0)

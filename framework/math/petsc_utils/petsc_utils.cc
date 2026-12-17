@@ -315,8 +315,6 @@ KSPMonitorRelativeToRHS(KSP ksp, PetscInt n, PetscReal rnorm, void* /* context *
   ierr = VecNorm(Rhs, NORM_2, &rhs_norm);
   if (ierr != PETSC_SUCCESS)
     return ierr;
-  if (rhs_norm < 1.0e-12)
-    rhs_norm = 1.0;
 
   // Get solver name
   const char* ksp_name = nullptr;
@@ -333,7 +331,14 @@ KSPMonitorRelativeToRHS(KSP ksp, PetscInt n, PetscReal rnorm, void* /* context *
   // Print message
   std::stringstream buff;
   buff << ksp_name << " iteration = " << n;
-  AppendNumericField(buff, "residual", rnorm / rhs_norm, Scientific(6));
+  if (rhs_norm == 0.0)
+  {
+    // A PETSc norm can also round to zero for a very small nonzero vector.
+    AppendNumericField(buff, "residual", rnorm, Scientific(6));
+    buff << ", scale = absolute (PETSc reported a zero RHS norm)";
+  }
+  else
+    AppendNumericField(buff, "residual", rnorm / rhs_norm, Scientific(6));
 
   log.Log() << no_wrap << buff.str();
 

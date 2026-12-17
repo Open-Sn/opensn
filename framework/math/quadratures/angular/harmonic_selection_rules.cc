@@ -6,6 +6,7 @@
 #include "framework/math/quadratures/angular/angular_quadrature.h"
 #include "framework/logging/log.h"
 #include <algorithm>
+#include <limits>
 #include <map>
 #include <set>
 #include <sstream>
@@ -252,10 +253,16 @@ HarmonicSelectionRules::Select2DTriangular(const SelectionParameters& params)
 
   int ind_L = 2; // 2 for even L, 1 for odd L (toggled each L)
   int L = -1;
+  // Galerkin One passes the largest unsigned value to select every degree.
+  const int max_degree = static_cast<int>(
+    std::min<unsigned int>(params.scattering_order, std::numeric_limits<int>::max()));
 
   while (harmonics.size() < nb_dir)
   {
     L++;
+    if (L > max_degree)
+      break;
+
     // mode = 7 - 3*ind_L -> 1 (EE) when L even, 4 (OO) when L odd
     int mode = 7 - 3 * ind_L;
 
@@ -332,10 +339,16 @@ HarmonicSelectionRules::Select3DTriangular(const SelectionParameters& params)
 
   int ind_L = 2; // 2 for even L, 1 for odd L (toggled each L)
   int L = -1;
+  // Galerkin One passes the largest unsigned value to select every degree.
+  const int max_degree = static_cast<int>(
+    std::min<unsigned int>(params.scattering_order, std::numeric_limits<int>::max()));
 
   while (harmonics.size() < nb_dir)
   {
     L++;
+    if (L > max_degree)
+      break;
+
     int ind_M = 1;            // 1=even M, 2=odd M (toggled as M increases)
     int id = 2 * (2 - ind_L); // id=0 for even L, 2 for odd L
 
