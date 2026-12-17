@@ -255,6 +255,11 @@ DiscreteOrdinatesProblemIO::ReadRestartData(DiscreteOrdinatesProblem& do_problem
 
   if (repartitioned)
   {
+    // The angular flux and the lagged angular flux of the files follow the writer's partition and
+    // are not read. The ones that the problem holds from an earlier solve do not match the loaded
+    // flux moments. Clear them, so that a transient reconstructs its angular flux from the moments.
+    do_problem.ZeroPsi();
+    do_problem.ZeroIncomingDelayedPsi();
     do_problem.NormalizeLoadedAdjointSolutionOrientation(file_adjoint_solution_reoriented);
     return true;
   }
@@ -354,6 +359,11 @@ DiscreteOrdinatesProblemIO::ReadRestartData(DiscreteOrdinatesProblem& do_problem
   if (commit_flags[0] != 0)
     ThrowLocalErrorOnEveryRank<std::invalid_argument>(commit_error);
   angular_flux_replaced = commit_flags[1] == 0;
+  // A restart that does not set the angular flux of every groupset on every rank leaves angular
+  // flux from an earlier solve, which does not match the loaded flux moments. Clear all of it, so
+  // that a transient reconstructs its angular flux from the moments instead of starting from it.
+  if (not angular_flux_replaced)
+    do_problem.ZeroPsi();
 
   return true;
 }

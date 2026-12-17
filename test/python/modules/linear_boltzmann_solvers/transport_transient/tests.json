@@ -478,6 +478,24 @@
     ]
   },
   {
+    "file": "transient_ic_restart_stale_psi.py",
+    "comment": "A steady restart without usable angular flux replaces the angular flux of an earlier solve, on the same and on another partition",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "ErrorCode",
+        "error_code": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "StalePsiOK=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ]
+  },
+  {
     "file": "transient_init_from_steady_restart_cbc.py",
     "comment": "Transient initial condition loaded directly from a steady-state restart (CBC)",
     "num_procs": 4,
