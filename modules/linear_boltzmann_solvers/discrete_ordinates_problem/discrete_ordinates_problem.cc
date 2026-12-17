@@ -894,85 +894,135 @@ DiscreteOrdinatesProblem::InitializeFCS()
     return;
 
   const auto& file_name = uncollided_flux_file_;
-  log.Log0() << "Reading uncollided flux from \"" << file_name << "\"";
+  log.Log0() << "Checking uncollided flux file \"" << file_name << "\"";
 
   auto data = DiscreteOrdinatesProblemIO::ReadUncollidedFlux(*this, file_name);
   uncollided_source_rate_ = data.source_rate;
   uncollided_outflow_rate_ = data.outflow_rate;
-  uncollided_flux_moments_local_ = std::move(data.local_flux_moments);
-
-  const auto local_unknown_count = uncollided_flux_moments_local_.size();
+  // The sweeps apply no boundary source: the uncollided flux holds the particles that enter through
+  // the boundaries. The steady-state solver passes the first-collision source in the source
+  // moments, see AddFirstCollisionSourceToQMoments.
   options_.use_src_moments = true;
-  if (ext_src_moments_local_.size() != local_unknown_count)
-    ext_src_moments_local_.assign(local_unknown_count, 0.0);
-  first_collision_source_moments_local_.assign(local_unknown_count, 0.0);
 
-  const auto& moment_to_harmonics = groupsets_.front().quadrature->GetMomentToHarmonicsIndexMap();
-  // The first-collision fission source includes delayed production as the transport fission
-  // source does.
-  const bool include_delayed_production = UseDelayedNeutronProduction(*this);
-  for (size_t m = 0; m < num_moments_; ++m)
-  {
-    const auto ell = moment_to_harmonics[m].ell;
-    for (const auto& cell : grid_->GetLocalCells())
-    {
-      const auto num_nodes = discretization_->GetCellNumNodes(*cell);
-      const auto& transport_view = cell_transport_views_[cell->local_id];
-      const auto& xs = transport_view.GetXS();
-      // In adjoint mode the first-collision source of the adjoint uncollided flux uses the
-      // transposed transfer and production matrices, as the adjoint transport sweep does.
-      const bool adjoint = options_.adjoint;
-      const auto& transfer_matrices = xs.GetTransferMatrices(adjoint);
-      for (size_t i = 0; i < num_nodes; ++i)
-      {
-        const auto& phi_unc = uncollided_flux_moments_local_;
-        for (size_t g = 0; g < num_groups_; ++g)
-        {
-          double rhs = 0.0;
-          // A material can have more groups than the problem. Omitted groups have no flux.
-          if (ell < transfer_matrices.size())
-            for (const auto& [_, gp, sigma_sm] : transfer_matrices[ell].Row(g))
-              if (gp < num_groups_)
-                rhs += sigma_sm * phi_unc[transport_view.MapDOF(i, m, gp)];
-
-          if (ell == 0 and xs.IsFissionable())
-          {
-            const auto& production = xs.GetProductionMatrix(adjoint)[g];
-            for (size_t gp = 0; gp < num_groups_; ++gp)
-              rhs += production[gp] * phi_unc[transport_view.MapDOF(i, m, gp)];
-
-            if (include_delayed_production)
-              for (size_t gp = 0; gp < num_groups_; ++gp)
-                rhs += (adjoint ? ComputeDelayedFissionProduction(xs, gp, g)
-                                : ComputeDelayedFissionProduction(xs, g, gp)) *
-                       phi_unc[transport_view.MapDOF(i, m, gp)];
-          }
-
-          const auto lhs_uk_map = transport_view.MapDOF(i, m, g);
-          first_collision_source_moments_local_[lhs_uk_map] += rhs;
-          ext_src_moments_local_[lhs_uk_map] += rhs;
-        }
-      }
-    }
-  }
-
-  log.Log0() << "Successfully loaded uncollided flux from \"" << file_name
-             << "\" and constructed the first-collision source"
+  log.Log0() << "Successfully checked uncollided flux file \"" << file_name << "\""
              << " (groups=" << data.num_groups << ", max moment order=" << data.max_moment_order
              << ", global cells=" << data.global_cell_count << ")";
+}
+
+void
+DiscreteOrdinatesProblem::AddFirstCollisionSourceToQMoments()
+{
+  if (not HasUncollidedFlux())
+    return;
+  log.Log0() << "Building the first-collision source from \"" << uncollided_flux_file_ << "\"";
+  const auto q = q_moments_local_.Data();
+  DiscreteOrdinatesProblemIO::ReadUncollidedFlux(
+    *this,
+    uncollided_flux_file_,
+    [this, q](const unsigned int moment,
+              const std::uint64_t cell_local_id,
+              const unsigned int node,
+              const std::span<const double> uncollided)
+    {
+      const auto& transport_view = cell_transport_views_[cell_local_id];
+      for (const auto& groupset : groupsets_)
+      {
+        // The groups of a groupset are contiguous at a node and moment.
+        const auto offset = transport_view.MapDOF(node, moment, groupset.first_group);
+        AddFirstCollisionSource(cell_local_id,
+                                moment,
+                                uncollided,
+                                groupset.first_group,
+                                q.subspan(offset, groupset.GetNumGroups()));
+      }
+    });
+}
+
+void
+DiscreteOrdinatesProblem::CheckUncollidedFluxComplete() const
+{
+  OpenSnLogicalErrorIf(uncollided_flux_partial_,
+                       GetName() +
+                         ": an earlier read of the uncollided flux file failed after it "
+                         "had changed some flux moments on rank " +
+                         std::to_string(opensn::mpi_comm.rank()) +
+                         ", so the flux moments are not valid.");
+}
+
+void
+DiscreteOrdinatesProblem::AddUncollidedFluxToPhi(const double sign)
+{
+  // The moments are added as the reader visits them. The flag stays set if a read fails, so that
+  // later calls do not apply the moments again on top of a partial update.
+  uncollided_flux_partial_ = true;
+  const auto phi_new = phi_new_local_.Data();
+  DiscreteOrdinatesProblemIO::ReadUncollidedFlux(
+    *this,
+    uncollided_flux_file_,
+    [this, phi_new, sign](const unsigned int moment,
+                          const std::uint64_t cell_local_id,
+                          const unsigned int node,
+                          const std::span<const double> uncollided)
+    {
+      const auto& transport_view = cell_transport_views_[cell_local_id];
+      for (unsigned int g = 0; g < num_groups_; ++g)
+        phi_new[transport_view.MapDOF(node, moment, g)] += sign * uncollided[g];
+    });
+  uncollided_flux_partial_ = false;
+}
+
+void
+DiscreteOrdinatesProblem::AddFirstCollisionSource(const std::uint64_t cell_local_id,
+                                                  const unsigned int moment,
+                                                  const std::span<const double> uncollided,
+                                                  const unsigned int first_group,
+                                                  const std::span<double> destination) const
+{
+  const auto ell = groupsets_.front().quadrature->GetMomentToHarmonicsIndexMap()[moment].ell;
+  const auto& transport_view = cell_transport_views_[cell_local_id];
+  const auto& xs = transport_view.GetXS();
+  // In adjoint mode the first-collision source of the adjoint uncollided flux uses the transposed
+  // transfer and production matrices, as the adjoint transport sweep does.
+  const bool adjoint = options_.adjoint;
+  const auto& transfer_matrices = xs.GetTransferMatrices(adjoint);
+  const bool fission = ell == 0 and xs.IsFissionable();
+  // The first-collision fission source includes delayed production as the transport fission
+  // source does.
+  const bool delayed = fission and UseDelayedNeutronProduction(*this);
+  for (std::size_t k = 0; k < destination.size(); ++k)
+  {
+    const auto g = first_group + k;
+    double rhs = 0.0;
+    // A material can have more groups than the problem. Omitted groups have no flux.
+    if (ell < transfer_matrices.size())
+      for (const auto& [_, gp, sigma_sm] : transfer_matrices[ell].Row(g))
+        if (gp < num_groups_)
+          rhs += sigma_sm * uncollided[gp];
+
+    if (fission)
+    {
+      const auto& production = xs.GetProductionMatrix(adjoint)[g];
+      for (size_t gp = 0; gp < num_groups_; ++gp)
+        rhs += production[gp] * uncollided[gp];
+
+      if (delayed)
+        for (size_t gp = 0; gp < num_groups_; ++gp)
+          rhs += (adjoint ? ComputeDelayedFissionProduction(xs, gp, g)
+                          : ComputeDelayedFissionProduction(xs, g, gp)) *
+                 uncollided[gp];
+    }
+    destination[k] += rhs;
+  }
 }
 
 bool
 DiscreteOrdinatesProblem::RemoveUncollidedFlux()
 {
+  CheckUncollidedFluxComplete();
   if (not uncollided_flux_applied_)
     return false;
 
-  const auto phi_new = phi_new_local_.Data();
-  OpenSnLogicalErrorIf(phi_new.size() != uncollided_flux_moments_local_.size(),
-                       GetName() + ": uncollided flux-moment size mismatch.");
-  for (size_t i = 0; i < phi_new.size(); ++i)
-    phi_new[i] -= uncollided_flux_moments_local_[i];
+  AddUncollidedFluxToPhi(-1.0);
   uncollided_flux_applied_ = false;
   return true;
 }
@@ -989,14 +1039,11 @@ DiscreteOrdinatesProblem::GetAAHCellSweepData()
 void
 DiscreteOrdinatesProblem::ComputeFluxFromUncollided()
 {
+  CheckUncollidedFluxComplete();
   if (uncollided_flux_applied_)
     return;
 
-  const auto phi_new = phi_new_local_.Data();
-  OpenSnLogicalErrorIf(phi_new.size() != uncollided_flux_moments_local_.size(),
-                       GetName() + ": uncollided flux-moment size mismatch.");
-  for (size_t i = 0; i < phi_new.size(); ++i)
-    phi_new[i] += uncollided_flux_moments_local_[i];
+  AddUncollidedFluxToPhi(1.0);
   uncollided_flux_applied_ = true;
 }
 
@@ -1964,6 +2011,12 @@ DiscreteOrdinatesProblem::CopyPhiAndSrcToDevice(std::size_t /*flux_block*/)
 void
 DiscreteOrdinatesProblem::CopyPhiAndOutflowBackToHost(std::size_t /*flux_block*/)
 {
+}
+
+double*
+DiscreteOrdinatesProblem::GetPhiBlockDevicePtr(std::size_t /*flux_block*/)
+{
+  return nullptr;
 }
 #endif
 

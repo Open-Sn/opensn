@@ -7,6 +7,7 @@
 #include "modules/linear_boltzmann_solvers/lbs_problem/compute/lbs_compute.h"
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/runtime.h"
+#include "framework/utils/error.h"
 #include "framework/logging/log.h"
 
 namespace opensn
@@ -25,6 +26,46 @@ SourceFunction::operator()(const LBSGroupset& groupset,
 {
   if (source_flags.Empty())
     return;
+
+  // The GPU builds the scattering and fission terms on top of the destination block. Fixed sources
+  // are added to the host block first, and the GPU starts from it.
+  if (source_flags & BUILD_SOURCE_MOMENTS_ON_DEVICE)
+  {
+    auto device_terms = source_flags;
+    for (const auto type : {BUILD_SOURCE_MOMENTS_ON_DEVICE,
+                            ZERO_SOURCE_DESTINATION,
+                            ZERO_INCOMING_DELAYED_PSI,
+                            APPLY_FIXED_SOURCES})
+      device_terms.Unset(type);
+    if (lbs_problem_.SupportsDeviceSourceMoments(device_terms))
+    {
+      const bool fixed = source_flags & APPLY_FIXED_SOURCES;
+      if (fixed)
+      {
+        if (lbs_problem_.GetOptions().use_src_moments)
+          (*this)(groupset, q, phi, APPLY_FIXED_SOURCES);
+        else
+          AddAdditionalSources(groupset, q, phi, APPLY_FIXED_SOURCES);
+      }
+      const bool zero = (source_flags & ZERO_SOURCE_DESTINATION) and not fixed;
+      const auto q_block =
+        q.Block(lbs_problem_.GetFluxMomentLayout().GetGroupBlock(groupset.first_group));
+      const bool built = lbs_problem_.BuildSourceMomentsOnDevice(
+        groupset,
+        phi,
+        device_terms,
+        nullptr,
+        zero ? std::span<const double>{} : std::span<const double>(q_block));
+      OpenSnLogicalErrorIf(not built, "SourceFunction: the GPU did not build the sources.");
+      return;
+    }
+  }
+
+  // Sources written on the host into the problem's source block supersede a block built on the
+  // GPU before, so the next sweep uploads the host block.
+  const auto block = lbs_problem_.GetFluxMomentLayout().GetGroupBlock(groupset.first_group);
+  if (q.Block(block).data() == lbs_problem_.GetQMomentsLocal().Block(block).data())
+    static_cast<void>(lbs_problem_.TakeSourceBlockOnDevice(block));
 
   apply_fixed_src_ = (source_flags & APPLY_FIXED_SOURCES);
   apply_wgs_scatter_src_ = (source_flags & APPLY_WGS_SCATTER_SOURCES);
@@ -129,7 +170,8 @@ SourceFunction::operator()(const LBSGroupset& groupset,
         // Declare moment src
         fixed_src_moments_ = default_zero_src_.data();
 
-        if (apply_fixed_src_ and lbs_problem_.GetOptions().use_src_moments)
+        if (apply_fixed_src_ and lbs_problem_.GetOptions().use_src_moments and
+            not ext_src_moments_local.empty())
           fixed_src_moments_ = &ext_src_moments_local[uk_map];
 
         // Loop over groupset groups

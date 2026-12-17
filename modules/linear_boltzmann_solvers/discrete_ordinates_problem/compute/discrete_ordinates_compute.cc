@@ -16,6 +16,7 @@
 #include <limits>
 #include <sstream>
 #include <map>
+#include <span>
 #include <utility>
 #include <unordered_set>
 
@@ -164,20 +165,47 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
   const auto time_dependent = do_problem.IsTimeDependent();
   const auto dt = time_dependent ? do_problem.GetTimeStep() : 0.0;
   const auto& psi_local = std::as_const(do_problem).GetPsiNewLocal();
-  const auto& first_collision_source = do_problem.GetFirstCollisionSourceMoments();
 
-  // Get material source
-  // This is done using the SetSource routine because it allows a lot of flexibility. Each call
-  // adds only to its groupset's block, so the sources are built directly in mat_src and the
-  // problem's source moments are left untouched.
-  std::vector<double> mat_src(phi_new_local.size(), 0.0);
-  const GroupsetBlockedSpan<double> mat_src_blocks(mat_src, do_problem.GetFluxMomentLayout());
-  for (const auto& groupset : groupsets)
-    active_set_source_fn(groupset,
-                         mat_src_blocks,
-                         phi_new_vector.ConstBlocks(),
-                         APPLY_FIXED_SOURCES | APPLY_AGS_FISSION_SOURCES |
-                           APPLY_WGS_FISSION_SOURCES | APPLY_PREVIOUS_PRECURSOR_SOURCES);
+  // Material source production. The sources are built with the source function, which is
+  // flexible, and which adds only to its groupset's block. So the sources of one groupset at a time
+  // are built in a buffer of one block, and the problem's source moments are left untouched. The
+  // production uses only the scalar moment of the source.
+  double local_production = 0.0;
+  double local_csda_energy_production = 0.0;
+  {
+    std::vector<double> block_src;
+    std::vector<std::span<double>> src_blocks(phi_new_vector.GetNumBlocks());
+    for (const auto& groupset : groupsets)
+    {
+      const auto block = do_problem.GetFluxBlock(groupset);
+      block_src.assign(phi_new_vector.GetBlockSize(block), 0.0);
+      std::fill(src_blocks.begin(), src_blocks.end(), std::span<double>());
+      src_blocks[block] = block_src;
+      active_set_source_fn(groupset,
+                           GroupsetBlockedSpan<double>(src_blocks),
+                           phi_new_vector.ConstBlocks(),
+                           APPLY_FIXED_SOURCES | APPLY_AGS_FISSION_SOURCES |
+                             APPLY_WGS_FISSION_SOURCES | APPLY_PREVIOUS_PRECURSOR_SOURCES);
+      const auto offset = phi_new_vector.GetBlockOffset(block);
+      for (const auto& cell : grid->GetLocalCells())
+      {
+        const auto& transport_view = cell_transport_views[cell->local_id];
+        const auto& IntV_shapeI = unit_cell_matrices[cell->local_id].intV_shapeI;
+        const size_t num_nodes = transport_view.GetNumNodes();
+        for (size_t i = 0; i < num_nodes; ++i)
+          for (auto g = groupset.first_group; g <= groupset.last_group; ++g)
+          {
+            // The first-collision source of an uncollided flux is passed in the source moments,
+            // which this does not include. The uncollided source rate counts it.
+            const auto imap = transport_view.MapDOF(i, 0, g);
+            const double q_0g = block_src[imap - offset];
+            local_production += q_0g * IntV_shapeI(i);
+            if (options.csda_enabled)
+              local_csda_energy_production += energy.centers[g] * q_0g * IntV_shapeI(i);
+          }
+      }
+    }
+  }
 
   // The boundary inflow is the one the last solve recorded, which is what its sweeps used and so
   // matches their outflow tallies, with the boundary types of that solve. Without a record, the
@@ -223,13 +251,11 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
   double local_in_flow = 0.0;
   double local_net_in_flow = 0.0;
   double local_absorption = 0.0;
-  double local_production = 0.0;
   double local_initial = 0.0;
   double local_final = 0.0;
   double local_csda_particle_deposition = 0.0;
   double local_csda_energy_collision_loss = 0.0;
   double local_csda_energy_continuous_loss = 0.0;
-  double local_csda_energy_production = 0.0;
   double local_csda_energy_in_flow = 0.0;
   double local_csda_energy_out_flow = 0.0;
   double local_csda_energy_net_in_flow = 0.0;
@@ -384,19 +410,10 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
       {
         auto imap = transport_view.MapDOF(i, 0, g);
         double phi_0g = phi_new_local[imap];
-        double q_0g = mat_src[imap];
-        if (do_problem.HasUncollidedFlux())
-          q_0g -= first_collision_source[imap];
-
         const double abs_contrib = sigma_a[g] * phi_0g * IntV_shapeI(i);
         local_absorption += abs_contrib;
         if (transfer != inactive_transfer.end())
           local_inactive_transfer += transfer->second[g] * phi_0g * IntV_shapeI(i);
-        local_production += q_0g * IntV_shapeI(i);
-        if (compute_csda_energy_balance)
-        {
-          local_csda_energy_production += energy.centers[g] * q_0g * IntV_shapeI(i);
-        }
       } // for g
     } // for i
 

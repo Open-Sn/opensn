@@ -14,6 +14,7 @@
 #include "framework/runtime.h"
 #include "framework/data_types/allowable_range.h"
 #include "framework/utils/error.h"
+#include "framework/utils/collective_error.h"
 #include "framework/utils/caliper_scopes.h"
 #include "caliper/cali.h"
 #include <algorithm>
@@ -330,6 +331,7 @@ LBSProblem::SetBlockID2XSMap(const BlockID2XSMap& xs_map)
   const size_t old_max_precursors_per_material = max_precursors_per_material_;
   const auto old_precursor_new_state = precursor_new_local_;
   const auto old_precursor_old_state = precursor_old_local_;
+  const bool old_use_precursors = options_.use_precursors;
 
   block_id_to_xs_map_ = xs_map;
   RebuildRuntimeObjects();
@@ -394,6 +396,24 @@ LBSProblem::SetBlockID2XSMap(const BlockID2XSMap& xs_map)
   }
   else
   {
+    // Without a given value, use_precursors follows the materials, so it switches off when the new
+    // cross sections have no fissionable material. The concentrations are then discarded.
+    if (old_use_precursors)
+    {
+      double local_discarded = 0.0;
+      for (const auto value : old_precursor_new_state)
+        local_discarded += std::fabs(value);
+      for (const auto value : old_precursor_old_state)
+        local_discarded += std::fabs(value);
+      double global_discarded = 0.0;
+      mpi_comm.all_reduce(local_discarded, global_discarded, mpi::op::sum<double>());
+      if (global_discarded > 0.0)
+        log.Log0Warning() << GetName()
+                          << ": The new cross sections have no fissionable material, so precursors "
+                             "are no longer used and their concentrations (sum of absolute nodal "
+                             "values over the new and old time levels "
+                          << global_discarded << ") were discarded";
+    }
     precursor_new_local_.clear();
     precursor_old_local_.clear();
   }
@@ -530,15 +550,27 @@ LBSProblem::SetExtSrcMomentsFrom(std::vector<double>&& ext_src_moments)
 }
 
 void
-LBSProblem::RequireSourceMoments() const
+LBSProblem::RequireSourceMoments(const std::optional<std::string>& local_error) const
 {
+  // Without source moments, no rank-local work sets them up, so an error cannot come from another
+  // rank.
   if (not options_.use_src_moments)
+  {
+    if (local_error)
+      throw std::runtime_error(*local_error);
     return;
-  // A rank without cells has no moments either; reduce so that every rank reports the error.
-  const int local_missing = ext_src_moments_local_.size() != phi_old_local_.Size() ? 1 : 0;
-  int missing = 0;
-  mpi_comm.all_reduce(local_missing, missing, mpi::op::max<int>());
-  if (missing != 0)
+  }
+  // A rank without cells has no moments either; reduce so that every rank reports the error. The
+  // same reduction reports a rank-local error.
+  const bool provided = ext_src_moments_local_.size() == phi_old_local_.Size() or
+                        (ext_src_moments_local_.empty() and SuppliesSourceMoments());
+  constexpr int local_failure = 2;
+  const int local_state = local_error ? local_failure : (provided ? 0 : 1);
+  int state = 0;
+  mpi_comm.all_reduce(local_state, state, mpi::op::max<int>());
+  if (state == local_failure)
+    ThrowLocalErrorOnEveryRank(local_error);
+  if (state != 0)
     throw std::invalid_argument(
       GetName() + ": `use_source_moments=True` requires source moments, but none have been "
                   "provided. Load them (e.g. with ReadSourceMoments or "
@@ -661,7 +693,8 @@ LBSProblem::GetOptionsBlock()
     "use_precursors",
     true,
     "Flag for delayed neutrons. When false, every solve uses prompt neutrons only, even if the "
-    "cross sections have delayed-neutron data.");
+    "cross sections have delayed-neutron data. When not given, it is true exactly when the "
+    "active cross sections have a fissionable material.");
   params.AddOptionalParameter(
     "delayed_neutrons", true, "Alias of use_precursors. Give at most one of the two names.");
   params.AddOptionalParameter("use_source_moments",
@@ -848,13 +881,18 @@ LBSProblem::ParseOptions(const InputParameters& input)
   // Without assigned options the block holds every default, so whether a name was given is taken
   // from the assignment.
   const bool delayed_neutrons_given = params_at_assignment.Has("delayed_neutrons");
-  OpenSnInvalidArgumentIf(params_at_assignment.Has("use_precursors") and delayed_neutrons_given,
+  const bool use_precursors_given = params_at_assignment.Has("use_precursors");
+  OpenSnInvalidArgumentIf(use_precursors_given and delayed_neutrons_given,
                           "options.use_precursors and options.delayed_neutrons are the same "
                           "option. Give only one of them.");
+  // An option that is not given keeps its current value: at construction the default, which
+  // InitializeMaterials replaces with whether the cross sections have a fissionable material.
   if (delayed_neutrons_given)
     options_.use_precursors = delayed_neutrons.value_or(options_.use_precursors);
-  else
+  else if (use_precursors_given)
     options_.use_precursors = use_precursors.value_or(options_.use_precursors);
+  if (delayed_neutrons_given or use_precursors_given)
+    options_.use_precursors_given = true;
 }
 
 std::filesystem::path
@@ -1145,7 +1183,9 @@ LBSProblem::CheckConfigurationErrors(std::vector<std::string>& errors) const
     xs_map.end(),
     [](const auto& entry)
     { return entry.second->IsFissionable() and not entry.second->GetPrecursors().empty(); });
-  if (options_.use_precursors and has_fissionable_precursors)
+  // Without a given value, use_precursors is true for any map with a fissionable material.
+  const bool precursors_requested = options_.use_precursors or not options_.use_precursors_given;
+  if (precursors_requested and has_fissionable_precursors)
     for (const auto& [block_id, xs] : xs_map)
       if (xs->IsFissionable() and xs->GetPrecursors().empty())
         errors.emplace_back(
@@ -1324,6 +1364,11 @@ LBSProblem::InitializeMaterials()
     std::any_of(block_id_to_xs_map_.begin(),
                 block_id_to_xs_map_.end(),
                 [](const auto& mat_id_xs) { return mat_id_xs.second->IsFissionable(); });
+
+  // Unless the user gave it, precursor treatment follows whether a material can fission. Without
+  // fissionable material it has no effect, so this changes no result.
+  if (not options_.use_precursors_given)
+    options_.use_precursors = has_fissionable_material;
 
   const bool has_any_precursor_data =
     std::any_of(block_id_to_xs_map_.begin(),
@@ -1550,7 +1595,38 @@ LBSProblem::InitializeParrays()
   log.Log() << "Done with parallel arrays" << std::endl;
 }
 
+bool
+LBSProblem::TakeSourceBlockOnDevice(std::size_t block) const
+{
+  const bool on_device = source_block_on_device_.has_value() and * source_block_on_device_ == block;
+  source_block_on_device_.reset();
+  return on_device;
+}
+
 #ifndef __OPENSN_WITH_GPU__
+bool
+LBSProblem::BuildSourceMomentsOnDevice(const LBSGroupset& /*groupset*/,
+                                       const GroupsetBlockedSpan<const double>& /*phi*/,
+                                       SourceFlags /*terms*/,
+                                       const double* /*own_block_device*/,
+                                       std::span<const double> /*initial_block*/,
+                                       const double* /*initial_block_device*/) const
+{
+  return false;
+}
+
+const double*
+LBSProblem::GetSourceBlockDevicePtr(std::size_t /*block*/) const
+{
+  return nullptr;
+}
+
+bool
+LBSProblem::SupportsDeviceSourceMoments(SourceFlags /*terms*/) const
+{
+  return false;
+}
+
 bool
 LBSProblem::HasIntegratedMemory()
 {
@@ -1698,18 +1774,24 @@ void
 LBSProblem::ZeroQMoments()
 {
   q_moments_local_.Fill(0.0);
+  // The host blocks are now newer than any device block.
+  source_block_on_device_.reset();
 }
 
 void
 LBSProblem::ScaleQMoments(double factor)
 {
   q_moments_local_.Scale(factor);
+  // The host blocks are now newer than any device block.
+  source_block_on_device_.reset();
 }
 
 void
 LBSProblem::SetQMomentsFrom(std::span<const double> q_moments)
 {
   q_moments_local_.Assign(q_moments);
+  // The host blocks are now newer than any device block.
+  source_block_on_device_.reset();
 }
 
 void

@@ -16,9 +16,11 @@ DiscreteOrdinatesProblem::CopyPhiAndSrcToDevice(std::size_t flux_block)
     return;
   CaliperRegionScope cali_gpu_transfer_scope("GPUTransfer", CaliperGPUTransferScopeDepth());
   auto* src = GetSourceMomentsPinner();
-  src->CopyBlockToDevice(flux_block);
-  DeviceVectorMirror<double>* phi = GetPhiPinner();
-  phi->CopyBlockToDevice(flux_block);
+  if (not TakeSourceBlockOnDevice(flux_block))
+    src->CopyBlockToDevice(flux_block);
+  // A sweep adds to the destination flux, which starts at zero. The destination is zeroed on the
+  // device, and CopyPhiAndOutflowBackToHost copies all of it to the host.
+  GetPhiPinner()->ZeroBlockOnDevice(flux_block);
   outflow_carrier_->CopyToDevice();
 }
 
@@ -29,8 +31,15 @@ DiscreteOrdinatesProblem::CopyPhiAndOutflowBackToHost(std::size_t flux_block)
     return;
   CaliperRegionScope cali_gpu_transfer_scope("GPUTransfer", CaliperGPUTransferScopeDepth());
   auto* phi = GetPhiPinner();
-  phi->CopyBlockFromDevice(flux_block);
+  if (not IsSweepFluxOnDevice(flux_block))
+    phi->CopyBlockFromDevice(flux_block);
   outflow_carrier_->CopyFromDevice();
+}
+
+double*
+DiscreteOrdinatesProblem::GetPhiBlockDevicePtr(std::size_t flux_block)
+{
+  return use_gpus_ ? GetPhiPinner()->GetBlockDevicePtr(flux_block) : nullptr;
 }
 
 } // namespace opensn

@@ -51,8 +51,20 @@ public:
         destination.data(), device_.get() + host_.GetBlockOffset(block), destination.size());
   }
 
+  /// Set block `block` of the device memory to zero.
+  void ZeroBlockOnDevice(std::size_t block)
+  {
+    CheckSize();
+    if (host_.GetBlockSize(block) > 0)
+      crb::impl::memset_device(device_.get() + host_.GetBlockOffset(block),
+                               host_.GetBlockSize(block));
+  }
+
   /// Get pointer to device memory.
   T* GetDevicePtr() { return device_.get(); }
+
+  /// Get pointer to the first entry of block `block` in device memory.
+  T* GetBlockDevicePtr(std::size_t block) { return device_.get() + host_.GetBlockOffset(block); }
 
 private:
   void CheckSize() const

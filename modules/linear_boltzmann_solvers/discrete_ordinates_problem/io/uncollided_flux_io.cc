@@ -19,7 +19,8 @@ namespace opensn
 
 UncollidedFluxData
 DiscreteOrdinatesProblemIO::ReadUncollidedFlux(const DiscreteOrdinatesProblem& do_problem,
-                                               const std::string& file_name)
+                                               const std::string& file_name,
+                                               const UncollidedFluxVisitor& visit)
 {
   const H5FileHandle file(H5Fopen(file_name.c_str(), H5F_ACC_RDONLY, H5P_DEFAULT));
   OpenSnInvalidArgumentIf(file.Id() < 0,
@@ -291,8 +292,6 @@ DiscreteOrdinatesProblemIO::ReadUncollidedFlux(const DiscreteOrdinatesProblem& d
   OpenSnLogicalErrorIf(moment_to_harmonics.size() != do_problem.GetNumMoments(),
                        problem_name + ": moments/harmonics map size mismatch.");
 
-  const auto local_unknown_count = discretization.GetNumLocalDOFs(do_problem.GetUnknownManager());
-  data.local_flux_moments.assign(local_unknown_count, 0.0);
   std::vector<double> uncollided_moment;
   for (size_t moment = 0; moment < moment_to_harmonics.size(); ++moment)
   {
@@ -314,6 +313,8 @@ DiscreteOrdinatesProblemIO::ReadUncollidedFlux(const DiscreteOrdinatesProblem& d
       .append(std::to_string(file_node_count * num_groups))
       .append(".");
     OpenSnInvalidArgumentIf(moment_size != file_node_count * num_groups, size_error);
+    if (not visit)
+      continue;
     OpenSnInvalidArgumentIf(not H5ReadDataset1DRanges<double>(
                               file.Id(), dataset_name, node_group_ranges, uncollided_moment),
                             read_error);
@@ -321,15 +322,13 @@ DiscreteOrdinatesProblemIO::ReadUncollidedFlux(const DiscreteOrdinatesProblem& d
     for (const auto& cell : grid->GetLocalCells())
     {
       const auto num_nodes = discretization.GetCellNumNodes(*cell);
-      const auto& transport_view = transport_views[cell->local_id];
       const auto node_offset = buffer_node_offset[cell->local_id];
-      for (size_t i = 0; i < num_nodes; ++i)
-      {
-        const auto buffer_uk_map = (node_offset + i) * num_groups;
-        for (unsigned int g = 0; g < num_groups; ++g)
-          data.local_flux_moments[transport_view.MapDOF(i, moment, g)] =
-            uncollided_moment[buffer_uk_map + g];
-      }
+      for (unsigned int i = 0; i < num_nodes; ++i)
+        visit(static_cast<unsigned int>(moment),
+              cell->local_id,
+              i,
+              std::span<const double>(uncollided_moment)
+                .subspan((node_offset + i) * num_groups, num_groups));
     }
   }
 

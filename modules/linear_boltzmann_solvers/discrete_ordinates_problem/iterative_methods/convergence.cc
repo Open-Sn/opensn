@@ -140,6 +140,83 @@ ComputePointwisePhiChange(
   return global_pw_change;
 }
 
+namespace
+{
+
+/// The groupset's current block of phi_new and its offset in the whole vector, checked against the
+/// size of `old_block`.
+std::pair<std::span<const double>, std::size_t>
+PhiNewBlock(const LBSProblem& lbs_problem,
+            const LBSGroupset& groupset,
+            std::span<const double> old_block)
+{
+  const auto& phi_new = lbs_problem.GetPhiNewLocal();
+  const auto block = lbs_problem.GetFluxBlock(groupset);
+  const auto new_block = phi_new.Block(block);
+  OpenSnLogicalErrorIf(old_block.size() != new_block.size(),
+                       "The flux block of groups [" + std::to_string(groupset.first_group) + "-" +
+                         std::to_string(groupset.last_group) + "] has " +
+                         std::to_string(new_block.size()) + " entries on rank " +
+                         std::to_string(opensn::mpi_comm.rank()) + ", but its copy has " +
+                         std::to_string(old_block.size()) + ".");
+  return {new_block, phi_new.GetBlockOffset(block)};
+}
+
+} // namespace
+
+double
+ComputeLocalPointwisePhiBlockChange(const LBSProblem& lbs_problem,
+                                    const LBSGroupset& groupset,
+                                    std::span<const double> old_block)
+{
+  const auto [new_block, offset] = PhiNewBlock(lbs_problem, groupset, old_block);
+  const auto& cell_transport_views = lbs_problem.GetCellTransportViews();
+  const auto num_moments = lbs_problem.GetNumMoments();
+  const auto gsi = groupset.first_group;
+
+  double pw_change = 0.0;
+  for (const auto& cell : lbs_problem.GetGrid()->GetLocalCells())
+  {
+    const auto& transport_view = cell_transport_views[cell->local_id];
+    for (auto i = 0; i < cell->vertex_ids.size(); ++i)
+      for (unsigned int g = 0; g < groupset.GetNumGroups(); ++g)
+      {
+        // Each moment's change is relative to the larger of its own magnitude and the scalar flux
+        // at the same node, as in ComputePointwisePhiChange.
+        const auto phi0_idx = transport_view.MapDOF(i, 0, gsi + g) - offset;
+        const double phi0_scale =
+          std::max(std::fabs(new_block[phi0_idx]), std::fabs(old_block[phi0_idx]));
+        for (unsigned int m = 0; m < num_moments; ++m)
+        {
+          const auto idx = transport_view.MapDOF(i, m, gsi + g) - offset;
+          const double delta_phi = std::fabs(new_block[idx] - old_block[idx]);
+          const double scale =
+            std::max({phi0_scale, std::fabs(new_block[idx]), std::fabs(old_block[idx])});
+          if (scale >= std::numeric_limits<double>::min())
+            pw_change = std::max(delta_phi / scale, pw_change);
+          else
+            pw_change = std::max(delta_phi, pw_change);
+        }
+      }
+  }
+  return pw_change;
+}
+
+double
+ComputeLocalSquaredPhiBlockChange(const LBSProblem& lbs_problem,
+                                  const LBSGroupset& groupset,
+                                  std::span<const double> old_block)
+{
+  const auto new_block = PhiNewBlock(lbs_problem, groupset, old_block).first;
+  double sum = 0.0;
+  for (std::size_t i = 0; i < new_block.size(); ++i)
+  {
+    const double delta = new_block[i] - old_block[i];
+    sum += delta * delta;
+  }
+  return sum;
+}
+
 double
 ComputePointwisePsiChange(DiscreteOrdinatesProblem& do_problem,
                           const LBSGroupset& groupset,

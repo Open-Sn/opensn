@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -279,4 +280,20 @@ TEST(MultiGroupXSAdjointModeTest, CollisionEnergyLossUsesForwardTransfer)
     EXPECT_DOUBLE_EQ(coefficients[0], 0.875) << "adjoint mode " << adjoint;
     EXPECT_DOUBLE_EQ(coefficients[1], 0.25) << "adjoint mode " << adjoint;
   }
+}
+
+TEST(MultiGroupXSRevisionTest, ScaleAndReplaceContentsAdvanceTheRevision)
+{
+  auto xs = ReadTestXS();
+  EXPECT_EQ(xs.GetRevision(), 0U);
+  xs.Scale(2.0);
+  EXPECT_EQ(xs.GetRevision(), 1U);
+  EXPECT_THROW(xs.Scale(-1.0), std::invalid_argument);
+  EXPECT_EQ(xs.GetRevision(), 1U);
+
+  // The revision belongs to the object, so a replacement whose own revision is lower still
+  // advances it.
+  xs.ReplaceContents(ReadTestXS());
+  EXPECT_EQ(xs.GetRevision(), 2U);
+  EXPECT_DOUBLE_EQ(xs.GetScaleFactor(), 1.0);
 }

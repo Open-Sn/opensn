@@ -65,7 +65,12 @@ public:
 
   void Sweep();
 
-  void PrepareForSweep(bool use_boundary_source, bool zero_incoming_delayed_psi);
+  /// Prepares the next sweep. `zero_destination_phi` false leaves the host destination flux as is,
+  /// for a sweep whose destination is zeroed and kept on the device. The device schedulers zero the
+  /// destination on the device and copy all of it back, so they never zero the host destination.
+  void PrepareForSweep(bool use_boundary_source,
+                       bool zero_incoming_delayed_psi,
+                       bool zero_destination_phi);
 
 private:
   /// Applies a first-in-first-out sweep scheduling.

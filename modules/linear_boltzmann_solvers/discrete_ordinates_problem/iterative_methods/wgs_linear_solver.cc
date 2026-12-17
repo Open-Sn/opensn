@@ -3,6 +3,7 @@
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/wgs_linear_solver.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/wgs_convergence_test.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/device_krylov.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/vecops/lbs_vecops.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/sweep_wgs_context.h"
@@ -16,6 +17,7 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <utility>
@@ -61,15 +63,24 @@ WGSLinearSolver::WGSLinearSolver(const std::shared_ptr<WGSContext>& gs_context_p
 WGSLinearSolver::~WGSLinearSolver()
 {
   OpenSnPETScCall(VecDestroy(&rhs_preconditioned_work_));
+  OpenSnPETScCall(VecDestroy(&rhs_sources_));
 }
 
 void
 WGSLinearSolver::ReleaseWorkspace()
 {
   OpenSnPETScCall(VecDestroy(&rhs_preconditioned_work_));
-  std::dynamic_pointer_cast<WGSContext>(context_ptr_)->ReleaseSourceScratch();
+  OpenSnPETScCall(VecDestroy(&rhs_sources_));
+  rhs_sources_current_ = false;
+  auto gs_context_ptr = std::dynamic_pointer_cast<WGSContext>(context_ptr_);
+  gs_context_ptr->ReleaseSourceScratch();
+  gs_context_ptr->device_krylov = false;
+  gs_context_ptr->delayed_staging = std::vector<double>();
+  gs_context_ptr->krylov_in = std::vector<double>();
+  gs_context_ptr->krylov_out = std::vector<double>();
   PETScLinearSolver::ReleaseWorkspace();
   aliases_flux_ = false;
+  device_krylov_ = false;
 }
 
 void
@@ -132,7 +143,9 @@ WGSLinearSolver::SetSystem()
   const auto block = do_problem.GetFluxBlock(groupset);
   const auto num_delayed_psi = groupset.angle_agg ? groupset.angle_agg->GetNumDelayedAngularDOFs()
                                                   : std::pair<std::size_t, std::size_t>{0, 0};
-  aliases_flux_ = num_delayed_psi.second == 0 or block + 1 == phi_old.GetNumBlocks();
+  device_krylov_ = UseDeviceKrylovVectors(do_problem.UseGPUs());
+  aliases_flux_ =
+    not device_krylov_ and (num_delayed_psi.second == 0 or block + 1 == phi_old.GetNumBlocks());
   const auto groupset_name = "WGSLinearSolver: groups [" + std::to_string(groupset.first_group) +
                              "-" + std::to_string(groupset.last_group) + "]";
   if (aliases_flux_)
@@ -162,6 +175,22 @@ WGSLinearSolver::SetSystem()
     phi_old_generation_ = phi_old.GetGeneration();
     phi_new_generation_ = phi_new.GetGeneration();
   }
+  else if (device_krylov_)
+  {
+    // The vectors live in device memory. Their flux parts are copied directly from and to the
+    // groupset's blocks of phi_old and phi_new, and their delayed angular unknowns pass through a
+    // host buffer of the context.
+    // VecDuplicate would allocate a host array as well with some PETSc versions.
+    x_ = CreateDeviceVector(num_local_dofs_, num_global_dofs_);
+    OpenSnPETScCall(VecSet(x_, 0.0));
+    b_ = CreateDeviceVector(num_local_dofs_, num_global_dofs_);
+    rhs_preconditioned_work_ = CreateDeviceVector(num_local_dofs_, num_global_dofs_);
+    if (UseDeviceSourceMoments(do_problem.UseGPUs()))
+      rhs_sources_ =
+        CreateDeviceVector(static_cast<PetscInt>(phi_old.GetBlockSize(block)), PETSC_DETERMINE);
+    gs_context_ptr->device_krylov = true;
+    gs_context_ptr->delayed_staging.assign(num_delayed_psi.first, 0.0);
+  }
   else
   {
     x_ = CreateVector(num_local_dofs_, num_global_dofs_);
@@ -169,17 +198,22 @@ WGSLinearSolver::SetSystem()
     OpenSnPETScCall(VecDuplicate(x_, &b_));
   }
 
-  // The work vector is used only after the sources of the right-hand side are built, so it can use
-  // the source scratch. Request its full size first, so that later redirects keep its address.
-  const auto work_storage =
-    gs_context_ptr->GetSourceScratch(static_cast<std::size_t>(num_local_dofs_));
-  OpenSnPETScCall(VecCreateMPIWithArray(opensn::mpi_comm,
-                                        1,
-                                        num_local_dofs_,
-                                        num_global_dofs_,
-                                        work_storage.data(),
-                                        &rhs_preconditioned_work_));
-  OpenSnPETScCall(VecSetOption(rhs_preconditioned_work_, VEC_IGNORE_NEGATIVE_INDICES, PETSC_TRUE));
+  if (not device_krylov_)
+  {
+    // The work vector is used only after the sources of the right-hand side are built, so it can
+    // use the source scratch. Request its full size first, so that later redirects keep its
+    // address.
+    const auto work_storage =
+      gs_context_ptr->GetSourceScratch(static_cast<std::size_t>(num_local_dofs_));
+    OpenSnPETScCall(VecCreateMPIWithArray(opensn::mpi_comm,
+                                          1,
+                                          num_local_dofs_,
+                                          num_global_dofs_,
+                                          work_storage.data(),
+                                          &rhs_preconditioned_work_));
+    OpenSnPETScCall(
+      VecSetOption(rhs_preconditioned_work_, VEC_IGNORE_NEGATIVE_INDICES, PETSC_TRUE));
+  }
 
   // Create the matrix-shell
   OpenSnPETScCall(MatCreateShell(opensn::mpi_comm,
@@ -193,6 +227,8 @@ WGSLinearSolver::SetSystem()
   // Set the action-operator
   // NOLINTNEXTLINE(cppcoreguidelines-pro-type-cstyle-cast,modernize-redundant-void-arg)
   OpenSnPETScCall(MatShellSetOperation(A_, MATOP_MULT, (void (*)(void))LinearSolverMatrixAction));
+  if (device_krylov_)
+    SetDeviceVectorType(A_);
 
   // Set solver operators
   OpenSnPETScCall(KSPSetOperators(ksp_, A_, A_));
@@ -236,7 +272,18 @@ WGSLinearSolver::SetInitialGuess()
   auto& groupset = gs_context_ptr->groupset;
   auto& do_problem = gs_context_ptr->do_problem;
 
-  if (aliases_flux_)
+  if (device_krylov_)
+  {
+    auto& delayed = gs_context_ptr->delayed_staging;
+    if (groupset.angle_agg)
+    {
+      int64_t index = -1;
+      groupset.angle_agg->AppendOldDelayedAngularDOFsToArray(index, delayed.data());
+    }
+    const auto& phi_old = std::as_const(do_problem.GetPhiOldLocal());
+    CopyHostToVec(phi_old.Block(do_problem.GetFluxBlock(groupset)), delayed, x_);
+  }
+  else if (aliases_flux_)
   {
     // The flux part of x_ is phi_old; append the delayed unknowns. Getting and restoring the array
     // also tells PETSc that x_ may have changed, since phi_old is written outside PETSc, so that
@@ -284,15 +331,22 @@ WGSLinearSolver::SetRHS()
   Vec rhs = single_richardson ? x_ : b_;
   // A single Richardson iteration sweeps the initial iterate in place, so it is kept to measure the
   // change of the sweep, which is the residual of the initial iterate. It needs its own storage:
-  // the work vector views the source scratch, which the sources overwrite.
+  // the work vector views the source scratch, which the sources overwrite. A device x_ is copied,
+  // because a host checkout would allocate a host copy that PETSc keeps.
   std::vector<double> initial_iterate;
   if (single_richardson)
   {
-    ScopedVecArray<true> x_checkout(x_);
     PetscInt local_size = 0;
     OpenSnPETScCall(VecGetLocalSize(x_, &local_size));
-    initial_iterate.assign(x_checkout.Get(), x_checkout.Get() + local_size);
-    x_checkout.Restore();
+    initial_iterate.resize(static_cast<std::size_t>(local_size));
+    if (device_krylov_)
+      CopyVecToHost(x_, initial_iterate);
+    else
+    {
+      ScopedVecArray<true> x_checkout(x_);
+      std::copy_n(x_checkout.Get(), initial_iterate.size(), initial_iterate.begin());
+      x_checkout.Restore();
+    }
   }
 
   auto& phi_new = do_problem.GetPhiNewLocal();
@@ -308,7 +362,20 @@ WGSLinearSolver::SetRHS()
       gs_context_ptr->set_source_function(groupset,
                                           do_problem.GetQMomentsLocal().Blocks(),
                                           do_problem.GetPhiOldLocal().ConstBlocks(),
-                                          scope);
+                                          scope | gs_context_ptr->DeviceSourceFlags());
+    }
+
+    // Keep the right-hand-side sources for the rebuild after the solve. The single-Richardson
+    // scope also holds the operator sources of the initial guess, so its sources are not kept.
+    rhs_sources_current_ = false;
+    if (rhs_sources_ != nullptr and not single_richardson and
+        do_problem.IsSourceBlockOnDevice(block))
+    {
+      ScopedDeviceVecArray<false> rhs_sources(rhs_sources_);
+      CopyDeviceToDeviceArray(
+        rhs_sources.Get(), do_problem.GetSourceBlockDevicePtr(block), block_size);
+      rhs_sources.Restore();
+      rhs_sources_current_ = true;
     }
 
     // Enable RHS time (tau*psi^n)
@@ -316,22 +383,45 @@ WGSLinearSolver::SetRHS()
     if (not single_richardson and sweep_ctx and sweep_ctx->sweep_chunk->IsTimeDependent())
       sweep_ctx->sweep_chunk->IncludeRHSTimeTerm(true);
 
-    // Apply transport operator. The guard restores the array if the sweep or the append throws;
-    // it outlives the override, which is released first.
-    ScopedVecArray<false> rhs_checkout(rhs);
-    PetscScalar* rhs_array = rhs_checkout.Get();
+    if (device_krylov_ and gs_context_ptr->KeepsSweepFluxOnDevice())
     {
-      const GroupsetBlockedVector::ScopedBlockOverride phi_new_override(
-        phi_new, block, std::span<double>(rhs_array, block_size));
+      // The sweep keeps the flux part of the right-hand side on the device. The owned phi_new
+      // block it leaves stale is written after the solve.
+      gs_context_ptr->ApplyInverseTransportOperatorOnDevice(scope);
+      gs_context_ptr->CopySweepResultToDeviceVec(rhs);
+    }
+    else if (device_krylov_)
+    {
+      // The sweep writes the flux part of the right-hand side into the owned phi_new block, which
+      // is free until the solution is copied into it after the solve.
       gs_context_ptr->ApplyInverseTransportOperator(scope);
+      auto& delayed = gs_context_ptr->delayed_staging;
+      if (groupset.angle_agg)
+      {
+        int64_t index = -1;
+        groupset.angle_agg->AppendNewDelayedAngularDOFsToArray(index, delayed.data());
+      }
+      CopyHostToVec(std::as_const(phi_new).Block(block), delayed, rhs);
     }
-
-    if (groupset.angle_agg)
+    else
     {
-      auto index = static_cast<int64_t>(block_size) - 1;
-      groupset.angle_agg->AppendNewDelayedAngularDOFsToArray(index, rhs_array);
+      // Apply transport operator. The guard restores the array if the sweep or the append throws;
+      // it outlives the override, which is released first.
+      ScopedVecArray<false> rhs_checkout(rhs);
+      PetscScalar* rhs_array = rhs_checkout.Get();
+      {
+        const GroupsetBlockedVector::ScopedBlockOverride phi_new_override(
+          phi_new, block, std::span<double>(rhs_array, block_size));
+        gs_context_ptr->ApplyInverseTransportOperator(scope);
+      }
+
+      if (groupset.angle_agg)
+      {
+        auto index = static_cast<int64_t>(block_size) - 1;
+        groupset.angle_agg->AppendNewDelayedAngularDOFsToArray(index, rhs_array);
+      }
+      rhs_checkout.Restore();
     }
-    rhs_checkout.Restore();
   }
 
   // Compute RHS norm
@@ -348,11 +438,21 @@ WGSLinearSolver::SetRHS()
   else
   {
     double local_sum = 0.0;
+    const auto add_change = [&](const double* x)
     {
-      ScopedVecArray<true> x_checkout(x_);
-      const PetscScalar* x = x_checkout.Get();
       for (std::size_t i = 0; i < initial_iterate.size(); ++i)
         local_sum += (x[i] - initial_iterate[i]) * (x[i] - initial_iterate[i]);
+    };
+    if (device_krylov_)
+    {
+      std::vector<double> final_iterate(initial_iterate.size());
+      CopyVecToHost(x_, final_iterate);
+      add_change(final_iterate.data());
+    }
+    else
+    {
+      ScopedVecArray<true> x_checkout(x_);
+      add_change(x_checkout.Get());
       x_checkout.Restore();
     }
     double global_sum = 0.0;
@@ -411,23 +511,63 @@ WGSLinearSolver::PostSolveCallback()
   // When b_ views phi_new, this copy overwrites the right-hand side, which is no longer needed.
   const auto block = do_problem.GetFluxBlock(groupset);
   const auto block_size = do_problem.GetPhiOldLocal().GetBlockSize(block);
-  ScopedVecArray<true> x_checkout(x_);
-  const PetscScalar* x = x_checkout.Get();
-  if (not aliases_flux_)
-    std::copy_n(x, block_size, do_problem.GetPhiOldLocal().Block(block).begin());
-  if (not gs_context_ptr->RebuildsFluxAfterSolve())
-    std::copy_n(x, block_size, do_problem.GetPhiNewLocal().Block(block).begin());
-  if (groupset.angle_agg)
+  if (device_krylov_)
   {
-    auto index = static_cast<int64_t>(block_size) - 1;
-    groupset.angle_agg->SetNewDelayedAngularDOFsFromArray(index, x);
-    index = static_cast<int64_t>(block_size) - 1;
-    groupset.angle_agg->SetOldDelayedAngularDOFsFromArray(index, x);
+    const auto phi_old_block = do_problem.GetPhiOldLocal().Block(block);
+    auto& delayed = gs_context_ptr->delayed_staging;
+    CopyVecToHost(x_, phi_old_block, delayed);
+    if (not gs_context_ptr->RebuildsFluxAfterSolve())
+      std::copy_n(
+        phi_old_block.begin(), block_size, do_problem.GetPhiNewLocal().Block(block).begin());
+    if (groupset.angle_agg)
+    {
+      int64_t index = -1;
+      groupset.angle_agg->SetNewDelayedAngularDOFsFromArray(index, delayed.data());
+      index = -1;
+      groupset.angle_agg->SetOldDelayedAngularDOFsFromArray(index, delayed.data());
+    }
   }
-  x_checkout.Restore();
+  else
+  {
+    ScopedVecArray<true> x_checkout(x_);
+    const PetscScalar* x = x_checkout.Get();
+    if (not aliases_flux_)
+      std::copy_n(x, block_size, do_problem.GetPhiOldLocal().Block(block).begin());
+    if (not gs_context_ptr->RebuildsFluxAfterSolve())
+      std::copy_n(x, block_size, do_problem.GetPhiNewLocal().Block(block).begin());
+    if (groupset.angle_agg)
+    {
+      auto index = static_cast<int64_t>(block_size) - 1;
+      groupset.angle_agg->SetNewDelayedAngularDOFsFromArray(index, x);
+      index = static_cast<int64_t>(block_size) - 1;
+      groupset.angle_agg->SetOldDelayedAngularDOFsFromArray(index, x);
+    }
+    x_checkout.Restore();
+  }
 
-  // Context specific callback
-  gs_context_ptr->PostSolveCallback();
+  // Context specific callback. With device vectors, a rebuild may start from the kept
+  // right-hand-side sources and read the converged flux from x_.
+  if (device_krylov_ and rhs_sources_current_)
+  {
+    ScopedDeviceVecArray<true> rhs_sources(rhs_sources_);
+    ScopedDeviceVecArray<true> x(x_);
+    gs_context_ptr->device_rebuild_inputs =
+      WGSContext::DeviceRebuildInputs{rhs_sources.Get(), x.Get()};
+    try
+    {
+      gs_context_ptr->PostSolveCallback();
+    }
+    catch (...)
+    {
+      gs_context_ptr->device_rebuild_inputs.reset();
+      throw;
+    }
+    gs_context_ptr->device_rebuild_inputs.reset();
+    x.Restore();
+    rhs_sources.Restore();
+  }
+  else
+    gs_context_ptr->PostSolveCallback();
 }
 
 } // namespace opensn
