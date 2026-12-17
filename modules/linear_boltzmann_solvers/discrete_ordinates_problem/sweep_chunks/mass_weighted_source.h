@@ -4,6 +4,7 @@
 #pragma once
 
 #include "framework/simd/simd_allocator.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/scheduler/spmd_threadpool.h"
 #include <cstddef>
 #include <span>
 #include <vector>
@@ -54,6 +55,8 @@ MassWeightedSourceSavesWork(std::size_t num_directions,
  * \param num_groups Number of groups G of the groupset.
  * \param weighted_source Output with at least (number of local nodes) * L * G values.
  * \param num_threads Number of threads. Zero or one computes on the calling thread.
+ * \param pool Optional persistent workers, so that repeated calls do not start threads.
+ *        The call resizes it to `num_threads - 1` workers. It must be quiescent.
  * \throw std::logic_error If the matrix and transport-view counts differ, either
  *        the moment or group count is zero, or `weighted_source` is too small.
  */
@@ -64,7 +67,8 @@ void ComputeMassWeightedSource(const std::vector<UnitCellMatrices>& unit_cell_ma
                                unsigned int first_group,
                                std::size_t num_groups,
                                std::span<double> weighted_source,
-                               std::size_t num_threads);
+                               std::size_t num_threads,
+                               SPMD_ThreadPool* pool = nullptr);
 
 /**
  * One problem's host sweep chunks share this storage across groupsets.
@@ -113,9 +117,13 @@ public:
   /// Return the number of threads that compute the source.
   std::size_t GetNumThreads() const noexcept { return num_threads_; }
 
+  /// Return the workers that compute the source. The holder of the storage uses them.
+  SPMD_ThreadPool& GetWorkers() noexcept { return workers_; }
+
 private:
   SimdVector<double> values_;
   std::size_t num_threads_;
+  SPMD_ThreadPool workers_;
   const void* holder_ = nullptr;
 };
 

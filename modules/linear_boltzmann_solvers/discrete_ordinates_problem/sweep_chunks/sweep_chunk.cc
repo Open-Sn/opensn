@@ -322,7 +322,8 @@ SweepChunk::BeginSweep()
                               static_cast<unsigned int>(first_group),
                               gs_size,
                               values,
-                              mass_source_storage_->GetNumThreads());
+                              mass_source_storage_->GetNumThreads(),
+                              &mass_source_storage_->GetWorkers());
     mass_source_ = values.data();
   }
 

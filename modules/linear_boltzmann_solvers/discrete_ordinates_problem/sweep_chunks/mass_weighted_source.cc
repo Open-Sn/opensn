@@ -19,7 +19,8 @@ ComputeMassWeightedSource(const std::vector<UnitCellMatrices>& unit_cell_matrice
                           const unsigned int first_group,
                           const std::size_t num_groups,
                           std::span<double> weighted_source,
-                          const std::size_t num_threads)
+                          const std::size_t num_threads,
+                          SPMD_ThreadPool* const pool)
 {
   const std::size_t num_cells = cell_transport_views.size();
   OpenSnLogicalErrorIf(unit_cell_matrices.size() != num_cells,
@@ -29,14 +30,11 @@ ComputeMassWeightedSource(const std::vector<UnitCellMatrices>& unit_cell_matrice
 
   const auto threads = SetupThreadCount(num_threads, num_cells);
   std::size_t num_values = 0;
-  double products = 0.0;
   for (const auto& view : cell_transport_views)
   {
     const auto nodes = static_cast<std::size_t>(view.GetNumNodes());
     num_values =
       std::max(num_values, (static_cast<std::size_t>(view.GetFirstNode()) + nodes) * node_stride);
-    if (threads > 1)
-      products += static_cast<double>(nodes) * static_cast<double>(nodes);
   }
   OpenSnLogicalErrorIf(weighted_source.size() < num_values,
                        "The mass-weighted source storage is too small for the local nodes.");
@@ -66,17 +64,17 @@ ComputeMassWeightedSource(const std::vector<UnitCellMatrices>& unit_cell_matrice
     }
   };
 
-  constexpr double min_products_per_thread = 262144.0;
-  if (threads <= 1 or products * static_cast<double>(node_stride) <
-                        min_products_per_thread * static_cast<double>(threads))
+  if (threads <= 1)
   {
     ComputeCells(0, num_cells);
     return;
   }
-  ParallelFor(threads,
-              threads,
-              [&](const std::size_t t)
-              { ComputeCells(t * num_cells / threads, (t + 1) * num_cells / threads); });
+  ParallelFor(
+    threads,
+    threads,
+    [&](const std::size_t t)
+    { ComputeCells(t * num_cells / threads, (t + 1) * num_cells / threads); },
+    pool);
 }
 
 std::span<double>

@@ -49,9 +49,8 @@ values without arithmetic, so they must be exactly zero.
 The input takes sweep_type ("AAH" or "CBC") and use_gpus (True or False).
 """
 
-# The gold is the host AAH result with allow_cycles=True. AAH may lag at rank boundaries and CBC
-# only at face cycles, so differences within the iteration tolerance are expected. The uniform
-# infinite-medium solution gives a zero flux error target for each group.
+# The reference is the exact uniform infinite-medium solution, so the gold error is zero for each
+# group.
 
 import os
 import sys

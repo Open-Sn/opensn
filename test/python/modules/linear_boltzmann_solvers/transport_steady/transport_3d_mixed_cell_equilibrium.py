@@ -4,9 +4,7 @@
 # SPDX-License-Identifier: MIT
 """Check every nodal flux and particle balance on a mixed 3D mesh."""
 
-# The gold is the host AAH result with allow_cycles=True. AAH may lag at rank boundaries and CBC
-# only at face cycles, so differences within the iteration tolerance are expected. The uniform
-# equilibrium gives zero flux error on each cell type.
+# The reference is the exact uniform equilibrium, so the gold error is zero on each cell type.
 
 import math
 

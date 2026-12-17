@@ -23,9 +23,8 @@ generic kernels).
 Check: MULTIGROUP_TRANSIENT_ERROR, the maximum absolute error over the nodes, groups and steps.
 """
 
-# The gold is the host AAH result with allow_cycles=True. AAH may lag at rank boundaries and CBC
-# only at face cycles, so differences within the iteration tolerance are expected. The backward
-# Euler absorption solution gives a zero-error target for each group.
+# The reference is the exact backward Euler absorption solution, so the gold error is zero for
+# each group.
 
 import os
 import sys
