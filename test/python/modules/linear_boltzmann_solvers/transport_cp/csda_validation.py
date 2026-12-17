@@ -187,19 +187,17 @@ DiscreteOrdinatesProblem(**{
     "xs_map": [{"block_ids": [0], "xs": explicit_species_xs}],
 })
 
-# An electron block directly above a positron block forms one charged range, so electrons would
-# slow down past their cutoff into the positron groups. It is rejected.
+# An electron block directly above a positron block, as in a CEPXS photon-source library in
+# photon, electron, positron order, gives one charged range per species. It is accepted.
 adjacent_species_xs = make_xs(
     [0.8, 0.8, 0.6, 0.6],
     bounds=multi_species_bounds,
     particle_order=["electron", "positron"],
 )
-expect_rejected(
-    lambda: DiscreteOrdinatesProblem(**{
-        **four_group_args,
-        "xs_map": [{"block_ids": [0], "xs": adjacent_species_xs}],
-    }),
-    "contains both electron and positron groups", "adjacent electron and positron blocks")
+DiscreteOrdinatesProblem(**{
+    **four_group_args,
+    "xs_map": [{"block_ids": [0], "xs": adjacent_species_xs}],
+})
 
 problem = DiscreteOrdinatesProblem(**problem_args())
 

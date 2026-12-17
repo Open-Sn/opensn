@@ -22,6 +22,7 @@ struct CSDAMaterialData
   bool enabled = false;
   const std::vector<double>* stopping_power = nullptr;
   const std::vector<double>* delta_e = nullptr;
+  const std::vector<ParticleType>* species = nullptr;
 };
 
 /// Context for one coupled local CSDA solve:
@@ -60,6 +61,7 @@ MakeCSDAMaterialData(const MultiGroupXS& xs, const EnergyGroupStructure& energy)
   data.enabled = true;
   data.stopping_power = &stopping_power;
   data.delta_e = &energy.widths;
+  data.species = &xs.GetParticleTypes();
   return data;
 }
 
@@ -69,6 +71,14 @@ IsCSDAActive(const CSDAMaterialData& data, const size_t global_g)
   return data.enabled and data.stopping_power and data.delta_e and
          global_g < data.stopping_power->size() and global_g < data.delta_e->size() and
          std::abs((*data.stopping_power)[global_g]) > MultiGroupXS::STOPPING_POWER_TOLERANCE;
+}
+
+/// The last group of a species loses particles at cutoff, even if the next species also slows.
+inline bool
+HasCSDAInflow(const CSDAMaterialData& data, const size_t g)
+{
+  return g > 0 and IsCSDAActive(data, g) and IsCSDAActive(data, g - 1) and data.species and
+         g < data.species->size() and (*data.species)[g] == (*data.species)[g - 1];
 }
 
 template <class PsiEPtrAt>
@@ -119,6 +129,7 @@ SolveCSDALocalSystem(const CSDALocalSolveContext& ctx,
   // With zero stopping power the slope equation is pure spatial transport and
   // its arbitrary energy-width placeholder cancels out of every coefficient.
   const bool csda_active = IsCSDAActive(csda_data, gs_gi + gsg);
+  const bool has_inflow = gsg > 0 and HasCSDAInflow(csda_data, gs_gi + gsg);
   const double Sg = csda_active ? (*csda_data.stopping_power)[gs_gi + gsg] : 0.0;
   const double dEg = csda_active ? csda_data.delta_e->at(gs_gi + gsg) : 1.0;
   const size_t cell_num_nodes = cell_mapping.GetNumNodes();
@@ -135,7 +146,7 @@ SolveCSDALocalSystem(const CSDALocalSolveContext& ctx,
     }
 
     double csda_gm1 = 0.0;
-    if (csda_active and gsg > 0 and IsCSDAActive(csda_data, gs_gi + gsg - 1))
+    if (has_inflow)
     {
       const double Sgm1 = (*csda_data.stopping_power)[gs_gi + gsg - 1];
       const double dEgm1 = csda_data.delta_e->at(gs_gi + gsg - 1);
@@ -214,7 +225,7 @@ SolveCSDALocalSystem(const CSDALocalSolveContext& ctx,
     Aext(cell_num_nodes, j) = v(j) * coeff_row;
 
   double rhs_csda_gm1 = 0.0;
-  if (csda_active and gsg > 0 and IsCSDAActive(csda_data, gs_gi + gsg - 1))
+  if (has_inflow)
   {
     const double Sgm1 = (*csda_data.stopping_power)[gs_gi + gsg - 1];
     const double dEgm1 = csda_data.delta_e->at(gs_gi + gsg - 1);

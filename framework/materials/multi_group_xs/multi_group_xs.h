@@ -124,7 +124,7 @@ public:
   const std::vector<double>& GetStoppingPower() const { return stopping_power_; }
   const std::vector<ParticleType>& GetParticleTypes() const { return particle_types_; }
 
-  /// Returns contiguous half-open ranges of groups with nonzero stopping power.
+  /// Returns half-open ranges of consecutive nonzero stopping powers within each species.
   std::vector<std::pair<unsigned int, unsigned int>> GetStoppingPowerGroupRanges() const;
 
   /// Returns the transfer matrices in the mode set by SetAdjointMode.

@@ -125,7 +125,8 @@ while that solver executes. Two solvers of the same problem can use different
 values. ``max_ags_iterations`` defaults to ``100`` for the steady-state and
 transient solvers and for the initial power iterations of the nonlinear solver.
 It defaults to ``1`` per power iteration for the power iteration solver. With a
-single groupset these controls have no effect.
+single groupset these controls have no effect, except in a CSDA problem with
+positron annihilation, whose annihilation source AGS iterates (see :doc:`csda`).
 
 They are solver parameters, not problem options. A problem rejects them in its
 ``options``.
@@ -509,7 +510,9 @@ In OpenSn, AGS:
 
 Why this matters:
 
-- if the problem has only one groupset, AGS is irrelevant
+- if the problem has only one groupset, AGS is irrelevant, except in a CSDA
+  problem with positron annihilation, whose annihilation source AGS iterates
+  (see :doc:`csda`)
 - if the problem has multiple groupsets, AGS is part of the main solve
   algorithm, not just a logging detail
 - in fixed-source and time-dependent solves with fission, fission that emits
@@ -651,7 +654,8 @@ Why the AGS iterates
 When one pass is not exact, the AGS log says why on rank 0 before the first
 pass. The message is part of the verbose AGS output, which
 ``verbose_inner_iterations`` controls and which is on by default, and it
-appears only in problems with more than one groupset. The AGS solver belongs to
+appears only in problems that iterate across groupsets: those with more than
+one groupset or with CSDA positron annihilation photons. The AGS solver belongs to
 the problem, so the message is printed again only when the reason changes. A
 power iteration, a sequence of time steps, or repeated ``Execute`` calls print
 it once, and a problem switched between forward and adjoint mode prints the
@@ -665,6 +669,7 @@ The messages are:
    AGS will iterate because group 63 scatters into group 0 in an earlier groupset (adjoint). Set ags_groupset_order = "auto" for a single pass.
    AGS will iterate because fission couples the groupsets.
    AGS will iterate because CSDA is enabled.
+   AGS will iterate because the problem has a lagged across-groupset source.
 
 The first part names one transfer that prevents a single pass. Group numbers
 are problem group indices, with group 0 at the highest energy. "Group 100
@@ -701,7 +706,9 @@ to every other, so no groupset split solves it in one pass. Use one groupset for
 fixed-source and time-dependent problems with fission (see :doc:`groupsets`).
 A CSDA problem always iterates. Each contiguous block of charged-particle
 groups must stay within one groupset, which problem validation enforces, and no
-other grouping is suggested for it.
+other grouping is suggested for it. A problem with one groupset iterates only
+when it has a lagged across-groupset source, such as CSDA positron annihilation
+photons, which changes in every pass. Its message names that source.
 
 Iterating is not an error. The AGS iteration converges the coupling to
 ``ags_tolerance`` (see :ref:`iterative_ags_tolerance`), and the message only
@@ -1584,7 +1591,8 @@ Recommendations
   significantly increase memory usage.
 - Use ``classic_richardson`` when a simple source-iteration style solve is
   desired, especially for studies and debugging.
-- Treat AGS settings as important only when the problem has multiple groupsets.
+- Treat AGS settings as important only when the problem has multiple groupsets
+  or CSDA positron annihilation.
 - Try WGDSA before TGDSA when the main issue is slow scattering convergence.
 - Tighten tolerances only as far as the quantities of interest actually require.
 - Revisit the iterative-method settings when changing problem difficulty,

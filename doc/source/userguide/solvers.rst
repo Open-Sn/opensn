@@ -416,7 +416,8 @@ The constructor takes:
   or :py:class:`pyopensn.solver.DiscreteOrdinatesCurvilinearProblem`
 * ``max_ags_iterations``, ``ags_tolerance``, ``ags_convergence_check`` and
   ``ags_groupset_order``: the across-groupset (AGS) controls, used only with
-  more than one groupset. ``max_ags_iterations`` defaults to ``100`` per
+  more than one groupset or with CSDA positron annihilation photons (see
+  :doc:`csda`). ``max_ags_iterations`` defaults to ``100`` per
   transport solve (see :doc:`iterative_methods`)
 
 GPU support

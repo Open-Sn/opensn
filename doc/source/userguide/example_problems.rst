@@ -658,7 +658,8 @@ solver-specific data added only when needed:
 
 * common problem-owned state includes flux moments, time-integration metadata,
   precursor state, and any discrete-ordinates angular restart data required by
-  the active problem mode,
+  the active problem mode, and for a CSDA problem the energy slope and the
+  annihilation source (see :doc:`csda`),
 * :py:class:`SteadyStateSourceSolver` uses only the common problem-owned
   restart state,
 * :py:class:`PowerIterationKEigenSolver` adds k-eigenvalue-specific quantities

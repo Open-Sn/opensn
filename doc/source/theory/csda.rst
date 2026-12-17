@@ -23,11 +23,13 @@ All materials use the same problem-level energy-group structure. A material may
 omit energy bounds; every supplied structure must agree on each group's upper
 and lower bounds. At least one material must supply the structure.
 
-Energy groups are ordered from high to low energy. For group :math:`g`, let
-:math:`\Delta E_g>0` be its width and :math:`E_g` its midpoint. The stopping
-power :math:`S_g` is nonnegative, so energy advection proceeds from group
-:math:`g` into the next lower-energy group :math:`g+1`. A contiguous range of
-groups with nonzero stopping power is called a *charged-particle block*.
+Each species has its own groups ordered from high to low energy. For group
+:math:`g`, let :math:`\Delta E_g>0` be its width and :math:`E_g` its midpoint.
+The stopping power :math:`S_g` is nonnegative, so energy advection proceeds
+from group :math:`g` into the next lower-energy group :math:`g+1`. A
+contiguous range of groups of one species with nonzero stopping power is
+called a *charged-particle block*. Advection stops at the cutoff even when the
+next group has nonzero stopping power for another species.
 
 The symbols used below are:
 
@@ -254,7 +256,8 @@ transport and removal cross sections of the standard WGDSA operator, and
 :math:`\delta\Phi` is the change of the scalar flux over the sweep (the
 preconditioned vector when WGDSA preconditions a Krylov solve). All sums run
 over groupset groups. The feed :math:`R_{g-1}f_{g-1}` is present only when the
-material has nonzero stopping power in both groups, as in the sweep.
+two groups belong to the same charged-particle block in the material, as in the
+sweep.
 
 Without the CSDA terms this is the operator of the groupset option
 ``wgdsa_energy_coupling`` (see :ref:`theory_wgdsa_energy_coupling`). The
@@ -380,6 +383,59 @@ The ``csda_charge_deposition`` field adds this term to the imported CEPXS
 ``charge_deposition`` response. Multiplication by the elementary charge
 converts the signed particle-rate convention to electric-charge deposition.
 
+Positron annihilation
+---------------------
+
+A positron that slows down through the cutoff annihilates at rest into two
+0.511 MeV photons. A standard CEPXS library includes these photons in the
+transfer from the last positron group. A CSDA (``MONTE-CARLO``) library moves
+that group's cutoff loss into its stopping power and so has no annihilation
+photons for it. OpenSn adds them. For each positron range of the material in
+cell :math:`i`, with terminal group :math:`g_e`, and the photon group
+:math:`g_a` that contains 0.511 MeV, the isotropic source at node :math:`k` of
+cell :math:`i` is
+
+.. math::
+
+   q_{0,i,k,g_a} \mathrel{+}= 2\,S_{i,g_e}
+   \left(
+   \frac{\Phi_{i,k,g_e}}{\Delta E_{g_e}}
+   -\varphi^E_{i,g_e}
+   \right),
+
+with the nodal scalar flux :math:`\Phi_{i,k,g_e}` and the cellwise slope
+:math:`\varphi^E_{i,g_e}`. Because :math:`\sum_k v_k\Phi_{i,k,g}=V_i\overline{\Phi}_{i,g}`,
+the cell integral of this source is :math:`2V_iJ^E_{i,g_e}`: two photons for
+each positron that slows down through the cutoff. The terminal group belongs to
+the material, not to the problem. A material whose stopping power ends above
+the lowest positron group of another material, or that has two disjoint
+positron ranges, has its own cutoffs. The sweep and the deposition end its
+positrons there, and each of these cutoffs adds the term above. The term is
+omitted when the problem has no photon group containing 0.511 MeV.
+
+The slowing-down density depends on the energy slope :math:`\varphi^E`, which
+only the sweep produces and the Krylov vector does not carry. OpenSn therefore
+evaluates the source at the end of each solve of the positron groupset, from that
+solve's final sweep, and applies it with the across-groupset sources. The
+source is fixed during each groupset solve. A photon groupset solved after the
+positron groupset in the same across-groupset iteration applies the new source
+in that iteration. With one groupset, or with the photon groupset solved first,
+the source is lagged by one across-groupset iteration. The across-groupset
+iteration therefore also runs for a problem with one groupset. Only photons
+above 1.022 MeV produce pairs, so physically the annihilation photons produce
+no positrons. The multigroup equations can still couple them back weakly: a
+photon makes an electron in a charged group wide enough to radiate photons
+above 1.022 MeV, which produce pairs.
+
+The across-groupset iteration uses its usual test, with one groupset as with
+several. The source enters the right-hand side of the photon groups, so the
+residual that each solve of the photon groupset measures includes the source
+from the latest positron solve. A change of the source also changes the flux
+of the pass that applies it, which the change tests measure. When the source is
+lagged, the flux of the first pass of a solve lacks the source that this pass
+computes, and an absolute test such as ``l2`` can pass on it when the flux is
+small. The iteration therefore makes at least two passes, in either order.
+
 Particle balance
 ----------------
 
@@ -391,6 +447,10 @@ particle-deposition rate is
 .. math::
 
    D_N=\sum_i V_i\sum_b J^E_{i,g_e(b)}.
+
+The volumetric source :math:`Q_N` includes the annihilation photons, two for
+each positron that :math:`D_N` counts, and the energy source includes them at
+the midpoint energy of group :math:`g_a`.
 
 OpenSn reports the signed relative particle residual
 
