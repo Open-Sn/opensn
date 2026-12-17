@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1aa0feef8671a002616010003ff0264b51:
+
+Function opensn::UseDeviceSourceMoments
+=======================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_iterative_methods_device_krylov.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::UseDeviceSourceMoments(bool)
+   :project: opensn

@@ -158,6 +158,36 @@
 
 <span class="w">  </span><span class="kt">int</span><span class="w"> </span><span class="nf">MatrixAction</span><span class="p">(</span><span class="n">Mat</span><span class="o">&amp;</span><span class="w"> </span><span class="n">matrix</span><span class="p">,</span><span class="w"> </span><span class="n">Vec</span><span class="o">&amp;</span><span class="w"> </span><span class="n">action_vector</span><span class="p">,</span><span class="w"> </span><span class="n">Vec</span><span class="o">&amp;</span><span class="w"> </span><span class="n">action</span><span class="p">)</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Computes the transport part of the operator action, DL^-1 M S v, entirely on the GPU when the</span>
+<span class="cm">   * Krylov vectors live in device memory and the GPU builds the sources: the flux part of `v`</span>
+<span class="cm">   * feeds the source kernel directly, the sweep keeps its flux on the device, and only the delayed</span>
+<span class="cm">   * angular unknowns pass through the host. Returns false, changing nothing, when that path does</span>
+<span class="cm">   * not apply.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">DeviceTransportAction</span><span class="p">(</span><span class="n">Vec</span><span class="w"> </span><span class="n">action_vector</span><span class="p">,</span><span class="w"> </span><span class="n">Vec</span><span class="w"> </span><span class="n">action</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Whether a sweep may keep its destination flux on the device. With deterministic sweeps the</span>
+<span class="cm">   * host rebuilds the flux from the angular flux after each sweep, so the device flux, which is</span>
+<span class="cm">   * summed in arrival order, is not the result.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">KeepsSweepFluxOnDevice</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Sweeps with the sources of `scope`, keeping the groupset's destination flux on the device at</span>
+<span class="cm">   * DiscreteOrdinatesProblem::GetPhiBlockDevicePtr. The host block of phi_new is left stale. Needs</span>
+<span class="cm">   * KeepsSweepFluxOnDevice().</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ApplyInverseTransportOperatorOnDevice</span><span class="p">(</span><span class="n">SourceFlags</span><span class="w"> </span><span class="n">scope</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Copies the device flux of the last ApplyInverseTransportOperatorOnDevice into the first local</span>
+<span class="cm">   * entries of the device vector `out`, followed by the new delayed angular unknowns, which pass</span>
+<span class="cm">   * through delayed_staging.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CopySweepResultToDeviceVec</span><span class="p">(</span><span class="n">Vec</span><span class="w"> </span><span class="n">out</span><span class="p">);</span>
+
 <span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">pair</span><span class="o">&lt;</span><span class="kt">int64_t</span><span class="p">,</span><span class="w"> </span><span class="kt">int64_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">GetSystemSize</span><span class="p">()</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
 
 <span class="w">  </span><span class="cm">/**</span>
@@ -204,6 +234,13 @@
 <span class="w">  </span><span class="c1">/// Frees the scratch buffer. Call only when no guard is active and no caller holds its address.</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ReleaseSourceScratch</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">source_scratch_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
 
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * BUILD_SOURCE_MOMENTS_ON_DEVICE when GPU source moments are enabled and the source moments are</span>
+<span class="cm">   * redirected to scratch, so that the stale host block a GPU build leaves is discarded. Otherwise</span>
+<span class="cm">   * no flags. Add the result only to the flags of the source function, not to those of the sweep.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">SourceFlags</span><span class="w"> </span><span class="nf">DeviceSourceFlags</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
 <span class="w">  </span><span class="c1">/// Sources treated implicitly (in the operator) by the within-group solve.</span>
 <span class="w">  </span><span class="n">SourceFlags</span><span class="w"> </span><span class="nf">GetLHSSourceScope</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">lhs_src_scope_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 <span class="w">  </span><span class="c1">/// Sources treated explicitly (on the right-hand side) by the within-group solve.</span>
@@ -227,6 +264,33 @@
 <span class="cm">   * convergence test, or -1 when the solve has not measured it.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">initial_residual</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">-1.0</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Whether the solver's Krylov vectors live in device memory. The delayed angular unknowns, which</span>
+<span class="cm">   * are host data of the angle aggregation, then pass through delayed_staging, which the solver</span>
+<span class="cm">   * sizes to their local count. An operator applied on the host stages the whole input vector and</span>
+<span class="cm">   * action through krylov_in and krylov_out, which MatrixAction allocates on first use. The DSA</span>
+<span class="cm">   * preconditioner stages its vector through krylov_in in the same way.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">device_krylov</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">delayed_staging</span><span class="p">;</span>
+
+<span class="w">  </span><span class="c1">/// Device blocks that let a rebuild after the solve skip building every source on the host.</span>
+<span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">DeviceRebuildInputs</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">/// The sources of the right-hand-side scope that the solve used, in the groupset's block.</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">rhs_sources</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// The converged flux of the groupset's block.</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">flux</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
+<span class="w">  </span><span class="p">};</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Set by the solver only while it calls PostSolveCallback. The right-hand-side sources depend</span>
+<span class="cm">   * only on the other blocks of phi_old and on the fixed sources, which the solve does not change,</span>
+<span class="cm">   * so the rebuild sources are those sources plus the operator sources of the converged flux.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">DeviceRebuildInputs</span><span class="o">&gt;</span><span class="w"> </span><span class="n">device_rebuild_inputs</span><span class="p">;</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">krylov_in</span><span class="p">;</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">krylov_out</span><span class="p">;</span>
 
 <span class="k">private</span><span class="o">:</span>
 <span class="w">  </span><span class="c1">/// The scratch block of a source redirect: a copy of the owned block `block`, or zero.</span>

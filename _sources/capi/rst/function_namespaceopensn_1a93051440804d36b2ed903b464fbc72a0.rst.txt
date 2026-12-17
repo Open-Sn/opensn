@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a93051440804d36b2ed903b464fbc72a0:
+
+Function opensn::UseDeviceKrylovVectors
+=======================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_iterative_methods_device_krylov.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::UseDeviceKrylovVectors(bool)
+   :project: opensn

@@ -131,7 +131,8 @@
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">SetInitialGuess</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">PostSolveCallback</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 
-<span class="w">  </span><span class="c1">/// Work vector for the preconditioned right-hand side; a view of the context's source scratch.</span>
+<span class="w">  </span><span class="c1">/// Work vector for the preconditioned right-hand side. With host Krylov vectors it views the</span>
+<span class="w">  </span><span class="c1">/// context's source scratch. With device Krylov vectors it is a device vector of its own.</span>
 <span class="w">  </span><span class="n">Vec</span><span class="w"> </span><span class="n">rhs_preconditioned_work_</span><span class="p">;</span>
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * True when x_ and b_ view the groupset's owned blocks of phi_old and phi_new, extended into the</span>
@@ -141,6 +142,15 @@
 <span class="cm">   * phi_new_generation_.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">aliases_flux_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Whether x_, b_, and the Krylov vectors live in device memory (see UseDeviceKrylovVectors).</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">device_krylov_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Device copy of the sources of the right-hand-side scope, in the groupset's block layout, which</span>
+<span class="cm">   * the rebuild after the solve starts from (see WGSContext::device_rebuild_inputs). Created with</span>
+<span class="cm">   * device vectors when the GPU builds sources, and current when rhs_sources_current_ is set.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">Vec</span><span class="w"> </span><span class="n">rhs_sources_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">rhs_sources_current_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">phi_old_generation_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">phi_new_generation_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
 <span class="p">};</span>

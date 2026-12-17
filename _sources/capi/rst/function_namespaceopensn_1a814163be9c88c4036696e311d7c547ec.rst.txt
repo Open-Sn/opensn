@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a814163be9c88c4036696e311d7c547ec:
+
+Function opensn::CopyHostToVec
+==============================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_iterative_methods_device_krylov.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::CopyHostToVec(std::span<const double>, std::span<const double>, Vec)
+   :project: opensn

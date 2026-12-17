@@ -165,7 +165,11 @@
 
 <span class="w">  </span><span class="n">LBSRestartOptions</span><span class="w"> </span><span class="n">restart</span><span class="p">;</span>
 
+<span class="w">  </span><span class="c1">/// Delayed-neutron precursor treatment. Unless use_precursors_given, this follows whether the</span>
+<span class="w">  </span><span class="c1">/// active cross sections have a fissionable material, and is updated when they change.</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">use_precursors</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">true</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Whether the user gave use_precursors (or its alias delayed_neutrons).</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">use_precursors_given</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">use_src_moments</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">save_angular_flux</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Flag for rebuilding flux moments and outflows from stored angular fluxes in a fixed order.</span>

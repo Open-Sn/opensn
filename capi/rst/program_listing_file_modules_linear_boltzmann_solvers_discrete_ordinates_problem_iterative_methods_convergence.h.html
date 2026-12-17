@@ -134,6 +134,24 @@
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">reference_wrapper</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&gt;&gt;</span><span class="w"> </span><span class="n">opt_phi_old</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">nullopt</span><span class="p">);</span>
 
 <span class="cm">/**</span>
+<span class="cm"> * Maximum pointwise relative change of the flux moments of one groupset on this rank, measured as</span>
+<span class="cm"> * ComputePointwisePhiChange measures it, between the groupset's block of phi_new and `old_block`,</span>
+<span class="cm"> * the same block before the change. Not reduced over ranks.</span>
+<span class="cm"> */</span>
+<span class="kt">double</span><span class="w"> </span><span class="nf">ComputeLocalPointwisePhiBlockChange</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lbs_problem</span><span class="p">,</span>
+<span class="w">                                           </span><span class="k">const</span><span class="w"> </span><span class="n">LBSGroupset</span><span class="o">&amp;</span><span class="w"> </span><span class="n">groupset</span><span class="p">,</span>
+<span class="w">                                           </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">old_block</span><span class="p">);</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Sum of the squared changes of the flux moments of one groupset on this rank, between the</span>
+<span class="cm"> * groupset's block of phi_new and `old_block`, the same block before the change. Not reduced over</span>
+<span class="cm"> * ranks.</span>
+<span class="cm"> */</span>
+<span class="kt">double</span><span class="w"> </span><span class="nf">ComputeLocalSquaredPhiBlockChange</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lbs_problem</span><span class="p">,</span>
+<span class="w">                                         </span><span class="k">const</span><span class="w"> </span><span class="n">LBSGroupset</span><span class="o">&amp;</span><span class="w"> </span><span class="n">groupset</span><span class="p">,</span>
+<span class="w">                                         </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">old_block</span><span class="p">);</span>
+
+<span class="cm">/**</span>
 <span class="cm"> * Maximum pointwise relative change between the new and old delayed angular unknowns of a groupset</span>
 <span class="cm"> * (the lagged incoming angular fluxes of opposing reflecting boundaries and broken cyclic</span>
 <span class="cm"> * dependencies, and their CSDA energy slopes), laid out as</span>

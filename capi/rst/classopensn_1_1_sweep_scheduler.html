@@ -116,9 +116,11 @@
 <dd></dd></dl>
 
 <dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn14SweepScheduler15PrepareForSweepEbb">
-<span class="target" id="classopensn_1_1_sweep_scheduler_1a9084cabaaf116813585002a0fbc36e09"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">PrepareForSweep</span></span></span><span class="sig-paren">(</span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">use_boundary_source</span></span>, <span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">zero_incoming_delayed_psi</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn14SweepScheduler15PrepareForSweepEbb" title="Link to this definition"></a><br /></dt>
-<dd></dd></dl>
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn14SweepScheduler15PrepareForSweepEbbb">
+<span class="target" id="classopensn_1_1_sweep_scheduler_1a3747f3e98492abc5e8b6ba5f3bc7713a"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">PrepareForSweep</span></span></span><span class="sig-paren">(</span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">use_boundary_source</span></span>, <span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">zero_incoming_delayed_psi</span></span>, <span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">zero_destination_phi</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn14SweepScheduler15PrepareForSweepEbbb" title="Link to this definition"></a><br /></dt>
+<dd><p>Prepares the next sweep. </p>
+<p><code class="docutils literal notranslate"><span class="pre">zero_destination_phi</span></code> false leaves the host destination flux as is, for a sweep whose destination is zeroed and kept on the device. The device schedulers zero the destination on the device and copy all of it back, so they never zero the host destination. </p>
+</dd></dl>
 
 </div>
 </dd></dl>

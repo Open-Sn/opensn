@@ -158,7 +158,8 @@
 
 <span class="w">  </span><span class="c1">/// Host storage for old delayed bank.</span>
 <span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">HostVector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">host_old_storage</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Device storage for old delayed bank, only allocated for integrated memory.</span>
+<span class="w">  </span><span class="c1">/// Device storage for old delayed bank. It is always allocated: the sweep reads the old values</span>
+<span class="w">  </span><span class="c1">/// from it, with or without integrated memory, while it writes the new values to device_storage.</span>
 <span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">device_old_storage</span><span class="p">;</span>
 <span class="p">};</span>
 

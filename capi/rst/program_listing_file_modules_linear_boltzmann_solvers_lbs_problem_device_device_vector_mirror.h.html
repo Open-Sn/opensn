@@ -138,8 +138,20 @@
 <span class="w">        </span><span class="n">destination</span><span class="p">.</span><span class="n">data</span><span class="p">(),</span><span class="w"> </span><span class="n">device_</span><span class="p">.</span><span class="n">get</span><span class="p">()</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">host_</span><span class="p">.</span><span class="n">GetBlockOffset</span><span class="p">(</span><span class="n">block</span><span class="p">),</span><span class="w"> </span><span class="n">destination</span><span class="p">.</span><span class="n">size</span><span class="p">());</span>
 <span class="w">  </span><span class="p">}</span>
 
+<span class="w">  </span><span class="c1">/// Set block `block` of the device memory to zero.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ZeroBlockOnDevice</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">block</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="n">CheckSize</span><span class="p">();</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">host_</span><span class="p">.</span><span class="n">GetBlockSize</span><span class="p">(</span><span class="n">block</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span>
+<span class="w">      </span><span class="n">crb</span><span class="o">::</span><span class="n">impl</span><span class="o">::</span><span class="n">memset_device</span><span class="p">(</span><span class="n">device_</span><span class="p">.</span><span class="n">get</span><span class="p">()</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">host_</span><span class="p">.</span><span class="n">GetBlockOffset</span><span class="p">(</span><span class="n">block</span><span class="p">),</span>
+<span class="w">                               </span><span class="n">host_</span><span class="p">.</span><span class="n">GetBlockSize</span><span class="p">(</span><span class="n">block</span><span class="p">));</span>
+<span class="w">  </span><span class="p">}</span>
+
 <span class="w">  </span><span class="c1">/// Get pointer to device memory.</span>
 <span class="w">  </span><span class="n">T</span><span class="o">*</span><span class="w"> </span><span class="nf">GetDevicePtr</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">device_</span><span class="p">.</span><span class="n">get</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="c1">/// Get pointer to the first entry of block `block` in device memory.</span>
+<span class="w">  </span><span class="n">T</span><span class="o">*</span><span class="w"> </span><span class="nf">GetBlockDevicePtr</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">block</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">device_</span><span class="p">.</span><span class="n">get</span><span class="p">()</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">host_</span><span class="p">.</span><span class="n">GetBlockOffset</span><span class="p">(</span><span class="n">block</span><span class="p">);</span><span class="w"> </span><span class="p">}</span>
 
 <span class="k">private</span><span class="o">:</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="n">CheckSize</span><span class="p">()</span><span class="w"> </span><span class="k">const</span>

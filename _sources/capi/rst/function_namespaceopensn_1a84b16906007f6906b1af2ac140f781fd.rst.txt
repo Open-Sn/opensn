@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a84b16906007f6906b1af2ac140f781fd:
+
+Function opensn::ComputeLocalSquaredPhiBlockChange
+==================================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_iterative_methods_convergence.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::ComputeLocalSquaredPhiBlockChange(const LBSProblem&, const LBSGroupset&, std::span<const double>)
+   :project: opensn

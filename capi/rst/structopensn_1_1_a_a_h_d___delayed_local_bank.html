@@ -157,7 +157,8 @@
 <dl class="cpp var">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn21AAHD_DelayedLocalBank18device_old_storageE">
 <span class="target" id="structopensn_1_1_a_a_h_d___delayed_local_bank_1a3657d106a8001dbba225a0cb2b607851"></span><span class="n"><span class="pre">crb</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">DeviceMemory</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">device_old_storage</span></span></span><a class="headerlink" href="#_CPPv4N6opensn21AAHD_DelayedLocalBank18device_old_storageE" title="Link to this definition"></a><br /></dt>
-<dd><p>Device storage for old delayed bank, only allocated for integrated memory. </p>
+<dd><p>Device storage for old delayed bank. </p>
+<p>It is always allocated: the sweep reads the old values from it, with or without integrated memory, while it writes the new values to device_storage. </p>
 </dd></dl>
 
 </div>

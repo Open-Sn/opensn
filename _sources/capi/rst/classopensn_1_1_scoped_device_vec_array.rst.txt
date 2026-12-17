@@ -1,0 +1,17 @@
+.. _exhale_class_classopensn_1_1_scoped_device_vec_array:
+
+Template Class ScopedDeviceVecArray
+===================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_iterative_methods_device_krylov.h`
+
+
+Class Documentation
+-------------------
+
+
+.. doxygenclass:: opensn::ScopedDeviceVecArray
+   :project: opensn
+   :members:
+   :protected-members:
+   :undoc-members:

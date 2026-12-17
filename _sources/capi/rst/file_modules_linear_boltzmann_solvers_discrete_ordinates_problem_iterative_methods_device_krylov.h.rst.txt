@@ -1,0 +1,85 @@
+
+.. _file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_iterative_methods_device_krylov.h:
+
+File device_krylov.h
+====================
+
+|exhale_lsh| :ref:`Parent directory <dir_modules_linear_boltzmann_solvers_discrete_ordinates_problem_iterative_methods>` (``modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods``)
+
+.. |exhale_lsh| unicode:: U+021B0 .. UPWARDS ARROW WITH TIP LEFTWARDS
+
+
+.. contents:: Contents
+   :local:
+   :backlinks: none
+
+Definition (``modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/device_krylov.h``)
+--------------------------------------------------------------------------------------------------------------
+
+
+.. toctree::
+   :maxdepth: 1
+
+   program_listing_file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_iterative_methods_device_krylov.h.rst
+
+
+
+
+
+Includes
+--------
+
+
+- ``cstddef``
+
+- ``framework/utils/error.h`` (:ref:`file_framework_utils_error.h`)
+
+- ``petscmat.h``
+
+- ``petscvec.h``
+
+- ``span``
+
+- ``type_traits``
+
+
+
+
+
+
+Namespaces
+----------
+
+
+- :ref:`namespace_opensn`
+
+
+Classes
+-------
+
+
+- :ref:`exhale_class_classopensn_1_1_scoped_device_vec_array`
+
+
+Functions
+---------
+
+
+- :ref:`exhale_function_namespaceopensn_1adb3788c2a1b1f26a9ff06e5333a56c5f`
+
+- :ref:`exhale_function_namespaceopensn_1ad42deee9ec0b180df02f639e675ccac0`
+
+- :ref:`exhale_function_namespaceopensn_1a6a73477e0f151ce399d28d828250609e`
+
+- :ref:`exhale_function_namespaceopensn_1a814163be9c88c4036696e311d7c547ec`
+
+- :ref:`exhale_function_namespaceopensn_1a3d4d5203834c45e39504de88f7ce2992`
+
+- :ref:`exhale_function_namespaceopensn_1a79c81e22f0f8b796dab11a6c6d294513`
+
+- :ref:`exhale_function_namespaceopensn_1aca8cc66b0529cb334eb5f553b8213b97`
+
+- :ref:`exhale_function_namespaceopensn_1a93051440804d36b2ed903b464fbc72a0`
+
+- :ref:`exhale_function_namespaceopensn_1aa0feef8671a002616010003ff0264b51`
+

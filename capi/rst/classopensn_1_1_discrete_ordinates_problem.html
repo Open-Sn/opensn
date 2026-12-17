@@ -268,18 +268,6 @@
 </dd></dl>
 
 <dl class="cpp var">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem30uncollided_flux_moments_local_E">
-<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a9748d1ee5744de9e48b60d4e7480ed6d"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">uncollided_flux_moments_local_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem30uncollided_flux_moments_local_E" title="Link to this definition"></a><br /></dt>
-<dd><p>Max level size. </p>
-</dd></dl>
-
-<dl class="cpp var">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem37first_collision_source_moments_local_E">
-<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1abf5fd989a037aa28afc2ec4239622786"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">first_collision_source_moments_local_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem37first_collision_source_moments_local_E" title="Link to this definition"></a><br /></dt>
-<dd><p>Max level size. </p>
-</dd></dl>
-
-<dl class="cpp var">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem23uncollided_source_rate_E">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a1bce9a8c96e1ae51aff5a3b32135cc9f"></span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">uncollided_source_rate_</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">0.0</span></span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem23uncollided_source_rate_E" title="Link to this definition"></a><br /></dt>
 <dd><p>Max level size. </p>
@@ -295,6 +283,12 @@
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem24uncollided_flux_applied_E">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a2a88c25c806b9bb78d343d7c1a879489"></span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">uncollided_flux_applied_</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">false</span></span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem24uncollided_flux_applied_E" title="Link to this definition"></a><br /></dt>
 <dd><p>Max level size. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem24uncollided_flux_partial_E">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1ad4c1801a5565d677963142441df64c18"></span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">uncollided_flux_partial_</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">false</span></span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem24uncollided_flux_partial_E" title="Link to this definition"></a><br /></dt>
+<dd><p>Whether a read of the uncollided flux failed after it changed some flux moments. </p>
 </dd></dl>
 
 <dl class="cpp var">
@@ -605,6 +599,12 @@
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem24DiscreteOrdinatesProblemERK15InputParameters">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1aa150662ee7e5f06bc3ec3cb95c2c17f5"></span><span class="k"><span class="pre">explicit</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">DiscreteOrdinatesProblem</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_input_parameters.html#_CPPv4N6opensn15InputParametersE" title="opensn::InputParameters"><span class="n"><span class="pre">InputParameters</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">params</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem24DiscreteOrdinatesProblemERK15InputParameters" title="Link to this definition"></a><br /></dt>
 <dd><p>Factory-only constructor. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem21SuppliesSourceMomentsEv">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a66cf24460aa6c62809c5f6699eb93037"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">SuppliesSourceMoments</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem21SuppliesSourceMomentsEv" title="Link to this definition"></a><br /></dt>
+<dd><p>The first-collision source of an uncollided flux is passed in the source moments. </p>
 </dd></dl>
 
 <dl class="cpp function">
@@ -1019,13 +1019,32 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem21CopyPhiAndSrcToDeviceENSt6size_tE">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a44f30da7dab8bd1771a85a36bc0b30b4"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CopyPhiAndSrcToDevice</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">flux_block</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem21CopyPhiAndSrcToDeviceENSt6size_tE" title="Link to this definition"></a><br /></dt>
-<dd><p>Copies the source moments and scalar flux of block <code class="docutils literal notranslate"><span class="pre">flux_block</span></code> to the device. </p>
+<dd><p>Copies the source moments of block <code class="docutils literal notranslate"><span class="pre">flux_block</span></code> to the device, unless BuildSourceMomentsOnDevice built them there, and zeroes the device destination flux of that block. </p>
 </dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem27CopyPhiAndOutflowBackToHostENSt6size_tE">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a60a7d578d9fc79598f0ef477c5e3f714"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CopyPhiAndOutflowBackToHost</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">flux_block</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem27CopyPhiAndOutflowBackToHostENSt6size_tE" title="Link to this definition"></a><br /></dt>
 <dd><p>Copies the scalar flux of block <code class="docutils literal notranslate"><span class="pre">flux_block</span></code>, and the outflows, back to the host. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem20SetSweepFluxOnDeviceENSt8optionalINSt6size_tEEE">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a3e81176ef63d9bf6d680efffe6d767af"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">SetSweepFluxOnDevice</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">optional</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">flux_block</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem20SetSweepFluxOnDeviceENSt8optionalINSt6size_tEEE" title="Link to this definition"></a><br /></dt>
+<dd><p>Makes sweeps of scalar-flux block <code class="docutils literal notranslate"><span class="pre">flux_block</span></code> keep it in device memory: the sweep zeroes the block on the device instead of on the host, and leaves the result only on the device, at GetPhiBlockDevicePtr. </p>
+<p>The host block is then stale. Without a value, sweeps transfer every block as usual. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem19IsSweepFluxOnDeviceENSt6size_tE">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1adc17a823f6ce07c7cd80f30590140f2f"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">IsSweepFluxOnDevice</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">flux_block</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem19IsSweepFluxOnDeviceENSt6size_tE" title="Link to this definition"></a><br /></dt>
+<dd><p>Whether sweeps keep scalar-flux block <code class="docutils literal notranslate"><span class="pre">flux_block</span></code> in device memory. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem20GetPhiBlockDevicePtrENSt6size_tE">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a8f662cf4854f5edf8a871116cf8a6b66"></span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="p"><span class="pre">*</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetPhiBlockDevicePtr</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">flux_block</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem20GetPhiBlockDevicePtrENSt6size_tE" title="Link to this definition"></a><br /></dt>
+<dd><p>Device address of scalar-flux block <code class="docutils literal notranslate"><span class="pre">flux_block</span></code>, which a sweep writes. </p>
 </dd></dl>
 
 <dl class="cpp function">
@@ -1055,9 +1074,11 @@
 </dd></dl>
 
 <dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem30GetFirstCollisionSourceMomentsEv">
-<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1ade4351e916c23b374c832c9f5b7fdc8e"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetFirstCollisionSourceMoments</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem30GetFirstCollisionSourceMomentsEv" title="Link to this definition"></a><br /></dt>
-<dd></dd></dl>
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem33AddFirstCollisionSourceToQMomentsEv">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a2977d005c881682efe74e321d67a5c8b"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">AddFirstCollisionSourceToQMoments</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem33AddFirstCollisionSourceToQMomentsEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Adds the first-collision source of the uncollided flux, the scattering and fission sources of its flux moments, to the source moments, which the within-group solves apply as a fixed source. </p>
+<p>The steady-state solver calls this after it zeros the source moments. The uncollided flux is read from its file one moment at a time and is not kept. </p>
+</dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem23GetUncollidedSourceRateEv">
@@ -1073,13 +1094,24 @@
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem20RemoveUncollidedFluxEv">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a9720b15e13a0104268be225842ac8843"></span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">RemoveUncollidedFlux</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem20RemoveUncollidedFluxEv" title="Link to this definition"></a><br /></dt>
 <dd><p>Removes a previously applied uncollided scalar flux from the iterative state. </p>
-<p>Returns true when flux was removed. </p>
+<p>Returns true when flux was removed. Reads the uncollided flux file.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Throws<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">logic_error</span></span></span> – If an earlier read of the file failed partway through an update of the flux moments. </p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem25ComputeFluxFromUncollidedEv">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a4430b5b8822f87bc5de5f5e0bb4ddc74"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ComputeFluxFromUncollided</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem25ComputeFluxFromUncollidedEv" title="Link to this definition"></a><br /></dt>
 <dd><p>Adds the uncollided scalar flux to the converged collided scalar flux. </p>
+<p>Reads the uncollided flux file.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Throws<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">logic_error</span></span></span> – If an earlier read of the file failed partway through an update of the flux moments. </p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">

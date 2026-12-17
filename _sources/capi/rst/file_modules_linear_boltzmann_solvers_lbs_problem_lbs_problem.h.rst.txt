@@ -78,6 +78,8 @@ Includes
 
 - ``span``
 
+- ``string`` (:ref:`file_framework_logging_stringstream_color.h`)
+
 - ``utility``
 
 

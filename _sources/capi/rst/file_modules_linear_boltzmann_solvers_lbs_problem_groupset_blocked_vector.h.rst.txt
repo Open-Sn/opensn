@@ -58,6 +58,8 @@ Included By
 
 - :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_compute_lbs_compute.h`
 
+- :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_device_carrier_material_source_carrier.h`
+
 - :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_device_device_vector_mirror.h`
 
 - :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_lbs_problem.h`

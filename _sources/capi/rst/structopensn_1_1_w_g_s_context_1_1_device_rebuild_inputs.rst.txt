@@ -1,0 +1,23 @@
+.. _exhale_struct_structopensn_1_1_w_g_s_context_1_1_device_rebuild_inputs:
+
+Struct WGSContext::DeviceRebuildInputs
+======================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_iterative_methods_wgs_context.h`
+
+
+Nested Relationships
+--------------------
+
+This struct is a nested type of :ref:`exhale_struct_structopensn_1_1_w_g_s_context`.
+
+
+Struct Documentation
+--------------------
+
+
+.. doxygenstruct:: opensn::WGSContext::DeviceRebuildInputs
+   :project: opensn
+   :members:
+   :protected-members:
+   :undoc-members:

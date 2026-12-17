@@ -59,6 +59,24 @@ Program Listing for File convergence.h
      std::optional<const std::reference_wrapper<std::vector<double>>> opt_phi_old = std::nullopt);
    
    /**
+    * Maximum pointwise relative change of the flux moments of one groupset on this rank, measured as
+    * ComputePointwisePhiChange measures it, between the groupset's block of phi_new and `old_block`,
+    * the same block before the change. Not reduced over ranks.
+    */
+   double ComputeLocalPointwisePhiBlockChange(const LBSProblem& lbs_problem,
+                                              const LBSGroupset& groupset,
+                                              std::span<const double> old_block);
+   
+   /**
+    * Sum of the squared changes of the flux moments of one groupset on this rank, between the
+    * groupset's block of phi_new and `old_block`, the same block before the change. Not reduced over
+    * ranks.
+    */
+   double ComputeLocalSquaredPhiBlockChange(const LBSProblem& lbs_problem,
+                                            const LBSGroupset& groupset,
+                                            std::span<const double> old_block);
+   
+   /**
     * Maximum pointwise relative change between the new and old delayed angular unknowns of a groupset
     * (the lagged incoming angular fluxes of opposing reflecting boundaries and broken cyclic
     * dependencies, and their CSDA energy slopes), laid out as

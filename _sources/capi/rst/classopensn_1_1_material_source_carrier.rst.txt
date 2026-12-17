@@ -1,0 +1,17 @@
+.. _exhale_class_classopensn_1_1_material_source_carrier:
+
+Class MaterialSourceCarrier
+===========================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_device_carrier_material_source_carrier.h`
+
+
+Class Documentation
+-------------------
+
+
+.. doxygenclass:: opensn::MaterialSourceCarrier
+   :project: opensn
+   :members:
+   :protected-members:
+   :undoc-members:

@@ -1040,6 +1040,11 @@ Classes and Structs
 .. toctree::
    :maxdepth: 1
 
+   structopensn_1_1_w_g_s_context_1_1_device_rebuild_inputs.rst
+
+.. toctree::
+   :maxdepth: 1
+
    structopensn_1_1_x_s_view.rst
 
 .. toctree::
@@ -1765,6 +1770,11 @@ Classes and Structs
 .. toctree::
    :maxdepth: 1
 
+   classopensn_1_1_material_source_carrier.rst
+
+.. toctree::
+   :maxdepth: 1
+
    classopensn_1_1_mesh.rst
 
 .. toctree::
@@ -2001,6 +2011,11 @@ Classes and Structs
    :maxdepth: 1
 
    classopensn_1_1_s_c_d_s_a_acceleration.rst
+
+.. toctree::
+   :maxdepth: 1
+
+   classopensn_1_1_scoped_device_vec_array.rst
 
 .. toctree::
    :maxdepth: 1
@@ -3307,6 +3322,11 @@ Files
 .. toctree::
    :maxdepth: 1
 
+   file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_iterative_methods_device_krylov.h.rst
+
+.. toctree::
+   :maxdepth: 1
+
    file_modules_linear_boltzmann_solvers_lbs_problem_device_device_vector_mirror.h.rst
 
 .. toctree::
@@ -3698,6 +3718,11 @@ Files
    :maxdepth: 1
 
    file_framework_mesh_raytrace_material_hull.h.rst
+
+.. toctree::
+   :maxdepth: 1
+
+   file_modules_linear_boltzmann_solvers_lbs_problem_device_carrier_material_source_carrier.h.rst
 
 .. toctree::
    :maxdepth: 1

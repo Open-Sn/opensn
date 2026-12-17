@@ -87,6 +87,15 @@
 <ul class="simple">
 <li><p>Defined in <a class="reference internal" href="file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_iterative_methods_wgs_context.h.html#file-modules-linear-boltzmann-solvers-discrete-ordinates-problem-iterative-methods-wgs-context-h"><span class="std std-ref">File wgs_context.h</span></a></p></li>
 </ul>
+<section id="nested-relationships">
+<h2>Nested Relationships<a class="headerlink" href="#nested-relationships" title="Link to this heading"></a></h2>
+<section id="nested-types">
+<h3>Nested Types<a class="headerlink" href="#nested-types" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p><a class="reference internal" href="structopensn_1_1_w_g_s_context_1_1_device_rebuild_inputs.html#exhale-struct-structopensn-1-1-w-g-s-context-1-1-device-rebuild-inputs"><span class="std std-ref">Struct WGSContext::DeviceRebuildInputs</span></a></p></li>
+</ul>
+</section>
+</section>
 <section id="inheritance-relationships">
 <h2>Inheritance Relationships<a class="headerlink" href="#inheritance-relationships" title="Link to this heading"></a></h2>
 <section id="base-type">
@@ -149,6 +158,33 @@
 <dd></dd></dl>
 
 <dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn10WGSContext21DeviceTransportActionE3Vec3Vec">
+<span class="target" id="structopensn_1_1_w_g_s_context_1a5dec4b4089d3bb128e55018243440484"></span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">DeviceTransportAction</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">Vec</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">action_vector</span></span>, <span class="n"><span class="pre">Vec</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">action</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn10WGSContext21DeviceTransportActionE3Vec3Vec" title="Link to this definition"></a><br /></dt>
+<dd><p>Computes the transport part of the operator action, DL^-1 M S v, entirely on the GPU when the Krylov vectors live in device memory and the GPU builds the sources: the flux part of <code class="docutils literal notranslate"><span class="pre">v</span></code> feeds the source kernel directly, the sweep keeps its flux on the device, and only the delayed angular unknowns pass through the host. </p>
+<p>Returns false, changing nothing, when that path does not apply. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn10WGSContext22KeepsSweepFluxOnDeviceEv">
+<span class="target" id="structopensn_1_1_w_g_s_context_1af30a03bd94fe2d4ac267429f9456c585"></span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">KeepsSweepFluxOnDevice</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn10WGSContext22KeepsSweepFluxOnDeviceEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Whether a sweep may keep its destination flux on the device. </p>
+<p>With deterministic sweeps the host rebuilds the flux from the angular flux after each sweep, so the device flux, which is summed in arrival order, is not the result. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn10WGSContext37ApplyInverseTransportOperatorOnDeviceE11SourceFlags">
+<span class="target" id="structopensn_1_1_w_g_s_context_1a2597a137a72d052b2a9d91fe4b5357ec"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ApplyInverseTransportOperatorOnDevice</span></span></span><span class="sig-paren">(</span><a class="reference internal" href="structopensn_1_1_source_flags.html#_CPPv4N6opensn11SourceFlagsE" title="opensn::SourceFlags"><span class="n"><span class="pre">SourceFlags</span></span></a><span class="w"> </span><span class="n sig-param"><span class="pre">scope</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn10WGSContext37ApplyInverseTransportOperatorOnDeviceE11SourceFlags" title="Link to this definition"></a><br /></dt>
+<dd><p>Sweeps with the sources of <code class="docutils literal notranslate"><span class="pre">scope</span></code>, keeping the groupset’s destination flux on the device at <a class="reference internal" href="classopensn_1_1_discrete_ordinates_problem.html#classopensn_1_1_discrete_ordinates_problem_1a8f662cf4854f5edf8a871116cf8a6b66"><span class="std std-ref">DiscreteOrdinatesProblem::GetPhiBlockDevicePtr</span></a>. </p>
+<p>The host block of phi_new is left stale. Needs <a class="reference internal" href="#structopensn_1_1_w_g_s_context_1af30a03bd94fe2d4ac267429f9456c585"><span class="std std-ref">KeepsSweepFluxOnDevice()</span></a>. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn10WGSContext26CopySweepResultToDeviceVecE3Vec">
+<span class="target" id="structopensn_1_1_w_g_s_context_1a808c5aec6a2805ed8bfd762a71f9cfba"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CopySweepResultToDeviceVec</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">Vec</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">out</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn10WGSContext26CopySweepResultToDeviceVecE3Vec" title="Link to this definition"></a><br /></dt>
+<dd><p>Copies the device flux of the last ApplyInverseTransportOperatorOnDevice into the first local entries of the device vector <code class="docutils literal notranslate"><span class="pre">out</span></code>, followed by the new delayed angular unknowns, which pass through delayed_staging. </p>
+</dd></dl>
+
+<dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn10WGSContext13GetSystemSizeEv">
 <span class="target" id="structopensn_1_1_w_g_s_context_1a5fe450d7e67530973fa5dd9d0d2e7f59"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">pair</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">int64_t</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="n"><span class="pre">int64_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetSystemSize</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">0</span></span><a class="headerlink" href="#_CPPv4N6opensn10WGSContext13GetSystemSizeEv" title="Link to this definition"></a><br /></dt>
 <dd></dd></dl>
@@ -194,6 +230,13 @@
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn10WGSContext20ReleaseSourceScratchEv">
 <span class="target" id="structopensn_1_1_w_g_s_context_1a360f685d24695d6ee10f6f1980c217fc"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ReleaseSourceScratch</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn10WGSContext20ReleaseSourceScratchEv" title="Link to this definition"></a><br /></dt>
 <dd><p>Frees the scratch buffer. Call only when no guard is active and no caller holds its address. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn10WGSContext17DeviceSourceFlagsEv">
+<span class="target" id="structopensn_1_1_w_g_s_context_1aac8dba3984237f9a34e28692fdf2333a"></span><a class="reference internal" href="structopensn_1_1_source_flags.html#_CPPv4N6opensn11SourceFlagsE" title="opensn::SourceFlags"><span class="n"><span class="pre">SourceFlags</span></span></a><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">DeviceSourceFlags</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn10WGSContext17DeviceSourceFlagsEv" title="Link to this definition"></a><br /></dt>
+<dd><p>BUILD_SOURCE_MOMENTS_ON_DEVICE when GPU source moments are enabled and the source moments are redirected to scratch, so that the stale host block a GPU build leaves is discarded. </p>
+<p>Otherwise no flags. Add the result only to the flags of the source function, not to those of the sweep. </p>
 </dd></dl>
 
 <dl class="cpp function">
@@ -247,6 +290,35 @@
 <dd><p>Residual of the iterate that the last solve started from, in the measure of the solve’s own convergence test, or -1 when the solve has not measured it. </p>
 </dd></dl>
 
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn10WGSContext13device_krylovE">
+<span class="target" id="structopensn_1_1_w_g_s_context_1a61492d4028f916bb611a94a3f0238e7c"></span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">device_krylov</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">false</span></span><a class="headerlink" href="#_CPPv4N6opensn10WGSContext13device_krylovE" title="Link to this definition"></a><br /></dt>
+<dd><p>Whether the solver’s Krylov vectors live in device memory. </p>
+<p>The delayed angular unknowns, which are host data of the angle aggregation, then pass through delayed_staging, which the solver sizes to their local count. An operator applied on the host stages the whole input vector and action through krylov_in and krylov_out, which MatrixAction allocates on first use. The DSA preconditioner stages its vector through krylov_in in the same way. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn10WGSContext15delayed_stagingE">
+<span class="target" id="structopensn_1_1_w_g_s_context_1a99384eddd4351d79ec5cc8daf495de28"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">delayed_staging</span></span></span><a class="headerlink" href="#_CPPv4N6opensn10WGSContext15delayed_stagingE" title="Link to this definition"></a><br /></dt>
+<dd></dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn10WGSContext21device_rebuild_inputsE">
+<span class="target" id="structopensn_1_1_w_g_s_context_1a48649bb7d953f3890a403e2ecfaa51e8"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">optional</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="#_CPPv4N6opensn10WGSContext19DeviceRebuildInputsE" title="opensn::WGSContext::DeviceRebuildInputs"><span class="n"><span class="pre">DeviceRebuildInputs</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">device_rebuild_inputs</span></span></span><a class="headerlink" href="#_CPPv4N6opensn10WGSContext21device_rebuild_inputsE" title="Link to this definition"></a><br /></dt>
+<dd><p>Set by the solver only while it calls PostSolveCallback. </p>
+<p>The right-hand-side sources depend only on the other blocks of phi_old and on the fixed sources, which the solve does not change, so the rebuild sources are those sources plus the operator sources of the converged flux. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn10WGSContext9krylov_inE">
+<span class="target" id="structopensn_1_1_w_g_s_context_1abe0b01e588fec4fee72b64056cde13ac"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">krylov_in</span></span></span><a class="headerlink" href="#_CPPv4N6opensn10WGSContext9krylov_inE" title="Link to this definition"></a><br /></dt>
+<dd></dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn10WGSContext10krylov_outE">
+<span class="target" id="structopensn_1_1_w_g_s_context_1a18889d28a99212cd8a4d660e197d9075"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">krylov_out</span></span></span><a class="headerlink" href="#_CPPv4N6opensn10WGSContext10krylov_outE" title="Link to this definition"></a><br /></dt>
+<dd></dd></dl>
+
 </div>
 <div class="breathe-sectiondef docutils container">
 <p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-static-functions">Public Static Functions</p>
@@ -258,6 +330,27 @@
 </dd></dl>
 
 </div>
+<dl class="cpp struct">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn10WGSContext19DeviceRebuildInputsE">
+<span class="target" id="structopensn_1_1_w_g_s_context_1_1_device_rebuild_inputs"></span><span class="k"><span class="pre">struct</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">DeviceRebuildInputs</span></span></span><a class="headerlink" href="#_CPPv4N6opensn10WGSContext19DeviceRebuildInputsE" title="Link to this definition"></a><br /></dt>
+<dd><p>Device blocks that let a rebuild after the solve skip building every source on the host. </p>
+<div class="breathe-sectiondef docutils container">
+<p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-members">Public Members</p>
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn10WGSContext19DeviceRebuildInputs11rhs_sourcesE">
+<span class="target" id="structopensn_1_1_w_g_s_context_1_1_device_rebuild_inputs_1ae3b93b7dd77ee582249c87914d3cb0bf"></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="p"><span class="pre">*</span></span><span class="sig-name descname"><span class="n"><span class="pre">rhs_sources</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">nullptr</span></span><a class="headerlink" href="#_CPPv4N6opensn10WGSContext19DeviceRebuildInputs11rhs_sourcesE" title="Link to this definition"></a><br /></dt>
+<dd><p>The sources of the right-hand-side scope that the solve used, in the groupset’s block. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn10WGSContext19DeviceRebuildInputs4fluxE">
+<span class="target" id="structopensn_1_1_w_g_s_context_1_1_device_rebuild_inputs_1a7ac5749e6f000c1f2f41e3feb4b18611"></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="p"><span class="pre">*</span></span><span class="sig-name descname"><span class="n"><span class="pre">flux</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">nullptr</span></span><a class="headerlink" href="#_CPPv4N6opensn10WGSContext19DeviceRebuildInputs4fluxE" title="Link to this definition"></a><br /></dt>
+<dd><p>The converged flux of the groupset’s block. </p>
+</dd></dl>
+
+</div>
+</dd></dl>
+
 </dd></dl>
 
 </section>

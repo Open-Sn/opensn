@@ -152,7 +152,12 @@
 
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Sweep</span><span class="p">();</span>
 
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">PrepareForSweep</span><span class="p">(</span><span class="kt">bool</span><span class="w"> </span><span class="n">use_boundary_source</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">zero_incoming_delayed_psi</span><span class="p">);</span>
+<span class="w">  </span><span class="c1">/// Prepares the next sweep. `zero_destination_phi` false leaves the host destination flux as is,</span>
+<span class="w">  </span><span class="c1">/// for a sweep whose destination is zeroed and kept on the device. The device schedulers zero the</span>
+<span class="w">  </span><span class="c1">/// destination on the device and copy all of it back, so they never zero the host destination.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">PrepareForSweep</span><span class="p">(</span><span class="kt">bool</span><span class="w"> </span><span class="n">use_boundary_source</span><span class="p">,</span>
+<span class="w">                       </span><span class="kt">bool</span><span class="w"> </span><span class="n">zero_incoming_delayed_psi</span><span class="p">,</span>
+<span class="w">                       </span><span class="kt">bool</span><span class="w"> </span><span class="n">zero_destination_phi</span><span class="p">);</span>
 
 <span class="k">private</span><span class="o">:</span>
 <span class="w">  </span><span class="c1">/// Applies a first-in-first-out sweep scheduling.</span>

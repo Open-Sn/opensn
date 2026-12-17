@@ -91,6 +91,7 @@
 <span class="cp">#pragma once</span>
 
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/data_types/sparse_matrix/sparse_matrix.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;map&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;memory&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span>
@@ -166,6 +167,12 @@
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ReplaceContents</span><span class="p">(</span><span class="n">MultiGroupXS</span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">other</span><span class="p">);</span>
 
 <span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="nf">GetScaleFactor</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">scaling_factor_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Number of times Scale or ReplaceContents changed the cross sections of this object. A copy</span>
+<span class="cm">   * made from the data, such as a device copy, is out of date when this number changed.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="nf">GetRevision</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">revision_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Exports the cross-section information to OpenSn format.</span>
@@ -353,6 +360,8 @@
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">adjoint_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// An arbitrary scaling factor</span>
 <span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">scaling_factor_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1.0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Number of in-place changes of the cross sections (see GetRevision)</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">revision_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Evaluation temperature</span>
 <span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">temperature_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">294.0</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Energy bin boundaries in MeV</span>

@@ -39,6 +39,7 @@ Program Listing for File lbs_problem.h
    #include <chrono>
    #include <functional>
    #include <optional>
+   #include <string>
    #include <span>
    
    namespace opensn
@@ -50,6 +51,7 @@ Program Listing for File lbs_problem.h
    class TotalXSCarrier;
    class OutflowCarrier;
    class MeshCarrier;
+   class MaterialSourceCarrier;
    template <typename T>
    class DeviceVectorMirror;
    
@@ -153,6 +155,8 @@ Program Listing for File lbs_problem.h
      void SetPrecursorsOldFrom(const std::vector<double>& precursors_old);
      void ScalePhiOld(double factor);
      void ScalePhiNew(double factor);
+     /// These write the host source moments, so the next sweep uploads them, even if a source block
+     /// was built on the device (see TakeSourceBlockOnDevice).
      void ZeroQMoments();
      void ScaleQMoments(double factor);
      void SetQMomentsFrom(std::span<const double> q_moments);
@@ -254,6 +258,34 @@ Program Listing for File lbs_problem.h
      MeshCarrier* GetMeshCarrier() { return mesh_carrier_.get(); }
      const MeshCarrier* GetMeshCarrier() const { return mesh_carrier_.get(); }
    
+     /**
+      * Sets the groupset's block of the device copy of the source moments to its initial values plus
+      * the sources of `terms` computed from `phi` on the GPU, when the GPU supports them, and marks
+      * that block current on the device so the next sweep does not upload the host block. The initial
+      * values are `initial_block` (host) or `initial_block_device` (device), or zero without either.
+      * `own_block_device`, if given, is a device copy of the groupset's block of `phi`. Returns false,
+      * changing nothing, when GPUs are not used or the GPU does not support `terms`.
+      */
+     bool BuildSourceMomentsOnDevice(const LBSGroupset& groupset,
+                                     const GroupsetBlockedSpan<const double>& phi,
+                                     SourceFlags terms,
+                                     const double* own_block_device = nullptr,
+                                     std::span<const double> initial_block = {},
+                                     const double* initial_block_device = nullptr) const;
+   
+     /// Whether BuildSourceMomentsOnDevice computes `terms` on the GPU.
+     bool SupportsDeviceSourceMoments(SourceFlags terms) const;
+   
+     /// Whether the device copy of source-moment block `block` is newer than the host block, and
+     /// clears that state.
+     bool TakeSourceBlockOnDevice(std::size_t block) const;
+   
+     /// Whether the device copy of source-moment block `block` is newer than the host block.
+     bool IsSourceBlockOnDevice(std::size_t block) const { return source_block_on_device_ == block; }
+   
+     /// The first entry of source-moment block `block` in device memory, or null without GPUs.
+     const double* GetSourceBlockDevicePtr(std::size_t block) const;
+   
      DeviceVectorMirror<double>* GetSourceMomentsPinner() { return source_pinner_.get(); }
      const DeviceVectorMirror<double>* GetSourceMomentsPinner() const { return source_pinner_.get(); }
    
@@ -338,9 +370,12 @@ Program Listing for File lbs_problem.h
       * With `use_source_moments=true`, throws std::invalid_argument unless source moments matching the
       * flux-moment layout have been provided (e.g. with ReadSourceMoments). Called before a solve that
       * reads them, not at construction, because they are provided after the problem is created.
+      * `local_error` is the error, on this rank, of the rank-local work that set up the source moments
+      * (see CaptureLocalError). If any rank has one, every rank throws std::runtime_error with the
+      * error of the lowest such rank, so that no rank waits in a collective for a rank that failed.
       * Collective.
       */
-     void RequireSourceMoments() const;
+     void RequireSourceMoments(const std::optional<std::string>& local_error = std::nullopt) const;
    
      /// Read/write access to last updated flux vector.
      GroupsetBlockedVector& GetPhiOldLocal();
@@ -488,6 +523,12 @@ Program Listing for File lbs_problem.h
    protected:
      /// Input parameters based construction.
      explicit LBSProblem(const InputParameters& params);
+   
+     /**
+      * Whether the problem supplies its own fixed source with `use_source_moments=True`, so that no
+      * external source moments need to be loaded.
+      */
+     virtual bool SuppliesSourceMoments() const { return false; }
    
      /// Assigns `params` to T's input parameters for constructing a T.
      template <typename T>
@@ -666,6 +707,9 @@ Program Listing for File lbs_problem.h
      std::shared_ptr<TotalXSCarrier> total_xs_carrier_ = nullptr;
      std::shared_ptr<OutflowCarrier> outflow_carrier_ = nullptr;
      std::shared_ptr<MeshCarrier> mesh_carrier_ = nullptr;
+     std::shared_ptr<MaterialSourceCarrier> material_source_carrier_ = nullptr;
+     /// Source-moment block whose device copy BuildSourceMomentsOnDevice wrote, if any.
+     mutable std::optional<std::size_t> source_block_on_device_;
    
      /// Memory pinners for source moments and destination phi.
      std::shared_ptr<DeviceVectorMirror<double>> source_pinner_ = nullptr;

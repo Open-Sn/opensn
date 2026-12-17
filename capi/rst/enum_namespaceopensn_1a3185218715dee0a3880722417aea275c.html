@@ -133,6 +133,19 @@
 <span class="target" id="namespaceopensn_1a3185218715dee0a3880722417aea275ca62ab5688fb387ca656c9fd21111c4d51"></span><span class="k"><span class="pre">enumerator</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">APPLY_PREVIOUS_PRECURSOR_SOURCES</span></span></span><a class="headerlink" href="#_CPPv4N6opensn10SourceType32APPLY_PREVIOUS_PRECURSOR_SOURCESE" title="Link to this definition"></a><br /></dt>
 <dd></dd></dl>
 
+<dl class="cpp enumerator">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn10SourceType30BUILD_SOURCE_MOMENTS_ON_DEVICEE">
+<span class="target" id="namespaceopensn_1a3185218715dee0a3880722417aea275ca5af62272a12f0e27b694c7f90c1a9078"></span><span class="k"><span class="pre">enumerator</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">BUILD_SOURCE_MOMENTS_ON_DEVICE</span></span></span><a class="headerlink" href="#_CPPv4N6opensn10SourceType30BUILD_SOURCE_MOMENTS_ON_DEVICEE" title="Link to this definition"></a><br /></dt>
+<dd><p>The sources may be built on the GPU into the device copy of the source moments only, starting from the current values of the host destination block, which is left stale. </p>
+<p>Set only by callers whose destination is a scratch block that they discard after the sweep. </p>
+</dd></dl>
+
+<dl class="cpp enumerator">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn10SourceType23ZERO_SOURCE_DESTINATIONE">
+<span class="target" id="namespaceopensn_1a3185218715dee0a3880722417aea275ca9652dd64a1477e827ac7bcffdc2e32ad"></span><span class="k"><span class="pre">enumerator</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ZERO_SOURCE_DESTINATION</span></span></span><a class="headerlink" href="#_CPPv4N6opensn10SourceType23ZERO_SOURCE_DESTINATIONE" title="Link to this definition"></a><br /></dt>
+<dd><p>With BUILD_SOURCE_MOMENTS_ON_DEVICE, the destination block is zero, so the GPU does not need its host values. </p>
+</dd></dl>
+
 </dd></dl>
 
 </section>

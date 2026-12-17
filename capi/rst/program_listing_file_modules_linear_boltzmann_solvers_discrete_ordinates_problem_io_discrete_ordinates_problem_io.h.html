@@ -99,6 +99,7 @@
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;functional&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;map&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;optional&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;span&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;tuple&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;utility&gt;</span>
@@ -118,14 +119,31 @@
 <span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">outflow_rate</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.0</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// True when the file holds the uncollided flux of adjoint (detector) point sources.</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">adjoint</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">local_flux_moments</span><span class="p">;</span>
 <span class="p">};</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Receives the uncollided flux of every group, indexed by group, at node `node` of the local cell</span>
+<span class="cm"> * `cell_local_id`, for flux moment `moment`. The reader calls it synchronously, moment by moment.</span>
+<span class="cm"> * `groups` views the reader's buffer for the current moment and is valid only during the call, so</span>
+<span class="cm"> * the visitor must copy the values it keeps.</span>
+<span class="cm"> */</span>
+<span class="k">using</span><span class="w"> </span><span class="n">UncollidedFluxVisitor</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">function</span><span class="o">&lt;</span><span class="kt">void</span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">moment</span><span class="p">,</span>
+<span class="w">                                                 </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">cell_local_id</span><span class="p">,</span>
+<span class="w">                                                 </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">node</span><span class="p">,</span>
+<span class="w">                                                 </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">groups</span><span class="p">)</span><span class="o">&gt;</span><span class="p">;</span>
 
 <span class="k">class</span><span class="w"> </span><span class="nc">DiscreteOrdinatesProblemIO</span>
 <span class="p">{</span>
 <span class="k">public</span><span class="o">:</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Reads and checks the uncollided flux file of `do_problem`. With `visit`, also reads the flux</span>
+<span class="cm">   * moments one moment at a time and passes the values at each local node to `visit`, so that the</span>
+<span class="cm">   * moments are never held whole. Without it, only the sizes of the moment datasets are checked.</span>
+<span class="cm">   * Each rank reads the file on its own, so the call is not collective.</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">UncollidedFluxData</span><span class="w"> </span><span class="n">ReadUncollidedFlux</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">DiscreteOrdinatesProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">do_problem</span><span class="p">,</span>
-<span class="w">                                               </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">file_name</span><span class="p">);</span>
+<span class="w">                                               </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">file_name</span><span class="p">,</span>
+<span class="w">                                               </span><span class="k">const</span><span class="w"> </span><span class="n">UncollidedFluxVisitor</span><span class="o">&amp;</span><span class="w"> </span><span class="n">visit</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{});</span>
 
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Reads the discrete-ordinates part of a restart. Sets `angular_flux_replaced` to whether the</span>

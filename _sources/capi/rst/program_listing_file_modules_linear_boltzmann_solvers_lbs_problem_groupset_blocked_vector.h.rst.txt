@@ -316,6 +316,12 @@ Program Listing for File groupset_blocked_vector.h
       */
      GroupsetBlockedSpan(std::span<T> buffer, const FluxMomentLayout& layout);
    
+     /**
+      * The given blocks, in block order. A kernel that uses only some blocks, such as a source
+      * function, which writes only its groupset's block, can be given empty spans for the others.
+      */
+     explicit GroupsetBlockedSpan(std::vector<std::span<T>> blocks) : blocks_(std::move(blocks)) {}
+   
      std::size_t GetNumBlocks() const { return blocks_.size(); }
    
      std::span<T> Block(std::size_t block) const

@@ -48,6 +48,8 @@ Includes
 
 - ``optional``
 
+- ``span``
+
 - ``string`` (:ref:`file_framework_logging_stringstream_color.h`)
 
 - ``tuple``
@@ -87,4 +89,11 @@ Classes
 - :ref:`exhale_struct_structopensn_1_1_uncollided_flux_data`
 
 - :ref:`exhale_class_classopensn_1_1_discrete_ordinates_problem_i_o`
+
+
+Typedefs
+--------
+
+
+- :ref:`exhale_typedef_namespaceopensn_1ae537fdae50925b463e44714b92eb3449`
 

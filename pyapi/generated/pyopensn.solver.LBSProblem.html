@@ -669,10 +669,11 @@ each problem. Share one only when both problems use the same mesh and spatial la
 <p>The problem is refreshed immediately after replacing the map. Material metadata,
 precursor storage, GPU carriers, and derived solver state owned by the concrete
 problem are rebuilt for the new cross sections.</p>
-<p>If <code class="docutils literal notranslate"><span class="pre">options.use_precursors=True</span></code>, this flag remains active across XS-map
+<p>If <code class="docutils literal notranslate"><span class="pre">options.use_precursors=True</span></code> was given, this flag remains active across XS-map
 changes even when the current map has no precursor-bearing material. In that
 case delayed-neutron source terms are simply inactive until a later map provides
-precursor data again.</p>
+precursor data again. If it was not given, it is re-evaluated for the new map: it is
+true when the map has a fissionable material.</p>
 <p>Existing precursor concentrations are remapped by local cell and precursor-family
 index. When the new material for a cell has fewer precursor families, extra old
 families are dropped. When it has more families, newly introduced families are

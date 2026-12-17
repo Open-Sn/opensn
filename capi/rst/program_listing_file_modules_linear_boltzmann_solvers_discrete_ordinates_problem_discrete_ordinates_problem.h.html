@@ -433,10 +433,30 @@
 <span class="w">  </span><span class="n">BoundaryCarrier</span><span class="o">*</span><span class="w"> </span><span class="nf">GetBoundaryCarrier</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">boundary_carrier_</span><span class="p">.</span><span class="n">get</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">BoundaryCarrier</span><span class="o">*</span><span class="w"> </span><span class="nf">GetBoundaryCarrier</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">boundary_carrier_</span><span class="p">.</span><span class="n">get</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
 
-<span class="w">  </span><span class="c1">/// Copies the source moments and scalar flux of block `flux_block` to the device.</span>
+<span class="w">  </span><span class="c1">/// Copies the source moments of block `flux_block` to the device, unless</span>
+<span class="w">  </span><span class="c1">/// BuildSourceMomentsOnDevice built them there, and zeroes the device destination flux of that</span>
+<span class="w">  </span><span class="c1">/// block.</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CopyPhiAndSrcToDevice</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">flux_block</span><span class="p">);</span>
 <span class="w">  </span><span class="c1">/// Copies the scalar flux of block `flux_block`, and the outflows, back to the host.</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CopyPhiAndOutflowBackToHost</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">flux_block</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Makes sweeps of scalar-flux block `flux_block` keep it in device memory: the sweep zeroes the</span>
+<span class="cm">   * block on the device instead of on the host, and leaves the result only on the device, at</span>
+<span class="cm">   * GetPhiBlockDevicePtr. The host block is then stale. Without a value, sweeps transfer every</span>
+<span class="cm">   * block as usual.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">SetSweepFluxOnDevice</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">flux_block</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="n">sweep_flux_block_on_device_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">flux_block</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="w">  </span><span class="c1">/// Whether sweeps keep scalar-flux block `flux_block` in device memory.</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">IsSweepFluxOnDevice</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">flux_block</span><span class="p">)</span><span class="w"> </span><span class="k">const</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">sweep_flux_block_on_device_</span><span class="p">.</span><span class="n">has_value</span><span class="p">()</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">sweep_flux_block_on_device_</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">flux_block</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="w">  </span><span class="c1">/// Device address of scalar-flux block `flux_block`, which a sweep writes.</span>
+<span class="w">  </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="nf">GetPhiBlockDevicePtr</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">flux_block</span><span class="p">);</span>
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Transfer data in boundary to device or vice-versa.</span>
 <span class="cm">   * \param groupset_id Groupset ID.</span>
@@ -451,19 +471,33 @@
 <span class="w">  </span><span class="c1">/// sources, external source moments, and incoming-flux boundaries.</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CheckNoExternalSources</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">reason</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">errors</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
-<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">GetFirstCollisionSourceMoments</span><span class="p">()</span><span class="w"> </span><span class="k">const</span>
-<span class="w">  </span><span class="p">{</span>
-<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">first_collision_source_moments_local_</span><span class="p">;</span>
-<span class="w">  </span><span class="p">}</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Adds the first-collision source of the uncollided flux, the scattering and fission sources of</span>
+<span class="cm">   * its flux moments, to the source moments, which the within-group solves apply as a fixed source.</span>
+<span class="cm">   * The steady-state solver calls this after it zeros the source moments. The uncollided flux is</span>
+<span class="cm">   * read from its file one moment at a time and is not kept.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">AddFirstCollisionSourceToQMoments</span><span class="p">();</span>
 
-<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">GetUncollidedSourceRate</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">uncollided_source_rate_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
-<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">GetUncollidedOutflowRate</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">uncollided_outflow_rate_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="nf">GetUncollidedSourceRate</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">uncollided_source_rate_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="nf">GetUncollidedOutflowRate</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">uncollided_outflow_rate_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
-<span class="w">  </span><span class="c1">/// Removes a previously applied uncollided scalar flux from the iterative state.</span>
-<span class="w">  </span><span class="c1">/// Returns true when flux was removed.</span>
-<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">RemoveUncollidedFlux</span><span class="p">();</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Removes a previously applied uncollided scalar flux from the iterative state. Returns true when</span>
+<span class="cm">   * flux was removed. Reads the uncollided flux file.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \throw std::logic_error If an earlier read of the file failed partway through an update of the</span>
+<span class="cm">   *        flux moments.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">RemoveUncollidedFlux</span><span class="p">();</span>
 
-<span class="w">  </span><span class="c1">/// Adds the uncollided scalar flux to the converged collided scalar flux.</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Adds the uncollided scalar flux to the converged collided scalar flux. Reads the uncollided</span>
+<span class="cm">   * flux file.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \throw std::logic_error If an earlier read of the file failed partway through an update of the</span>
+<span class="cm">   *        flux moments.</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ComputeFluxFromUncollided</span><span class="p">();</span>
 
 <span class="w">  </span><span class="cm">/**</span>
@@ -481,6 +515,9 @@
 
 <span class="w">  </span><span class="c1">/// Factory-only constructor.</span>
 <span class="w">  </span><span class="k">explicit</span><span class="w"> </span><span class="n">DiscreteOrdinatesProblem</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">InputParameters</span><span class="o">&amp;</span><span class="w"> </span><span class="n">params</span><span class="p">);</span>
+
+<span class="w">  </span><span class="c1">/// The first-collision source of an uncollided flux is passed in the source moments.</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">SuppliesSourceMoments</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">HasUncollidedFlux</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
 
 <span class="w">  </span><span class="c1">/// Creates the piecewise-linear discontinuous discretization.</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">InitializeSpatialDiscretization</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
@@ -658,11 +695,11 @@
 <span class="w">  </span><span class="n">BlockID2XSMap</span><span class="w"> </span><span class="n">uncollided_xs_map_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Transport mode the uncollided flux file was loaded in.</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">uncollided_adjoint_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">uncollided_flux_moments_local_</span><span class="p">;</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">first_collision_source_moments_local_</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">uncollided_source_rate_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.0</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">uncollided_outflow_rate_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.0</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">uncollided_flux_applied_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Whether a read of the uncollided flux failed after it changed some flux moments.</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">uncollided_flux_partial_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">adjoint_solution_reoriented_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Whether the stored angular flux mixes two time levels. See IsAngularFluxMixed().</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">angular_flux_mixed_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
@@ -690,13 +727,33 @@
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">InitializeFCS</span><span class="p">();</span>
 
 <span class="k">private</span><span class="o">:</span>
+<span class="w">  </span><span class="c1">/// Scalar-flux block that sweeps keep in device memory, if any.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">sweep_flux_block_on_device_</span><span class="p">;</span>
+
+<span class="w">  </span><span class="c1">/// Adds `sign` times the uncollided flux to the scalar flux. Reads the uncollided flux file.</span>
+<span class="w">  </span><span class="c1">/// Throws if an earlier read of the uncollided flux left the flux moments partly updated.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CheckUncollidedFluxComplete</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">AddUncollidedFluxToPhi</span><span class="p">(</span><span class="kt">double</span><span class="w"> </span><span class="n">sign</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Adds the first-collision source of groups `first_group` to `first_group + destination.size() -</span>
+<span class="cm">   * 1` at a node of the local cell `cell_local_id`, for flux moment `moment`, to `destination`,</span>
+<span class="cm">   * indexed by group relative to `first_group`. `uncollided` holds the uncollided flux of every</span>
+<span class="cm">   * group at that node and moment.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">AddFirstCollisionSource</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">cell_local_id</span><span class="p">,</span>
+<span class="w">                               </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">moment</span><span class="p">,</span>
+<span class="w">                               </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">uncollided</span><span class="p">,</span>
+<span class="w">                               </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">first_group</span><span class="p">,</span>
+<span class="w">                               </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">destination</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * @name Angular flux field-function helpers</span>
 <span class="cm">   * @{</span>
 <span class="cm">   */</span>
 
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">string</span>
-<span class="w">  </span><span class="n">MakeAngularFieldFunctionName</span><span class="p">(</span><span class="kt">size_t</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">group</span><span class="p">,</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">angle</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<span class="w">  </span><span class="nf">MakeAngularFieldFunctionName</span><span class="p">(</span><span class="kt">size_t</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">group</span><span class="p">,</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">angle</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span>
 <span class="w">  </span><span class="n">ComputeAngularFieldFunctionData</span><span class="p">(</span><span class="kt">size_t</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">group</span><span class="p">,</span><span class="w"> </span><span class="kt">size_t</span><span class="w"> </span><span class="n">angle</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 

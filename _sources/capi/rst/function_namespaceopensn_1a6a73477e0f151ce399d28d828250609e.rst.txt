@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a6a73477e0f151ce399d28d828250609e:
+
+Function opensn::CopyHostToDeviceArray
+======================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_iterative_methods_device_krylov.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::CopyHostToDeviceArray(double *, const double *, std::size_t)
+   :project: opensn

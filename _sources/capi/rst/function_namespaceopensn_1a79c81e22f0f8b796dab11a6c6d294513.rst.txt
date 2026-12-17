@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a79c81e22f0f8b796dab11a6c6d294513:
+
+Function opensn::CreateDeviceVector
+===================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_iterative_methods_device_krylov.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::CreateDeviceVector(PetscInt, PetscInt)
+   :project: opensn

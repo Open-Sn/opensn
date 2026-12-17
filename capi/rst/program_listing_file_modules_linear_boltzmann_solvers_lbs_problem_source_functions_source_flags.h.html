@@ -109,7 +109,14 @@
 <span class="w">  </span><span class="n">APPLY_AGS_FISSION_SOURCES</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="mi">1</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">4</span><span class="p">),</span>
 <span class="w">  </span><span class="n">SUPPRESS_WG_SCATTER</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="mi">1</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">5</span><span class="p">),</span>
 <span class="w">  </span><span class="n">ZERO_INCOMING_DELAYED_PSI</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="mi">1</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">6</span><span class="p">),</span>
-<span class="w">  </span><span class="n">APPLY_PREVIOUS_PRECURSOR_SOURCES</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="mi">1</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">7</span><span class="p">)</span>
+<span class="w">  </span><span class="n">APPLY_PREVIOUS_PRECURSOR_SOURCES</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="mi">1</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">7</span><span class="p">),</span>
+<span class="w">  </span><span class="c1">/// The sources may be built on the GPU into the device copy of the source moments only, starting</span>
+<span class="w">  </span><span class="c1">/// from the current values of the host destination block, which is left stale. Set only by</span>
+<span class="w">  </span><span class="c1">/// callers whose destination is a scratch block that they discard after the sweep.</span>
+<span class="w">  </span><span class="n">BUILD_SOURCE_MOMENTS_ON_DEVICE</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="mi">1</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">8</span><span class="p">),</span>
+<span class="w">  </span><span class="c1">/// With BUILD_SOURCE_MOMENTS_ON_DEVICE, the destination block is zero, so the GPU does not need</span>
+<span class="w">  </span><span class="c1">/// its host values.</span>
+<span class="w">  </span><span class="n">ZERO_SOURCE_DESTINATION</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="mi">1</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">9</span><span class="p">)</span>
 <span class="p">};</span>
 
 <span class="cm">/**</span>
