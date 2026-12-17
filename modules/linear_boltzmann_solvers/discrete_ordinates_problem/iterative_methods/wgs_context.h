@@ -74,11 +74,22 @@ struct WGSContext : public LinearSystemContext
   /**
    * Compute the transport part of the operator action, DL^-1 M S v, entirely on the GPU when the
    * Krylov vectors live in device memory and the GPU builds the built-in source. The flux part of
-   * `v` feeds the source kernel directly, the sweep keeps its flux on the device, and only the
-   * delayed angular unknowns pass through the host. Returns false, changing nothing, when that path
-   * does not apply.
+   * `v` feeds the source kernel directly, the sweep keeps its flux on the device, and supported
+   * delayed banks exchange their entries directly with the vector tail.
+   *
+   * \param action_vector Krylov vector `v`.
+   * \param action Destination for the transport part of the action.
+   * \return True if computed. False, changing nothing, when that path does not apply.
    */
   bool DeviceTransportAction(Vec action_vector, Vec action);
+
+  /**
+   * Sweep into the moment block of out. Stage unsupported delayed angular entries.
+   *
+   * \param scope Source terms of the sweep, whose source moments are already assembled.
+   * \param out Device vector for the flux block and the new delayed angular unknowns.
+   */
+  void SweepToDeviceVec(SourceFlags scope, Vec out);
 
   /**
    * Whether a sweep may keep its destination flux on the device. With deterministic sweeps the
@@ -86,20 +97,6 @@ struct WGSContext : public LinearSystemContext
    * summed in arrival order, is not the result.
    */
   bool KeepsSweepFluxOnDevice() const;
-
-  /**
-   * Sweeps with the sources of `scope`, keeping the groupset's destination flux on the device at
-   * DiscreteOrdinatesProblem::GetPhiBlockDevicePtr. The host block of phi_new is left stale. Needs
-   * KeepsSweepFluxOnDevice().
-   */
-  void ApplyInverseTransportOperatorOnDevice(SourceFlags scope);
-
-  /**
-   * Copies the device flux of the last ApplyInverseTransportOperatorOnDevice into the first local
-   * entries of the device vector `out`, followed by the new delayed angular unknowns, which pass
-   * through delayed_staging.
-   */
-  void CopySweepResultToDeviceVec(Vec out);
 
   virtual std::pair<int64_t, int64_t> GetSystemSize() = 0;
 
@@ -205,6 +202,8 @@ struct WGSContext : public LinearSystemContext
    * preconditioner stages its vector through krylov_in in the same way.
    */
   bool device_krylov = false;
+  /// Whether the delayed flux stays on the device: no rank has host-managed reflecting flux.
+  bool device_delayed_flux = false;
   std::vector<double> delayed_staging;
 
   /// Device blocks that let a rebuild after the solve skip building every source on the host.

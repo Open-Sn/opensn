@@ -18,6 +18,8 @@ struct SweepWGSContext : public WGSContext
   {
     double total_sweep_time = 0.0;
     size_t num_sweeps = 0;
+    /// Final sweeps that used the saved right-hand-side sources.
+    size_t num_rhs_reuses = 0;
   };
 
   SweepWGSContext(DiscreteOrdinatesProblem& do_problem,

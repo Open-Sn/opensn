@@ -203,6 +203,16 @@ WGSLinearSolver::SetSystem()
       rhs_sources_ =
         CreateDeviceVector(static_cast<PetscInt>(phi_old.GetBlockSize(block)), PETSC_DETERMINE);
     gs_context_ptr->device_krylov = true;
+    int host_tail = 0;
+    if (num_delayed_psi.second != 0)
+    {
+      const int reflecting =
+        std::ranges::any_of(groupset.angle_agg->GetSimBoundaries(),
+                            [&](const auto& entry)
+                            { return entry.second->CountDelayedAngularDOFsNew(groupset.id) != 0; });
+      mpi_comm.all_reduce(reflecting, host_tail, mpi::op::max<int>());
+    }
+    gs_context_ptr->device_delayed_flux = host_tail == 0;
     gs_context_ptr->delayed_staging.assign(num_delayed_psi.first, 0.0);
   }
   else
@@ -326,6 +336,7 @@ WGSLinearSolver::SetInitialGuess()
 void
 WGSLinearSolver::SetRHS()
 {
+  rhs_sources_current_ = false;
   CALI_CXX_MARK_SCOPE("SetRHS");
 
   auto gs_context_ptr = std::dynamic_pointer_cast<WGSContext>(context_ptr_);
@@ -369,6 +380,7 @@ WGSLinearSolver::SetRHS()
   {
     // Sources go to scratch, so q is left unchanged, and the sweep writes the flux part of the
     // right-hand side directly.
+    const auto* sweep_ctx = dynamic_cast<const SweepWGSContext*>(gs_context_ptr.get());
     const auto q_override = gs_context_ptr->RedirectSourceMoments(false);
     if (device_krylov_)
     {
@@ -380,10 +392,13 @@ WGSLinearSolver::SetRHS()
                                             scope | gs_context_ptr->DeviceSourceFlags());
       }
 
-      // Keep the right-hand-side sources for the rebuild after the solve. The single-Richardson
-      // scope also holds the operator sources of the initial guess, so its sources are not kept.
-      rhs_sources_current_ = false;
-      if (rhs_sources_ != nullptr and not single_richardson and
+      // The built-in operator redirects q to scratch and changes only this groupset's flux.
+      // Keep sources independent of that flux when no moment callback can change the inputs.
+      if (rhs_sources_ and not single_richardson and sweep_ctx and
+          sweep_ctx->RebuildsFluxAfterSolve() and
+          sweep_ctx->sweep_chunk->moment_callbacks.empty() and
+          not(scope & APPLY_WGS_SCATTER_SOURCES) and not(scope & APPLY_WGS_FISSION_SOURCES) and
+          not gs_context_ptr->DeviceSourceFlags().Empty() and
           do_problem.IsSourceBlockOnDevice(block))
       {
         ScopedDeviceVecArray<false> rhs_sources(rhs_sources_);
@@ -395,7 +410,6 @@ WGSLinearSolver::SetRHS()
     }
 
     // Enable RHS time (tau*psi^n)
-    const auto* sweep_ctx = dynamic_cast<const SweepWGSContext*>(gs_context_ptr.get());
     const auto rhs_time_term =
       not single_richardson and sweep_ctx and sweep_ctx->sweep_chunk->IsTimeDependent()
         ? std::optional<bool>{true}
@@ -405,10 +419,7 @@ WGSLinearSolver::SetRHS()
       sweep_ctx->sweep_chunk->IncludeRHSTimeTerm(*rhs_time_term);
     if (device_krylov_ and gs_context_ptr->KeepsSweepFluxOnDevice())
     {
-      // The sweep keeps the flux part of the right-hand side on the device. The owned phi_new
-      // block it leaves stale is written after the solve.
-      gs_context_ptr->ApplyInverseTransportOperatorOnDevice(scope);
-      gs_context_ptr->CopySweepResultToDeviceVec(rhs);
+      gs_context_ptr->SweepToDeviceVec(scope, rhs);
     }
     else if (device_krylov_)
     {
@@ -486,9 +497,18 @@ WGSLinearSolver::SetRHS()
   // Compute precondition RHS norm
   PC pc = nullptr;
   OpenSnPETScCall(KSPGetPC(ksp_, &pc));
-  OpenSnPETScCall(PCApply(pc, rhs, rhs_preconditioned_work_));
-  OpenSnPETScCall(
-    VecNorm(rhs_preconditioned_work_, NORM_2, &gs_context_ptr->rhs_preconditioned_norm));
+  PCType pc_type = nullptr;
+  OpenSnPETScCall(PCGetType(pc, &pc_type));
+  PetscBool identity = PETSC_FALSE;
+  OpenSnPETScCall(PetscStrcmp(pc_type, PCNONE, &identity));
+  if (identity)
+    gs_context_ptr->rhs_preconditioned_norm = gs_context_ptr->rhs_norm;
+  else
+  {
+    OpenSnPETScCall(PCApply(pc, rhs, rhs_preconditioned_work_));
+    OpenSnPETScCall(
+      VecNorm(rhs_preconditioned_work_, NORM_2, &gs_context_ptr->rhs_preconditioned_norm));
+  }
 
   if (single_richardson)
     SetKSPSolveSuppressionFlag(true);
@@ -569,10 +589,13 @@ WGSLinearSolver::PostSolveCallback()
 
   // Context specific callback. With device vectors, a rebuild may start from the kept
   // right-hand-side sources and read the converged flux from x_.
-  if (device_krylov_ and rhs_sources_current_)
+  if (device_krylov_ and gs_context_ptr->RebuildsFluxAfterSolve() and
+      std::exchange(rhs_sources_current_, false) and
+      do_problem.IsBuiltinSource(gs_context_ptr->set_source_function))
   {
     ScopedDeviceVecArray<true> rhs_sources(rhs_sources_);
     ScopedDeviceVecArray<true> x(x_);
+    SynchronizeDeviceKrylov();
     gs_context_ptr->device_rebuild_inputs =
       WGSContext::DeviceRebuildInputs{rhs_sources.Get(), x.Get()};
     try
@@ -581,6 +604,7 @@ WGSLinearSolver::PostSolveCallback()
     }
     catch (...)
     {
+      DrainDeviceSource();
       gs_context_ptr->device_rebuild_inputs.reset();
       throw;
     }

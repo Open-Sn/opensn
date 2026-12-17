@@ -41,6 +41,13 @@ void BindDevice(MPI_Comm comm);
 void UseBoundDevice();
 
 /**
+ * Get the GPU that BindDevice selected for this rank.
+ *
+ * \return Index into GetVisibleGPUIDs(), or -1 if none was selected.
+ */
+int GetBoundDevice();
+
+/**
  * Returns the index, in the device order of node-local rank `node_rank`, of the GPU that the rank
  * uses, or -1 when it sees none. `visible_gpus[i]` lists the identifiers, as GetVisibleGPUIDs()
  * returns them, of the GPUs that node-local rank i sees, in its device order. Ranks with matching

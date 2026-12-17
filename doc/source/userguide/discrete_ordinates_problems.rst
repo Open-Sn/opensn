@@ -578,26 +578,27 @@ counts as ``1``. A pool smaller than the number of angle sets limits how many
 angle sets run on the GPU at once. The fused scheduler does not use this pool.
 
 With ``use_gpus=True``, the within-group solve can also build its scattering
-and fission sources on the GPU. When PETSc 3.19 or later is built with CUDA,
-the within-group Krylov vectors stay in GPU memory as well, which reduces host
-memory use, particularly with large Krylov restart lengths.
+and fission sources on the GPU. This includes the delayed neutron sources of
+steady and time-dependent problems. When PETSc 3.19 or later is built with the
+same GPU backend as OpenSn (CUDA or HIP), the within-group Krylov vectors stay in
+GPU memory as well, which reduces host memory use, particularly with large
+Krylov restart lengths. This requires that PETSc uses the GPU that OpenSn
+selected on every rank. PETSc does so unless its options, for example in
+``PETSC_OPTIONS``, select another device. SYCL builds keep these vectors in host
+memory.
 
-The within-group solve builds its sources on the host instead in these cases:
-
-* time-dependent problems,
-* problems with delayed neutron precursors (``use_precursors``) whose sources
-  include fission.
-
-In these cases, and with ``options.deterministic_sweeps=True``, the transport
-operator copies its input and output vectors through two host buffers of the
-same size as a Krylov vector. With ``options.deterministic_sweeps=True``, the
-sources can still be built on the GPU.
+The within-group solve builds its sources on the host when the solver uses a
+custom source function. In this case, and with
+``options.deterministic_sweeps=True``, the transport operator copies its input
+and output vectors through two host buffers of the same size as a Krylov vector.
+With ``options.deterministic_sweeps=True``, the sources can still be built on the
+GPU.
 
 Diffusion synthetic acceleration (WGDSA and TGDSA) runs on the host. It copies
 the vector it preconditions through one host buffer of the same size, which it
 shares with the transport operator. In all of these cases, the Krylov basis
-stays in GPU memory. Without CUDA in PETSc, or with a PETSc version before
-3.19, the Krylov vectors stay in host memory.
+stays in GPU memory. If PETSc lacks the GPU backend, uses another GPU, or is
+older than 3.19, the Krylov vectors stay in host memory.
 
 Most users should treat this as a deployment choice after the base problem is
 already running correctly on the CPU.

@@ -136,6 +136,24 @@ public:
   /// Assembles angular unknowns into the reference vector.
   void SetNewDelayedAngularDOFsFromArray(int64_t& index, const double* x_ref);
 
+  /**
+   * Copy the CBC lagged banks to a device vector in the same order as the host array.
+   *
+   * \param destination Device memory with one entry for each lagged value in device storage. Empty
+   * without device storage.
+   * \throw std::logic_error If the destination has the wrong size.
+   */
+  void CopyNewDelayedAngularDOFsToDevice(std::span<double> destination) const;
+
+  /**
+   * Set the CBC lagged banks from a device vector in the same order as the host array.
+   *
+   * \param source Device memory with one entry for each lagged value in device storage. Empty
+   * without device storage.
+   * \throw std::logic_error If the source has the wrong size.
+   */
+  void SetOldDelayedAngularDOFsFromDevice(std::span<const double> source);
+
   /// Gets the current values of the angular unknowns as an STL vector.
   std::vector<double> GetNewDelayedAngularDOFsAsSTLVector();
 
@@ -243,6 +261,18 @@ public:
      * \param destination Version to overwrite.
      */
     virtual void CopyVersion(FluxVersion destination) = 0;
+    /**
+     * Read NEW into device memory.
+     *
+     * \param destination Device memory with Count() entries.
+     */
+    virtual void ReadNewToDevice(double* destination) const = 0;
+    /**
+     * Write OLD from device memory.
+     *
+     * \param source Device memory with Count() entries.
+     */
+    virtual void WriteOldFromDevice(const double* source) = 0;
     /**
      * Add a correction to NEW.
      *

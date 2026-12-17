@@ -289,6 +289,7 @@ SweepWGSContext::PostSolveCallback()
       }
       sweep_chunk->IncludeRHSTimeTerm(sweep_chunk->IsTimeDependent());
       ApplyInverseTransportOperator(scope);
+      ++sweep_stats_.num_rhs_reuses;
     }
     else
       AssembleAndSweep(scope, false, sweep_chunk->IsTimeDependent());

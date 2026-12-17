@@ -52,6 +52,8 @@ public:
    * \throw std::invalid_argument If the buffer has fewer than Count() entries.
    */
   void Write(FluxVersion version, std::span<const double> source) override;
+  void ReadNewToDevice(double* destination) const override;
+  void WriteOldFromDevice(const double* source) override;
   /**
    * Copy lagged flux between its device versions.
    * \param destination Version to overwrite.

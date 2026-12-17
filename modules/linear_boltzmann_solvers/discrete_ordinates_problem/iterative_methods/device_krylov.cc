@@ -5,12 +5,37 @@
 #include "framework/math/petsc_utils/petsc_utils.h"
 #include "framework/utils/error.h"
 #include "framework/runtime.h"
+#include "framework/gpu/device_binding.h"
+#include <petscdevice.h>
+
+#if defined(OPENSN_KRYLOV_CUDA) && defined(PETSC_HAVE_CUDA)
+#define OPENSN_KRYLOV_DEVICE PETSC_DEVICE_CUDA
+#elif defined(OPENSN_KRYLOV_HIP) && defined(PETSC_HAVE_HIP)
+#define OPENSN_KRYLOV_DEVICE PETSC_DEVICE_HIP
+#endif
 #include <algorithm>
 #include <string>
 #include <type_traits>
 
 namespace opensn
 {
+
+void
+SynchronizeDeviceKrylov()
+{
+#if defined(OPENSN_KRYLOV_DEVICE) && PETSC_VERSION_GE(3, 19, 0)
+  PetscDeviceContext context = nullptr;
+  OpenSnPETScCall(PetscDeviceContextGetCurrentContext(&context));
+  OpenSnPETScCall(PetscDeviceContextSynchronize(context));
+#endif
+}
+
+#ifndef __OPENSN_WITH_GPU__
+void
+DrainDeviceSource() noexcept
+{
+}
+#endif
 
 namespace
 {
@@ -95,8 +120,24 @@ UseDeviceKrylovVectors(bool use_gpus)
 {
   // Before PETSc 3.19, VecDuplicate of a CUDA vector also allocates a host array, so every Krylov
   // work vector would keep a host copy.
-#if defined(__OPENSN_WITH_GPU__) && defined(PETSC_HAVE_CUDA) && PETSC_VERSION_GE(3, 19, 0)
-  return use_gpus;
+#if defined(OPENSN_KRYLOV_DEVICE) && PETSC_VERSION_GE(3, 19, 0)
+  if (not use_gpus)
+    return false;
+  PetscDeviceContext context = nullptr;
+  PetscDeviceType type = PETSC_DEVICE_HOST;
+  PetscInt id = -1;
+  OpenSnPETScCall(PetscDeviceContextGetCurrentContext(&context));
+  OpenSnPETScCall(PetscDeviceContextGetDeviceType(context, &type));
+  if (type == OPENSN_KRYLOV_DEVICE)
+  {
+    PetscDevice device = nullptr;
+    OpenSnPETScCall(PetscDeviceContextGetDevice(context, &device));
+    OpenSnPETScCall(PetscDeviceGetDeviceId(device, &id));
+  }
+  const int local = id >= 0 and id == GetBoundDevice();
+  int all = 0;
+  mpi_comm.all_reduce(local, all, mpi::op::min<int>());
+  return all != 0;
 #else
   static_cast<void>(use_gpus);
   return false;
@@ -118,15 +159,19 @@ Vec
 CreateDeviceVector(PetscInt local_size, PetscInt global_size)
 {
   Vec v = nullptr;
-#ifdef PETSC_HAVE_CUDA
+#ifdef OPENSN_KRYLOV_DEVICE
   // Without arrays, PETSc allocates the device array on first device access and the host array
   // only if host access is requested. VecSetType(VECCUDA) would allocate and zero a pinned host
   // mirror of the whole vector, which the device solve never uses.
-  OpenSnPETScCall(
-    VecCreateMPICUDAWithArrays(opensn::mpi_comm, 1, local_size, global_size, nullptr, nullptr, &v));
+#ifdef OPENSN_KRYLOV_CUDA
+  const auto create = VecCreateMPICUDAWithArrays;
+#else
+  const auto create = VecCreateMPIHIPWithArrays;
+#endif
+  OpenSnPETScCall(create(opensn::mpi_comm, 1, local_size, global_size, nullptr, nullptr, &v));
   OpenSnPETScCall(VecSetOption(v, VEC_IGNORE_NEGATIVE_INDICES, PETSC_TRUE));
 #else
-  OpenSnLogicalError("CreateDeviceVector: PETSc was built without CUDA.");
+  OpenSnLogicalError("CreateDeviceVector: no matching PETSc device backend.");
 #endif
   return v;
 }
@@ -134,10 +179,12 @@ CreateDeviceVector(PetscInt local_size, PetscInt global_size)
 void
 SetDeviceVectorType(Mat A)
 {
-#ifdef PETSC_HAVE_CUDA
+#if defined(OPENSN_KRYLOV_DEVICE) && defined(OPENSN_KRYLOV_CUDA)
   OpenSnPETScCall(MatShellSetVecType(A, VECCUDA));
+#elif defined(OPENSN_KRYLOV_DEVICE)
+  OpenSnPETScCall(MatShellSetVecType(A, VECHIP));
 #else
-  OpenSnLogicalError("SetDeviceVectorType: PETSc was built without CUDA.");
+  OpenSnLogicalError("SetDeviceVectorType: no matching PETSc device backend.");
 #endif
 }
 

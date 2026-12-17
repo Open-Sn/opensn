@@ -98,6 +98,43 @@ PackDeviceSourceTransferRows(const std::vector<const MultiGroupXS*>& materials,
   return result;
 }
 
+void
+PackDeviceProductionMatrix(const MultiGroupXS& xs,
+                           unsigned int groups,
+                           bool adjoint,
+                           std::span<const double> delayed_spectrum,
+                           std::vector<double>& matrix)
+{
+  const auto& prompt = xs.GetProductionMatrix(adjoint);
+  const auto& nu_delayed = xs.GetNuDelayedSigmaF();
+  const bool delayed = not delayed_spectrum.empty();
+  OpenSnInvalidArgumentIf(
+    groups == 0 or prompt.size() < groups or
+      (delayed and (nu_delayed.size() < groups or delayed_spectrum.size() != groups)),
+    "Device fission: the production matrix has " + std::to_string(prompt.size()) +
+      " groups, nu-delayed fission " + std::to_string(nu_delayed.size()) +
+      ", and the delayed spectrum " + std::to_string(delayed_spectrum.size()) +
+      ", but the problem has " + std::to_string(groups) + ".");
+  OpenSnLogicalErrorIf(groups > matrix.max_size() / groups,
+                       "Device fission: the production table for " + std::to_string(groups) +
+                         " groups is too large.");
+  matrix.clear();
+  matrix.reserve(std::size_t{groups} * groups);
+  for (unsigned int g = 0; g < groups; ++g)
+  {
+    OpenSnInvalidArgumentIf(prompt[g].size() < groups,
+                            "Device fission: row " + std::to_string(g) +
+                              " of the production matrix has " + std::to_string(prompt[g].size()) +
+                              " groups, but the problem has " + std::to_string(groups) + ".");
+    for (unsigned int gp = 0; gp < groups; ++gp)
+    {
+      const double emission =
+        delayed ? delayed_spectrum[adjoint ? gp : g] * nu_delayed[adjoint ? g : gp] : 0.0;
+      matrix.push_back(prompt[g][gp] + emission);
+    }
+  }
+}
+
 double
 ProductionFactorTolerance()
 {

@@ -167,6 +167,12 @@ BindDevice([[maybe_unused]] MPI_Comm comm)
 #endif
 }
 
+int
+GetBoundDevice()
+{
+  return bound_device;
+}
+
 void
 UseBoundDevice()
 {

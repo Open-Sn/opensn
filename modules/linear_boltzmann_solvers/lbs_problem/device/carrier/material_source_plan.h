@@ -79,6 +79,25 @@ PackDeviceSourceTransferRows(const std::vector<const MultiGroupXS*>& materials,
                              bool adjoint);
 
 /**
+ * Pack the represented production matrix by output row, transposed for an adjoint solve.
+ * An empty delayed spectrum includes only prompt production. Otherwise the spectrum
+ * includes the precursor yields and, for a transient, the time integration weights.
+ *
+ * \param xs Cross sections of the material.
+ * \param groups Number of groups.
+ * \param adjoint Whether to transpose the matrix.
+ * \param delayed_spectrum Delayed emission by group, or empty.
+ * \param matrix Receives groups * groups entries by output row.
+ * \throw std::invalid_argument If the cross sections or the spectrum have too few groups.
+ * \throw std::logic_error If the matrix is too large.
+ */
+void PackDeviceProductionMatrix(const MultiGroupXS& xs,
+                                unsigned int groups,
+                                bool adjoint,
+                                std::span<const double> delayed_spectrum,
+                                std::vector<double>& matrix);
+
+/**
  * Get the relative tolerance with which FactorProductionMatrix accepts a rank-one factor.
  *
  * Cross-section data gives F[g][gp] = chi[g] nu_sigma_f[gp] with at most k = 3 roundings per entry

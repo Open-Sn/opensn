@@ -409,6 +409,10 @@ if (OPENSN_WITH_GPU)
     target_compile_options(libopensngpu PRIVATE ${OPENSN_SYCL_COMPILE_OPTIONS})
     target_link_options(libopensngpu PUBLIC ${OPENSN_SYCL_LINK_OPTIONS})
   endif()
+  set_property(SOURCE modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/device_krylov.cc
+    APPEND PROPERTY COMPILE_DEFINITIONS
+    $<$<BOOL:${OPENSN_WITH_CUDA}>:OPENSN_KRYLOV_CUDA>
+    $<$<BOOL:${OPENSN_WITH_HIP}>:OPENSN_KRYLOV_HIP>)
   target_compile_definitions(libopensngpu PRIVATE __OPENSN_WITH_GPU__)
   target_compile_definitions(libopensn PRIVATE __OPENSN_WITH_GPU__)
   if (OPENSN_USE_GPU_AWARE_MPI)
@@ -426,6 +430,8 @@ if (OPENSN_WITH_GPU)
   endif()
 endif()
 
+# A common dependency prefix can also contain a host-only PETSc. Search the selected
+# PETSc first for both host and device sources so petscconf.h matches the linked library.
 target_include_directories(libopensn
     PRIVATE
     $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}>
@@ -435,9 +441,9 @@ target_include_directories(libopensn
     ${PROJECT_SOURCE_DIR}/external
     PUBLIC
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}/opensn>
+    $<BUILD_INTERFACE:${PETSC_INCLUDE_DIR}>
     $<BUILD_INTERFACE:${HDF5_INCLUDE_DIRS}>
     $<BUILD_INTERFACE:${caliper_INCLUDE_DIR}>
-    $<BUILD_INTERFACE:${PETSC_INCLUDE_DIR}>
     $<BUILD_INTERFACE:${Boost_INCLUDE_DIRS}>
 )
 
@@ -462,9 +468,9 @@ if (OPENSN_WITH_GPU)
       ${PROJECT_SOURCE_DIR}/external/caribou
       PUBLIC
       $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}/opensn>
+      $<BUILD_INTERFACE:${PETSC_INCLUDE_DIR}>
       $<BUILD_INTERFACE:${HDF5_INCLUDE_DIRS}>
       $<BUILD_INTERFACE:${caliper_INCLUDE_DIR}>
-      $<BUILD_INTERFACE:${PETSC_INCLUDE_DIR}>
       $<BUILD_INTERFACE:${Boost_INCLUDE_DIRS}>
   )
   target_link_libraries(libopensngpu PRIVATE MPI::MPI_CXX mpicpp-lite::mpicpp-lite)
