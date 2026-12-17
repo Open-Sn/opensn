@@ -709,15 +709,14 @@ TEST(ParticleSpeciesAbsorptionTest, ExportWritesParticleTypes)
   }
 
   // CEPXS libraries. The inferred absorption of these is negative in some groups, which the native
-  // reader refuses, so their exports are reloaded without the SIGMA_A section (the absorption is
-  // then inferred again).
-  const auto without_sigma_a = [](const std::string& text)
+  // format does not accept as explicit absorption, so the exporter leaves the SIGMA_A section out
+  // and the reader infers the absorption again.
+  const auto without_sigma_a = [](const MultiGroupXS& xs, const std::string& text)
   {
-    const auto begin = text.find("SIGMA_A_BEGIN");
-    const auto end = text.find("SIGMA_A_END\n");
-    EXPECT_NE(begin, std::string::npos);
-    EXPECT_NE(end, std::string::npos);
-    return text.substr(0, begin) + text.substr(end + std::string("SIGMA_A_END\n").size());
+    const auto& sigma_a = xs.GetSigmaAbsorption();
+    EXPECT_TRUE(std::any_of(sigma_a.begin(), sigma_a.end(), [](double v) { return v < 0.0; }));
+    EXPECT_FALSE(Contains(text, "SIGMA_A_BEGIN"));
+    return text;
   };
 
   // A library whose species are unknown: no section, since the format has no name for them; the
@@ -728,7 +727,7 @@ TEST(ParticleSpeciesAbsorptionTest, ExportWritesParticleTypes)
     ASSERT_EQ(xs.GetParticleTypes(), (std::vector<ParticleType>(80, U)));
     exported = ExportText(xs);
     EXPECT_FALSE(Contains(exported, "PARTICLE_TYPES")) << exported.substr(0, 400);
-    EXPECT_TRUE(LoadText(without_sigma_a(exported)).GetParticleTypes().empty());
+    EXPECT_TRUE(LoadText(without_sigma_a(xs, exported)).GetParticleTypes().empty());
   }
 
   // A labeled CEPXS library: electron and photon names are written and reloaded.
@@ -743,7 +742,7 @@ TEST(ParticleSpeciesAbsorptionTest, ExportWritesParticleTypes)
       << exported.substr(0, 400);
     EXPECT_TRUE(Contains(exported, "\n39 electron\n40 photon\n"));
     EXPECT_TRUE(Contains(exported, "\n79 photon\nPARTICLE_TYPES_END\n"));
-    EXPECT_EQ(LoadText(without_sigma_a(exported)).GetParticleTypes(), expected);
+    EXPECT_EQ(LoadText(without_sigma_a(xs, exported)).GetParticleTypes(), expected);
   }
 
   // A single-block CSDA library, labeled electron, with a non-negative absorption: reloaded as is,

@@ -118,6 +118,50 @@ CEPXSAsset(const std::string& name)
   return (std::filesystem::path(OPENSN_TEST_ROOT) / "assets" / "xs" / name).string();
 }
 
+/// The cross sections without the transfers from groups num_groups and above into groups below
+/// num_groups, which a problem of num_groups groups refuses: exported to the native format, those
+/// transfer lines removed, and reloaded. The particle types of every group are kept.
+std::shared_ptr<MultiGroupXS>
+WithoutOmittedGroupSources(const MultiGroupXS& xs, const unsigned int num_groups)
+{
+  static int counter = 0;
+  const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
+  const auto path = std::filesystem::temp_directory_path() /
+                    ("opensn_species_map_export_r" + std::to_string(mpi_comm.rank()) + "_" +
+                     std::to_string(now) + "_" + std::to_string(counter++) + ".xs");
+  xs.ExportToOpenSnXSFile(path.string());
+  std::ostringstream kept;
+  {
+    std::ifstream in(path);
+    std::string line;
+    while (std::getline(in, line))
+    {
+      std::istringstream words(line);
+      std::string token;
+      unsigned int ell = 0, from = 0, to = 0;
+      if ((words >> token >> ell >> from >> to) and token == "M_GFROM_GTO_VAL" and
+          from >= num_groups and to < num_groups)
+        continue;
+      kept << line << "\n";
+    }
+  }
+  {
+    std::ofstream out(path);
+    out << kept.str();
+  }
+  try
+  {
+    auto reloaded = std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromOpenSn(path.string()));
+    std::filesystem::remove(path);
+    return reloaded;
+  }
+  catch (...)
+  {
+    std::filesystem::remove(path);
+    throw;
+  }
+}
+
 /// The message of the std::invalid_argument that `f` throws; fails the test when it throws none.
 template <typename F>
 std::string
@@ -316,10 +360,11 @@ TEST(ParticleSpeciesMapTest, MapUsesTheFirstNumGroupsEntries)
     EXPECT_EQ(problem->GetParticleTypes(), (std::vector<ParticleType>{N, N, P}));
   }
   {
-    // An untyped material may transfer across species beyond the simulated groups.
+    // An untyped material may transfer across species beyond the simulated groups. (Not from an
+    // omitted group into a simulated one, which the problem refuses for any material.)
     const auto untyped =
       Load({1.0, 0.5, 0.25, 0.125},
-           {{0, 0, 0, 0.5}, {0, 1, 1, 0.25}, {0, 1, 3, 0.125}, {0, 3, 0, 0.0625}},
+           {{0, 0, 0, 0.5}, {0, 1, 1, 0.25}, {0, 1, 3, 0.125}, {0, 3, 2, 0.0625}},
            {});
     const auto problem = MakeProblem(np, untyped);
     EXPECT_EQ(problem->GetParticleTypes(), (std::vector<ParticleType>{N, P}));
@@ -332,10 +377,17 @@ TEST(ParticleSpeciesMapTest, MapUsesTheFirstNumGroupsEntries)
   }
 
   // A labeled CEPXS library of 40 electron and 40 photon groups in a 40-group problem without
-  // CSDA: every simulated group is an electron group.
+  // CSDA: every simulated group is an electron group. The photon groups of the library feed the
+  // electron groups, which a 40-group problem refuses, so those transfers are removed; the 80
+  // particle types stay.
   {
-    const auto labeled = std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromCEPXS(
-      CEPXSAsset("Cu_40ge_40gp_p15_CEPXS_standard.bxslib"), 0, false, {"electron", "photon"}));
+    const auto labeled = WithoutOmittedGroupSources(
+      MultiGroupXS::LoadFromCEPXS(
+        CEPXSAsset("Cu_40ge_40gp_p15_CEPXS_standard.bxslib"), 0, false, {"electron", "photon"}),
+      40);
+    std::vector<ParticleType> ep(40, E);
+    ep.resize(80, P);
+    ASSERT_EQ(labeled->GetParticleTypes(), ep);
     const auto problem = MakeProblem(labeled, labeled, 40);
     EXPECT_EQ(problem->GetParticleTypes(), (std::vector<ParticleType>(40, E)));
   }
@@ -374,8 +426,24 @@ TEST(ParticleSpeciesMapTest, CSDARefusesParticleTypesOfAnotherGroupCount)
       const auto message = InvalidArgument([&] { MakeProblem(xs, xs, 40, true); });
       EXPECT_TRUE(message.find(csda_message) != std::string::npos) << message;
     }
-    // Not without CSDA, and not with the library's own number of groups.
-    EXPECT_NO_THROW(MakeProblem(xs, xs, 40, false));
+    // Not without CSDA, and not with the library's own number of groups. Without CSDA the
+    // 40-group problem is refused only because the omitted photon groups feed the electron groups.
+    {
+      const auto message = InvalidArgument([&] { MakeProblem(xs, xs, 40, false); });
+      EXPECT_EQ(message.find(csda_message), std::string::npos) << message;
+      EXPECT_EQ(message.find("CSDA"), std::string::npos) << message;
+      EXPECT_TRUE(message.find("which the simulation omits, into simulated group") !=
+                  std::string::npos)
+        << message;
+    }
+    // Without those transfers the labeled library, with its 80 particle types, builds without
+    // CSDA. (The native copy has no stopping power, so it cannot stand in for the CSDA case.)
+    if (not order.empty())
+    {
+      const auto fed_by_none = WithoutOmittedGroupSources(*xs, 40);
+      ASSERT_EQ(fed_by_none->GetParticleTypes(), xs->GetParticleTypes());
+      EXPECT_NO_THROW(MakeProblem(fed_by_none, fed_by_none, 40, false));
+    }
     try
     {
       MakeProblem(xs, xs, 80, true);
