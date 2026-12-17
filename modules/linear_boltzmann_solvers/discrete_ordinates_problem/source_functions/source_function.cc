@@ -61,6 +61,12 @@ SourceFunction::operator()(const LBSGroupset& groupset,
     }
   }
 
+  // Sources written on the host into the problem's source block supersede a block built on the
+  // GPU before, so the next sweep uploads the host block.
+  const auto block = lbs_problem_.GetFluxMomentLayout().GetGroupBlock(groupset.first_group);
+  if (q.Block(block).data() == lbs_problem_.GetQMomentsLocal().Block(block).data())
+    static_cast<void>(lbs_problem_.TakeSourceBlockOnDevice(block));
+
   apply_fixed_src_ = (source_flags & APPLY_FIXED_SOURCES);
   apply_wgs_scatter_src_ = (source_flags & APPLY_WGS_SCATTER_SOURCES);
   apply_ags_scatter_src_ = (source_flags & APPLY_AGS_SCATTER_SOURCES);
