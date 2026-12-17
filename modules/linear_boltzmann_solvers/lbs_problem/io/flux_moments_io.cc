@@ -13,7 +13,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
-#include <unordered_set>
+#include <span>
 
 namespace opensn
 {
@@ -74,64 +74,74 @@ LBSSolverIO::WriteFluxMoments(
   success &=
     H5CreateAttribute(file.Id(), "adjoint_orientation", static_cast<unsigned int>(orientation));
 
-  std::vector<uint64_t> cell_ids, num_cell_nodes;
-  cell_ids.reserve(num_local_cells);
-  num_cell_nodes.reserve(num_local_cells);
-
-  std::vector<double> nodes_x, nodes_y, nodes_z;
-  nodes_x.reserve(num_local_nodes);
-  nodes_y.reserve(num_local_nodes);
-  nodes_z.reserve(num_local_nodes);
-  // Loop through mesh nodes and store data
-  for (const auto& cell : grid->GetLocalCells())
-  {
-    cell_ids.push_back(cell->global_id);
-    num_cell_nodes.push_back(discretization.GetCellNumNodes(*cell));
-
-    const auto& nodes = discretization.GetCellNodeLocations(*cell);
-    for (const auto& node : nodes)
-    {
-      nodes_x.push_back(node.x);
-      nodes_y.push_back(node.y);
-      nodes_z.push_back(node.z);
-    }
-  }
-
   // Write mesh data to h5 inside the mesh group
-  success &= H5CreateGroup(file.Id(), "mesh");
+  success &= WriteFileMesh(file.Id(), *grid, discretization);
   success &= H5CreateAttribute(file.Id(), "mesh/num_local_cells", num_local_cells);
   success &= H5CreateAttribute(file.Id(), "mesh/num_local_nodes", num_local_nodes);
-  success &= H5WriteDataset1D(file.Id(), "mesh/cell_ids", cell_ids);
-  success &= H5WriteDataset1D(file.Id(), "mesh/num_cell_nodes", num_cell_nodes);
-  success &= H5WriteDataset1D(file.Id(), "mesh/nodes_x", nodes_x);
-  success &= H5WriteDataset1D(file.Id(), "mesh/nodes_y", nodes_y);
-  success &= H5WriteDataset1D(file.Id(), "mesh/nodes_z", nodes_z);
 
-  // Loop through dof and store flux values
-  std::vector<double> values;
-  values.reserve(num_local_dofs);
+  // Write the flux values in [cell][node][moment][group] order, one block at a time
+  auto values = H5Dataset1DStream<double>::Create(file.Id(), "values", num_local_dofs);
   for (const auto& cell : grid->GetLocalCells())
   {
     const auto& transport_view = transport_views[cell->local_id];
     for (uint64_t i = 0; i < discretization.GetCellNumNodes(*cell); ++i)
       for (unsigned int m = 0; m < num_moments; ++m)
         for (unsigned int g = 0; g < num_groups; ++g)
-          values.push_back(src[transport_view.MapDOF(i, m, g)]);
+          values.Append(src[transport_view.MapDOF(i, m, g)]);
   }
-
-  // Write flux values to h5 and close file
-  success &= H5WriteDataset1D(file.Id(), "values", values);
+  success &= values.Finish();
   success = success and H5Fflush(file.Id(), H5F_SCOPE_LOCAL) >= 0;
   OpenSnLogicalErrorIf(not success,
                        "Failed to write " + file_name + " on rank " +
                          std::to_string(opensn::mpi_comm.rank()) + ".");
 }
 
-LBSSolverIO::FileMeshNodes
-LBSSolverIO::ReadFileMeshNodes(const hid_t file,
-                               const std::string& file_name,
-                               const Mesh& grid,
-                               const SpatialDiscretization& discretization)
+bool
+LBSSolverIO::WriteFileMesh(const hid_t file,
+                           const Mesh& grid,
+                           const SpatialDiscretization& discretization)
+{
+  uint64_t num_nodes = 0;
+  for (const auto& cell : grid.GetLocalCells())
+    num_nodes += discretization.GetCellNumNodes(*cell);
+
+  bool success = H5CreateGroup(file, "mesh");
+  const uint64_t num_cells = grid.GetLocalCellCount();
+  auto cell_ids = H5Dataset1DStream<uint64_t>::Create(file, "mesh/cell_ids", num_cells);
+  auto num_cell_nodes = H5Dataset1DStream<uint64_t>::Create(file, "mesh/num_cell_nodes", num_cells);
+  auto nodes_x = H5Dataset1DStream<double>::Create(file, "mesh/nodes_x", num_nodes);
+  auto nodes_y = H5Dataset1DStream<double>::Create(file, "mesh/nodes_y", num_nodes);
+  auto nodes_z = H5Dataset1DStream<double>::Create(file, "mesh/nodes_z", num_nodes);
+  for (const auto& cell : grid.GetLocalCells())
+  {
+    const uint64_t cell_num_nodes = discretization.GetCellNumNodes(*cell);
+    const auto& nodes = discretization.GetCellNodeLocations(*cell);
+    OpenSnLogicalErrorIf(nodes.size() != cell_num_nodes,
+                         "Local cell " + std::to_string(cell->global_id) +
+                           " has inconsistent node metadata.");
+    cell_ids.Append(cell->global_id);
+    num_cell_nodes.Append(cell_num_nodes);
+    for (const auto& node : nodes)
+    {
+      nodes_x.Append(node.x);
+      nodes_y.Append(node.y);
+      nodes_z.Append(node.z);
+    }
+  }
+  // Every stream is finished, also after one fails, so that each writes its tail.
+  for (auto* stream : {&cell_ids, &num_cell_nodes})
+    success &= stream->Finish();
+  for (auto* stream : {&nodes_x, &nodes_y, &nodes_z})
+    success &= stream->Finish();
+  return success;
+}
+
+void
+LBSSolverIO::ForEachFileMeshCell(const hid_t file,
+                                 const std::string& file_name,
+                                 const Mesh& grid,
+                                 const SpatialDiscretization& discretization,
+                                 const FileMeshCellVisitor& visit)
 {
   uint64_t num_cells = 0;
   uint64_t num_nodes = 0;
@@ -139,49 +149,66 @@ LBSSolverIO::ReadFileMeshNodes(const hid_t file,
                          not H5ReadAttribute(file, "mesh/num_local_nodes", num_nodes),
                        "Failed to read the mesh metadata from " + file_name + ".");
 
-  FileMeshNodes mesh;
-  std::vector<uint64_t> num_cell_nodes;
-  std::vector<double> nodes_x, nodes_y, nodes_z;
-  OpenSnLogicalErrorIf(
-    not H5ReadDataset1D<uint64_t>(file, "mesh/cell_ids", mesh.cell_ids) or
-      not H5ReadDataset1D<uint64_t>(file, "mesh/num_cell_nodes", num_cell_nodes) or
-      not H5ReadDataset1D<double>(file, "mesh/nodes_x", nodes_x) or
-      not H5ReadDataset1D<double>(file, "mesh/nodes_y", nodes_y) or
-      not H5ReadDataset1D<double>(file, "mesh/nodes_z", nodes_z),
-    "Failed to read the mesh data from " + file_name + ".");
-  OpenSnLogicalErrorIf(mesh.cell_ids.size() != num_cells or num_cell_nodes.size() != num_cells,
+  auto cell_ids = H5Dataset1DStream<uint64_t>::Open(file, "mesh/cell_ids");
+  auto num_cell_nodes = H5Dataset1DStream<uint64_t>::Open(file, "mesh/num_cell_nodes");
+  auto nodes_x = H5Dataset1DStream<double>::Open(file, "mesh/nodes_x");
+  auto nodes_y = H5Dataset1DStream<double>::Open(file, "mesh/nodes_y");
+  auto nodes_z = H5Dataset1DStream<double>::Open(file, "mesh/nodes_z");
+  const auto read_failed = [&]
+  {
+    return not cell_ids.Ok() or not num_cell_nodes.Ok() or not nodes_x.Ok() or not nodes_y.Ok() or
+           not nodes_z.Ok();
+  };
+  const auto read_error = "Failed to read the mesh data from " + file_name + ".";
+  OpenSnLogicalErrorIf(read_failed(), read_error);
+  OpenSnLogicalErrorIf(cell_ids.Size() != num_cells or num_cell_nodes.Size() != num_cells,
                        "The cell data in " + file_name + " do not match its metadata.");
-  OpenSnLogicalErrorIf(nodes_x.size() != num_nodes or nodes_y.size() != num_nodes or
-                         nodes_z.size() != num_nodes,
+  OpenSnLogicalErrorIf(nodes_x.Size() != num_nodes or nodes_y.Size() != num_nodes or
+                         nodes_z.Size() != num_nodes,
                        "The node coordinates in " + file_name + " do not match its metadata.");
 
-  std::unordered_set<uint64_t> seen_cells;
-  mesh.node_maps.resize(num_cells);
+  std::vector<bool> seen_cells(grid.GetLocalCellCount(), false);
+  std::vector<Vector3> file_nodes;
+  std::vector<bool> matched;
+  std::vector<size_t> node_map;
   uint64_t offset = 0;
   for (uint64_t c = 0; c < num_cells; ++c)
   {
-    const auto cell_global_id = mesh.cell_ids[c];
+    const auto cell_global_id = cell_ids.Next();
+    const auto file_cell_num_nodes = num_cell_nodes.Next();
+    OpenSnLogicalErrorIf(read_failed(), read_error);
     OpenSnLogicalErrorIf(not grid.IsCellLocal(cell_global_id),
                          "Cell " + std::to_string(cell_global_id) + " in " + file_name +
                            " is not a local cell of this rank. Files must be read with the rank "
                            "count and partition that wrote them.");
-    OpenSnLogicalErrorIf(not seen_cells.insert(cell_global_id).second,
+    const auto& cell = grid.GetGlobalCell(cell_global_id);
+    OpenSnLogicalErrorIf(seen_cells[cell.local_id],
                          "Cell " + std::to_string(cell_global_id) + " appears more than once in " +
                            file_name + ".");
+    seen_cells[cell.local_id] = true;
 
-    const auto& nodes = discretization.GetCellNodeLocations(grid.GetGlobalCell(cell_global_id));
-    OpenSnLogicalErrorIf(num_cell_nodes[c] != nodes.size(),
+    const auto& nodes = discretization.GetCellNodeLocations(cell);
+    OpenSnLogicalErrorIf(file_cell_num_nodes != nodes.size(),
                          "Incompatible number of cell nodes encountered on cell " +
                            std::to_string(cell_global_id) + ".");
     OpenSnLogicalErrorIf(offset + nodes.size() > num_nodes,
                          "The cells in " + file_name + " have more nodes than its metadata.");
 
-    // Match each file node to a distinct local node at the same location.
-    auto& node_map = mesh.node_maps[c];
-    std::vector<bool> matched(nodes.size(), false);
+    file_nodes.clear();
     for (size_t n = 0; n < nodes.size(); ++n)
     {
-      const Vector3 file_node(nodes_x[offset + n], nodes_y[offset + n], nodes_z[offset + n]);
+      const auto x = nodes_x.Next();
+      const auto y = nodes_y.Next();
+      const auto z = nodes_z.Next();
+      file_nodes.emplace_back(x, y, z);
+    }
+    OpenSnLogicalErrorIf(read_failed(), read_error);
+
+    // Match each file node to a distinct local node at the same location.
+    matched.assign(nodes.size(), false);
+    node_map.clear();
+    for (const auto& file_node : file_nodes)
+    {
       size_t m = 0;
       while (m < nodes.size())
       {
@@ -204,11 +231,10 @@ LBSSolverIO::ReadFileMeshNodes(const hid_t file,
       node_map.push_back(m);
     }
     offset += nodes.size();
+    visit(cell, node_map);
   }
   OpenSnLogicalErrorIf(offset != num_nodes,
                        "The cells in " + file_name + " have fewer nodes than its metadata.");
-
-  return mesh;
 }
 
 AdjointFluxOrientation
@@ -317,30 +343,35 @@ LBSSolverIO::ReadFluxMoments(LBSProblem& lbs_problem,
                            "Incompatible number of groups found in file " + file_name + ".");
 
       const auto order = detail::ReadMomentOrder(file.Id(), lbs_problem, file_name);
-      const auto mesh = ReadFileMeshNodes(file.Id(), file_name, *grid, discretization);
 
-      std::vector<double> values;
-      OpenSnLogicalErrorIf(not H5ReadDataset1D<double>(file.Id(), "values", values),
-                           "Failed to read the flux-moment values from " + file_name + ".");
-      OpenSnLogicalErrorIf(values.size() != file_num_local_nodes * num_moments * num_groups,
+      // The values are read one block at a time, in the order of the file cells.
+      auto values = H5Dataset1DStream<double>::Open(file.Id(), "values");
+      const auto read_error = "Failed to read the flux-moment values from " + file_name + ".";
+      OpenSnLogicalErrorIf(not values.Ok(), read_error);
+      OpenSnLogicalErrorIf(values.Size() != file_num_local_nodes * num_moments * num_groups,
                            "The flux-moment values in " + file_name +
                              " do not match the nodes, moments, and groups in its metadata.");
-      OpenSnLogicalErrorIf(
-        std::any_of(
-          values.begin(), values.end(), [](double value) { return not std::isfinite(value); }),
-        "The flux-moment values in " + file_name + " contain a non-finite value.");
 
+      const auto non_finite_error =
+        "The flux-moment values in " + file_name + " contain a non-finite value.";
       result.assign(lbs_problem.GetFluxMomentLayout().GetNumLocalDOFs(), 0.0);
-      uint64_t v = 0;
-      for (size_t c = 0; c < mesh.cell_ids.size(); ++c)
-      {
-        const auto& cell = grid->GetGlobalCell(mesh.cell_ids[c]);
-        const auto& transport_view = transport_views[cell.local_id];
-        for (const auto node : mesh.node_maps[c])
-          for (unsigned int m = 0; m < num_moments; ++m)
-            for (unsigned int g = 0; g < num_groups; ++g)
-              result[transport_view.MapDOF(node, order[m], g)] = values[v++];
-      }
+      ForEachFileMeshCell(file.Id(),
+                          file_name,
+                          *grid,
+                          discretization,
+                          [&](const Cell& cell, std::span<const size_t> node_map)
+                          {
+                            const auto& transport_view = transport_views[cell.local_id];
+                            for (const auto node : node_map)
+                              for (unsigned int m = 0; m < num_moments; ++m)
+                                for (unsigned int g = 0; g < num_groups; ++g)
+                                {
+                                  const double value = values.Next();
+                                  OpenSnLogicalErrorIf(not std::isfinite(value), non_finite_error);
+                                  result[transport_view.MapDOF(node, order[m], g)] = value;
+                                }
+                          });
+      OpenSnLogicalErrorIf(not values.Finish(), read_error);
     });
 
   if (not opt_dest.has_value())
