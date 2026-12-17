@@ -24,6 +24,8 @@ shortened step. The reader, constructed with dt = 0.5, takes dt from the restart
 Execute continues to double the steps: 0.04, 0.08, 0.1, 0.1, and 0.06 to reach t = 0.61. With
 dt = 0.02 in the restart data, the reader would keep steps of 0.02.
 
+The input variables use_gpus and sweep_type select the sweep.
+
 Checks without timed_dump:
   BDF2_RESTART_MAX_REL_DIFF: max |phi_reader - phi_reference| / max phi_reference.
   BDF2_RESTART_SHORT_STEP_MAX_REL_DIFF: the same for the second case.
@@ -121,6 +123,8 @@ def build_problem(xs_path, restart_read="", restart_write="", write_interval=0):
         mesh=grid,
         num_groups=1,
         time_dependent=True,
+        use_gpus=globals().get("use_gpus", False),
+        sweep_type=globals().get("sweep_type", "AAH"),
         groupsets=[
             {
                 "groups_from_to": [0, 0],

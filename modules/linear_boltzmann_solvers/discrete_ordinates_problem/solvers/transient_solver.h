@@ -15,13 +15,14 @@ namespace opensn
 {
 
 class DiscreteOrdinatesProblem;
+class PsiLocalStorage;
 
 class TransientSolver : public DiscreteOrdinatesSolver
 {
 public:
   explicit TransientSolver(const InputParameters& params);
 
-  ~TransientSolver() override = default;
+  ~TransientSolver() override;
 
   void SetTimeStep(double dt);
   void SetTheta(double theta);
@@ -83,9 +84,8 @@ private:
   std::vector<double> precursor_prev_local_;
 
   /// BDF2 history: the state at the start of the last step and that step's size. Initialize()
-  /// clears it, unless restart data restores it, and the next step is a backward-Euler step. The
-  /// angular flux of each groupset is kept in nodal order (PsiLocalStorage::GetNodalVector).
-  std::vector<std::vector<double>> psi_history_local_;
+  /// clears it, unless restart data restores it, and the next step is a backward-Euler step.
+  std::unique_ptr<PsiLocalStorage> psi_history_;
   std::vector<double> phi_history_local_;
   std::vector<double> precursor_history_local_;
   double history_dt_ = 0.0;

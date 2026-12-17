@@ -33,6 +33,8 @@ transient_delayed_production_infinite_medium.py, with sigma_f scaled to a subcri
   errors: theta given with time_scheme="bdf2", SetTheta on a BDF2 solver, and a step that grows by
     a factor of 1 + sqrt(2) or more must be rejected.
 
+The input variables use_gpus (default False) and sweep_type (default "AAH") select the sweeps.
+
 Checks:
   BDF2_INF_RECURRENCE_MAX_REL_ERR: max over steps, nodes and groups of
     |phi - phi_ref| / max phi_ref.
@@ -134,6 +136,8 @@ def build_problem(xs, num_groups, source, source_end, strength_function=None):
     grid.SetUniformBlockID(0)
     return DiscreteOrdinatesProblem(
         mesh=grid,
+        use_gpus=globals().get("use_gpus", False),
+        sweep_type=globals().get("sweep_type", "AAH"),
         num_groups=num_groups,
         time_dependent=True,
         groupsets=[

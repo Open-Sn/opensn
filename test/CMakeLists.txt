@@ -24,7 +24,8 @@ target_link_libraries(opensn-unit
     GTest::gtest_main
 )
 if(OPENSN_WITH_GPU)
-  set_property(SOURCE unit/main.cc APPEND PROPERTY COMPILE_DEFINITIONS __OPENSN_WITH_GPU__)
+  set_property(SOURCE unit/main.cc unit/modules/linear_boltzmann_solvers/psi_local_storage_test.cc
+    APPEND PROPERTY COMPILE_DEFINITIONS __OPENSN_WITH_GPU__)
   set(arrival_test unit/modules/linear_boltzmann_solvers/cbcd_arrival_chain_test.cu)
   set(DEVICE_TESTS
     unit/caribou_test.cu

@@ -106,6 +106,9 @@ protected:
   const double* HostData(std::size_t groupset_id) const override;
   double* HostDataForOverwrite(std::size_t groupset_id) override;
   void HostValuesChanged(std::size_t groupset_id) override { CopyToDevice(groupset_id); }
+  bool FormBDF2StartingStateOnDevice(PsiLocalStorage& history,
+                                     std::size_t groupset_id,
+                                     double weight) override;
   void ResizeGroupsets(std::size_t num_groupsets) override;
   void BuildDerivedMaps() override;
   bool HasSameLayoutAs(const PsiLocalStorage& other) const override;

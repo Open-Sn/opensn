@@ -205,6 +205,14 @@ public:
    */
   std::unique_ptr<PsiLocalStorage> CreateAngularFluxStorage(std::size_t groupset_id) const;
 
+  /**
+   * Create zeroed storage for the angular flux of an earlier time step, with the groupsets that
+   * GetPsiNewLocal() holds. It is on the GPU only if the GPU shares the host memory.
+   *
+   * \return Storage owned by the caller.
+   */
+  std::unique_ptr<PsiLocalStorage> CreateAngularFluxHistory() const;
+
   /// Read/write access to cellwise scalar CSDA slope moments \phi_{E,g}.
   std::vector<double>& GetPhiENewLocal();
 

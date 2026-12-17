@@ -4,10 +4,58 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/psi_storage/gpu_psi_local_storage.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/psi_storage/cpu_psi_local_storage.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/lbs_problem.h"
+#include "framework/utils/error.h"
+#include "caribou/device.hpp"
+#include "caribou/kernel.hpp"
 #include <algorithm>
+#include <string>
 
 namespace opensn
 {
+
+namespace
+{
+__CRB_GLOBAL_FUNC__ void
+CombineBDF2History(
+  caribou::Index index, const double* current, double* history, std::size_t size, double weight)
+{
+  const std::size_t stride = index.get_global_range<0>();
+  for (std::size_t i = index.get_global_id<0>(); i < size; i += stride)
+    history[i] = (1.0 + weight) * current[i] - weight * history[i];
+}
+} // namespace
+
+bool
+GpuPsiLocalStorage::FormBDF2StartingStateOnDevice(PsiLocalStorage& history,
+                                                  std::size_t groupset_id,
+                                                  double weight)
+{
+  auto* gpu_history = dynamic_cast<GpuPsiLocalStorage*>(&history);
+  if (not gpu_history or layouts_[groupset_id] != gpu_history->layouts_[groupset_id])
+    return false;
+
+  CopyToDeviceIfHostChanged(groupset_id);
+  auto* current_values = GetDeviceData(groupset_id);
+  auto* history_values = gpu_history->GetDeviceData(groupset_id);
+  const auto size = Size(groupset_id);
+  auto stream = crb::Stream::get_null_stream();
+  if (weight == 0.0)
+    crb::copy(history_values, current_values, size, stream);
+  else
+  {
+    history.CopyToDeviceIfHostChanged(groupset_id);
+    const auto block_size = crb::get_warp_size();
+    const auto grid_size = static_cast<unsigned int>(
+      std::min<std::size_t>((size - 1) / block_size + 1, crb::get_max_launch_blocks(block_size)));
+    crb::KernelLauncher<CombineBDF2History>(grid_size, block_size, 0, stream)
+      .launch_checked(current_values, history_values, size, weight);
+  }
+  stream.synchronize();
+  history.MarkDeviceValuesChanged(groupset_id);
+  if (weight != 0.0)
+    AdoptFrom(history, groupset_id);
+  return true;
+}
 
 void
 GpuPsiLocalStorage::Allocate(std::size_t groupset_id)

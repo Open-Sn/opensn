@@ -362,6 +362,17 @@ DiscreteOrdinatesProblem::CreateAngularFluxStorage(std::size_t groupset_id) cons
   return storage;
 }
 
+std::unique_ptr<PsiLocalStorage>
+DiscreteOrdinatesProblem::CreateAngularFluxHistory() const
+{
+  auto storage = MakePsiLocalStorage(use_gpus_ and HasIntegratedMemory());
+  storage->Configure(*grid_, *discretization_, groupsets_);
+  for (std::size_t gs = 0; gs < groupsets_.size(); ++gs)
+    if (psi_new_local_->IsAllocated(gs))
+      storage->Allocate(gs);
+  return storage;
+}
+
 std::vector<double>&
 DiscreteOrdinatesProblem::GetPhiENewLocal()
 {

@@ -703,8 +703,10 @@ The :doc:`time discretization tutorial
 three schemes on problems with exact solutions.
 
 BDF2 uses the two previous time levels, so it stores one more copy of the
-angular flux, the scalar flux, and the precursors than the theta scheme. Its
-first step after :py:meth:`Initialize` is a backward-Euler step, which keeps
+angular flux, the scalar flux, and the precursors than the theta scheme.
+On GPUs with integrated memory, the angular history stays on the device.
+Other systems store it on the host.
+The first step after :py:meth:`Initialize` is a backward-Euler step, which keeps
 the transient second-order accurate. A solver that resumes from a checkpoint
 with compatible BDF2 history continues with BDF2 steps (see below). Each later
 step must be less than :math:`1 + \sqrt{2} \approx 2.414` times the previous

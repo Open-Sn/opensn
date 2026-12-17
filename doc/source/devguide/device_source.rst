@@ -12,7 +12,7 @@ CUDA, HIP and SYCL use the same source assembler. The kernels support
 within- and across-groupset scattering, including suppression of same-group
 scattering, and prompt fission. They also support equilibrium delayed
 fission in steady problems and the theta-method precursor source in transient
-problems.
+problems, including BDF2 steps.
 It accepts explicit source moments and numeric point and volumetric sources.
 The host projects numeric source objects at the current problem time.
 
@@ -98,7 +98,9 @@ nu-fission. In a transient solve, the assembler multiplies each family's
 emission spectrum by its fractional yield and by
 :math:`\lambda_j \theta \Delta t / (1 + \lambda_j \theta \Delta t)`, where
 :math:`\lambda_j` is the decay constant of family :math:`j`, :math:`\theta`
-is the stage weight, and :math:`\Delta t` is the time step. The assembler
+is the stage weight, and :math:`\Delta t` is the time step. A BDF2 step is
+solved as a backward Euler step of a different size, so it uses
+:math:`\theta = 1` and that size as :math:`\Delta t`. The assembler
 transposes both production terms in adjoint mode.
 Setup tests whether ``F[g][g'] = a[g] b[g']`` within a relative tolerance of
 ``16 u`` for each entry, with ``u = 2^-53``, and with exact zeros where ``F``

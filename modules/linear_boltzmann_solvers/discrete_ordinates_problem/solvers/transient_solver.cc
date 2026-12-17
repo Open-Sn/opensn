@@ -146,6 +146,8 @@ HasPrecursorData(const DiscreteOrdinatesProblem& do_problem)
 
 } // namespace
 
+TransientSolver::~TransientSolver() = default;
+
 InputParameters
 TransientSolver::GetInputParameters()
 {
@@ -355,7 +357,7 @@ TransientSolver::InitializeSolver()
                                    "TransientSolver initialization.");
 
   // BDF2 starts with a backward-Euler step unless restart data restores the history.
-  std::vector<std::vector<double>>().swap(psi_history_local_);
+  psi_history_.reset();
   std::vector<double>().swap(phi_history_local_);
   std::vector<double>().swap(precursor_history_local_);
   history_dt_ = 0.0;
@@ -543,10 +545,8 @@ TransientSolver::AdvanceSolver()
   {
     if (history_dt_ > 0.0)
     {
-      bool history_matches = phi_history_local_.size() == phi_new_local.Size() and
-                             psi_history_local_.size() == psi.GetNumGroupsets();
-      for (size_t gs = 0; history_matches and gs < psi.GetNumGroupsets(); ++gs)
-        history_matches = psi_history_local_[gs].size() == (psi.IsAllocated(gs) ? psi.Size(gs) : 0);
+      bool history_matches = phi_history_local_.size() == phi_new_local.Size() and psi_history_ and
+                             psi.HasSameUnknownsAs(*psi_history_);
       if (options.use_precursors)
         history_matches &= precursor_history_local_.size() == precursor_new_local.size();
       if (not history_matches)
@@ -554,6 +554,7 @@ TransientSolver::AdvanceSolver()
         log.Log0Warning() << GetName()
                           << ": the problem's unknowns changed since the last step. BDF2 restarts "
                              "with a backward-Euler step.";
+        psi_history_.reset();
         history_dt_ = 0.0;
       }
     }
@@ -575,7 +576,7 @@ TransientSolver::AdvanceSolver()
 
   // The state at the start of the step. For BDF2, phi_prev_local_ and precursor_prev_local_ hold
   // the starting state. The stored angular flux becomes the starting state during the step, and
-  // psi_history_local_ then holds psi^n (see the start of the solve below).
+  // psi_history_ then holds psi^n (see the start of the solve below).
   std::vector<double> phi_start;
   std::vector<double> precursor_start;
   if (bdf2_)
@@ -620,18 +621,12 @@ TransientSolver::AdvanceSolver()
     {
       // The sweeps read the stored angular flux as the state at the start of the step. Replace
       // psi^n with the starting state (1 + w) psi^n - w psi^{n-1}, and keep psi^n as the history
-      // of the next step. The history is kept in nodal order, which every storage layout shares.
-      psi_history_local_.resize(psi.GetNumGroupsets());
+      // of the next step.
+      if (not psi_history_)
+        psi_history_ = do_problem_->CreateAngularFluxHistory();
       for (size_t gs = 0; gs < psi.GetNumGroupsets(); ++gs)
       {
-        auto psi_current = psi.GetNodalVector(gs);
-        if (history_weight > 0.0)
-        {
-          FormBDF2StartingState(
-            psi_current, psi_history_local_[gs], history_weight, psi_history_local_[gs]);
-          psi.SetNodalVector(gs, psi_history_local_[gs]);
-        }
-        psi_history_local_[gs] = std::move(psi_current);
+        psi.FormBDF2StartingState(*psi_history_, gs, history_weight);
         ++num_psi_starting_states;
       }
     }
@@ -727,8 +722,8 @@ TransientSolver::AdvanceSolver()
       if (not angular_flux_overwritten)
         for (size_t gs = 0; gs < num_psi_starting_states; ++gs)
           if (history_weight > 0.0)
-            psi.SetNodalVector(gs, psi_history_local_[gs]);
-      std::vector<std::vector<double>>().swap(psi_history_local_);
+            psi.SetNodalVector(gs, psi_history_->GetNodalVector(gs));
+      psi_history_.reset();
       history_dt_ = 0.0;
     }
     else
@@ -902,13 +897,16 @@ TransientSolver::ReadRestartData()
       // The angular flux history is stored in nodal order (PsiLocalStorage::GetNodalVector). The
       // problem reads its own angular flux after this, so the expected size comes from the layout.
       const auto& psi = std::as_const(*do_problem_).GetPsiNewLocal();
-      psi_history_local_.resize(psi.GetNumGroupsets());
+      psi_history_ = do_problem_->CreateAngularFluxHistory();
+      std::vector<double> history;
       for (size_t gs = 0; gs < psi.GetNumGroupsets(); ++gs)
-        read_history(
-          "bdf2_psi_history_gs" + std::to_string(gs), psi_history_local_[gs], psi.Size(gs));
+      {
+        read_history("bdf2_psi_history_gs" + std::to_string(gs), history, psi.Size(gs));
+        if (read)
+          psi_history_->SetNodalVector(gs, history);
+      }
       // Both time levels use the writer's [node][moment][group] order.
       // Recover the same physical harmonic in the reader's groupset blocks.
-      std::vector<double> history;
       const auto& layout = do_problem_->GetFluxMomentLayout();
       read_history("bdf2_phi_history", history, layout.GetNumLocalDOFs());
       if (read)
@@ -977,9 +975,9 @@ TransientSolver::WriteRestartData()
       written &= H5CreateAttribute<double>(file_id, "bdf2_history_dt", restart_history_dt);
       if (restart_history_dt <= 0.0)
         return written;
-      for (size_t gs = 0; gs < psi_history_local_.size(); ++gs)
+      for (size_t gs = 0; gs < psi_history_->GetNumGroupsets(); ++gs)
         written &= H5WriteDataset1D<double>(
-          file_id, "bdf2_psi_history_gs" + std::to_string(gs), psi_history_local_[gs]);
+          file_id, "bdf2_psi_history_gs" + std::to_string(gs), psi_history_->GetNodalVector(gs));
       written &= H5WriteDataset1D<double>(
         file_id,
         "bdf2_phi_history",

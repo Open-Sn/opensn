@@ -152,6 +152,53 @@ PsiLocalStorage::CopyFrom(const PsiLocalStorage& other, std::size_t groupset_id)
     SetNodalVector(groupset_id, other.GetNodalVector(groupset_id));
 }
 
+bool
+PsiLocalStorage::HasSameUnknownsAs(const PsiLocalStorage& other) const
+{
+  if (cell_offsets_ != other.cell_offsets_ or layouts_.size() != other.layouts_.size())
+    return false;
+  for (std::size_t gs = 0; gs < layouts_.size(); ++gs)
+    if (IsAllocated(gs) != other.IsAllocated(gs) or
+        layouts_[gs].num_groups != other.layouts_[gs].num_groups or
+        angle_offsets_[gs].size() != other.angle_offsets_[gs].size())
+      return false;
+  return true;
+}
+
+void
+PsiLocalStorage::FormBDF2StartingState(PsiLocalStorage& history,
+                                       std::size_t groupset_id,
+                                       double weight)
+{
+  if (not IsAllocated(groupset_id) or Size(groupset_id) == 0)
+    return;
+  OpenSnInvalidArgumentIf(&history == this or not HasSameUnknownsAs(history),
+                          "BDF2 history of groupset " + std::to_string(groupset_id) +
+                            " must be a separate store with the same unknowns.");
+  if (FormBDF2StartingStateOnDevice(history, groupset_id, weight))
+    return;
+
+  const auto num_groups = layouts_[groupset_id].num_groups;
+  const auto num_directions = angle_offsets_[groupset_id].size();
+  double* current_values = HostData(groupset_id);
+  double* history_values = history.HostData(groupset_id);
+  for (std::uint32_t c = 0; c + 1 < cell_offsets_.size(); ++c)
+    for (std::uint32_t i = 0; i < GetCellNumNodes(c); ++i)
+      for (std::uint32_t d = 0; d < num_directions; ++d)
+        for (unsigned int g = 0; g < num_groups; ++g)
+        {
+          auto& current = current_values[Index(c, d, groupset_id, g, i)];
+          auto& previous = history_values[history.Index(c, d, groupset_id, g, i)];
+          const double former = current;
+          if (weight != 0.0)
+            current = (1.0 + weight) * former - weight * previous;
+          previous = former;
+        }
+  if (weight != 0.0)
+    HostValuesChanged(groupset_id);
+  history.HostValuesChanged(groupset_id);
+}
+
 std::vector<double>
 PsiLocalStorage::GetNodalVector(std::size_t groupset_id) const
 {
