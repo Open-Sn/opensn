@@ -10,11 +10,13 @@
 #include <optional>
 #include <vector>
 #include <functional>
+#include <span>
 #include <filesystem>
 
 namespace opensn
 {
 
+class Cell;
 class LBSProblem;
 class Mesh;
 class SpatialDiscretization;
@@ -87,23 +89,34 @@ public:
     FluxSolutionRole expected_role = FluxSolutionRole::UNSPECIFIED,
     AdjointFluxOrientation expected_orientation = AdjointFluxOrientation::UNSPECIFIED);
 
-  /// The cells of a flux-moment or angular-flux file and the local node of each file node.
-  struct FileMeshNodes
-  {
-    std::vector<std::uint64_t> cell_ids;
-    /// For each file cell, the local cell node matching each file node, in file order.
-    std::vector<std::vector<std::size_t>> node_maps;
-  };
+  /**
+   * Writes the "mesh" group of a flux-moment, angular-flux, or cellwise restart file: the
+   * datasets cell_ids and num_cell_nodes, with the global ID and node count of each local cell in
+   * local cell order, and nodes_x, nodes_y, and nodes_z, with the coordinates of the nodes of
+   * those cells in cell node order. The datasets are written through buffers of bounded size, so
+   * no copy of the mesh is made. The caller writes the attributes of its own format. Returns false
+   * if HDF5 fails. Throws std::logic_error if the discretization gives a cell a different number
+   * of node locations than nodes.
+   */
+  static bool
+  WriteFileMesh(hid_t file, const Mesh& grid, const SpatialDiscretization& discretization);
+
+  /// Receives a cell of a file and, for each of its file nodes, the matching local cell node.
+  using FileMeshCellVisitor = std::function<void(const Cell&, std::span<const std::size_t>)>;
 
   /**
-   * Reads and validates the "mesh" group of a flux-moment or angular-flux file. Every file cell
-   * must be a distinct local cell whose nodes match the file node locations one to one, and the
-   * dataset sizes must match the metadata. Throws on the calling rank only.
+   * Reads and validates the "mesh" group of a flux-moment or angular-flux file one cell at a
+   * time, and calls `visit` with each file cell, in file order. Every file cell must be a distinct
+   * local cell whose nodes match the file node locations one to one, and the dataset sizes must
+   * match the metadata. The sizes are checked before the first cell, the cells as they are read.
+   * Throws std::logic_error on the calling rank only, possibly after `visit` has been called for
+   * the cells before the one that is rejected.
    */
-  static FileMeshNodes ReadFileMeshNodes(hid_t file,
-                                         const std::string& file_name,
-                                         const Mesh& grid,
-                                         const SpatialDiscretization& discretization);
+  static void ForEachFileMeshCell(hid_t file,
+                                  const std::string& file_name,
+                                  const Mesh& grid,
+                                  const SpatialDiscretization& discretization,
+                                  const FileMeshCellVisitor& visit);
 };
 
 } // namespace opensn

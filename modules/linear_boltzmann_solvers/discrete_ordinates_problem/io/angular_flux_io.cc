@@ -21,6 +21,7 @@
 #include <optional>
 #include <random>
 #include <set>
+#include <span>
 #include <tuple>
 #include <utility>
 
@@ -94,39 +95,10 @@ DiscreteOrdinatesProblemIO::WriteAngularFluxes(
   success &=
     H5CreateAttribute(file.Id(), "adjoint_orientation", static_cast<unsigned int>(orientation));
 
-  // Store Mesh Information
-  std::vector<uint64_t> cell_ids, num_cell_nodes;
-  cell_ids.reserve(num_local_cells);
-  num_cell_nodes.reserve(num_local_cells);
-
-  std::vector<double> nodes_x, nodes_y, nodes_z;
-  nodes_x.reserve(num_local_nodes);
-  nodes_y.reserve(num_local_nodes);
-  nodes_z.reserve(num_local_nodes);
-
-  for (const auto& cell : grid->GetLocalCells())
-  {
-    cell_ids.push_back(cell->global_id);
-    num_cell_nodes.push_back(discretization.GetCellNumNodes(*cell));
-
-    const auto& nodes = discretization.GetCellNodeLocations(*cell);
-    for (const auto& node : nodes)
-    {
-      nodes_x.push_back(node.x);
-      nodes_y.push_back(node.y);
-      nodes_z.push_back(node.z);
-    }
-  }
-
   // Write mesh data to h5 inside the mesh group
-  success &= H5CreateGroup(file.Id(), "mesh");
+  success &= LBSSolverIO::WriteFileMesh(file.Id(), *grid, discretization);
   success &= H5CreateAttribute(file.Id(), "mesh/num_local_cells", num_local_cells);
   success &= H5CreateAttribute(file.Id(), "mesh/num_local_nodes", num_local_nodes);
-  success &= H5WriteDataset1D(file.Id(), "mesh/cell_ids", cell_ids);
-  success &= H5WriteDataset1D(file.Id(), "mesh/num_cell_nodes", num_cell_nodes);
-  success &= H5WriteDataset1D(file.Id(), "mesh/nodes_x", nodes_x);
-  success &= H5WriteDataset1D(file.Id(), "mesh/nodes_y", nodes_y);
-  success &= H5WriteDataset1D(file.Id(), "mesh/nodes_z", nodes_z);
 
   // Go through each groupset
   for (const auto& groupset : groupsets)
@@ -152,8 +124,10 @@ DiscreteOrdinatesProblemIO::WriteAngularFluxes(
     success &= H5WriteDataset1D(file.Id(), group_name + "/omegas", omegas);
     success &= H5WriteDataset1D(file.Id(), group_name + "/weights", quadrature->GetWeights());
 
-    // Write the groupset angular flux data
-    std::vector<double> values;
+    // Write the groupset angular flux data in [cell][node][direction][group] order, one block at
+    // a time
+    auto values = H5Dataset1DStream<double>::Create(
+      file.Id(), group_name + "/values", discretization.GetNumLocalDOFs(uk_man));
     for (const auto& cell : grid->GetLocalCells())
     {
       for (uint64_t i = 0; i < discretization.GetCellNumNodes(*cell); ++i)
@@ -163,17 +137,17 @@ DiscreteOrdinatesProblemIO::WriteAngularFluxes(
             if (src)
             {
               const auto dof_map = discretization.MapDOFLocal(*cell, i, uk_man, n, g);
-              values.push_back((*src)[groupset_id][dof_map]);
+              values.Append((*src)[groupset_id][dof_map]);
             }
             else
-              values.push_back(problem_psi.Get(cell->local_id,
-                                               static_cast<std::uint32_t>(n),
-                                               groupset_id,
-                                               g,
-                                               static_cast<std::uint32_t>(i)));
+              values.Append(problem_psi.Get(cell->local_id,
+                                            static_cast<std::uint32_t>(n),
+                                            groupset_id,
+                                            g,
+                                            static_cast<std::uint32_t>(i)));
           }
     }
-    success &= H5WriteDataset1D(file.Id(), group_name + "/values", values);
+    success &= values.Finish();
   }
   success = success and H5Fflush(file.Id(), H5F_SCOPE_LOCAL) >= 0;
   OpenSnLogicalErrorIf(not success,
@@ -271,8 +245,6 @@ DiscreteOrdinatesProblemIO::ReadAngularFluxes(
       OpenSnLogicalErrorIf(file_num_groupsets != groupsets.size(),
                            "Incompatible number of groupsets found in file " + file_name + ".");
 
-      const auto mesh = LBSSolverIO::ReadFileMeshNodes(file.Id(), file_name, *grid, discretization);
-
       // Reads and validates one groupset's angular fluxes into result.
       const auto read_groupset = [&](const LBSGroupset& groupset)
       {
@@ -337,29 +309,36 @@ DiscreteOrdinatesProblemIO::ReadAngularFluxes(
           log.Log0Warning() << file_name << " was written without the quadrature of groupset " << gs
                             << "; it cannot be checked against the problem's quadrature";
 
-        std::vector<double> values;
-        OpenSnLogicalErrorIf(not H5ReadDataset1D<double>(file.Id(), group_name + "/values", values),
-                             "Failed to read the angular fluxes of groupset " + gs + " from " +
-                               file_name + ".");
-        OpenSnLogicalErrorIf(values.size() != file_num_local_nodes * num_gs_dirs * num_gs_groups,
+        // The values are read one block at a time, in the order of the file cells. The mesh is
+        // read again for each groupset, so that no node maps are kept.
+        auto values = H5Dataset1DStream<double>::Open(file.Id(), group_name + "/values");
+        const auto read_error =
+          "Failed to read the angular fluxes of groupset " + gs + " from " + file_name + ".";
+        OpenSnLogicalErrorIf(not values.Ok(), read_error);
+        OpenSnLogicalErrorIf(values.Size() != file_num_local_nodes * num_gs_dirs * num_gs_groups,
                              "The angular fluxes of groupset " + gs + " in " + file_name +
                                " do not match the nodes, directions, and groups in its metadata.");
-        OpenSnLogicalErrorIf(std::any_of(values.begin(),
-                                         values.end(),
-                                         [](double value) { return not std::isfinite(value); }),
-                             "The angular fluxes of groupset " + gs + " in " + file_name +
-                               " contain a non-finite value.");
 
+        const auto non_finite_error = "The angular fluxes of groupset " + gs + " in " + file_name +
+                                      " contain a non-finite value.";
         auto& psi = result.emplace_back(discretization.GetNumLocalDOFs(uk_man), 0.0);
-        uint64_t v = 0;
-        for (size_t c = 0; c < mesh.cell_ids.size(); ++c)
-        {
-          const auto& cell = grid->GetGlobalCell(mesh.cell_ids[c]);
-          for (const auto node : mesh.node_maps[c])
-            for (uint64_t n = 0; n < num_gs_dirs; ++n)
-              for (unsigned int g = 0; g < num_gs_groups; ++g)
-                psi[discretization.MapDOFLocal(cell, node, uk_man, n, g)] = values[v++];
-        }
+        LBSSolverIO::ForEachFileMeshCell(
+          file.Id(),
+          file_name,
+          *grid,
+          discretization,
+          [&](const Cell& cell, std::span<const size_t> node_map)
+          {
+            for (const auto node : node_map)
+              for (uint64_t n = 0; n < num_gs_dirs; ++n)
+                for (unsigned int g = 0; g < num_gs_groups; ++g)
+                {
+                  const double value = values.Next();
+                  OpenSnLogicalErrorIf(not std::isfinite(value), non_finite_error);
+                  psi[discretization.MapDOFLocal(cell, node, uk_man, n, g)] = value;
+                }
+          });
+        OpenSnLogicalErrorIf(not values.Finish(), read_error);
       };
       for (const auto& groupset : groupsets)
         read_groupset(groupset);
@@ -370,10 +349,14 @@ DiscreteOrdinatesProblemIO::ReadAngularFluxes(
     opt_dest.value().get() = std::move(result);
     return;
   }
-  // The file holds the nodal order; the storage converts it to its own layout.
+  // The file holds the nodal order; the storage converts it to its own layout. Each groupset's
+  // vector is released once it is stored, so that the storage overlaps only one of them.
   auto& psi = do_problem.GetPsiNewLocal();
   for (size_t gs = 0; gs < result.size(); ++gs)
+  {
     psi.SetNodalVector(gs, result[gs]);
+    std::vector<double>().swap(result[gs]);
+  }
   do_problem.RestoreAdjointSolutionOrientation();
   do_problem.ClearBoundaryInflow();
 }

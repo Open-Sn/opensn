@@ -19,7 +19,6 @@
 #include <cmath>
 #include <iostream>
 #include <limits>
-#include <numeric>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -65,13 +64,25 @@ CellwiseIndex(const LBSProblem& problem,
   return 0;
 }
 
-struct RestartMeshData
+/// The mesh datasets of a restart file, read one element at a time in file order.
+struct RestartMeshStreams
 {
-  std::vector<uint64_t> cell_ids;
-  std::vector<uint64_t> num_cell_nodes;
-  std::vector<double> nodes_x;
-  std::vector<double> nodes_y;
-  std::vector<double> nodes_z;
+  H5Dataset1DStream<uint64_t> cell_ids;
+  H5Dataset1DStream<uint64_t> num_cell_nodes;
+  H5Dataset1DStream<double> nodes_x;
+  H5Dataset1DStream<double> nodes_y;
+  H5Dataset1DStream<double> nodes_z;
+  /// The sum of the cell-node counts, which is the size of each coordinate dataset.
+  uint64_t num_nodes = 0;
+  /// False if the node counts could not be read.
+  bool counted = false;
+
+  /// False if a dataset could not be opened or read.
+  bool Ok() const
+  {
+    return counted and cell_ids.Ok() and num_cell_nodes.Ok() and nodes_x.Ok() and nodes_y.Ok() and
+           nodes_z.Ok();
+  }
 };
 
 /**
@@ -97,64 +108,42 @@ RankRestartPath(const std::filesystem::path& current_rank_path, int target_rank)
   return path + std::to_string(target_rank) + ".restart.h5";
 }
 
-bool
-ReadRestartMeshData(hid_t file_id, RestartMeshData& data)
+/**
+ * Opens the mesh datasets of a restart file and checks that their sizes agree. A first pass over
+ * the node counts, one block at a time, sums them. The result is not Ok if a dataset cannot be
+ * opened or read. Throws std::invalid_argument if the sizes disagree.
+ */
+RestartMeshStreams
+OpenRestartMesh(hid_t file_id)
 {
-  bool success = true;
-  success &= H5ReadDataset1D<uint64_t>(file_id, "mesh/cell_ids", data.cell_ids);
-  success &= H5ReadDataset1D<uint64_t>(file_id, "mesh/num_cell_nodes", data.num_cell_nodes);
-  success &= H5ReadDataset1D<double>(file_id, "mesh/nodes_x", data.nodes_x);
-  success &= H5ReadDataset1D<double>(file_id, "mesh/nodes_y", data.nodes_y);
-  success &= H5ReadDataset1D<double>(file_id, "mesh/nodes_z", data.nodes_z);
-  if (not success)
-    return false;
+  RestartMeshStreams mesh{H5Dataset1DStream<uint64_t>::Open(file_id, "mesh/cell_ids"),
+                          H5Dataset1DStream<uint64_t>::Open(file_id, "mesh/num_cell_nodes"),
+                          H5Dataset1DStream<double>::Open(file_id, "mesh/nodes_x"),
+                          H5Dataset1DStream<double>::Open(file_id, "mesh/nodes_y"),
+                          H5Dataset1DStream<double>::Open(file_id, "mesh/nodes_z")};
+  mesh.counted = true;
+  if (not mesh.Ok())
+    return mesh;
 
-  OpenSnInvalidArgumentIf(data.cell_ids.size() != data.num_cell_nodes.size(),
+  OpenSnInvalidArgumentIf(mesh.cell_ids.Size() != mesh.num_cell_nodes.Size(),
                           "Restart mesh cell ID and node-count datasets have different sizes.");
-  const auto num_nodes =
-    std::accumulate(data.num_cell_nodes.begin(), data.num_cell_nodes.end(), uint64_t{0});
-  OpenSnInvalidArgumentIf(data.nodes_x.size() != num_nodes or data.nodes_y.size() != num_nodes or
-                            data.nodes_z.size() != num_nodes,
-                          "Restart mesh coordinate datasets do not match the cell-node counts.");
-  return true;
-}
-
-bool
-WriteRestartMeshData(hid_t file_id, const LBSProblem& problem)
-{
-  const auto& grid = problem.GetGrid();
-  const auto& discretization = problem.GetSpatialDiscretization();
-  std::vector<uint64_t> cell_ids;
-  std::vector<uint64_t> num_cell_nodes;
-  std::vector<double> nodes_x;
-  std::vector<double> nodes_y;
-  std::vector<double> nodes_z;
-  cell_ids.reserve(grid->GetLocalCellCount());
-  num_cell_nodes.reserve(grid->GetLocalCellCount());
-
-  for (const auto& cell : grid->GetLocalCells())
+  auto counts = H5Dataset1DStream<uint64_t>::Open(file_id, "mesh/num_cell_nodes");
+  bool overflow = false;
+  for (uint64_t c = 0; c < counts.Size(); ++c)
   {
-    cell_ids.push_back(cell->global_id);
-    const auto num_nodes = discretization.GetCellNumNodes(*cell);
-    num_cell_nodes.push_back(num_nodes);
-    const auto& nodes = discretization.GetCellNodeLocations(*cell);
-    OpenSnLogicalErrorIf(nodes.size() != num_nodes,
-                         problem.GetName() + ": inconsistent local cell-node metadata.");
-    for (const auto& node : nodes)
-    {
-      nodes_x.push_back(node.x);
-      nodes_y.push_back(node.y);
-      nodes_z.push_back(node.z);
-    }
+    const auto count = counts.Next();
+    overflow = overflow or count > std::numeric_limits<uint64_t>::max() - mesh.num_nodes;
+    if (not overflow)
+      mesh.num_nodes += count;
   }
-
-  bool success = H5CreateGroup(file_id, "mesh");
-  success &= H5WriteDataset1D<uint64_t>(file_id, "mesh/cell_ids", cell_ids);
-  success &= H5WriteDataset1D<uint64_t>(file_id, "mesh/num_cell_nodes", num_cell_nodes);
-  success &= H5WriteDataset1D<double>(file_id, "mesh/nodes_x", nodes_x);
-  success &= H5WriteDataset1D<double>(file_id, "mesh/nodes_y", nodes_y);
-  success &= H5WriteDataset1D<double>(file_id, "mesh/nodes_z", nodes_z);
-  return success;
+  mesh.counted = counts.Finish();
+  if (not mesh.counted)
+    return mesh;
+  OpenSnInvalidArgumentIf(overflow or mesh.nodes_x.Size() != mesh.num_nodes or
+                            mesh.nodes_y.Size() != mesh.num_nodes or
+                            mesh.nodes_z.Size() != mesh.num_nodes,
+                          "Restart mesh coordinate datasets do not match the cell-node counts.");
+  return mesh;
 }
 
 bool
@@ -167,8 +156,7 @@ WriteCellwiseDataset(hid_t file_id,
 {
   const auto& grid = problem.GetGrid();
   const auto& discretization = problem.GetSpatialDiscretization();
-  std::vector<double> values;
-  values.reserve(source.size());
+  auto values = H5Dataset1DStream<double>::Create(file_id, dataset_name, source.size());
 
   for (const auto& cell : grid->GetLocalCells())
   {
@@ -180,44 +168,41 @@ WriteCellwiseDataset(hid_t file_id,
         const auto dof = CellwiseIndex(problem, *cell, i, c, field, stride);
         OpenSnLogicalErrorIf(dof >= source.size(),
                              problem.GetName() + ": restart source DOF is out of range.");
-        values.push_back(source[dof]);
+        values.Append(source[dof]);
       }
   }
 
-  OpenSnLogicalErrorIf(values.size() != source.size(),
+  OpenSnLogicalErrorIf(values.Position() != source.size(),
                        problem.GetName() + ": restart source has an incompatible size.");
-  return H5WriteDataset1D<double>(file_id, dataset_name, values);
+  return values.Finish();
 }
 
+/// Whether the mesh of a restart file lists the local cells and nodes of this rank, in local order.
 bool
-SameLocalPartition(const LBSProblem& problem, const RestartMeshData& data)
+SameLocalPartition(const LBSProblem& problem, RestartMeshStreams& mesh)
 {
   const auto& grid = problem.GetGrid();
   const auto& discretization = problem.GetSpatialDiscretization();
-  if (data.cell_ids.size() != grid->GetLocalCellCount())
+  if (mesh.cell_ids.Size() != grid->GetLocalCellCount())
     return false;
 
-  size_t c = 0;
-  size_t node_offset = 0;
   for (const auto& cell : grid->GetLocalCells())
   {
-    if (data.cell_ids[c] != cell->global_id or
-        data.num_cell_nodes[c] != discretization.GetCellNumNodes(*cell))
+    if (mesh.cell_ids.Next() != cell->global_id or
+        mesh.num_cell_nodes.Next() != discretization.GetCellNumNodes(*cell))
       return false;
-    const auto& local_nodes = discretization.GetCellNodeLocations(*cell);
-    for (size_t i = 0; i < local_nodes.size(); ++i)
+    for (const auto& local_node : discretization.GetCellNodeLocations(*cell))
     {
-      const Vector3 file_node(data.nodes_x[node_offset + i],
-                              data.nodes_y[node_offset + i],
-                              data.nodes_z[node_offset + i]);
+      const auto x = mesh.nodes_x.Next();
+      const auto y = mesh.nodes_y.Next();
+      const auto z = mesh.nodes_z.Next();
+      const Vector3 file_node(x, y, z);
       const auto coordinate_scale =
         std::max({1.0, std::abs(file_node.x), std::abs(file_node.y), std::abs(file_node.z)});
       const auto tolerance = 64.0 * std::numeric_limits<double>::epsilon() * coordinate_scale;
-      if ((local_nodes[i] - file_node).NormSquare() > tolerance * tolerance)
+      if ((local_node - file_node).NormSquare() > tolerance * tolerance)
         return false;
     }
-    node_offset += local_nodes.size();
-    ++c;
   }
   return true;
 }
@@ -236,6 +221,9 @@ ReadCellwiseDataset(const std::filesystem::path& current_rank_path,
   const auto& discretization = problem.GetSpatialDiscretization();
   std::vector<bool> found(grid->GetLocalCellCount(), false);
   std::fill(destination.begin(), destination.end(), 0.0);
+  std::vector<Vector3> file_nodes;
+  std::vector<size_t> file_to_local_node;
+  std::vector<bool> local_node_used;
 
   const int first_writer_rank = same_partition ? opensn::mpi_comm.rank() : 0;
   const int end_writer_rank = same_partition ? first_writer_rank + 1 : writer_mpi_size;
@@ -254,95 +242,108 @@ ReadCellwiseDataset(const std::filesystem::path& current_rank_path,
                                   path.string(),
                                   dataset_name == "phi_old" and writer_rank == first_writer_rank)
         : std::vector<unsigned int>{};
-    RestartMeshData data;
-    bool success = ReadRestartMeshData(file.Id(), data);
-    std::vector<double> values;
-    success &= H5ReadDataset1D<double>(file.Id(), dataset_name, values);
-    OpenSnInvalidArgumentIf(not success,
-                            problem.GetName() + ": failed to read restart dataset `" +
-                              dataset_name + "` from `" + path.string() + "`.");
 
-    const auto num_entities =
-      field == CellwiseField::CELL
-        ? static_cast<uint64_t>(data.cell_ids.size())
-        : std::accumulate(data.num_cell_nodes.begin(), data.num_cell_nodes.end(), uint64_t{0});
-    OpenSnInvalidArgumentIf(values.size() != num_entities * stride,
+    // The mesh and the values are read together, cell by cell, one block at a time. The values of
+    // other ranks' cells are skipped without being read.
+    auto mesh = OpenRestartMesh(file.Id());
+    auto values = H5Dataset1DStream<double>::Open(file.Id(), dataset_name);
+    const auto read_error = problem.GetName() + ": failed to read restart dataset `" +
+                            dataset_name + "` from `" + path.string() + "`.";
+    OpenSnInvalidArgumentIf(not mesh.Ok() or not values.Ok(), read_error);
+
+    const uint64_t num_entities =
+      field == CellwiseField::CELL ? mesh.cell_ids.Size() : mesh.num_nodes;
+    const bool size_overflow =
+      stride != 0 and num_entities > std::numeric_limits<uint64_t>::max() / stride;
+    OpenSnInvalidArgumentIf(size_overflow or values.Size() != num_entities * stride,
                             problem.GetName() + ": restart dataset `" + dataset_name +
-                              "` has size " + std::to_string(values.size()) +
+                              "` has size " + std::to_string(values.Size()) +
                               " but its cell metadata requires " +
                               std::to_string(num_entities * stride) + ".");
 
-    size_t node_offset = 0;
-    size_t value_offset = 0;
-    for (size_t c = 0; c < data.cell_ids.size(); ++c)
+    for (uint64_t c = 0; c < mesh.cell_ids.Size(); ++c)
     {
-      const auto cell_id = data.cell_ids[c];
-      const auto num_nodes_in_cell = data.num_cell_nodes[c];
-      if (grid->IsCellLocal(cell_id))
+      const auto cell_id = mesh.cell_ids.Next();
+      const auto num_nodes_in_cell = mesh.num_cell_nodes.Next();
+      OpenSnInvalidArgumentIf(not mesh.Ok(), read_error);
+      if (not grid->IsCellLocal(cell_id))
       {
-        const auto& cell = grid->GetGlobalCell(cell_id);
-        OpenSnInvalidArgumentIf(found.at(cell.local_id),
-                                problem.GetName() + ": restart contains duplicate cell " +
-                                  std::to_string(cell_id) + ".");
-        const auto& local_nodes = discretization.GetCellNodeLocations(cell);
-        OpenSnInvalidArgumentIf(local_nodes.size() != num_nodes_in_cell,
-                                problem.GetName() + ": restart cell " + std::to_string(cell_id) +
-                                  " has an incompatible node count.");
-
-        std::vector<size_t> file_to_local_node(num_nodes_in_cell, 0);
-        std::vector<bool> local_node_used(num_nodes_in_cell, false);
-        for (size_t i = 0; i < num_nodes_in_cell; ++i)
-        {
-          const Vector3 file_node(data.nodes_x[node_offset + i],
-                                  data.nodes_y[node_offset + i],
-                                  data.nodes_z[node_offset + i]);
-          size_t best_node = num_nodes_in_cell;
-          double best_distance = std::numeric_limits<double>::max();
-          for (size_t j = 0; j < local_nodes.size(); ++j)
-          {
-            if (local_node_used[j])
-              continue;
-            const auto distance = (local_nodes[j] - file_node).NormSquare();
-            if (distance < best_distance)
-            {
-              best_distance = distance;
-              best_node = j;
-            }
-          }
-          const auto coordinate_scale =
-            std::max({1.0, std::abs(file_node.x), std::abs(file_node.y), std::abs(file_node.z)});
-          const auto tolerance = 64.0 * std::numeric_limits<double>::epsilon() * coordinate_scale;
-          OpenSnInvalidArgumentIf(
-            best_node == num_nodes_in_cell or best_distance > tolerance * tolerance,
-            problem.GetName() + ": restart node coordinates do not match cell " +
-              std::to_string(cell_id) + ".");
-          file_to_local_node[i] = best_node;
-          local_node_used[best_node] = true;
-        }
-
-        const size_t num_entities_in_cell = field == CellwiseField::CELL ? 1 : num_nodes_in_cell;
-        for (size_t i = 0; i < num_entities_in_cell; ++i)
-          for (size_t component = 0; component < stride; ++component)
-          {
-            // File moment m holds local moment order[m].
-            const size_t num_groups = problem.GetNumGroups();
-            const size_t local_component =
-              field == CellwiseField::PHI
-                ? static_cast<size_t>(order[component / num_groups]) * num_groups +
-                    component % num_groups
-                : component;
-            const auto dof =
-              CellwiseIndex(problem, cell, file_to_local_node[i], local_component, field, stride);
-            OpenSnLogicalErrorIf(dof >= destination.size(),
-                                 "Restart dataset `" + dataset_name +
-                                   "` maps a value outside the local vector.");
-            destination[dof] = values.at(value_offset + i * stride + component);
-          }
-        found[cell.local_id] = true;
+        // Each count is at most the entity total, so its value count does not overflow.
+        for (auto* coordinates : {&mesh.nodes_x, &mesh.nodes_y, &mesh.nodes_z})
+          coordinates->Skip(num_nodes_in_cell);
+        values.Skip((field == CellwiseField::CELL ? 1 : num_nodes_in_cell) * stride);
+        continue;
       }
-      node_offset += num_nodes_in_cell;
-      value_offset += (field == CellwiseField::CELL ? 1 : num_nodes_in_cell) * stride;
+
+      const auto& cell = grid->GetGlobalCell(cell_id);
+      OpenSnInvalidArgumentIf(found.at(cell.local_id),
+                              problem.GetName() + ": restart contains duplicate cell " +
+                                std::to_string(cell_id) + ".");
+      const auto& local_nodes = discretization.GetCellNodeLocations(cell);
+      OpenSnInvalidArgumentIf(local_nodes.size() != num_nodes_in_cell,
+                              problem.GetName() + ": restart cell " + std::to_string(cell_id) +
+                                " has an incompatible node count.");
+
+      file_nodes.clear();
+      for (size_t i = 0; i < num_nodes_in_cell; ++i)
+      {
+        const auto x = mesh.nodes_x.Next();
+        const auto y = mesh.nodes_y.Next();
+        const auto z = mesh.nodes_z.Next();
+        file_nodes.emplace_back(x, y, z);
+      }
+      OpenSnInvalidArgumentIf(not mesh.Ok(), read_error);
+
+      file_to_local_node.assign(num_nodes_in_cell, 0);
+      local_node_used.assign(num_nodes_in_cell, false);
+      for (size_t i = 0; i < num_nodes_in_cell; ++i)
+      {
+        const auto& file_node = file_nodes[i];
+        size_t best_node = num_nodes_in_cell;
+        double best_distance = std::numeric_limits<double>::max();
+        for (size_t j = 0; j < local_nodes.size(); ++j)
+        {
+          if (local_node_used[j])
+            continue;
+          const auto distance = (local_nodes[j] - file_node).NormSquare();
+          if (distance < best_distance)
+          {
+            best_distance = distance;
+            best_node = j;
+          }
+        }
+        const auto coordinate_scale =
+          std::max({1.0, std::abs(file_node.x), std::abs(file_node.y), std::abs(file_node.z)});
+        const auto tolerance = 64.0 * std::numeric_limits<double>::epsilon() * coordinate_scale;
+        OpenSnInvalidArgumentIf(
+          best_node == num_nodes_in_cell or best_distance > tolerance * tolerance,
+          problem.GetName() + ": restart node coordinates do not match cell " +
+            std::to_string(cell_id) + ".");
+        file_to_local_node[i] = best_node;
+        local_node_used[best_node] = true;
+      }
+
+      const size_t num_entities_in_cell = field == CellwiseField::CELL ? 1 : num_nodes_in_cell;
+      for (size_t i = 0; i < num_entities_in_cell; ++i)
+        for (size_t component = 0; component < stride; ++component)
+        {
+          // File moment m holds local moment order[m].
+          const size_t num_groups = problem.GetNumGroups();
+          const size_t local_component =
+            field == CellwiseField::PHI
+              ? static_cast<size_t>(order[component / num_groups]) * num_groups +
+                  component % num_groups
+              : component;
+          const auto dof =
+            CellwiseIndex(problem, cell, file_to_local_node[i], local_component, field, stride);
+          OpenSnLogicalErrorIf(dof >= destination.size(),
+                               "Restart dataset `" + dataset_name +
+                                 "` maps a value outside the local vector.");
+          destination[dof] = values.Next();
+        }
+      found[cell.local_id] = true;
     }
+    OpenSnInvalidArgumentIf(not mesh.Ok() or not values.Finish(), read_error);
   }
 
   const auto missing = std::find(found.begin(), found.end(), false);
@@ -754,11 +755,12 @@ LBSProblem::ReadRestartData(const RestartDataHook& extra_reader,
               "` is from a different restart than rank zero's restart file.");
           if (writer_rank == opensn::mpi_comm.rank())
           {
-            RestartMeshData local_data;
-            ThrowInvalidArgumentIf(not ReadRestartMeshData(writer_file.Id(), local_data),
-                                   GetName() + ": failed to read the mesh data in restart file `" +
-                                     writer_path.string() + "`.");
-            same_partition = same_partition and SameLocalPartition(*this, local_data);
+            const auto mesh_error = GetName() + ": failed to read the mesh data in restart file `" +
+                                    writer_path.string() + "`.";
+            auto local_mesh = OpenRestartMesh(writer_file.Id());
+            ThrowInvalidArgumentIf(not local_mesh.Ok(), mesh_error);
+            same_partition = same_partition and SameLocalPartition(*this, local_mesh);
+            ThrowInvalidArgumentIf(not local_mesh.Ok(), mesh_error);
           }
         }
       });
@@ -935,7 +937,7 @@ LBSProblem::WriteRestartData(const RestartDataHook& extra_writer)
       success &= H5CreateAttribute<double>(file.Id(), "dt", GetTimeStep());
       success &= H5CreateAttribute<double>(file.Id(), "theta", GetTheta());
       success &= H5CreateAttribute<bool>(file.Id(), "adjoint", GetOptions().adjoint);
-      success &= WriteRestartMeshData(file.Id(), *this);
+      success &= LBSSolverIO::WriteFileMesh(file.Id(), *GetGrid(), GetSpatialDiscretization());
       const size_t phi_stride = static_cast<size_t>(GetNumMoments()) * GetNumGroups();
       success &= WriteCellwiseDataset(
         file.Id(), "phi_old", *this, phi_old_local_.Data(), CellwiseField::PHI, phi_stride);
