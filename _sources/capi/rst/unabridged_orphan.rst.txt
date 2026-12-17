@@ -285,6 +285,11 @@ Classes and Structs
 .. toctree::
    :maxdepth: 1
 
+   structopensn_1_1_c_s_d_a_annihilation.rst
+
+.. toctree::
+   :maxdepth: 1
+
    structopensn_1_1_c_s_d_a_local_solve_context.rst
 
 .. toctree::
@@ -481,6 +486,11 @@ Classes and Structs
    :maxdepth: 1
 
    structopensn_1_1_l_b_s_options.rst
+
+.. toctree::
+   :maxdepth: 1
+
+   structopensn_1_1_l_b_s_problem_1_1_restart_cellwise_vector.rst
 
 .. toctree::
    :maxdepth: 1

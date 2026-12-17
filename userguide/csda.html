@@ -229,8 +229,10 @@ import path. With <code class="docutils literal notranslate"><span class="pre">c
 <p>BXSLIB stores each particle’s energy structure but does not name the particle
 blocks. OpenSn identifies a single block with nonzero stopping power as
 electrons. A single block with zero stopping power remains unspecified so that a
-void material can inherit the species used by the other materials. For a
-multi-block CSDA library, provide the order reported in the CEPXS output file:</p>
+void material can inherit the species used by the other materials. A group with
+nonzero stopping power cannot inherit its species: the problem rejects a material
+that does not identify it as electron or positron. For a multi-block CSDA
+library, provide the order reported in the CEPXS output file:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">xs</span><span class="o">.</span><span class="n">LoadFromCEPXS</span><span class="p">(</span>
     <span class="s2">"material.bxslib"</span><span class="p">,</span>
     <span class="n">material_id</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
@@ -243,6 +245,28 @@ multi-block CSDA library, provide the order reported in the CEPXS output file:</
 energy-reset block. OpenSn obtains the group counts from BXSLIB and validates
 the supplied names against the stopping-power data. At most one block of each
 type is supported.</p>
+<p>When a problem has a positron block and a photon group containing 0.511 MeV,
+OpenSn adds the annihilation photons of positrons that slow down through the
+cutoff, which CSDA libraries leave out (see
+<a class="reference internal" href="../theory/csda.html"><span class="doc">Continuous Slowing-Down Approximation</span></a>). The source is updated at the end of each solve of the
+positron groupset. A photon groupset solved later in the same across-groupset
+iteration applies it in that iteration. With one groupset, or with the photon
+groupset solved first, the next iteration applies it. These problems therefore
+run the across-groupset iteration even with one groupset, and it converges by
+the test that <code class="docutils literal notranslate"><span class="pre">ags_convergence_check</span></code> selects (see <a class="reference internal" href="iterative_methods.html"><span class="doc">Iterative Methods</span></a>).
+Each test includes the annihilation photons: the residual of the photon groups
+includes the latest annihilation source, and a change of that source changes
+the flux of the iteration that applies it. The solve makes at least two
+iterations in either order. Keep <code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code> above 1. The solve
+reports convergence of this iteration, so a solve that stops at the limit is
+not converged.</p>
+<p>Restart data of a CSDA problem also hold the energy slope of the CSDA flux and
+the annihilation source, which only a sweep computes and the flux moments do not
+determine. A problem that reads them, also on another partition, has the CSDA
+field functions, source moments, and volumetric balance terms of the solve that
+wrote them, and a solve continues from that state. The boundary inflow and
+outflow rates of the balance come from the last sweep and are not restart data
+in any problem, so compute the balance after a solve.</p>
 <p>Materials without stopping power remain ordinary transport materials. Materials
 with stopping power must provide one stopping-power value per energy group.</p>
 <p>Every material must supply the same energy-group structure or omit it entirely.
@@ -313,9 +337,9 @@ computes them from the stopping power.</p></li>
 OpenSn developers for more information.</p>
 <p>The particle names in the file set the species of each group, so
 <code class="docutils literal notranslate"><span class="pre">particle_order</span></code> is not needed. Radiant writes the particles in the order of
-its particle list. With electrons and positrons, list photons between them so
-that each charged species has its own group range. Each species keeps its own
-group structure, including its maximum energy. OpenSn imports the same data as for CEPXS:
+its particle list, in which each particle may appear only once. Electron and
+positron blocks may be adjacent. Each species keeps its own group structure,
+including its maximum energy. OpenSn imports the same data as for CEPXS:
 transfer data, <code class="docutils literal notranslate"><span class="pre">charge_deposition</span></code>, energy deposition, and stopping power. The
 <code class="docutils literal notranslate"><span class="pre">cepxs_energy_deposition</span></code> field function uses the imported Radiant energy
 deposition. OpenSn rejects libraries with momentum transfer, and libraries with
@@ -346,14 +370,15 @@ two-grid operator omits the CSDA slowing-down term. Within-group DSA is
 supported; see <a class="reference internal" href="#within-group-dsa">Within-Group DSA</a>.</p></li>
 <li><p>It is not supported by
 <a class="reference internal" href="../pyapi/generated/pyopensn.solver.DiscreteOrdinatesCurvilinearProblem.html#pyopensn.solver.DiscreteOrdinatesCurvilinearProblem" title="pyopensn.solver.DiscreteOrdinatesCurvilinearProblem"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.DiscreteOrdinatesCurvilinearProblem</span></code></a>.</p></li>
-<li><p>Each contiguous charged-particle group range, identified by nonzero stopping
-power, must be wholly contained in one groupset.</p></li>
-<li><p>A charged-particle group range must hold one species. Electron and positron
-groups must be separated by the groups of another particle, such as photons.</p></li>
+<li><p>Each contiguous range of active groups of one charged species must be wholly
+contained in one groupset. A group is active if any material has nonzero
+stopping power in that group.</p></li>
 </ul>
-<p>The last restriction is important. For example, if nonzero stopping power occurs
-in groups 20 through 90, a groupset boundary may not split that range. Neutral
-or photon groups outside the charged range may be placed in separate groupsets.</p>
+<p>For example, in a photon-source library with photons in groups 0 through 29,
+electrons in 30 through 79 and positrons in 80 through 129, the two charged
+blocks may share a groupset or use separate groupsets. The electron current
+at cutoff contributes to deposition in either case. It never enters the
+first positron group. Photon groups may be placed in a separate groupset.</p>
 </section>
 <section id="derived-field-functions">
 <h2><span class="section-number">13.5. </span>Derived Field Functions<a class="headerlink" href="#derived-field-functions" title="Link to this heading"></a></h2>
@@ -413,7 +438,8 @@ piecewise cell-average field, with the same species-dependent sign convention.</
 <ul>
 <li><p><code class="docutils literal notranslate"><span class="pre">absorption_rate</span></code>, <code class="docutils literal notranslate"><span class="pre">production_rate</span></code>, <code class="docutils literal notranslate"><span class="pre">inflow_rate</span></code>, and
 <code class="docutils literal notranslate"><span class="pre">outflow_rate</span></code>: the standard particle rates. <code class="docutils literal notranslate"><span class="pre">production_rate</span></code> is the
-volumetric particle source rate integrated over the problem volume.</p></li>
+volumetric particle source rate integrated over the problem volume,
+including positron annihilation photons.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">csda_particle_deposition_rate</span></code>: the rate at which particles slow down out
 of the lowest-energy group of each charged-particle block. Those particles are
 deposited, so this is the CSDA loss term the standard rates don’t include.

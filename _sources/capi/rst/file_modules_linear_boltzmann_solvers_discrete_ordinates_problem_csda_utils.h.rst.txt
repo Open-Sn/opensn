@@ -36,6 +36,8 @@ Includes
 
 - ``framework/materials/multi_group_xs/multi_group_xs.h`` (:ref:`file_framework_materials_multi_group_xs_multi_group_xs.h`)
 
+- ``map`` (:ref:`file_framework_math_spatial_discretization_cell_mappings_cell_mapping.h`)
+
 - ``modules/linear_boltzmann_solvers/lbs_problem/lbs_structs.h`` (:ref:`file_modules_linear_boltzmann_solvers_lbs_problem_lbs_structs.h`)
 
 - ``stdexcept``
@@ -52,6 +54,8 @@ Included By
 -----------
 
 
+- :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_discrete_ordinates_problem.h`
+
 - :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_chunks_aah_csda_sweep_chunk.h`
 
 - :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_chunks_csda_sweep_helper.h`
@@ -66,13 +70,29 @@ Namespaces
 - :ref:`namespace_opensn`
 
 
+Classes
+-------
+
+
+- :ref:`exhale_struct_structopensn_1_1_c_s_d_a_annihilation`
+
+
 Functions
 ---------
 
 
 - :ref:`exhale_function_namespaceopensn_1addef6ae96562363d3aff884c417440f6`
 
+- :ref:`exhale_function_namespaceopensn_1a2c0bcb0c152e0780c566a9c35dcfd24a`
+
 - :ref:`exhale_function_namespaceopensn_1ad54a8352f9989a7c2b18a6b6a509acd7`
 
 - :ref:`exhale_function_namespaceopensn_1a10e325f57903a54cb707924c913e7f17`
+
+
+Variables
+---------
+
+
+- :ref:`exhale_variable_namespaceopensn_1aa3c908c748e2cdc15d4d15f1c9546a7e`
 

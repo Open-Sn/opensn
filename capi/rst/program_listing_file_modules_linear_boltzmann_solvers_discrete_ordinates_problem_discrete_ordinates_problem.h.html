@@ -91,6 +91,7 @@
 <span class="cp">#pragma once</span>
 
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/lbs_problem/lbs_problem.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/csda_utils.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/boundary/boundary_definition.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/boundary/boundary_bank.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/sweep_chunk.h"</span>
@@ -287,6 +288,31 @@
 <span class="w">  </span><span class="c1">/// Marks the stored angular flux as mixing two time levels. See IsAngularFluxMixed().</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">MarkAngularFluxMixed</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">angular_flux_mixed_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">true</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
+<span class="w">  </span><span class="c1">/// Positron annihilation couplings of a CSDA problem (empty without positrons and photons).</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">CSDAAnnihilation</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">GetCSDAAnnihilations</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">csda_annihilations_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Annihilation photon emission density (photons per unit volume and time) of each coupling at</span>
+<span class="cm">   * each local node, from the positron outflow through the cutoff at the end of the latest solve</span>
+<span class="cm">   * of the positron groupset. The across-groupset source uses it, so it is fixed during each</span>
+<span class="cm">   * groupset solve. A photon groupset solved after the positron groupset applies it in the same</span>
+<span class="cm">   * across-groupset iteration. Otherwise it is lagged by one iteration.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&gt;&amp;</span><span class="w"> </span><span class="n">GetCSDAAnnihilationSource</span><span class="p">()</span><span class="w"> </span><span class="k">const</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">csda_annihilation_source_</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Recomputes the annihilation emission of the couplings whose positron group belongs to</span>
+<span class="cm">   * `groupset` from its current scalar flux and energy slope. Call after the groupset's final</span>
+<span class="cm">   * sweep.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="n">UpdateCSDAAnnihilationSource</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">LBSGroupset</span><span class="o">&amp;</span><span class="w"> </span><span class="n">groupset</span><span class="p">);</span>
+
+<span class="w">  </span><span class="c1">/// True with CSDA positron annihilation, whose source is lagged (GetCSDAAnnihilationSource()).</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">HasLaggedAGSSource</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="k">not</span><span class="w"> </span><span class="n">csda_annihilations_</span><span class="p">.</span><span class="n">empty</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
+
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">SaveAngularFluxEnabled</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">options_</span><span class="p">.</span><span class="n">save_angular_flux</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
 <span class="w">  </span><span class="kt">size_t</span><span class="w"> </span><span class="nf">GetMaxLevelSize</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
@@ -430,12 +456,12 @@
 <span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">first_collision_source_moments_local_</span><span class="p">;</span>
 <span class="w">  </span><span class="p">}</span>
 
-<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="nf">GetUncollidedSourceRate</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">uncollided_source_rate_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
-<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="nf">GetUncollidedOutflowRate</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">uncollided_outflow_rate_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">GetUncollidedSourceRate</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">uncollided_source_rate_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">GetUncollidedOutflowRate</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">uncollided_outflow_rate_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
 <span class="w">  </span><span class="c1">/// Removes a previously applied uncollided scalar flux from the iterative state.</span>
 <span class="w">  </span><span class="c1">/// Returns true when flux was removed.</span>
-<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">RemoveUncollidedFlux</span><span class="p">();</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">RemoveUncollidedFlux</span><span class="p">();</span>
 
 <span class="w">  </span><span class="c1">/// Adds the uncollided scalar flux to the converged collided scalar flux.</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ComputeFluxFromUncollided</span><span class="p">();</span>
@@ -562,6 +588,8 @@
 <span class="w">                              </span><span class="kt">bool</span><span class="w"> </span><span class="n">allow_transient_initialization_from_steady</span><span class="p">,</span>
 <span class="w">                              </span><span class="kt">bool</span><span class="w"> </span><span class="n">repartitioned</span><span class="p">)</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">WriteProblemRestartData</span><span class="p">(</span><span class="n">hid_t</span><span class="w"> </span><span class="n">file_id</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// The CSDA energy slope of each cell and group, and the annihilation source of each coupling.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">RestartCellwiseVector</span><span class="o">&gt;</span><span class="w"> </span><span class="n">GetRestartCellwiseVectors</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Ends a mixed angular flux if the restart that was read replaced the angular flux.</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">RestartDataRead</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Throws std::logic_error on every rank if the stored angular flux mixes two time levels on</span>
@@ -622,6 +650,8 @@
 <span class="w">  </span><span class="c1">/// Angular flux. Created in BuildRuntimeData; CPU or GPU storage by use_gpus_.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">unique_ptr</span><span class="o">&lt;</span><span class="n">PsiLocalStorage</span><span class="o">&gt;</span><span class="w"> </span><span class="n">psi_new_local_</span><span class="p">;</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">phi_e_new_local_</span><span class="p">;</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">CSDAAnnihilation</span><span class="o">&gt;</span><span class="w"> </span><span class="n">csda_annihilations_</span><span class="p">;</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">csda_annihilation_source_</span><span class="p">;</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">SweepChunkMode</span><span class="o">&gt;</span><span class="w"> </span><span class="n">sweep_chunk_mode_</span><span class="p">;</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">uncollided_flux_file_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Cross sections the uncollided flux was computed with.</span>

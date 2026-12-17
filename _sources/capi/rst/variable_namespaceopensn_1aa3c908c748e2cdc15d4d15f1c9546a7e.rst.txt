@@ -1,0 +1,14 @@
+.. _exhale_variable_namespaceopensn_1aa3c908c748e2cdc15d4d15f1c9546a7e:
+
+Variable opensn::ELECTRON_REST_ENERGY_MEV
+=========================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_csda_utils.h`
+
+
+Variable Documentation
+----------------------
+
+
+.. doxygenvariable:: opensn::ELECTRON_REST_ENERGY_MEV
+   :project: opensn

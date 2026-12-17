@@ -87,6 +87,15 @@
 <ul class="simple">
 <li><p>Defined in <a class="reference internal" href="file_modules_linear_boltzmann_solvers_lbs_problem_lbs_problem.h.html#file-modules-linear-boltzmann-solvers-lbs-problem-lbs-problem-h"><span class="std std-ref">File lbs_problem.h</span></a></p></li>
 </ul>
+<section id="nested-relationships">
+<h2>Nested Relationships<a class="headerlink" href="#nested-relationships" title="Link to this heading"></a></h2>
+<section id="nested-types">
+<h3>Nested Types<a class="headerlink" href="#nested-types" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p><a class="reference internal" href="structopensn_1_1_l_b_s_problem_1_1_restart_cellwise_vector.html#exhale-struct-structopensn-1-1-l-b-s-problem-1-1-restart-cellwise-vector"><span class="std std-ref">Struct LBSProblem::RestartCellwiseVector</span></a></p></li>
+</ul>
+</section>
+</section>
 <section id="inheritance-relationships">
 <h2>Inheritance Relationships<a class="headerlink" href="#inheritance-relationships" title="Link to this heading"></a></h2>
 <section id="base-types">
@@ -781,6 +790,13 @@
 </dd></dl>
 
 <dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn10LBSProblem18HasLaggedAGSSourceEv">
+<span class="target" id="classopensn_1_1_l_b_s_problem_1a338faa0513620337c569256748ad7e33"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">HasLaggedAGSSource</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn10LBSProblem18HasLaggedAGSSourceEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Whether the problem has a lagged across-groupset source: a source applied with the across-groupset sources but computed from the flux of the previous across-groupset pass. </p>
+<p>The across-groupset iteration then iterates even with one groupset, and it cannot converge before its second pass, so that the source computed in the first pass is applied. With max_ags_iterations = 1 it stops after one pass without converging. </p>
+</dd></dl>
+
+<dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn10LBSProblem23ReverseMomentDirectionsENSt4spanIdEE">
 <span class="target" id="classopensn_1_1_l_b_s_problem_1a257be663aa0aaddb30d8bf520e3674c9"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ReverseMomentDirections</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">span</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">phi</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn10LBSProblem23ReverseMomentDirectionsENSt4spanIdEE" title="Link to this definition"></a><br /></dt>
 <dd><p>Maps local flux moments to those of the angular flux at the opposite directions by multiplying each moment of degree ell by (-1)^ell. </p>
@@ -942,6 +958,13 @@
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn10LBSProblem23WriteProblemRestartDataE5hid_t">
 <span class="target" id="classopensn_1_1_l_b_s_problem_1ac1983225907f0a15fb5b7938afa5b5b6"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">WriteProblemRestartData</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">hid_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">file_id</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn10LBSProblem23WriteProblemRestartDataE5hid_t" title="Link to this definition"></a><br /></dt>
 <dd></dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn10LBSProblem25GetRestartCellwiseVectorsEv">
+<span class="target" id="classopensn_1_1_l_b_s_problem_1a9751a2751536ecf70ac1c1a50db0a47d"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="#_CPPv4N6opensn10LBSProblem21RestartCellwiseVectorE" title="opensn::LBSProblem::RestartCellwiseVector"><span class="n"><span class="pre">RestartCellwiseVector</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetRestartCellwiseVectors</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn10LBSProblem25GetRestartCellwiseVectorsEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Solution vectors that restart data hold besides the flux moments and the precursors, such as state that only a sweep computes. </p>
+<p><a class="reference internal" href="#classopensn_1_1_l_b_s_problem_1a41f9033499bc73c9d1d243c4aa094072"><span class="std std-ref">WriteRestartData()</span></a> writes each one, and <a class="reference internal" href="#classopensn_1_1_l_b_s_problem_1acd144da9d86fec10997cd7af5b0092fa"><span class="std std-ref">ReadRestartData()</span></a> requires each one, from any partition. The spans stay valid until the vectors are resized. </p>
+</dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn10LBSProblem15RestartDataReadEv">
@@ -1196,6 +1219,39 @@
 </dd></dl>
 
 </div>
+<dl class="cpp struct">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn10LBSProblem21RestartCellwiseVectorE">
+<span class="target" id="structopensn_1_1_l_b_s_problem_1_1_restart_cellwise_vector"></span><span class="k"><span class="pre">struct</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">RestartCellwiseVector</span></span></span><a class="headerlink" href="#_CPPv4N6opensn10LBSProblem21RestartCellwiseVectorE" title="Link to this definition"></a><br /></dt>
+<dd><p>A rank-local solution vector that restart data hold cell by cell, like the flux moments. </p>
+<div class="breathe-sectiondef docutils container">
+<p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-members">Public Members</p>
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn10LBSProblem21RestartCellwiseVector4nameE">
+<span class="target" id="structopensn_1_1_l_b_s_problem_1_1_restart_cellwise_vector_1ac8673acd53fc35aec5c7c3fa9fade474"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">string</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">name</span></span></span><a class="headerlink" href="#_CPPv4N6opensn10LBSProblem21RestartCellwiseVector4nameE" title="Link to this definition"></a><br /></dt>
+<dd><p>Name of the restart dataset. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn10LBSProblem21RestartCellwiseVector6valuesE">
+<span class="target" id="structopensn_1_1_l_b_s_problem_1_1_restart_cellwise_vector_1ab3d13d895d73fcf0fca6d21820a1c4af"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">span</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">values</span></span></span><a class="headerlink" href="#_CPPv4N6opensn10LBSProblem21RestartCellwiseVector6valuesE" title="Link to this definition"></a><br /></dt>
+<dd><p>The rank-local values. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn10LBSProblem21RestartCellwiseVector6strideE">
+<span class="target" id="structopensn_1_1_l_b_s_problem_1_1_restart_cellwise_vector_1ac98804e78591ce400cfd1c9c190ba90e"></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">stride</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">1</span></span><a class="headerlink" href="#_CPPv4N6opensn10LBSProblem21RestartCellwiseVector6strideE" title="Link to this definition"></a><br /></dt>
+<dd><p>Values of each node, or of each cell when <code class="docutils literal notranslate"><a class="reference internal" href="structopensn_1_1_l_b_s_problem_1_1_restart_cellwise_vector.html#structopensn_1_1_l_b_s_problem_1_1_restart_cellwise_vector_1a561f55e75a24ec69056031288fef226f"><span class="std std-ref"><span class="pre">per_node</span></span></a></code> is false. </p>
+<p>The values of node i of a cell start at MapDOFLocal(cell, i) * stride, and those of a cell at local_id * stride. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn10LBSProblem21RestartCellwiseVector8per_nodeE">
+<span class="target" id="structopensn_1_1_l_b_s_problem_1_1_restart_cellwise_vector_1a561f55e75a24ec69056031288fef226f"></span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">per_node</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">true</span></span><a class="headerlink" href="#_CPPv4N6opensn10LBSProblem21RestartCellwiseVector8per_nodeE" title="Link to this definition"></a><br /></dt>
+<dd></dd></dl>
+
+</div>
+</dd></dl>
+
 </dd></dl>
 
 </section>

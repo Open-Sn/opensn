@@ -232,6 +232,18 @@
 </dd></dl>
 
 <dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem19csda_annihilations_E">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a6c9d0bbd68baaf5744caebb585e51002"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="structopensn_1_1_c_s_d_a_annihilation.html#_CPPv4N6opensn16CSDAAnnihilationE" title="opensn::CSDAAnnihilation"><span class="n"><span class="pre">CSDAAnnihilation</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">csda_annihilations_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem19csda_annihilations_E" title="Link to this definition"></a><br /></dt>
+<dd><p>Max level size. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem25csda_annihilation_source_E">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1abc8c6859e295c8d0ad683d8d61cbbf4b"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">csda_annihilation_source_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem25csda_annihilation_source_E" title="Link to this definition"></a><br /></dt>
+<dd><p>Max level size. </p>
+</dd></dl>
+
+<dl class="cpp var">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem17sweep_chunk_mode_E">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1ae747acce86aaec3fc64e5678eaf47cd8"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">optional</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem14SweepChunkModeE" title="opensn::DiscreteOrdinatesProblem::SweepChunkMode"><span class="n"><span class="pre">SweepChunkMode</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">sweep_chunk_mode_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem17sweep_chunk_mode_E" title="Link to this definition"></a><br /></dt>
 <dd><p>Max level size. </p>
@@ -758,13 +770,19 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem22ReadProblemRestartDataE5hid_tbb">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a2b872284c0cca20281ea1a67772454d0"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ReadProblemRestartData</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">hid_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">file_id</span></span>, <span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">allow_transient_initialization_from_steady</span></span>, <span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">repartitioned</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem22ReadProblemRestartDataE5hid_tbb" title="Link to this definition"></a><br /></dt>
-<dd><p>Ends a mixed angular flux if the restart that was read replaced the angular flux. </p>
+<dd><p>The CSDA energy slope of each cell and group, and the annihilation source of each coupling. </p>
 </dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem23WriteProblemRestartDataE5hid_t">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a578dbc160c461ebc43acbfc6425ddbb5"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">WriteProblemRestartData</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">hid_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">file_id</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem23WriteProblemRestartDataE5hid_t" title="Link to this definition"></a><br /></dt>
-<dd><p>Ends a mixed angular flux if the restart that was read replaced the angular flux. </p>
+<dd><p>The CSDA energy slope of each cell and group, and the annihilation source of each coupling. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem25GetRestartCellwiseVectorsEv">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a758d51092dc775b8ca181b8068d20d7a"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">RestartCellwiseVector</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetRestartCellwiseVectors</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem25GetRestartCellwiseVectorsEv" title="Link to this definition"></a><br /></dt>
+<dd><p>The CSDA energy slope of each cell and group, and the annihilation source of each coupling. </p>
 </dd></dl>
 
 <dl class="cpp function">
@@ -783,7 +801,7 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem27ResetDerivedSolutionVectorsEv">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1af8d6f321af4b821fc657cc41c9e05a2a"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ResetDerivedSolutionVectors</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem27ResetDerivedSolutionVectorsEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Ends a mixed angular flux if the restart that was read replaced the angular flux. </p>
+<dd><p>The CSDA energy slope of each cell and group, and the annihilation source of each coupling. </p>
 </dd></dl>
 
 <dl class="cpp function">
@@ -795,13 +813,13 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem26RebuildBoundaryRuntimeDataEv">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a197357e87044011d25f4f450022d239b"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">RebuildBoundaryRuntimeData</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem26RebuildBoundaryRuntimeDataEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Ends a mixed angular flux if the restart that was read replaced the angular flux. </p>
+<dd><p>The CSDA energy slope of each cell and group, and the annihilation source of each coupling. </p>
 </dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem31ComputeDerivedFieldFunctionDataERKNSt6stringE">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1af80850e1c45babc827a76eb34bc6656b"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">optional</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ComputeDerivedFieldFunctionData</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">string</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">xs_name</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem31ComputeDerivedFieldFunctionDataERKNSt6stringE" title="Link to this definition"></a><br /></dt>
-<dd><p>Ends a mixed angular flux if the restart that was read replaced the angular flux. </p>
+<dd><p>The CSDA energy slope of each cell and group, and the annihilation source of each coupling. </p>
 </dd></dl>
 
 </div>
@@ -921,6 +939,32 @@
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem20MarkAngularFluxMixedEv">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a28085aa5bd88ec75843d404c5148eaab"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">MarkAngularFluxMixed</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem20MarkAngularFluxMixedEv" title="Link to this definition"></a><br /></dt>
 <dd><p>Marks the stored angular flux as mixing two time levels. See <a class="reference internal" href="#classopensn_1_1_discrete_ordinates_problem_1aab587ba92cc89863286f61ed4ec7ffdb"><span class="std std-ref">IsAngularFluxMixed()</span></a>. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem20GetCSDAAnnihilationsEv">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a153c8d26a22b24cdc16de6593d815c3e"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="structopensn_1_1_c_s_d_a_annihilation.html#_CPPv4N6opensn16CSDAAnnihilationE" title="opensn::CSDAAnnihilation"><span class="n"><span class="pre">CSDAAnnihilation</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetCSDAAnnihilations</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem20GetCSDAAnnihilationsEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Positron annihilation couplings of a CSDA problem (empty without positrons and photons). </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem25GetCSDAAnnihilationSourceEv">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1af42690561c945cead119df28e953caf7"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetCSDAAnnihilationSource</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem25GetCSDAAnnihilationSourceEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Annihilation photon emission density (photons per unit volume and time) of each coupling at each local node, from the positron outflow through the cutoff at the end of the latest solve of the positron groupset. </p>
+<p>The across-groupset source uses it, so it is fixed during each groupset solve. A photon groupset solved after the positron groupset applies it in the same across-groupset iteration. Otherwise it is lagged by one iteration. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem28UpdateCSDAAnnihilationSourceERK11LBSGroupset">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a03b5f06adca559e04a51f855e72cf6df"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">UpdateCSDAAnnihilationSource</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_l_b_s_groupset.html#_CPPv4N6opensn11LBSGroupsetE" title="opensn::LBSGroupset"><span class="n"><span class="pre">LBSGroupset</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">groupset</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem28UpdateCSDAAnnihilationSourceERK11LBSGroupset" title="Link to this definition"></a><br /></dt>
+<dd><p>Recomputes the annihilation emission of the couplings whose positron group belongs to <code class="docutils literal notranslate"><span class="pre">groupset</span></code> from its current scalar flux and energy slope. </p>
+<p>Call after the groupset’s final sweep. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem18HasLaggedAGSSourceEv">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1aa954094ad85ac0b7cbdc6d802fd1ac43"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">HasLaggedAGSSource</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem18HasLaggedAGSSourceEv" title="Link to this definition"></a><br /></dt>
+<dd><p>True with CSDA positron annihilation, whose source is lagged (<a class="reference internal" href="#classopensn_1_1_discrete_ordinates_problem_1af42690561c945cead119df28e953caf7"><span class="std std-ref">GetCSDAAnnihilationSource()</span></a>). </p>
 </dd></dl>
 
 <dl class="cpp function">

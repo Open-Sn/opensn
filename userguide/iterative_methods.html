@@ -298,7 +298,8 @@ while that solver executes. Two solvers of the same problem can use different
 values. <code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span></code> defaults to <code class="docutils literal notranslate"><span class="pre">100</span></code> for the steady-state and
 transient solvers and for the initial power iterations of the nonlinear solver.
 It defaults to <code class="docutils literal notranslate"><span class="pre">1</span></code> per power iteration for the power iteration solver. With a
-single groupset these controls have no effect.</p>
+single groupset these controls have no effect, except in a CSDA problem with
+positron annihilation, whose annihilation source AGS iterates (see <a class="reference internal" href="csda.html"><span class="doc">CSDA Charged-Particle Transport</span></a>).</p>
 <p>They are solver parameters, not problem options. A problem rejects them in its
 <code class="docutils literal notranslate"><span class="pre">options</span></code>.</p>
 <p>A within-groupset solve that stops at its own iteration limit is treated as an
@@ -646,7 +647,9 @@ solution is consistent across groupset boundaries.</p>
 </ul>
 <p>Why this matters:</p>
 <ul class="simple">
-<li><p>if the problem has only one groupset, AGS is irrelevant</p></li>
+<li><p>if the problem has only one groupset, AGS is irrelevant, except in a CSDA
+problem with positron annihilation, whose annihilation source AGS iterates
+(see <a class="reference internal" href="csda.html"><span class="doc">CSDA Charged-Particle Transport</span></a>)</p></li>
 <li><p>if the problem has multiple groupsets, AGS is part of the main solve
 algorithm, not just a logging detail</p></li>
 <li><p>in fixed-source and time-dependent solves with fission, fission that emits
@@ -790,7 +793,8 @@ adjoint is solved in one pass, from groups 36-43 up to groups 0-11.</p>
 <p>When one pass is not exact, the AGS log says why on rank 0 before the first
 pass. The message is part of the verbose AGS output, which
 <code class="docutils literal notranslate"><span class="pre">verbose_inner_iterations</span></code> controls and which is on by default, and it
-appears only in problems with more than one groupset. The AGS solver belongs to
+appears only in problems that iterate across groupsets: those with more than
+one groupset or with CSDA positron annihilation photons. The AGS solver belongs to
 the problem, so the message is printed again only when the reason changes. A
 power iteration, a sequence of time steps, or repeated <code class="docutils literal notranslate"><span class="pre">Execute</span></code> calls print
 it once, and a problem switched between forward and adjoint mode prints the
@@ -800,6 +804,7 @@ reason for the new mode.</p>
 AGS will iterate because group 63 scatters into group 0 in an earlier groupset (adjoint). Set ags_groupset_order = "auto" for a single pass.
 AGS will iterate because fission couples the groupsets.
 AGS will iterate because CSDA is enabled.
+AGS will iterate because the problem has a lagged across-groupset source.
 </pre></div>
 </div>
 <p>The first part names one transfer that prevents a single pass. Group numbers
@@ -835,7 +840,9 @@ to every other, so no groupset split solves it in one pass. Use one groupset for
 fixed-source and time-dependent problems with fission (see <a class="reference internal" href="groupsets.html"><span class="doc">Groupsets</span></a>).
 A CSDA problem always iterates. Each contiguous block of charged-particle
 groups must stay within one groupset, which problem validation enforces, and no
-other grouping is suggested for it.</p>
+other grouping is suggested for it. A problem with one groupset iterates only
+when it has a lagged across-groupset source, such as CSDA positron annihilation
+photons, which changes in every pass. Its message names that source.</p>
 <p>Iterating is not an error. The AGS iteration converges the coupling to
 <code class="docutils literal notranslate"><span class="pre">ags_tolerance</span></code> (see <a class="reference internal" href="#iterative-ags-tolerance"><span class="std std-ref">ags_tolerance</span></a>), and the message only
 says why the solve takes more than one pass and how to avoid it.</p>
@@ -1650,7 +1657,8 @@ reason to prefer another method.</p></li>
 significantly increase memory usage.</p></li>
 <li><p>Use <code class="docutils literal notranslate"><span class="pre">classic_richardson</span></code> when a simple source-iteration style solve is
 desired, especially for studies and debugging.</p></li>
-<li><p>Treat AGS settings as important only when the problem has multiple groupsets.</p></li>
+<li><p>Treat AGS settings as important only when the problem has multiple groupsets
+or CSDA positron annihilation.</p></li>
 <li><p>Try WGDSA before TGDSA when the main issue is slow scattering convergence.</p></li>
 <li><p>Tighten tolerances only as far as the quantities of interest actually require.</p></li>
 <li><p>Revisit the iterative-method settings when changing problem difficulty,

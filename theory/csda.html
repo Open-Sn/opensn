@@ -77,8 +77,9 @@
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="#charge-deposition">10.8. Charge deposition</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#particle-balance">10.9. Particle balance</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#energy-balance">10.10. Energy balance</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#positron-annihilation">10.9. Positron annihilation</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#particle-balance">10.10. Particle balance</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#energy-balance">10.11. Energy balance</a></li>
 </ul>
 </li>
 </ul>
@@ -133,11 +134,13 @@ energy balances. To set up and run a CSDA problem, see <a class="reference inter
 <p>All materials use the same problem-level energy-group structure. A material may
 omit energy bounds; every supplied structure must agree on each group’s upper
 and lower bounds. At least one material must supply the structure.</p>
-<p>Energy groups are ordered from high to low energy. For group <span class="math notranslate nohighlight">\(g\)</span>, let
-<span class="math notranslate nohighlight">\(\Delta E_g&gt;0\)</span> be its width and <span class="math notranslate nohighlight">\(E_g\)</span> its midpoint. The stopping
-power <span class="math notranslate nohighlight">\(S_g\)</span> is nonnegative, so energy advection proceeds from group
-<span class="math notranslate nohighlight">\(g\)</span> into the next lower-energy group <span class="math notranslate nohighlight">\(g+1\)</span>. A contiguous range of
-groups with nonzero stopping power is called a <em>charged-particle block</em>.</p>
+<p>Each species has its own groups ordered from high to low energy. For group
+<span class="math notranslate nohighlight">\(g\)</span>, let <span class="math notranslate nohighlight">\(\Delta E_g&gt;0\)</span> be its width and <span class="math notranslate nohighlight">\(E_g\)</span> its midpoint.
+The stopping power <span class="math notranslate nohighlight">\(S_g\)</span> is nonnegative, so energy advection proceeds
+from group <span class="math notranslate nohighlight">\(g\)</span> into the next lower-energy group <span class="math notranslate nohighlight">\(g+1\)</span>. A
+contiguous range of groups of one species with nonzero stopping power is
+called a <em>charged-particle block</em>. Advection stops at the cutoff even when the
+next group has nonzero stopping power for another species.</p>
 <p>The symbols used below are:</p>
 <ul class="simple">
 <li><p><span class="math notranslate nohighlight">\(i\)</span>, <span class="math notranslate nohighlight">\(d\)</span>, and <span class="math notranslate nohighlight">\(g\)</span> for cell, discrete direction, and energy
@@ -311,7 +314,8 @@ transport and removal cross sections of the standard WGDSA operator, and
 <span class="math notranslate nohighlight">\(\delta\Phi\)</span> is the change of the scalar flux over the sweep (the
 preconditioned vector when WGDSA preconditions a Krylov solve). All sums run
 over groupset groups. The feed <span class="math notranslate nohighlight">\(R_{g-1}f_{g-1}\)</span> is present only when the
-material has nonzero stopping power in both groups, as in the sweep.</p>
+two groups belong to the same charged-particle block in the material, as in the
+sweep.</p>
 <p>Without the CSDA terms this is the operator of the groupset option
 <code class="docutils literal notranslate"><span class="pre">wgdsa_energy_coupling</span></code> (see <a class="reference internal" href="iterative.html#theory-wgdsa-energy-coupling"><span class="std std-ref">Energy-Coupled Within-group Acceleration</span></a>). The
 operator is lower triangular in energy apart from in-groupset upscatter, which
@@ -405,14 +409,64 @@ position of a charged block in the group array.</p>
 <code class="docutils literal notranslate"><span class="pre">charge_deposition</span></code> response. Multiplication by the elementary charge
 converts the signed particle-rate convention to electric-charge deposition.</p>
 </section>
+<section id="positron-annihilation">
+<h2><span class="section-number">10.9. </span>Positron annihilation<a class="headerlink" href="#positron-annihilation" title="Link to this heading"></a></h2>
+<p>A positron that slows down through the cutoff annihilates at rest into two
+0.511 MeV photons. A standard CEPXS library includes these photons in the
+transfer from the last positron group. A CSDA (<code class="docutils literal notranslate"><span class="pre">MONTE-CARLO</span></code>) library moves
+that group’s cutoff loss into its stopping power and so has no annihilation
+photons for it. OpenSn adds them. For each positron range of the material in
+cell <span class="math notranslate nohighlight">\(i\)</span>, with terminal group <span class="math notranslate nohighlight">\(g_e\)</span>, and the photon group
+<span class="math notranslate nohighlight">\(g_a\)</span> that contains 0.511 MeV, the isotropic source at node <span class="math notranslate nohighlight">\(k\)</span> of
+cell <span class="math notranslate nohighlight">\(i\)</span> is</p>
+<div class="math notranslate nohighlight">
+\[q_{0,i,k,g_a} \mathrel{+}= 2\,S_{i,g_e}
+\left(
+\frac{\Phi_{i,k,g_e}}{\Delta E_{g_e}}
+-\varphi^E_{i,g_e}
+\right),\]</div>
+<p>with the nodal scalar flux <span class="math notranslate nohighlight">\(\Phi_{i,k,g_e}\)</span> and the cellwise slope
+<span class="math notranslate nohighlight">\(\varphi^E_{i,g_e}\)</span>. Because <span class="math notranslate nohighlight">\(\sum_k v_k\Phi_{i,k,g}=V_i\overline{\Phi}_{i,g}\)</span>,
+the cell integral of this source is <span class="math notranslate nohighlight">\(2V_iJ^E_{i,g_e}\)</span>: two photons for
+each positron that slows down through the cutoff. The terminal group belongs to
+the material, not to the problem. A material whose stopping power ends above
+the lowest positron group of another material, or that has two disjoint
+positron ranges, has its own cutoffs. The sweep and the deposition end its
+positrons there, and each of these cutoffs adds the term above. The term is
+omitted when the problem has no photon group containing 0.511 MeV.</p>
+<p>The slowing-down density depends on the energy slope <span class="math notranslate nohighlight">\(\varphi^E\)</span>, which
+only the sweep produces and the Krylov vector does not carry. OpenSn therefore
+evaluates the source at the end of each solve of the positron groupset, from that
+solve’s final sweep, and applies it with the across-groupset sources. The
+source is fixed during each groupset solve. A photon groupset solved after the
+positron groupset in the same across-groupset iteration applies the new source
+in that iteration. With one groupset, or with the photon groupset solved first,
+the source is lagged by one across-groupset iteration. The across-groupset
+iteration therefore also runs for a problem with one groupset. Only photons
+above 1.022 MeV produce pairs, so physically the annihilation photons produce
+no positrons. The multigroup equations can still couple them back weakly: a
+photon makes an electron in a charged group wide enough to radiate photons
+above 1.022 MeV, which produce pairs.</p>
+<p>The across-groupset iteration uses its usual test, with one groupset as with
+several. The source enters the right-hand side of the photon groups, so the
+residual that each solve of the photon groupset measures includes the source
+from the latest positron solve. A change of the source also changes the flux
+of the pass that applies it, which the change tests measure. When the source is
+lagged, the flux of the first pass of a solve lacks the source that this pass
+computes, and an absolute test such as <code class="docutils literal notranslate"><span class="pre">l2</span></code> can pass on it when the flux is
+small. The iteration therefore makes at least two passes, in either order.</p>
+</section>
 <section id="particle-balance">
-<h2><span class="section-number">10.9. </span>Particle balance<a class="headerlink" href="#particle-balance" title="Link to this heading"></a></h2>
+<h2><span class="section-number">10.10. </span>Particle balance<a class="headerlink" href="#particle-balance" title="Link to this heading"></a></h2>
 <p>Let <span class="math notranslate nohighlight">\(Q_N\)</span>, <span class="math notranslate nohighlight">\(L_{N,\mathrm{in}}\)</span>, <span class="math notranslate nohighlight">\(A_N\)</span>, and
 <span class="math notranslate nohighlight">\(L_{N,\mathrm{out}}\)</span> denote the global volumetric particle source,
 boundary inflow, absorption, and boundary outflow rates. The terminal
 particle-deposition rate is</p>
 <div class="math notranslate nohighlight">
 \[D_N=\sum_i V_i\sum_b J^E_{i,g_e(b)}.\]</div>
+<p>The volumetric source <span class="math notranslate nohighlight">\(Q_N\)</span> includes the annihilation photons, two for
+each positron that <span class="math notranslate nohighlight">\(D_N\)</span> counts, and the energy source includes them at
+the midpoint energy of group <span class="math notranslate nohighlight">\(g_a\)</span>.</p>
 <p>OpenSn reports the signed relative particle residual</p>
 <div class="math notranslate nohighlight" id="equation-csda-particle-balance">
 <span class="eqno">(11)<a class="headerlink" href="#equation-csda-particle-balance" title="Link to this equation"></a></span>\[B_N^{\mathrm{CSDA}}
@@ -428,7 +482,7 @@ reflecting boundaries, every particle that leaves comes back in, so the inflow
 is set equal to the converged outflow through that face.</p>
 </section>
 <section id="energy-balance">
-<h2><span class="section-number">10.10. </span>Energy balance<a class="headerlink" href="#energy-balance" title="Link to this heading"></a></h2>
+<h2><span class="section-number">10.11. </span>Energy balance<a class="headerlink" href="#energy-balance" title="Link to this heading"></a></h2>
 <p>The energy-weighted volumetric source and boundary rates are</p>
 <div class="math notranslate nohighlight">
 \[Q_E=\sum_i\sum_g\int_{V_i}E_gq_g(\mathbf r)\,dV,

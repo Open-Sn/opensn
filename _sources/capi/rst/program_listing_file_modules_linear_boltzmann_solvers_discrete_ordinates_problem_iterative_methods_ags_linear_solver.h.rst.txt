@@ -74,6 +74,15 @@ Program Listing for File ags_linear_solver.h
    
      const IterationSummary& GetLastSolveSummary() const { return last_solve_; }
    
+     /**
+      * True when Solve iterates and reports its own convergence: with several groupsets, or with a
+      * lagged across-groupset source (LBSProblem::HasLaggedAGSSource()) even with one groupset.
+      */
+     bool ReportsConvergence() const
+     {
+       return wgs_solvers_.size() > 1 or lbs_problem_.HasLaggedAGSSource();
+     }
+   
    private:
      LBSProblem& lbs_problem_; // NOLINT(clang-diagnostic-unused-private-field)
      std::vector<std::shared_ptr<LinearSolver>> wgs_solvers_;

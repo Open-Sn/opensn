@@ -143,7 +143,8 @@
 
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Returns whether the last transport solve converged: the across-groupset iteration when the</span>
-<span class="cm">   * problem has more than one groupset, otherwise the within-group solve. Only a solve whose</span>
+<span class="cm">   * problem has more than one groupset or a lagged across-groupset source, otherwise the</span>
+<span class="cm">   * within-group solve. Only a solve whose</span>
 <span class="cm">   * convergence test passed counts as converged; a single sweep without a test does not. If the</span>
 <span class="cm">   * solve did not converge, logs a warning on rank 0. `what` names the solve in the message, for</span>
 <span class="cm">   * example "Time step 3".</span>
@@ -152,7 +153,8 @@
 
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Applies this solver's across-groupset settings to the problem's AGS solver and returns a guard</span>
-<span class="cm">   * that restores the previous settings. With one groupset the AGS solver keeps its single pass.</span>
+<span class="cm">   * that restores the previous settings. With one groupset and no lagged across-groupset source,</span>
+<span class="cm">   * the AGS solver keeps its single pass.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="p">[[</span><span class="na">nodiscard</span><span class="p">]]</span><span class="w"> </span><span class="n">ScopedRestore</span><span class="w"> </span><span class="n">ApplyAGSSettings</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 

@@ -106,7 +106,7 @@
 <span class="cm">   * Constructor for the transient source function. The only difference as compared to a steady</span>
 <span class="cm">   * source function is the treatment of delayed fission.</span>
 <span class="cm">   */</span>
-<span class="w">  </span><span class="k">explicit</span><span class="w"> </span><span class="n">TransientSourceFunction</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lbs_problem</span><span class="p">);</span>
+<span class="w">  </span><span class="k">explicit</span><span class="w"> </span><span class="n">TransientSourceFunction</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">DiscreteOrdinatesProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">do_problem</span><span class="p">);</span>
 
 <span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="nf">DelayedFission</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">PrecursorList</span><span class="o">&amp;</span><span class="w"> </span><span class="n">precursors</span><span class="p">,</span>
 <span class="w">                        </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">nu_delayed_sigma_f</span><span class="p">,</span>

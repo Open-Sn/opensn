@@ -250,8 +250,10 @@ again clears the previous initialized state first.</p>
 <dt class="sig sig-object py" id="pyopensn.solver.SteadyStateSourceSolver.IsConverged">
 <span class="sig-name descname"><span class="pre">IsConverged</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pyopensn.solver.SteadyStateSourceSolver" title="pyopensn.solver.SteadyStateSourceSolver"><span class="pre">pyopensn.solver.SteadyStateSourceSolver</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">bool</span></span></span><a class="headerlink" href="#pyopensn.solver.SteadyStateSourceSolver.IsConverged" title="Link to this definition"></a></dt>
 <dd><p>Return True if the transport solve of the last <a class="reference internal" href="#pyopensn.solver.SteadyStateSourceSolver.Execute" title="pyopensn.solver.SteadyStateSourceSolver.Execute"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Execute()</span></code></a> converged.</p>
-<p>With more than one groupset this is the across-groupset iteration, otherwise the
-within-group solve of the single groupset. Returns False if the iteration limit was
+<p>With more than one groupset, or with one groupset and CSDA positron annihilation, this is
+the across-groupset iteration, otherwise the within-group solve of the single groupset. The
+first pass of a problem with annihilation never converges its lagged annihilation source, so
+with <code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span> <span class="pre">=</span> <span class="pre">1</span></code> this returns False. Returns False if the iteration limit was
 reached or the solve failed, if the solve applied no convergence test (a single sweep,
 <code class="docutils literal notranslate"><span class="pre">petsc_richardson</span></code> with <code class="docutils literal notranslate"><span class="pre">l_max_its</span> <span class="pre">=</span> <span class="pre">1</span></code>), and before the first <a class="reference internal" href="#pyopensn.solver.SteadyStateSourceSolver.Execute" title="pyopensn.solver.SteadyStateSourceSolver.Execute"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Execute()</span></code></a>.</p>
 </dd></dl>
@@ -266,7 +268,8 @@ reached or the solve failed, if the solve applied no convergence test (a single 
 <li><p><strong>problem</strong> (<a class="reference internal" href="pyopensn.solver.DiscreteOrdinatesProblem.html#pyopensn.solver.DiscreteOrdinatesProblem" title="pyopensn.solver.DiscreteOrdinatesProblem"><em>pyopensn.solver.DiscreteOrdinatesProblem</em></a>) – Existing discrete ordinates problem instance.</p></li>
 <li><p><strong>compute_balance</strong> (<em>bool</em><em>, </em><em>optional</em><em>, </em><em>default=False</em>) – If true, print the balance table after <a class="reference internal" href="#pyopensn.solver.SteadyStateSourceSolver.Execute" title="pyopensn.solver.SteadyStateSourceSolver.Execute"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Execute()</span></code></a> completes.</p></li>
 <li><p><strong>max_ags_iterations</strong> (<em>int</em><em>, </em><em>optional</em><em>, </em><em>default=100</em>) – Maximum number of across-groupset (AGS) iterations per transport solve. Used only when the
-problem has more than one groupset. Must be at least 1.</p></li>
+problem has more than one groupset or CSDA positron annihilation photons. Must be at
+least 1.</p></li>
 <li><p><strong>ags_tolerance</strong> (<em>float</em><em>, </em><em>optional</em><em>, </em><em>default=1.0e-6</em>) – AGS convergence tolerance. It bounds the residual of the coupled system, in the
 measure of the groupset solves, with the <code class="docutils literal notranslate"><span class="pre">'residual'</span></code> check, the relative change with
 the <code class="docutils literal notranslate"><span class="pre">'pointwise'</span></code> check, and the change in the units of the flux with the <code class="docutils literal notranslate"><span class="pre">'l2'</span></code>

@@ -6,6 +6,16 @@ Class LBSProblem
 - Defined in :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_lbs_problem.h`
 
 
+Nested Relationships
+--------------------
+
+
+Nested Types
+************
+
+- :ref:`exhale_struct_structopensn_1_1_l_b_s_problem_1_1_restart_cellwise_vector`
+
+
 Inheritance Relationships
 -------------------------
 

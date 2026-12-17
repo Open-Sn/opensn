@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a2c0bcb0c152e0780c566a9c35dcfd24a:
+
+Function opensn::FindCSDAAnnihilations
+======================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_csda_utils.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::FindCSDAAnnihilations(const BlockID2XSMap&, const unsigned int)
+   :project: opensn
