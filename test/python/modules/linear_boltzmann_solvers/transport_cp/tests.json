@@ -1001,6 +1001,49 @@
     ]
   },
   {
+    "file": "csda_annihilation_species.py",
+    "comment": "Positron annihilation photons in the species balance tables: a cross-species transfer of the photon species at the photon group's center energy, counted once in the totals, keys on the photon only, against flux integrals; the species map labels an untyped block, splits adjacent electron and positron groups, and is left unknown when materials conflict",
+    "num_procs": 1,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "CAS_ANN_LAYOUT=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CAS_ANN_HAND_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CAS_ANN_PAIR_ERR=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CAS_ANN_TOTAL_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CAS_ANN_BALANCE_MAX=", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "CAS_ANN_ANNIHILATION=", "goldvalue": 1.718125357051, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "CAS_ELE_LAYOUT=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CAS_ELE_POSITRON_MAX=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CAS_ELE_HAS_KEY=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CAS_ELE_BALANCE_MAX=", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "CAS_REF_PREFIX=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CAS_REF_CONFLICT=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CAS_REF_SPLIT=", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "csda_annihilation_species.py",
+    "comment": "Same as csda_annihilation_species on two ranks",
+    "num_procs": 2,
+    "outfileprefix": "csda_annihilation_species_np2",
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "CAS_ANN_LAYOUT=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CAS_ANN_HAND_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CAS_ANN_PAIR_ERR=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CAS_ANN_TOTAL_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CAS_ANN_BALANCE_MAX=", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "CAS_ANN_ANNIHILATION=", "goldvalue": 1.718125357051, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "CAS_ELE_LAYOUT=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CAS_ELE_POSITRON_MAX=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CAS_ELE_HAS_KEY=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CAS_ELE_BALANCE_MAX=", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "CAS_REF_PREFIX=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CAS_REF_CONFLICT=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CAS_REF_SPLIT=", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
     "file": "csda_particle_types_reload.py",
     "comment": "A cross section reloaded in place after initialization and the CSDA charge-deposition fields of the csda_charge_sign problem: a reload that keeps the species gives bitwise equal fields; a reload that swaps the electron and positron blocks is refused by the nodal and cell-averaged charge terms, csda_charge_deposition, a field update, and the balance table, and a reload of one material only is refused; after SetXSMap and a new solve the terms change sign",
     "num_procs": 1,

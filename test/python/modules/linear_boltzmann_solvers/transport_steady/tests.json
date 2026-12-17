@@ -38,6 +38,20 @@
     ]
   },
   {
+    "file": "balance_inactive_transfer_species.py",
+    "comment": "Scattering out of the modeled energy interval per particle species: transfers into omitted groups of the same species are the species' inactive transfer, those into omitted groups of other species are in its absorption, and the species balances add up to the total",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "IXS_TRUNC_HAND_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "IXS_TRUNC_SUM_ERR=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "IXS_TRUNC_BALANCE_MAX=", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "IXS_TRUNC_LAYOUT=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "IXS_FULL_LAYOUT=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "IXS_FULL_BALANCE_MAX=", "goldvalue": 0, "abs_tol": 1e-10}
+    ]
+  },
+  {
     "file": "point_source_near_face.py",
     "num_procs": 2,
     "checks": [
