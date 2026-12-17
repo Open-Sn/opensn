@@ -93,8 +93,10 @@ import path. With ``csda_format=True``, OpenSn imports:
 BXSLIB stores each particle's energy structure but does not name the particle
 blocks. OpenSn identifies a single block with nonzero stopping power as
 electrons. A single block with zero stopping power remains unspecified so that a
-void material can inherit the species used by the other materials. For a
-multi-block CSDA library, provide the order reported in the CEPXS output file:
+void material can inherit the species used by the other materials. A group with
+nonzero stopping power cannot inherit its species: the problem rejects a material
+that does not identify it as electron or positron. For a multi-block CSDA
+library, provide the order reported in the CEPXS output file:
 
 .. code-block:: python
 

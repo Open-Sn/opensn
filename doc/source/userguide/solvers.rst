@@ -610,9 +610,8 @@ The transient solver constructor takes:
 * ``verbose``: enable or disable transient log output
 * ``max_ags_iterations``, ``ags_tolerance``, ``ags_convergence_check`` and
   ``ags_groupset_order``: the across-groupset (AGS) controls, used only with
-  more than one groupset or with CSDA positron annihilation.
-  ``max_ags_iterations`` defaults to ``100`` per time step (see
-  :doc:`iterative_methods`)
+  more than one groupset. ``max_ags_iterations`` defaults to ``100`` per time step
+  (see :doc:`iterative_methods`)
 
 .. important::
 
@@ -956,9 +955,8 @@ The constructor takes:
 * ``reset_phi0``: whether to reset scalar fluxes to 1.0 before solving
 * ``max_ags_iterations``, ``ags_tolerance``, ``ags_convergence_check`` and
   ``ags_groupset_order``: the across-groupset (AGS) controls, used only with
-  more than one groupset or with CSDA positron annihilation.
-  ``max_ags_iterations`` defaults to ``1`` per power iteration (see
-  :doc:`iterative_methods`)
+  more than one groupset. ``max_ags_iterations`` defaults to ``1`` per power
+  iteration (see :doc:`iterative_methods`)
 
 The problem must be in steady-state mode and have no external sources: no
 volumetric or point sources, no external source moments
@@ -1187,9 +1185,8 @@ The constructor takes:
 * ``num_initial_power_iterations``
 * ``max_ags_iterations``, ``ags_tolerance``, ``ags_convergence_check`` and
   ``ags_groupset_order``: the across-groupset (AGS) controls, used only with
-  more than one groupset or with CSDA positron annihilation.
-  ``max_ags_iterations`` defaults to ``100`` per initial power iteration (see
-  :doc:`iterative_methods`)
+  more than one groupset. ``max_ags_iterations`` defaults to ``100`` per initial
+  power iteration (see :doc:`iterative_methods`)
 
 GPU support
 -----------
