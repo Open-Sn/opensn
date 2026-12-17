@@ -695,6 +695,8 @@ DiscreteOrdinatesProblem::CheckCSDA(std::vector<std::string>& errors) const
   }
   catch (const std::invalid_argument&)
   {
+    // Already reported by LBSProblem::CheckConfigurationErrors.
+    particle_types.assign(num_groups_, ParticleType::UNKNOWN);
   }
   const auto charged_ranges =
     FindCSDAProblemChargedGroupRanges(xs_map, num_groups_, particle_types);
