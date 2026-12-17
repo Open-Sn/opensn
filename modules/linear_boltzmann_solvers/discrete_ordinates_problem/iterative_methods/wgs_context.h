@@ -135,6 +135,11 @@ struct WGSContext : public LinearSystemContext
   bool log_info = true;
   size_t counter_applications_of_inv_op = 0;
   IterationSummary last_solve;
+  /**
+   * Residual of the iterate that the last solve started from, in the measure of the solve's own
+   * convergence test, or -1 when the solve has not measured it.
+   */
+  double initial_residual = -1.0;
 
 private:
   /// The scratch block of a source redirect: a copy of the owned block `block`, or zero.

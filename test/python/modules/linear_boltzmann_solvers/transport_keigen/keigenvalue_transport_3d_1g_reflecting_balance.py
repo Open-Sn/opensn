@@ -3,7 +3,8 @@
 
 """
 3D 1G infinite-medium k-eigen test with reflecting boundaries.
-Analytic k_inf = nu_sigma_f / sigma_a = 1.0 for the chosen cross sections.
+The problem sets use_precursors=False, so it computes the prompt eigenvalue.
+Analytic k_inf = nu_p sigma_f / sigma_a = 0.6965 / 0.7 = 0.995 for the chosen cross sections.
 Balance table should close with k-normalized production.
 """
 

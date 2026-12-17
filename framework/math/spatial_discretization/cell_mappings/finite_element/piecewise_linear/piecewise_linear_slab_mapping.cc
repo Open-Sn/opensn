@@ -85,7 +85,7 @@ PieceWiseLinearSlabMapping::ShapeValue(size_t i, const Vector3& xyz) const
 void
 PieceWiseLinearSlabMapping::ShapeValues(const Vector3& xyz, Vector<double>& shape_values) const
 {
-  shape_values.Resize(num_nodes_, 0.0);
+  shape_values.Resize(num_nodes_);
   const auto& p0 = grid_->GlobalVertex(v0i_);
   const auto& p1 = grid_->GlobalVertex(v1i_);
   Vector3 xyz_ref = xyz - p0;
@@ -106,6 +106,7 @@ PieceWiseLinearSlabMapping::ShapeValues(const Vector3& xyz, Vector<double>& shap
 
     return;
   } // if in cell
+  shape_values.Set(0.0);
 }
 
 Vector3

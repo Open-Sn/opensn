@@ -297,22 +297,29 @@ MeshIO::FromOBJ(const UnpartitionedMesh::Options& options)
         bndry_vertex_id_set.insert(edge.second);
       }
 
-    // Find a match for each boundary vertex and
-    // place it in the map
     for (auto bvid : bndry_vertex_id_set)
     {
-      const auto& bndry_vertex = file_vertices[bvid];
+      // A line can reuse a face vertex. Never overwrite its topological mapping.
+      if (cell_vertex_id_set.count(bvid) != 0)
+        continue;
 
+      // Exporters may instead duplicate the boundary vertices. Prefer the nearest
+      // cell vertex within the existing tolerance, even on a finely spaced mesh.
+      const auto& bndry_vertex = file_vertices[bvid];
+      double best_distance_squared = 1.0e-12;
       bool match_found = false;
       for (size_t cvid = 0; cvid < cell_vertices.size(); ++cvid)
       {
         const auto& cell_vertex = cell_vertices[cvid];
 
-        if ((bndry_vertex - cell_vertex).NormSquare() < 1.0e-12)
+        const double distance_squared = (bndry_vertex - cell_vertex).NormSquare();
+        if (distance_squared < best_distance_squared)
         {
+          best_distance_squared = distance_squared;
           vertex_map[bvid] = cvid;
           match_found = true;
-          break;
+          if (distance_squared == 0.0)
+            break;
         }
       } // for cvid
       if (not match_found)

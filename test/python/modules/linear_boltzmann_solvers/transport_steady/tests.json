@@ -1,5 +1,55 @@
 [
   {
+    "file": "balance_inactive_transfer.py",
+    "comment": "Transfer beyond the modeled energy interval appears separately from material absorption",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "ACTIVE_ABSORPTION=",
+        "goldvalue": 1.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "INACTIVE_TRANSFER=",
+        "goldvalue": 1.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ACTIVE_BALANCE=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "FULL_BALANCE=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "FULL_HAS_INACTIVE=",
+        "goldvalue": 0,
+        "abs_tol": 0
+      }
+    ]
+  },
+  {
+    "file": "point_source_near_face.py",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "MaxPointProductionError=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-10
+      }
+    ]
+  },
+  {
     "file": "1g_infinite_pure_absorber_balance_gmres.py",
     "comment": "Infinite, 1g, pure absorber, with balance using GMRES",
     "num_procs": 3,
@@ -3013,17 +3063,23 @@
   },
   {
     "file": "iteration_tolerance_verification.py",
-    "comment": "Classic Richardson (l_abs_tol=1e-12), the pointwise across-groupset iteration (ags_tolerance=1e-12), and the l2 across-groupset iteration (ags_tolerance=1e-8, rho 0.95) in infinite media must reach their tolerances against the exact solution",
+    "comment": "Classic Richardson (l_abs_tol=1e-12), the pointwise across-groupset iteration (ags_tolerance=1e-12), the l2 across-groupset iteration (ags_tolerance=1e-8, rho 0.95), and the default residual across-groupset iteration (ags_tolerance=l_abs_tol=1e-6, rho 0.99) with GMRES, classic Richardson, and mixed inner solves in infinite media must reach their tolerances against the exact solution",
     "num_procs": 2,
     "checks": [
       {"type": "KeyValuePair", "key": "ITER_RICHARDSON_MAX_ERR", "goldvalue": 0, "abs_tol": 1e-11},
       {"type": "KeyValuePair", "key": "ITER_AGS_POINTWISE_MAX_ERR", "goldvalue": 0, "abs_tol": 1e-11},
-      {"type": "KeyValuePair", "key": "ITER_AGS_L2_ERR_OVER_TOL", "goldvalue": 0, "abs_tol": 1.0}
+      {"type": "KeyValuePair", "key": "ITER_AGS_L2_ERR_OVER_TOL", "goldvalue": 0, "abs_tol": 1.0},
+      {"type": "KeyValuePair", "key": "ITER_AGS_RESIDUAL_CONVERGED", "goldvalue": 1, "abs_tol": 0.5},
+      {"type": "KeyValuePair", "key": "ITER_AGS_RESIDUAL_ERR_OVER_BOUND", "goldvalue": 0, "abs_tol": 1.0},
+      {"type": "KeyValuePair", "key": "ITER_AGS_RESIDUAL_RICHARDSON_CONVERGED", "goldvalue": 1, "abs_tol": 0.5},
+      {"type": "KeyValuePair", "key": "ITER_AGS_RESIDUAL_RICHARDSON_ERR_OVER_BOUND", "goldvalue": 0, "abs_tol": 1.0},
+      {"type": "KeyValuePair", "key": "ITER_AGS_RESIDUAL_MIXED_CONVERGED", "goldvalue": 1, "abs_tol": 0.5},
+      {"type": "KeyValuePair", "key": "ITER_AGS_RESIDUAL_MIXED_ERR_OVER_BOUND", "goldvalue": 0, "abs_tol": 1.0}
     ]
   },
   {
     "file": "iteration_tolerance_verification.py",
-    "comment": "Classic Richardson (l_abs_tol=1e-12), the pointwise across-groupset iteration (ags_tolerance=1e-12), and the l2 across-groupset iteration (ags_tolerance=1e-8, rho 0.95) in infinite media must reach their tolerances against the exact solution (CBC sweeps)",
+    "comment": "Classic Richardson (l_abs_tol=1e-12), the pointwise across-groupset iteration (ags_tolerance=1e-12), the l2 across-groupset iteration (ags_tolerance=1e-8, rho 0.95), and the default residual across-groupset iteration (ags_tolerance=l_abs_tol=1e-6, rho 0.99) with GMRES, classic Richardson, and mixed inner solves in infinite media must reach their tolerances against the exact solution (CBC sweeps)",
     "outfileprefix": "iteration_tolerance_verification_cbc",
     "num_procs": 2,
     "args": [
@@ -3032,7 +3088,13 @@
     "checks": [
       {"type": "KeyValuePair", "key": "ITER_RICHARDSON_MAX_ERR", "goldvalue": 0, "abs_tol": 1e-11},
       {"type": "KeyValuePair", "key": "ITER_AGS_POINTWISE_MAX_ERR", "goldvalue": 0, "abs_tol": 1e-11},
-      {"type": "KeyValuePair", "key": "ITER_AGS_L2_ERR_OVER_TOL", "goldvalue": 0, "abs_tol": 1.0}
+      {"type": "KeyValuePair", "key": "ITER_AGS_L2_ERR_OVER_TOL", "goldvalue": 0, "abs_tol": 1.0},
+      {"type": "KeyValuePair", "key": "ITER_AGS_RESIDUAL_CONVERGED", "goldvalue": 1, "abs_tol": 0.5},
+      {"type": "KeyValuePair", "key": "ITER_AGS_RESIDUAL_ERR_OVER_BOUND", "goldvalue": 0, "abs_tol": 1.0},
+      {"type": "KeyValuePair", "key": "ITER_AGS_RESIDUAL_RICHARDSON_CONVERGED", "goldvalue": 1, "abs_tol": 0.5},
+      {"type": "KeyValuePair", "key": "ITER_AGS_RESIDUAL_RICHARDSON_ERR_OVER_BOUND", "goldvalue": 0, "abs_tol": 1.0},
+      {"type": "KeyValuePair", "key": "ITER_AGS_RESIDUAL_MIXED_CONVERGED", "goldvalue": 1, "abs_tol": 0.5},
+      {"type": "KeyValuePair", "key": "ITER_AGS_RESIDUAL_MIXED_ERR_OVER_BOUND", "goldvalue": 0, "abs_tol": 1.0}
     ]
   },
   {
@@ -3656,6 +3718,44 @@
     ]
   },
   {
+    "file": "inactive_scattering_source.py",
+    "comment": "Omitting groups that receive but never return particles is exact in forward and adjoint mode; omitting a group that feeds simulated groups is rejected",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "FORWARD_PHI_0=",
+        "goldvalue": 2.0,
+        "abs_tol": 1.0e-9
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "FORWARD_PHI_1=",
+        "goldvalue": 1.0,
+        "abs_tol": 1.0e-9
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ADJOINT_PHI_0=",
+        "goldvalue": 2.0,
+        "abs_tol": 1.0e-9
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ADJOINT_PHI_1=",
+        "goldvalue": 1.0,
+        "abs_tol": 1.0e-9
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "OMITTED_SOURCE_REJECTED=",
+        "goldvalue": 1,
+        "abs_tol": 0.0
+      }
+    ]
+  },
+  {
     "file": "transport_1d_energy_deposition_native_xs.py",
     "comment": "1D infinite medium (reflecting slab), neutron and photon groups, ENERGY_DEPOSITION read from an OpenSn cross-section file: the energy_deposition field function integral (0.35) and average (0.035) and the group fluxes (2, 7.5) against the exact values, within 1e-10 of each",
     "num_procs": 1,
@@ -4169,6 +4269,24 @@
         "key": "BAL_REC_CLOSURE_AFTER_CHANGE=",
         "goldvalue": 0.0,
         "abs_tol": 1.0e-9
+      }
+    ]
+  },
+  {
+    "file": "flux_harmonics.py",
+    "comment": "Remap a saved axial current by harmonic label when the reader orders the harmonics differently",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "ErrorCode",
+        "error_code": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "FluxHarmonicsOK=",
+        "goldvalue": 1.0,
+        "abs_tol": 0.0
       }
     ]
   }

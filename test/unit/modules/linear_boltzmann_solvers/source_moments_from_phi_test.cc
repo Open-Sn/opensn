@@ -76,22 +76,25 @@ MakeTwoGroupXS()
                 "TRANSFER_MOMENTS_END\n");
 }
 
-/// A 2D XY problem with P1 scattering and one groupset per group, so that the source moments
-/// include across-groupset scattering and fission.
+/// One groupset per group, so that the source moments include across-groupset scattering and
+/// fission. Without arguments, it is a 2D XY problem with P1 scattering.
 std::shared_ptr<DiscreteOrdinatesProblem>
-MakeProblem()
+MakeProblem(std::shared_ptr<AngularQuadrature> first = nullptr,
+            std::shared_ptr<AngularQuadrature> second = nullptr)
 {
-  auto grid = BuildSquareMesh(1.0, 8, 0.0);
+  if (not first)
+    first = std::make_shared<GLCProductQuadrature2DXY>(2, 4, 1);
+  if (not second)
+    second = first;
+  auto grid = first->GetDimension() == 3 ? BuildBoxMesh(1.0, 2, 0.0) : BuildSquareMesh(1.0, 8, 0.0);
   grid->SetUniformBlockID(0);
 
-  const auto quadrature =
-    std::shared_ptr<AngularQuadrature>(std::make_shared<GLCProductQuadrature2DXY>(2, 4, 1));
   ParameterBlock groupsets("groupsets");
   for (int g = 0; g < 2; ++g)
   {
     ParameterBlock groupset(std::to_string(g));
     groupset.AddParameter(ParameterBlock("groups_from_to", std::vector<int>{g, g}));
-    groupset.AddParameter("angular_quadrature", quadrature);
+    groupset.AddParameter("angular_quadrature", g == 0 ? first : second);
     groupsets.AddParameter(groupset);
   }
   groupsets.ChangeToArray();
@@ -152,6 +155,27 @@ ReferenceSourceMoments(const LBSProblem& problem, const std::vector<double>& phi
 }
 
 } // namespace
+
+// Groupsets whose quadratures list different spherical harmonics, or the same harmonics in a
+// different order, are rejected: the moment index would couple different harmonics.
+TEST(MakeSourceMomentsFromPhiTest, RejectsDifferentHarmonicsBetweenGroupsets)
+{
+  const auto full = std::make_shared<GLCProductQuadrature3DXYZ>(4, 8, 2);
+  const auto reduced = std::make_shared<GLCProductQuadrature3DXYZ>(
+    2, 4, 2, false, OperatorConstructionMethod::GALERKIN_THREE);
+  ASSERT_EQ(full->GetScatteringOrder(), reduced->GetScatteringOrder());
+  ASSERT_NE(full->GetNumMoments(), reduced->GetNumMoments());
+  EXPECT_THROW(MakeProblem(full, reduced), std::invalid_argument);
+  EXPECT_THROW(MakeProblem(reduced, full), std::invalid_argument);
+
+  const auto standard = std::make_shared<GLCProductQuadrature3DXYZ>(4, 8, 1);
+  const auto galerkin = std::make_shared<GLCProductQuadrature3DXYZ>(
+    4, 8, 1, false, OperatorConstructionMethod::GALERKIN_THREE);
+  ASSERT_EQ(standard->GetNumMoments(), galerkin->GetNumMoments());
+  ASSERT_NE(standard->GetMomentToHarmonicsIndexMap(), galerkin->GetMomentToHarmonicsIndexMap());
+  EXPECT_THROW(MakeProblem(standard, galerkin), std::invalid_argument);
+  EXPECT_NO_THROW(MakeProblem(standard, standard));
+}
 
 // The form without an argument makes the source moments from phi_new: with phi_old different from
 // phi_new, it gives bit for bit the result of the overload given phi_new, equal to the reference

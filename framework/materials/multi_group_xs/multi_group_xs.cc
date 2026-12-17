@@ -270,6 +270,11 @@ MultiGroupXS::Combine(
     const auto& F = xs->GetProductionMatrix(false);
     const auto custom_xs_names = xs->GetCustomXSNames();
 
+    // A production matrix need not admit a single spectrum. If any contributing
+    // fissile component lacks chi, a partial sum is not a spectrum of the mixture.
+    if (include_fission and density != 0.0 and chi.empty())
+      mgxs.chi_.clear();
+
     // Here, raw cross sections are scaled by densities and spectra by
     // fractional densities. The latter is done to preserve a unit spectra.
     for (unsigned int g = 0; g < n_grps; ++g)
@@ -297,7 +302,7 @@ MultiGroupXS::Combine(
       if (include_fission)
       {
         mgxs.sigma_f_[g] += density * sig_f[g];
-        if (not chi.empty())
+        if (not mgxs.chi_.empty() and not chi.empty())
           mgxs.chi_[g] += ff_i * chi[g];
         mgxs.nu_sigma_f_[g] += density * nu_sig_f[g];
         for (unsigned int gp = 0; gp < mgxs.num_groups_; ++gp)
@@ -511,8 +516,10 @@ MultiGroupXS::GetStoppingPowerGroupRanges() const
     if (g >= stopping_power_.size())
       break;
 
-    const unsigned int g_begin = g;
-    while (g < stopping_power_.size() and std::abs(stopping_power_[g]) > STOPPING_POWER_TOLERANCE)
+    const unsigned int g_begin = g++;
+    while (g < stopping_power_.size() and
+           std::abs(stopping_power_[g]) > STOPPING_POWER_TOLERANCE and
+           (particle_types_.empty() or particle_types_[g] == particle_types_[g_begin]))
       ++g;
     ranges.emplace_back(g_begin, g);
   }

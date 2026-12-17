@@ -1,5 +1,25 @@
 [
   {
+    "file": "volume_postprocessor_active_groups.py",
+    "comment": "Cross-section multipliers and derived fields use only the simulated groups of a larger library",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "PP_ACTIVE_ABSORPTION=",
+        "goldvalue": 20.0,
+        "abs_tol": 1.0e-9
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "FIELD_ACTIVE_ABSORPTION=",
+        "goldvalue": 20.0,
+        "abs_tol": 1.0e-9
+      }
+    ]
+  },
+  {
     "file": "volume_postprocessor_custom_xs.py",
     "comment": "VolumePostprocessor: a custom cross section carried only by the selected material is accepted (prompt over total production in (0.98, 1)), the same cross section over a domain with a material that lacks it is rejected on every rank, and sigma_f over only the non-fissile block is zero",
     "num_procs": 2,

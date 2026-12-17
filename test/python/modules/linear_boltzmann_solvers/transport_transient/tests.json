@@ -1,11 +1,56 @@
 [
   {
+    "file": "transient_balance_solve_time.py",
+    "comment": "A pulsed source at the Crank-Nicolson midpoint has the same strength in the balance report as in the transport solve.",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "CALLBACK_PRODUCTION=",
+        "goldvalue": 2.0,
+        "abs_tol": 1e-11
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "CALLBACK_INVENTORY_RESIDUAL=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-11
+      }
+    ]
+  },
+  {
     "file": "transient_balance_large_reflecting_currents.py",
     "num_procs": 2,
     "checks": [
       {
         "type": "StrCompare",
         "key": "Reflecting currents cancel before computing particle balance"
+      }
+    ]
+  },
+  {
+    "file": "transient_leakage_stage.py",
+    "comment": "Crank-Nicolson leakage uses the same time for incoming and outgoing currents.",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "STAGE_LEAKAGE=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-11
+      }
+    ]
+  },
+  {
+    "file": "transient_moment_inflow.py",
+    "comment": "Balance and net leakage exclude the incident flux ignored by a source-moment solve.",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "MOMENT_INFLOW_ERROR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-11
       }
     ]
   },
@@ -433,6 +478,24 @@
     ]
   },
   {
+    "file": "transient_ic_restart_stale_psi.py",
+    "comment": "A steady restart without usable angular flux replaces the angular flux of an earlier solve, on the same and on another partition",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "ErrorCode",
+        "error_code": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "StalePsiOK=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ]
+  },
+  {
     "file": "transient_init_from_steady_restart_cbc.py",
     "comment": "Transient initial condition loaded directly from a steady-state restart (CBC)",
     "num_procs": 4,
@@ -632,6 +695,20 @@
         "key": "ZERO_STATE_REL_DIFF",
         "wordnum": 1,
         "gold": 0.0,
+        "abs_tol": 1e-12
+      }
+    ]
+  },
+  {
+    "file": "transient_restart_quadrature.py",
+    "comment": "Reject restart angular flux written with a different quadrature of the same size",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "RESTART_QUAD_REFUSALS",
+        "wordnum": 1,
+        "gold": 2,
         "abs_tol": 1e-12
       }
     ]
@@ -2401,6 +2478,64 @@
     ]
   },
   {
+    "file": "transient_pi_precursor_restart.py",
+    "comment": "The initial condition from a critical power iteration checkpoint keeps the flux constant over two transient steps with delayed emission.",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "PI_EQUILIBRIUM_ERROR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "transient_bdf2_family_restart.py",
+    "comment": "A change in precursor count at the final callback leaves a readable checkpoint. Compare two resumed steps with a fresh BDF2 solver on the remapped state.",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "FAMILY_RESTART_ERROR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "transient_callback_restart.py",
+    "comment": "A change to dt in a callback survives a clipped last step and a restart, reproducing the backward Euler flux in a uniform reflecting slab.",
+    "num_procs": 1,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "ADAPTIVE_STEP_ERROR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ADAPTIVE_FLUX_ERROR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "transient_short_interval.py",
+    "comment": "Execute every step of a few-femtosecond pulse and recover the closed-form backward Euler flux in a uniform reflecting slab.",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "SHORT_INTERVAL_FLUX_ERROR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
     "file": "transient_bdf2_infinite_medium.py",
     "comment": "BDF2 in an infinite medium with two groups and two precursor families: variable Advance steps and a shortened Execute step match the textbook variable-step BDF2 recurrence, sources are evaluated at t^{n+1}, the balance closes against the previous inventory, the pure-absorber error converges at second order, a failed step keeps the state and is retried as a backward-Euler step, and theta with bdf2, SetTheta and a step ratio of 1 + sqrt(2) are rejected",
     "num_procs": 2,
@@ -2547,6 +2682,20 @@
         "key": "BDF2_RESTART_TIMED_DUMP_MAX_REL_DIFF=",
         "goldvalue": 0.0,
         "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "restart_harmonics.py",
+    "comment": "Keep both BDF2 time levels in physical harmonic order when the angular operator changes.",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RestartHarmonicsOK=",
+        "goldvalue": 1.0,
+        "abs_tol": 0.0
       }
     ]
   },

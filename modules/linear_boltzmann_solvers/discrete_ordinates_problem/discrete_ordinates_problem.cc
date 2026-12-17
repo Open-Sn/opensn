@@ -497,8 +497,11 @@ DiscreteOrdinatesProblem::CheckConfigurationErrors(std::vector<std::string>& err
       errors.emplace_back("Groupset " + std::to_string(groupset.id) +
                           ": wgdsa_energy_coupling requires apply_wgdsa.");
 
-  // Quadratures: every groupset needs one, with a common scattering order and the mesh dimension.
+  // Quadratures: every groupset needs one, with the mesh dimension and the moment layout of the
+  // first quadrature. Scattering couples groups by moment index, so every groupset must list the
+  // same spherical harmonics in the same order.
   const auto grid_dim = grid_->GetDimension();
+  const AngularQuadrature* reference = nullptr;
   for (const auto& groupset : groupsets_)
   {
     if (not groupset.quadrature)
@@ -507,9 +510,17 @@ DiscreteOrdinatesProblem::CheckConfigurationErrors(std::vector<std::string>& err
                           " does not have an associated quadrature set.");
       continue;
     }
+    if (not reference)
+      reference = groupset.quadrature.get();
+    const auto quad_dim = groupset.quadrature->GetDimension();
     if (groupset.quadrature->GetScatteringOrder() != scattering_order_)
       errors.emplace_back("Number of scattering moments differs between groupsets.");
-    const auto quad_dim = groupset.quadrature->GetDimension();
+    else if (quad_dim == reference->GetDimension() and
+             groupset.quadrature->GetMomentToHarmonicsIndexMap() !=
+               reference->GetMomentToHarmonicsIndexMap())
+      errors.emplace_back("Groupset " + std::to_string(groupset.id) +
+                          ": its quadrature selects different spherical harmonics, or orders "
+                          "them differently, than the quadrature of the first groupset.");
     if (grid_dim != quad_dim)
       errors.emplace_back("Dimensionality of quadrature set (" + std::to_string(quad_dim) +
                           ") for groupset #" + std::to_string(groupset.id) +
@@ -641,7 +652,7 @@ DiscreteOrdinatesProblem::CheckCSDA(std::vector<std::string>& errors) const
     errors.emplace_back(error.what());
   }
 
-  for (const auto& [_, xs] : xs_map)
+  for (const auto& [block_id, xs] : xs_map)
   {
     const auto& stopping_power = xs->GetStoppingPower();
     if (stopping_power.empty())
@@ -656,6 +667,22 @@ DiscreteOrdinatesProblem::CheckCSDA(std::vector<std::string>& errors) const
       errors.emplace_back("CSDA stopping power must contain finite, nonnegative values.");
     if (xs->GetStoppingPowerGroupRanges().size() > 2)
       errors.emplace_back("CSDA supports at most two disjoint nonzero-stopping-power ranges.");
+
+    // The sweep, WGDSA and the cutoff rules split slowing down by the species of each material, so
+    // a material cannot take the species of its charged groups from another material.
+    const auto& types = xs->GetParticleTypes();
+    bool reported = false;
+    for (const auto& [g_begin, g_end] : xs->GetStoppingPowerGroupRanges())
+      for (unsigned int g = g_begin; g < g_end and not reported; ++g)
+        if (g >= types.size() or
+            (types[g] != ParticleType::ELECTRON and types[g] != ParticleType::POSITRON))
+        {
+          errors.emplace_back("The material of block " + std::to_string(block_id) +
+                              " has nonzero stopping power in group " + std::to_string(g) +
+                              " but no electron or positron identity for it. Supply "
+                              "particle_order when loading the CEPXS library.");
+          reported = true;
+        }
   }
 
   const auto charged_ranges = FindCSDAProblemChargedGroupRanges(xs_map, num_groups_);
@@ -669,58 +696,17 @@ DiscreteOrdinatesProblem::CheckCSDA(std::vector<std::string>& errors) const
 
   // CSDA needs the particle types of a material, when it has them, for exactly the simulated
   // groups.
-  const bool particle_types_mismatch =
-    std::any_of(xs_map.begin(),
-                xs_map.end(),
-                [this](const auto& block_xs)
-                {
-                  const auto& types = block_xs.second->GetParticleTypes();
-                  return not types.empty() and types.size() != num_groups_;
-                });
-  if (particle_types_mismatch)
+  if (std::any_of(xs_map.begin(),
+                  xs_map.end(),
+                  [this](const auto& block_xs)
+                  {
+                    const auto& types = block_xs.second->GetParticleTypes();
+                    return not types.empty() and types.size() != num_groups_;
+                  }))
     errors.emplace_back(
       "CSDA particle metadata is incompatible with the configured number of groups.");
-
-  // The problem's particle-species map. LBSProblem::CheckConfigurationErrors reports a map that
-  // cannot be resolved.
-  std::vector<ParticleType> particle_types;
-  if (not particle_types_mismatch)
-  {
-    try
-    {
-      particle_types = ResolveParticleTypes(xs_map, num_groups_);
-    }
-    catch (const std::invalid_argument&)
-    {
-      particle_types.clear();
-    }
-  }
-  if (not particle_types.empty())
-    for (const auto& [g_begin, g_end] : charged_ranges)
-      for (unsigned int g = g_begin; g < g_end; ++g)
-        if (particle_types[g] != ParticleType::ELECTRON and
-            particle_types[g] != ParticleType::POSITRON)
-          errors.emplace_back("Charged group " + std::to_string(g) +
-                              " has no electron or positron identity. Supply particle_order when "
-                              "loading the CEPXS library.");
-
-  // Slowing-down couples each charged group to the group above it and ends at the bottom of its
-  // range. An electron range that runs into a positron range would carry electrons past their
-  // cutoff into the positron groups.
-  if (not particle_types.empty())
-    for (const auto& [g_begin, g_end] : charged_ranges)
-      for (unsigned int g = g_begin + 1; g < g_end; ++g)
-        if (particle_types[g] != particle_types[g - 1] and
-            particle_types[g - 1] != ParticleType::UNKNOWN and
-            particle_types[g] != ParticleType::UNKNOWN)
-        {
-          errors.emplace_back("CSDA charged-particle group range [" + std::to_string(g_begin) +
-                              ", " + std::to_string(g_end - 1) +
-                              "] contains both electron and positron groups. Separate the "
-                              "electron and positron groups with the groups of another particle, "
-                              "such as photons.");
-          break;
-        }
+  // Each material identifies its charged groups (see above). LBSProblem::CheckConfigurationErrors
+  // reports materials that disagree on the species of a group.
 
   for (const auto& [g_begin, g_end] : charged_ranges)
   {
@@ -845,6 +831,16 @@ void
 DiscreteOrdinatesProblem::InitializeSourceFunction()
 {
   using namespace std::placeholders;
+  // The emission is solution state, like the flux it comes from: a rebuild keeps it unless the
+  // couplings change.
+  auto annihilations = options_.csda_enabled
+                         ? FindCSDAAnnihilations(GetBlockID2XSMap(), num_groups_)
+                         : std::vector<CSDAAnnihilation>{};
+  if (annihilations != csda_annihilations_ or
+      csda_annihilation_source_.size() != annihilations.size())
+    csda_annihilation_source_.assign(annihilations.size(),
+                                     std::vector<double>(discretization_->GetNumLocalNodes(), 0.0));
+  csda_annihilations_ = std::move(annihilations);
   if (IsTimeDependent())
   {
     auto src_function = std::make_shared<TransientSourceFunction>(*this);
@@ -856,6 +852,41 @@ DiscreteOrdinatesProblem::InitializeSourceFunction()
     auto src_function = std::make_shared<SourceFunction>(*this);
     SetActiveSetSourceFunction(
       std::bind(&SourceFunction::operator(), src_function, _1, _2, _3, _4)); // NOLINT
+  }
+}
+
+void
+DiscreteOrdinatesProblem::UpdateCSDAAnnihilationSource(const LBSGroupset& groupset)
+{
+  for (size_t a = 0; a < csda_annihilations_.size(); ++a)
+  {
+    const auto& coupling = csda_annihilations_[a];
+    const auto g_pos = coupling.positron_group;
+    if (g_pos < groupset.first_group or g_pos > groupset.last_group)
+      continue;
+
+    auto& source = csda_annihilation_source_[a];
+    const auto phi = std::as_const(phi_new_local_).Block(flux_moment_layout_.GetGroupBlock(g_pos));
+    for (const auto& cell : grid_->GetLocalCells())
+    {
+      const auto& transport_view = cell_transport_views_[cell->local_id];
+      const auto& stopping_power = block_id_to_xs_map_.at(cell->block_id)->GetStoppingPower();
+      const auto& cutoffs = coupling.material_cutoffs.at(cell->block_id);
+      for (int i = 0; i < transport_view.GetNumNodes(); ++i)
+      {
+        // Positrons leaving each cutoff of the cell's material, two photons each. The problem-wide
+        // block lies in one groupset, so every cutoff group is in the flux block of g_pos.
+        const auto node = discretization_->MapDOFLocal(*cell, i);
+        double emission = 0.0;
+        for (const auto& [g, width] : cutoffs)
+        {
+          const double phi_e = phi_e_new_local_[cell->local_id * num_groups_ + g];
+          emission +=
+            2.0 * stopping_power[g] * (phi[transport_view.MapBlockDOF(i, 0, g)] / width - phi_e);
+        }
+        source[node] = emission;
+      }
+    }
   }
 }
 
@@ -925,6 +956,7 @@ DiscreteOrdinatesProblem::InitializeFCS()
         for (size_t g = 0; g < num_groups_; ++g)
         {
           double rhs = 0.0;
+          // A material can have more groups than the problem. Omitted groups have no flux.
           if (ell < transfer_matrices.size())
             for (const auto& [_, gp, sigma_sm] : transfer_matrices[ell].Row(g))
               if (gp < num_groups_)
@@ -1987,6 +2019,8 @@ DiscreteOrdinatesProblem::ResetDerivedSolutionVectors()
   adjoint_solution_reoriented_ = false;
   ZeroPsi();
   ZeroPhiE();
+  for (auto& source : csda_annihilation_source_)
+    std::fill(source.begin(), source.end(), 0.0);
   ZeroIncomingDelayedPsi();
 }
 
@@ -2009,6 +2043,22 @@ DiscreteOrdinatesProblem::ReadProblemRestartData(hid_t file_id,
   // the solver's restart data included, has been read on every rank.
   restart_replaced_angular_flux_ = angular_flux_replaced;
   return success;
+}
+
+std::vector<LBSProblem::RestartCellwiseVector>
+DiscreteOrdinatesProblem::GetRestartCellwiseVectors()
+{
+  // Only the sweep computes these, so the flux moments do not determine them. The balances, the
+  // CSDA field functions, and the source moments use them.
+  // Every rank must list the same datasets, so the slope follows csda_enabled, which allocates it,
+  // and not the local size.
+  std::vector<RestartCellwiseVector> vectors;
+  if (options_.csda_enabled)
+    vectors.push_back({"csda_energy_slope", phi_e_new_local_, num_groups_, false});
+  for (size_t a = 0; a < csda_annihilation_source_.size(); ++a)
+    vectors.push_back(
+      {"csda_annihilation_source" + std::to_string(a), csda_annihilation_source_[a], 1, true});
+  return vectors;
 }
 
 void

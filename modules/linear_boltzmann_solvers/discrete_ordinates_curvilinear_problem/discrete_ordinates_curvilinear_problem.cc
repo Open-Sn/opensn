@@ -6,6 +6,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_curvilinear_problem/sweep_chunks/aah_sweep_chunk_spherical.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_curvilinear_problem/sweep_chunks/cbc_sweep_chunk_rz.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_curvilinear_problem/sweep_chunks/cbc_sweep_chunk_spherical.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_curvilinear_problem/sweep_chunks/curvilinear_sweep_chunk_utils.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/sweep.h"
 #include "framework/math/spatial_discretization/finite_element/piecewise_linear/piecewise_linear_discontinuous.h"
 #include "framework/math/quadratures/angular/curvilinear_product_quadrature.h"
@@ -15,6 +16,7 @@
 #include "framework/runtime.h"
 #include "framework/utils/error.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <stdexcept>
 
@@ -121,33 +123,49 @@ DiscreteOrdinatesCurvilinearProblem::CheckConfigurationErrors(
   // Every boundary face must be orthogonal to a Cartesian axis. Collective.
   const std::vector<Vector3> unit_normal_vectors = {
     Vector3(1.0, 0.0, 0.0), Vector3(0.0, 1.0, 0.0), Vector3(0.0, 0.0, 1.0)};
-  int local_non_orthogonal = 0;
+  enum
+  {
+    NON_ORTHOGONAL,
+    REFLECTING_RMIN,
+    REFLECTING_RMAX,
+    NUM_FLAGS
+  };
+  std::array<int, NUM_FLAGS> local{}, global{};
   for (const auto& cell : grid_->GetLocalCells())
     for (const auto& face : cell->faces)
-      if (not face.has_neighbor and
-          std::none_of(unit_normal_vectors.begin(),
+    {
+      if (face.has_neighbor)
+        continue;
+      if (std::none_of(unit_normal_vectors.begin(),
                        unit_normal_vectors.end(),
                        [&face](const Vector3& e)
                        { return std::fabs(face.normal.Dot(e)) > 0.999999; }))
-        local_non_orthogonal = 1;
-  int non_orthogonal = 0;
-  mpi_comm.all_reduce(local_non_orthogonal, non_orthogonal, mpi::op::max<int>());
-  if (non_orthogonal != 0)
+        local[NON_ORTHOGONAL] = 1;
+
+      // An imported RZ mesh can use any boundary name. Only constant-z faces
+      // and the symmetry axis admit reflection. Use the sweep's exact axis test.
+      if (not cylindrical or std::fabs(face.normal.x) <= 0.999999)
+        continue;
+      const auto definition = boundary_definitions_.find(face.neighbor_id);
+      if (definition == boundary_definitions_.end() or
+          definition->second.type != LBSBoundaryType::REFLECTING)
+        continue;
+      if (face.normal.x > 0.0)
+        local[REFLECTING_RMAX] = 1;
+      else if (not IsZeroRadiusFace(*grid_, face, 0))
+        local[REFLECTING_RMIN] = 1;
+    }
+
+  mpi_comm.all_reduce(local.data(), NUM_FLAGS, global.data(), mpi::op::max<int>());
+  if (global[NON_ORTHOGONAL])
     errors.emplace_back(
       "Mesh contains boundary faces not orthogonal with respect to Cartesian reference frame.");
-
-  // A reflecting outer surface is valid in 1D spherical geometry (mu -> -mu); in RZ the outer
-  // radial boundary has no mirror direction in the quadrature.
-  const auto& boundary_names = grid_->GetBoundaryNameMap();
-  const auto rmax = boundary_names.find("xmax");
-  if (cylindrical and rmax != boundary_names.end())
-  {
-    const auto definition = boundary_definitions_.find(rmax->second);
-    if (definition != boundary_definitions_.end() and
-        definition->second.type == LBSBoundaryType::REFLECTING)
-      errors.emplace_back("Reflecting boundary on rmax is not supported in RZ. Please use vacuum "
-                          "or isotropic on rmax.");
-  }
+  if (global[REFLECTING_RMIN])
+    errors.emplace_back("Reflecting boundary on rmin requires r = 0 in RZ. For an annulus, "
+                        "use a vacuum, isotropic, or arbitrary boundary condition on rmin.");
+  if (global[REFLECTING_RMAX])
+    errors.emplace_back("Reflecting boundary on rmax is not supported in RZ. Use a vacuum, "
+                        "isotropic, or arbitrary boundary condition on rmax.");
 }
 
 void

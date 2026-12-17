@@ -139,7 +139,7 @@ orthogonal mesh directly in Python.
 Important constructor parameters:
 
 * ``node_sets``: required list of coordinate arrays
-* ``coord_sys``: ``"cartesian"`` or ``"cylindrical"``
+* ``coord_sys``: ``"cartesian"``, ``"cylindrical"``, or ``"spherical"``
 * ``inputs``: optional list of preceding mesh generators
 * ``partitioner``: optional graph partitioner
 * ``replicated_mesh``: optional replicated/distributed choice
@@ -158,17 +158,14 @@ Example:
        ],
    ).Execute()
 
-For orthogonal meshes, it is necessary to assign the boundary and material ids
-after creation:
+The generator assigns boundary ids and names, including when
+``distributed_generation=True``. The three-dimensional mesh above has boundaries
+``xmin``, ``xmax``, ``ymin``, ``ymax``, ``zmin``, and ``zmax``. Assign block ids
+consistent with the material map. This example uses one material in block 0.
 
 .. code-block:: python
 
-   mesh.SetOrthogonalBoundaries()
-   mesh.SetUniformBlockID(N)
-
-This creates the usual named boundaries such as ``xmin``, ``xmax``, ``ymin``,
-``ymax``, ``zmin``, ``zmax``, and sets the block id of all cells to the integer
-value N.
+   mesh.SetUniformBlockID(0)
 
 .. note::
 
@@ -206,6 +203,7 @@ Supported import families include:
   CAD or geometry tools.
 * ``.msh``: Gmsh, in MSH format 2.2 (ASCII) or 4.1 (ASCII or binary), with first-order
   tetrahedra, hexahedra, prisms, and pyramids in 3D, or triangles and quadrilaterals in 2D.
+  Node tags may be sparse or out of order. The reader maps them to compact vertex indices.
   The physical tag of each cell becomes its block ID. Cells of an entity without a physical
   tag get block ID 0. Named physical surfaces (curves in 2D) become named boundaries. Gmsh
   numbers physical groups separately in each dimension, so a boundary group may have the same
@@ -368,13 +366,24 @@ construction choice for new users.
 Coordinate Systems
 ==================
 
-Several mesh generators accept ``coord_sys``:
+:py:class:`pyopensn.mesh.OrthogonalMeshGenerator` and
+:py:class:`pyopensn.mesh.FromFileMeshGenerator` accept ``coord_sys``.
 
-* ``"cartesian"``
-* ``"cylindrical"``
+* ``"cartesian"`` (default) for Cartesian geometry
+* ``"cylindrical"`` for 2D axisymmetric ``r-z`` transport
+* ``"spherical"`` for 1D radial transport
 
-Cartesian is the default for ordinary ``x``, ``y``, ``z`` geometry. Use
-``"cylindrical"`` for axisymmetric ``r-z`` style meshes and problems.
+For a sphere, supply one array of radii and use ``zmin`` and ``zmax`` for the
+inner and outer surfaces. The center at radius zero needs no boundary condition.
+On an orthogonal ``r-z`` mesh, use ``rmin``, ``rmax``, ``zmin``, and ``zmax``
+for the transport boundary conditions. On an imported unstructured mesh, use the
+boundary names from the file.
+
+Set ``coord_sys`` on the generator that creates or imports the mesh.
+:py:class:`pyopensn.mesh.DistributedMeshGenerator` and
+:py:class:`pyopensn.mesh.SplitFileMeshGenerator` preserve the coordinate system
+and boundary names when partitioning that mesh. A read-only split-file load
+restores them from the partition files.
 
 Examples:
 
@@ -388,6 +397,11 @@ Examples:
    mesh = OrthogonalMeshGenerator(
        node_sets=[r_nodes, z_nodes],
        coord_sys="cylindrical",
+   ).Execute()
+
+   mesh = OrthogonalMeshGenerator(
+       node_sets=[r_nodes],
+       coord_sys="spherical",
    ).Execute()
 
    mesh = FromFileMeshGenerator(
@@ -637,8 +651,9 @@ The main boundary-assignment methods are:
 * :py:meth:`SetBoundaryIDFromLogicalVolume`
 * :py:meth:`SetOrthogonalBoundaries`
 
-For orthogonal meshes, ``SetOrthogonalBoundaries`` is usually the simplest
-choice.
+Use ``SetOrthogonalBoundaries`` to reassign the standard names by face
+orientation when every boundary face lies on the corresponding side of
+the mesh's bounding box.
 
 For more general workflows, logical-volume boundary assignment is often the
 most practical way to label selected surfaces.

@@ -6,6 +6,7 @@
 #include <gtest/gtest.h>
 #include <array>
 #include <cmath>
+#include <limits>
 
 using namespace opensn;
 
@@ -35,6 +36,22 @@ TEST(ConvergenceRateEstimator, FirstChangeHasZeroRate)
   EXPECT_DOUBLE_EQ(estimator.GetRate(), 0.0);
   EXPECT_TRUE(estimator.Converged(1.0e-6));
   EXPECT_FALSE(estimator.Converged(4.0e-7));
+}
+
+TEST(ConvergenceRateEstimator, PriorRateScalesFirstChangeUntilMeasured)
+{
+  // A later solve of a system that converges at rate 0.9 tests its first change at that rate, so
+  // a first change of 5e-7 no longer passes 1e-6. The second change measures the rate.
+  ConvergenceRateEstimator estimator(0.9);
+  EXPECT_DOUBLE_EQ(estimator.Update(5.0e-7), 0.9);
+  EXPECT_FALSE(estimator.HasRate());
+  EXPECT_FALSE(estimator.Converged(1.0e-6));
+  EXPECT_TRUE(estimator.Converged(1.0e-5));
+  EXPECT_DOUBLE_EQ(estimator.Update(2.5e-7), 0.5);
+  EXPECT_TRUE(estimator.HasRate());
+  // A prior outside [0, 1] is clamped like a measured rate.
+  EXPECT_DOUBLE_EQ(ConvergenceRateEstimator(1.5).Update(1.0), 1.0);
+  EXPECT_DOUBLE_EQ(ConvergenceRateEstimator(-0.5).Update(1.0), 0.0);
 }
 
 TEST(ConvergenceRateEstimator, GeometricSequenceScalesTolerance)
@@ -105,6 +122,16 @@ TEST(ConvergenceRateEstimator, ZeroPreviousChangeGivesRateOne)
 {
   ConvergenceRateEstimator estimator;
   estimator.Update(0.0);
+  EXPECT_DOUBLE_EQ(estimator.Update(1.0e-8), 1.0);
+  EXPECT_FALSE(estimator.Converged(1.0e-6));
+}
+
+TEST(ConvergenceRateEstimator, InfinitePreviousChangeGivesRateOne)
+{
+  const double inf = std::numeric_limits<double>::infinity();
+  ConvergenceRateEstimator estimator;
+  estimator.Update(inf);
+  EXPECT_DOUBLE_EQ(estimator.Update(inf), 1.0);
   EXPECT_DOUBLE_EQ(estimator.Update(1.0e-8), 1.0);
   EXPECT_FALSE(estimator.Converged(1.0e-6));
 }

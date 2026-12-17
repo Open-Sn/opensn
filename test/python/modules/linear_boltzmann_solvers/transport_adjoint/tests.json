@@ -1545,6 +1545,19 @@
     ]
   },
   {
+    "file": "response_surf_thin.py",
+    "comment": "Preserve the transmitted current when opposite sides of a narrow face list nearby vertices in different orders.",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "THIN_SURFACE_RESPONSE_ERROR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
     "file": "response_surf_1d.py",
     "comment": "On a 1D slab with P1 scattering, the surface responses of a plane and of the boundaries match the volume duality of the same adjoint data, for an adjoint driven by a detector source and by an arbitrary incoming adjoint flux.",
     "num_procs": 2,

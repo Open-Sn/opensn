@@ -5,6 +5,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/ags_linear_solver.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/sweep_wgs_context.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
+#include "modules/linear_boltzmann_solvers/lbs_problem/io/moment_order.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/iterative_methods/iteration_logging.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/compute/lbs_compute.h"
 #include "framework/logging/log.h"
@@ -219,7 +220,8 @@ TransientSolver::ComputeBalanceTable() const
       phi_new[i] = theta * phi_final[i] + (1.0 - theta) * phi_prev_local_[i];
     do_problem_->SetTimeStep(last_solve_dt_);
     do_problem_->SetTheta(theta);
-    do_problem_->SetTime(time_final - (1.0 - theta) * last_dt_);
+    // Computing this time backwards from the end can round to the other side of a pulse edge.
+    do_problem_->SetTime(last_solve_time_);
     table = opensn::ComputeBalanceTable(*do_problem_, 1.0, &phi_prev_local_, &phi_final);
 
     // A BDF2 step balances exactly from its starting state N_hat = (1 + w) N^n - w N^{n-1}:
@@ -390,6 +392,8 @@ TransientSolver::InitializeSolver()
   // phi_prev_local_ is set to the initial state below, so the last step can no longer be balanced.
   last_dt_ = 0.0;
 
+  // Older restart files and new transients start with no clock correction.
+  time_remainder_ = 0.0;
   // A failed restart read throws rather than continuing from a partly read state.
   if (not options.restart.read_path.empty())
     restart_successful = ReadRestartData();
@@ -439,7 +443,6 @@ TransientSolver::ExecuteSolver()
   const auto& options = do_problem_->GetOptions();
   const double t0 = current_time_;
   const double tf = stop_time_;
-  const double dt_nominal = dt_;
 
   OpenSnInvalidArgumentIf(tf < t0,
                           std::format("{}: stop_time ({}) must not be earlier than the current "
@@ -448,9 +451,10 @@ TransientSolver::ExecuteSolver()
                                       tf,
                                       t0));
 
-  const double tol =
-    64.0 * std::numeric_limits<double>::epsilon() * std::max({1.0, std::abs(tf), std::abs(t0)});
-  if (tf - t0 <= tol)
+  const auto first_step = step_;
+  constexpr double roundoff = 64.0 * std::numeric_limits<double>::epsilon();
+  const double interval_tol = roundoff * (tf - t0);
+  if (tf == t0)
     log.Log0Warning() << GetName() << ": stop_time (" << tf << ") is already reached at time " << t0
                       << "; no steps are taken. stop_time is an absolute time.";
 
@@ -460,9 +464,7 @@ TransientSolver::ExecuteSolver()
   {
     while (true)
     {
-      const double remaining = tf - current_time_;
-
-      if (remaining <= tol)
+      if (current_time_ >= tf)
       {
         current_time_ = tf;
         do_problem_->SetTime(current_time_);
@@ -476,6 +478,7 @@ TransientSolver::ExecuteSolver()
 
       const double dt = dt_;
       OpenSnLogicalErrorIf(dt <= 0.0, GetName() + ": dt must be positive");
+      const double remaining = (tf - current_time_) - time_remainder_;
       double step_dt = (remaining < dt) ? remaining : dt;
       // A BDF2 step may not grow by 1 + sqrt(2) or more. After a shorter step, such as the
       // shortened last step of a previous Execute, the steps double until they reach dt.
@@ -494,9 +497,14 @@ TransientSolver::ExecuteSolver()
       if (options.restart.writes_enabled and do_problem_->TriggerRestartDump())
         WriteRestartData();
 
-      if (std::abs(tf - current_time_) <= tol)
+      // Allow accumulated roundoff relative to the interval advanced here. Bound it
+      // by the step size as well if a callback has reduced dt near the end of the run.
+      const double step_tol = roundoff * step_dt * (step_ - first_step);
+      if (current_time_ >= tf or
+          std::abs((tf - current_time_) - time_remainder_) <= std::min(interval_tol, step_tol))
       {
         current_time_ = tf;
+        time_remainder_ = 0.0;
         do_problem_->SetTime(current_time_);
       }
     }
@@ -504,13 +512,15 @@ TransientSolver::ExecuteSolver()
   catch (...)
   {
     CALI_CXX_MARK_LOOP_END(time_step);
-    SetTimeStep(dt_nominal);
+    do_problem_->SetTimeStep(dt_);
     enforce_stop_time_ = false;
     throw;
   }
   CALI_CXX_MARK_LOOP_END(time_step);
 
-  SetTimeStep(dt_nominal);
+  // Only the problem holds a step clipped to the stop time or BDF2 growth limit.
+  // A callback may have changed the solver's nominal dt since Execute began.
+  do_problem_->SetTimeStep(dt_);
   enforce_stop_time_ = false;
 
   if (options.restart.writes_enabled)
@@ -542,7 +552,11 @@ TransientSolver::AdvanceSolver()
 
   const double dt = do_problem_->GetTimeStep();
   const double theta = do_problem_->GetTheta();
-  const double end_time = current_time_ + dt;
+  // Carry the roundoff of each addition into the next clock update. Otherwise a short
+  // pulse at a large time origin can gain or lose a step. Keep the physical dt unchanged.
+  const double clock_step = dt + time_remainder_;
+  const double end_time = current_time_ + clock_step;
+  const double solve_time = bdf2_ ? end_time : current_time_ + (theta * dt + time_remainder_);
   OpenSnInvalidArgumentIf(not std::isfinite(end_time) or end_time <= current_time_,
                           GetName() +
                             ": dt is too small or too large to advance the current time.");
@@ -655,7 +669,7 @@ TransientSolver::AdvanceSolver()
 
       // The theta scheme solves for the state at t^{n+theta} and BDF2 for the state at t^{n+1}.
       // Evaluate time-dependent sources and boundaries there.
-      do_problem_->SetTime(current_time_ + (bdf2_ ? dt : theta * dt));
+      do_problem_->SetTime(solve_time);
 
       // Zero source moments before recomputing sources for this step
       do_problem_->ZeroQMoments();
@@ -765,9 +779,14 @@ TransientSolver::AdvanceSolver()
     precursor_history_local_ = std::move(precursor_start);
     history_dt_ = dt;
   }
+  // FastTwoSum with the larger addend first. Commit only after a successful step.
+  time_remainder_ = std::abs(current_time_) >= std::abs(clock_step)
+                      ? (current_time_ - end_time) + clock_step
+                      : (clock_step - end_time) + current_time_;
   current_time_ = end_time;
   last_dt_ = dt;
   last_theta_ = theta;
+  last_solve_time_ = solve_time;
   last_solve_dt_ = solve_dt;
   last_history_weight_ = history_weight;
   ++step_;
@@ -875,6 +894,7 @@ TransientSolver::ReadRestartData()
       if (H5Aexists(file_id, "transient_step") > 0)
         read &= H5ReadAttribute<unsigned int>(file_id, "transient_step", step_);
 
+      read &= H5ReadOptionalAttribute<double>(file_id, "transient_time_remainder", time_remainder_);
       bool file_bdf2 = false;
       read &= H5ReadOptionalAttribute<bool>(file_id, "bdf2", file_bdf2);
       const auto scheme_name = [](bool bdf2) { return bdf2 ? "\"bdf2\"" : "\"theta\""; };
@@ -914,10 +934,21 @@ TransientSolver::ReadRestartData()
       for (size_t gs = 0; gs < psi.GetNumGroupsets(); ++gs)
         read_history(
           "bdf2_psi_history_gs" + std::to_string(gs), psi_history_local_[gs], psi.Size(gs));
-      // The scalar flux history is stored in [node][moment][group] order, like phi_new.
-      read_history("bdf2_phi_history", phi_history_local_, do_problem_->GetPhiNewLocal().Size());
-      phi_history_local_ =
-        do_problem_->GetFluxMomentLayout().FromNodeMomentGroupOrder(phi_history_local_);
+      // Both time levels use the writer's [node][moment][group] order.
+      // Recover the same physical harmonic in the reader's groupset blocks.
+      std::vector<double> history;
+      const auto& layout = do_problem_->GetFluxMomentLayout();
+      read_history("bdf2_phi_history", history, layout.GetNumLocalDOFs());
+      if (read)
+      {
+        const auto order = detail::ReadMomentOrder(file_id, *do_problem_, GetName(), false);
+        phi_history_local_.resize(history.size());
+        size_t k = 0;
+        for (uint64_t node = 0; node < layout.GetNumLocalNodes(); ++node)
+          for (const auto m : order)
+            for (unsigned int g = 0; g < layout.GetNumGroups(); ++g)
+              phi_history_local_[layout.MapDOF(node, m, g)] = history[k++];
+      }
       // Each rank reads its own file, so a rank-local fallback to backward Euler would make the
       // ranks take different steps. The writer stores the precursor history whenever the problem
       // has precursors and uses them, so here it is required, and its absence fails on every rank.
@@ -949,15 +980,30 @@ TransientSolver::WriteRestartData()
   // Inside Execute, the problem holds the length of the current step, which can be shorter than
   // dt. Store dt, so that a resumed transient returns to it.
   ScopedTimeStep nominal_dt(*do_problem_, dt_);
+
+  // A post-advance callback can replace the material map before the automatic restart write.
+  // If that resized the precursor state, the next step is a backward-Euler step, so write no
+  // history. The precursor stride is the largest family count over the whole material map, so
+  // every rank takes the same branch.
+  double restart_history_dt = history_dt_;
+  if (bdf2_ and history_dt_ > 0.0)
+  {
+    const auto expected =
+      do_problem_->GetOptions().use_precursors ? do_problem_->GetPrecursorsNewLocal().size() : 0;
+    if (precursor_history_local_.size() != expected)
+      restart_history_dt = 0.0;
+  }
+
   return do_problem_->WriteRestartData(
-    [this](hid_t file_id)
+    [this, restart_history_dt](hid_t file_id)
     {
       bool written = H5CreateAttribute<unsigned int>(file_id, "transient_step", step_);
+      written &= H5CreateAttribute<double>(file_id, "transient_time_remainder", time_remainder_);
       written &= H5CreateAttribute<bool>(file_id, "bdf2", bdf2_);
       if (not bdf2_)
         return written;
-      written &= H5CreateAttribute<double>(file_id, "bdf2_history_dt", history_dt_);
-      if (history_dt_ <= 0.0)
+      written &= H5CreateAttribute<double>(file_id, "bdf2_history_dt", restart_history_dt);
+      if (restart_history_dt <= 0.0)
         return written;
       for (size_t gs = 0; gs < psi_history_local_.size(); ++gs)
         written &= H5WriteDataset1D<double>(

@@ -42,10 +42,13 @@ FromFileMeshGenerator::GenerateUnpartitionedMesh(std::shared_ptr<UnpartitionedMe
   options.boundary_id_fieldname = boundary_id_fieldname_;
 
   const std::filesystem::path filepath(filename_);
-  AssertReadableFile(filename_);
+  const bool is_directory = std::filesystem::is_directory(filepath);
+  if (not is_directory)
+    AssertReadableFile(filename_);
 
   log.Log() << "FromFileMeshGenerator: Generating UnpartitionedMesh";
-  const std::string extension = filepath.extension();
+  // OpenFOAM case directories may have file-like names, for example "channel.case".
+  const std::string extension = is_directory ? "" : filepath.extension().string();
 
   std::shared_ptr<UnpartitionedMesh> umesh;
   if (extension == ".obj")
@@ -60,7 +63,7 @@ FromFileMeshGenerator::GenerateUnpartitionedMesh(std::shared_ptr<UnpartitionedMe
     umesh = MeshIO::FromPVTU(options);
   else if (extension == ".case")
     umesh = MeshIO::FromEnsightGold(options);
-  else if (std::filesystem::is_directory(filepath)
+  else if (is_directory
            // Contains boundary patch information.
            && std::filesystem::exists(filepath / "constant/polyMesh/boundary")
            // Contains information for the general mesh
@@ -69,6 +72,11 @@ FromFileMeshGenerator::GenerateUnpartitionedMesh(std::shared_ptr<UnpartitionedMe
            std::filesystem::exists(filepath / "constant/polyMesh/owner") &&
            std::filesystem::exists(filepath / "constant/polyMesh/points"))
     umesh = MeshIO::FromOpenFOAM(options);
+  else if (is_directory)
+    throw std::invalid_argument(
+      "Expected an OpenFOAM case directory containing constant/polyMesh with the boundary, "
+      "faces, neighbour, owner and points files. Received '" +
+      filename_ + "'.");
   else
     throw std::invalid_argument("Unsupported file type \"" + extension +
                                 "\". Supported types limited to "

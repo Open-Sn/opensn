@@ -223,16 +223,23 @@ ComputeL2PhiChange(LBSProblem& lbs_problem,
   return std::sqrt(global_norm);
 }
 
+ConvergenceRateEstimator::ConvergenceRateEstimator(const double prior_rate)
+  : prior_rate_(std::clamp(prior_rate, 0.0, 1.0))
+{
+}
+
 double
 ConvergenceRateEstimator::Update(const double change)
 {
   ++num_changes_;
-  expected_change_ = rate_ * previous_change_;
+  expected_change_ = rate_ > 0.0 ? rate_ * previous_change_ : 0.0;
   if (num_changes_ == 1)
-    rate_ = 0.0;
+    rate_ = prior_rate_;
   else
   {
-    const double ratio = previous_change_ > 0.0 ? change / previous_change_ : 1.0;
+    // A change after a zero or infinite change measures no contraction.
+    const double ratio =
+      previous_change_ > 0.0 and std::isfinite(previous_change_) ? change / previous_change_ : 1.0;
     rate_ = num_changes_ == 2 ? ratio : std::max(ratio, previous_ratio_);
     rate_ = std::clamp(rate_, 0.0, 1.0);
     previous_ratio_ = ratio;

@@ -407,10 +407,10 @@ SMMAcceleration::AssembleDiffusionBCs() const
     const auto& cell_mapping = pwld.GetCellMapping(*cell);
     const auto& fe_values = unit_cell_matrices[cell->local_id];
 
-    // Loop over faces
-    int f = 0;
-    for (const auto& face : cell->faces)
+    // Reflecting faces have no Robin contribution but still occupy a face index.
+    for (size_t f = 0; f < cell->faces.size(); ++f)
     {
+      const auto& face = cell->faces[f];
       if (not face.has_neighbor)
       {
         BoundaryCondition bc;
@@ -450,7 +450,6 @@ SMMAcceleration::AssembleDiffusionBCs() const
           } // for face node fi
         } // if Robin boundary
       } // if boundary face
-      ++f;
     } // for face
   } // for cell
 
@@ -595,10 +594,10 @@ SMMAcceleration::ComputeSourceCorrection() const
     diff_sd.GetNumLocalDOFs(diff_uk_man), diff_sd.GetNumGlobalDOFs(diff_uk_man), mpi_comm);
 
   // Build the source
+  std::vector<short> nbr_nodes;
   for (const auto& cell : grid->GetLocalCells())
   {
     const auto& cell_mapping = pwld.GetCellMapping(*cell);
-    const auto nodes = cell_mapping.GetNodeLocations();
     const auto num_cell_nodes = cell_mapping.GetNumNodes();
     const auto num_cell_faces = cell->faces.size();
 
@@ -658,8 +657,10 @@ SMMAcceleration::ComputeSourceCorrection() const
       if (face.has_neighbor)
       {
         const auto& nbr_cell = grid->GetGlobalCell(face.neighbor_id);
-        const auto& nbr_cell_mapping = pwld.GetCellMapping(nbr_cell);
-        const auto& nbr_nodes = nbr_cell_mapping.GetNodeLocations();
+        // Both PWL mappings use the cell vertex order. Match by the shared mesh vertex
+        // once per face so a nearby distinct vertex cannot receive the tensor contribution.
+        nbr_nodes.clear();
+        grid->FindAssociatedCellVertices(face, nbr_nodes);
 
         for (unsigned int gsg = 0; gsg < num_gs_groups; ++gsg)
         {
@@ -685,7 +686,7 @@ SMMAcceleration::ComputeSourceCorrection() const
               // direction opposite the face normal), and the p(+) indicates
               // the neighbor cell.
               const auto jm = cell_mapping.MapFaceNode(f, fj);
-              const auto jp = MapAssociatedFaceNode(nodes[jm], nbr_nodes);
+              const auto jp = nbr_nodes[fj];
 
               // Get the SM tensor DoFs
               const auto jmmap = pwld.MapDOFLocal(*cell, jm, tensor_uk_man_, g, 0);
@@ -718,8 +719,9 @@ SMMAcceleration::ComputeSourceCorrection() const
           // is no jump in the basis functions across a face. The loop over
           // cell nodes j is used because the gradient of all basis functions
           // on the current cell are non-zero on the face.
-          // This term is given by:
-          // 0.5 Tj^- (bi^+ - bi^-) grad bj^- dot n / sig_tr
+          // The current is -D grad(phi) - div(T) / sigma_tr. Moving its
+          // tensor term to the right gives the contribution from this side
+          // 0.5 (bi^- - bi^+) n dot div(T^-) / sigma_tr^-
 
           if (sdm_ == "pwld")
           {
@@ -727,7 +729,7 @@ SMMAcceleration::ComputeSourceCorrection() const
             {
               // Get the current and neighbor cell node indices
               const auto im = cell_mapping.MapFaceNode(f, fi);
-              const auto ip = MapAssociatedFaceNode(nodes[im], nbr_nodes);
+              const auto ip = nbr_nodes[fi];
 
               // Get the corresponding current and neighbor cell DoFs
               const auto immap = diff_sd.MapDOF(*cell, im, diff_uk_man, 0, gsg);
@@ -751,8 +753,8 @@ SMMAcceleration::ComputeSourceCorrection() const
               } // for node j
 
               val *= 0.5 / sig_tr;
-              output.SetValue(immap, -val, VecOpType::ADD_VALUE);
-              output.SetValue(ipmap, val, VecOpType::ADD_VALUE);
+              output.SetValue(immap, val, VecOpType::ADD_VALUE);
+              output.SetValue(ipmap, -val, VecOpType::ADD_VALUE);
 
             } // for face node fi
           }
@@ -911,18 +913,6 @@ SMMAcceleration::AssembleDiffusionRHS(const std::vector<double>& q0) const
 
   rhs.Assemble();
   return rhs.MakeLocalVector();
-}
-
-int
-SMMAcceleration::MapAssociatedFaceNode(const Vector3& node,
-                                       const std::vector<Vector3>& nbr_nodes,
-                                       const double epsilon)
-{
-  for (int j = 0; j < nbr_nodes.size(); ++j)
-    if ((node - nbr_nodes[j]).NormSquare() < epsilon)
-      return j;
-
-  throw std::logic_error("Associated neighbor node not found.");
 }
 
 } // namespace opensn

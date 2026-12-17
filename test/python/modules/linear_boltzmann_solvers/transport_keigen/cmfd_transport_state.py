@@ -16,8 +16,9 @@ In the doublet the two groups have identical losses. Their sum determines k
 while their ratio tends to chi[1]/chi[0], invisible to the collapsed solve. Only
 the flux test sees the ratio, so the solves set flux_tol as tight as the source
 tolerance.
-With only group 0 active, fission into group 1 is lost and scattering from
-group 1 contributes zero.
+With only group 0 active, fission and scattering into group 1 are lost. A
+problem whose omitted group scatters or produces particles into group 0 is
+rejected, so the subset material has neither.
 """
 from pathlib import Path
 
@@ -124,7 +125,7 @@ Log(f"CMFD_STATE_APPLIED {accel.GetNumAppliedCorrections()}")
 Log(f"CMFD_MOMENT_ERROR {np.max(abs(integrated / phi - 1))}")
 Log(f"CMFD_OUTFLOW_ERROR {np.max(abs((outgoing @ psi[-1]) / leakage - 1))}")
 
-subset = material("subset", data, [(0, 0, .8), (1, 1, .8), (1, 0, .05)])
+subset = material("subset", dict(data, NU_SIGMA_F=[.2, 0.]), [(0, 0, .8), (1, 1, .8), (0, 1, .05)])
 k, accel, _, _ = solve(subset, 1, 1)
 Log(f"CMFD_SUBSET_K_ERROR {abs(k - (.2 / 101) / (1 / response(1.) - .8))}")
 scatter = np.asarray(accel.GetHomogenizedScatteringXS(0))

@@ -15,6 +15,7 @@ namespace opensn
 
 class LBSProblem;
 class LBSGroupset;
+class DiscreteOrdinatesProblem;
 
 /**
  * Implements a customizable source function using virtual methods.
@@ -25,7 +26,7 @@ class SourceFunction
 {
 public:
   /// Constructor.
-  explicit SourceFunction(const LBSProblem& lbs_problem);
+  explicit SourceFunction(const DiscreteOrdinatesProblem& do_problem);
   virtual ~SourceFunction() = default;
 
   /**
@@ -65,6 +66,7 @@ public:
   {
     AddPointSources(groupset, q, phi, source_flags);
     AddVolumetricSources(groupset, q, phi, source_flags);
+    AddCSDAAnnihilationSources(groupset, q, phi, source_flags);
   }
 
   /// Adds point sources to the source moments.
@@ -79,7 +81,20 @@ public:
                             const GroupsetBlockedSpan<const double>& phi,
                             SourceFlags source_flags);
 
+  /**
+   * Adds the annihilation photons of positrons slowing down through the cutoff of a CSDA problem
+   * (see CSDAAnnihilation). Their emission depends on the energy slope of the positron flux,
+   * which the Krylov vector does not carry, so it is the emission stored at the end of the latest
+   * positron groupset solve (DiscreteOrdinatesProblem::GetCSDAAnnihilationSource), applied with
+   * the across-groupset sources. It converges with the across-groupset iteration.
+   */
+  void AddCSDAAnnihilationSources(const LBSGroupset& groupset,
+                                  const GroupsetBlockedSpan<double>& q,
+                                  const GroupsetBlockedSpan<const double>& phi,
+                                  SourceFlags source_flags);
+
 protected:
+  const DiscreteOrdinatesProblem& do_problem_;
   const LBSProblem& lbs_problem_;
 
   bool apply_fixed_src_ = false;

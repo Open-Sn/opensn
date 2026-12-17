@@ -4,6 +4,7 @@
 #include "modules/linear_boltzmann_solvers/lbs_problem/lbs_problem.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/point_source/point_source.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/groupset/lbs_groupset.h"
+#include "modules/linear_boltzmann_solvers/lbs_problem/compute/lbs_compute.h"
 #include "framework/field_functions/field_function_grid_based.h"
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
 #include "framework/mesh/mesh/mesh.h"
@@ -24,6 +25,7 @@
 #include <cstring>
 #include <cassert>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <sys/stat.h>
 #include <unordered_map>
@@ -701,21 +703,19 @@ LBSProblem::GetOptionsBlock()
     "1/(3 sigma_tr). CMFD compares the homogenized transport cross section of each coarse cell "
     "with the threshold instead. SMM rejects a void group, and a zero transport cross section "
     "even with 0. With 0, no group is void.");
-  params.AddOptionalParameter("field_function_prefix_option",
-                              "prefix",
-                              "Prefix option on field function names. Default: `\"prefix\"`. Can "
-                              "be `\"prefix\"` or `\"solver_name\"`. By default this option uses "
-                              "the value of the `field_function_prefix` parameter. If this "
-                              "parameter is not set, flux field functions will be exported as "
-                              "`phi_gXXX_mYYY` where `XXX` is the zero padded 3 digit group number "
-                              "and `YYY` is the zero padded 3 digit moment.");
-  params.AddOptionalParameter("field_function_prefix",
-                              "",
-                              "Prefix to use on all field functions. Default: `\"\"`. By default "
-                              "this option is empty. Ff specified, flux moments will be exported "
-                              "as `prefix_phi_gXXX_mYYY` where `XXX` is the zero padded 3 digit "
-                              "group number and `YYY` is the zero padded 3 digit moment. The "
-                              "underscore after \"prefix\" is added automatically.");
+  params.AddOptionalParameter(
+    "field_function_prefix_option",
+    "prefix",
+    "Select the field function prefix. The default `prefix` uses `field_function_prefix`. "
+    "`solver_name` uses the problem name and requires an empty `field_function_prefix`. "
+    "Without a prefix, flux fields are named `phi_gXXX_mYY`. The group and moment indices "
+    "are zero-padded to at least three and two digits, respectively.");
+  params.AddOptionalParameter(
+    "field_function_prefix",
+    "",
+    "Prefix for field function names, empty by default. OpenSn adds an underscore after a "
+    "nonempty prefix. For example, the prefix `run` gives `run_phi_g000_m00` for the scalar "
+    "flux of group zero.");
   params.ConstrainParameterRange("field_function_prefix_option",
                                  AllowableRangeList::New({"prefix", "solver_name"}));
   params.AddOptionalParameter(
@@ -1067,6 +1067,41 @@ LBSProblem::CheckConfigurationErrors(std::vector<std::string>& errors) const
     {
       errors.emplace_back(error.what());
     }
+  }
+
+  // The groups of a library beyond num_groups are not transported, so their flux is zero. That is
+  // exact, in forward and adjoint mode, only if no omitted group scatters or produces particles
+  // into a simulated group.
+  for (const auto& [block_id, xs] : xs_map)
+  {
+    if (xs->GetNumGroups() <= num_groups_)
+      continue;
+    const auto coupling = [&]() -> std::optional<std::pair<unsigned int, unsigned int>>
+    {
+      for (const auto& matrix : xs->GetTransferMatrices(false))
+        for (unsigned int g = 0; g < num_groups_; ++g)
+          for (const auto& [_, gp, value] : matrix.Row(g))
+            if (gp >= num_groups_ and value != 0.0)
+              return std::make_pair(gp, g);
+      if (xs->IsFissionable())
+      {
+        const auto& production = xs->GetProductionMatrix(false);
+        for (unsigned int g = 0; g < num_groups_; ++g)
+          for (unsigned int gp = num_groups_; gp < xs->GetNumGroups(); ++gp)
+            if ((g < production.size() and gp < production[g].size() and
+                 production[g][gp] != 0.0) or
+                ComputeDelayedFissionProduction(*xs, g, gp) != 0.0)
+              return std::make_pair(gp, g);
+      }
+      return std::nullopt;
+    }();
+    if (coupling)
+      errors.emplace_back(
+        "Cross-sections for block \"" + std::to_string(block_id) +
+        "\" transfer particles from group " + std::to_string(coupling->first) +
+        ", which the simulation omits, into simulated group " + std::to_string(coupling->second) +
+        ". The simulation transports groups 0 to " + std::to_string(num_groups_ - 1) +
+        ", so no omitted group may scatter or produce particles into these groups.");
   }
 
   // Cross sections that provide energy bounds must agree on the boundaries between the simulated
@@ -1781,6 +1816,7 @@ LBSProblem::ZeroPhi()
 {
   phi_old_local_.Fill(0.0);
   phi_new_local_.Fill(0.0);
+  ++num_solution_resets_;
 }
 
 void

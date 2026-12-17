@@ -346,7 +346,24 @@ if (OPENSN_WITH_GPU)
   add_library(libopensngpu OBJECT ${LIBOPENSNGPU_SRCS})
 endif()
 
-add_library(libopensn SHARED ${LIBOPENSN_SRCS})
+# The version that OpenSn reports comes from VERSION.txt and the git commit. It is found at every
+# build, so that it follows the checked-out commit, and its source is rewritten only when it
+# changes. See cmake/OpenSnBuildVersion.cmake.
+find_package(Git QUIET)
+set(OPENSN_BUILD_VERSION_SRC "${PROJECT_BINARY_DIR}/opensn_build_version.cc")
+add_custom_target(opensn_build_version
+  COMMAND "${CMAKE_COMMAND}"
+          "-DSOURCE_DIR=${PROJECT_SOURCE_DIR}"
+          "-DBASE_VERSION=${PROJECT_VERSION}"
+          "-DGIT_EXECUTABLE=${GIT_EXECUTABLE}"
+          "-DOUTPUT=${OPENSN_BUILD_VERSION_SRC}"
+          -P "${PROJECT_SOURCE_DIR}/cmake/OpenSnBuildVersion.cmake"
+  BYPRODUCTS "${OPENSN_BUILD_VERSION_SRC}"
+  VERBATIM
+)
+
+add_library(libopensn SHARED ${LIBOPENSN_SRCS} ${OPENSN_BUILD_VERSION_SRC})
+add_dependencies(libopensn opensn_build_version)
 
 # The segment-triangle test of the material-hull tracers relies on edge functions that are exactly
 # zero for a triangle seen edge-on, and the closest point of a material-hull triangle on a cross

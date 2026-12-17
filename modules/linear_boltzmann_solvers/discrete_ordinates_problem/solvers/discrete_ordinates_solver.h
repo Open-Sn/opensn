@@ -56,7 +56,8 @@ protected:
 
   /**
    * Returns whether the last transport solve converged: the across-groupset iteration when the
-   * problem has more than one groupset, otherwise the within-group solve. Only a solve whose
+   * problem has more than one groupset or a lagged across-groupset source, otherwise the
+   * within-group solve. Only a solve whose
    * convergence test passed counts as converged; a single sweep without a test does not. If the
    * solve did not converge, logs a warning on rank 0. `what` names the solve in the message, for
    * example "Time step 3".
@@ -65,7 +66,8 @@ protected:
 
   /**
    * Applies this solver's across-groupset settings to the problem's AGS solver and returns a guard
-   * that restores the previous settings. With one groupset the AGS solver keeps its single pass.
+   * that restores the previous settings. With one groupset and no lagged across-groupset source,
+   * the AGS solver keeps its single pass.
    */
   [[nodiscard]] ScopedRestore ApplyAGSSettings() const;
 
@@ -97,7 +99,7 @@ protected:
 private:
   unsigned int max_ags_iterations_;
   double ags_tolerance_;
-  bool ags_pointwise_convergence_;
+  AGSConvergenceCheck ags_convergence_check_;
   AGSGroupsetOrder ags_groupset_order_;
 
 public:

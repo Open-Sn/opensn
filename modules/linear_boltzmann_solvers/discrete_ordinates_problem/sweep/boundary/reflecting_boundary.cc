@@ -9,6 +9,7 @@
 #include "framework/mesh/mesh/mesh.h"
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <limits>
 #include <span>
 #include <stdexcept>
@@ -193,18 +194,22 @@ ReflectingBoundary::MapReflectedDirections(const AngularQuadrature& quadrature,
         break;
     }
 
-    bool found = false;
+    // A locally refined quadrature can have several directions within the tolerance, so take the
+    // nearest. For unit directions the squared distance is |a - b|^2 = 2 (1 - a.b).
+    std::optional<std::uint32_t> mirror;
+    double nearest_distance_sq = 2.0 * epsilon_;
     for (std::uint32_t nstar = 0; nstar < num_angles; ++nstar)
     {
-      if (omega_reflected.Dot(quadrature.GetOmega(nstar)) > (1.0 - epsilon_))
+      const double distance_sq = (quadrature.GetOmega(nstar) - omega_reflected).NormSquare();
+      if (distance_sq < nearest_distance_sq)
       {
-        reflected_anglenum[n] = nstar;
-        found = true;
-        break;
+        mirror = nstar;
+        nearest_distance_sq = distance_sq;
+        if (distance_sq == 0.0)
+          break;
       }
     }
-
-    if (not found)
+    if (not mirror)
     {
       throw std::logic_error("ReflectingBoundary: Reflected angle not found for angle " +
                              std::to_string(n) + " with direction " + omega_n.PrintStr() +
@@ -213,6 +218,8 @@ ReflectingBoundary::MapReflectedDirections(const AngularQuadrature& quadrature,
                              "reflected boundary.\n2) The reflecting boundary is not "
                              "aligned with a reflecting axis of the quadrature.");
     }
+
+    reflected_anglenum[n] = *mirror;
 
     // The reflected flux carries the incident current back only if a direction and its mirror
     // have the same weight. Otherwise the boundary creates or destroys particles.
@@ -227,6 +234,11 @@ ReflectingBoundary::MapReflectedDirections(const AngularQuadrature& quadrature,
                              " have different quadrature weights. A reflecting boundary requires "
                              "a quadrature whose weights are symmetric about the boundary.");
   }
+
+  // Each incoming direction must have exactly one outgoing partner.
+  for (std::uint32_t n = 0; n < num_angles; ++n)
+    if (reflected_anglenum[reflected_anglenum[n]] != n)
+      throw std::logic_error("ReflectingBoundary: Mirror directions do not form reciprocal pairs.");
 
   return reflected_anglenum;
 }

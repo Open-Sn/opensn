@@ -9,6 +9,7 @@
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/logging/log.h"
 #include "framework/utils/caliper_scopes.h"
+#include "framework/utils/error.h"
 #include "framework/runtime.h"
 #include "caliper/cali.h"
 #include <algorithm>
@@ -198,13 +199,20 @@ AGSLinearSolver::Solve()
   auto ordered_solvers = wgs_solvers_;
   if (descending)
     std::reverse(ordered_solvers.begin(), ordered_solvers.end());
-  const bool print_ags_stats = verbose_ and is_multi_groupset;
+  const bool has_lagged_source = lbs_problem_.HasLaggedAGSSource();
+  const bool reports_as_iteration = is_multi_groupset or has_lagged_source;
+  const bool print_ags_stats = verbose_ and reports_as_iteration;
   last_solve_ = {};
 
-  // The change between passes needs the scalar flux of the previous pass. It is kept only when it
-  // is reported: with several groupsets, or when more than one pass is allowed. The source moments
-  // need no copy, because each groupset solve leaves them as it found them.
-  const bool measures_change = is_multi_groupset or max_iterations_ > 1;
+  // The iteration is tested when it is reported, or when more than one pass is allowed. The
+  // residual check needs only the residuals that the groupset solves measure. The change between
+  // passes needs the scalar flux of the previous pass. The source moments need no copy, because
+  // each groupset solve leaves them as it found them.
+  const bool tests_convergence = reports_as_iteration or max_iterations_ > 1;
+  const bool measures_residual =
+    tests_convergence and convergence_check_ == AGSConvergenceCheck::RESIDUAL;
+  const bool measures_change =
+    tests_convergence and convergence_check_ != AGSConvergenceCheck::RESIDUAL;
   std::vector<double> phi_old;
   if (measures_change)
   {
@@ -213,9 +221,12 @@ AGSLinearSolver::Solve()
   }
 
   // Without coupling to earlier groupsets, a second pass would only continue the groupset solves
-  // that already converged, so the iteration stops after the first pass in which they all do.
-  const auto inexact_reason =
+  // that already converged, so the iteration stops after the first pass in which they all do. A
+  // lagged source changes in the next pass, so one pass is never exact with one.
+  auto inexact_reason =
     is_multi_groupset ? CheckAGSIterates(lbs_problem_, ordered_solvers) : std::nullopt;
+  if (has_lagged_source and not inexact_reason)
+    inexact_reason = "the problem has a lagged across-groupset source.";
   const bool one_pass_exact = is_multi_groupset and not inexact_reason;
   // A power iteration or time step solves many times with the same reason, so it is logged when
   // it changes. Only a logged reason is remembered, so a later verbose solve still reports a
@@ -233,7 +244,6 @@ AGSLinearSolver::Solve()
   bool converged = false;
   bool failed = false;
   unsigned int num_iterations = 0;
-  const bool reports_as_iteration = is_multi_groupset;
   CALI_CXX_MARK_LOOP_BEGIN(ags_iteration, "AGSIteration");
   for (unsigned int iter = 0; iter < max_iterations_; ++iter)
   {
@@ -266,7 +276,31 @@ AGSLinearSolver::Solve()
     std::stringstream iter_stats;
     iter_stats << "AGS iteration = " << iter;
 
-    if (measures_change and pointwise_convergence_)
+    if (measures_residual)
+    {
+      // Each groupset solve measured the residual of the iterate it started from, with the latest
+      // flux of the other groupsets, in the measure of its own convergence test. The groupsets are
+      // solved in turn, so these are residuals of successive iterates of the pass, not of the
+      // iterate that the pass returns.
+      double residual = 0.0;
+      for (const auto& solver : wgs_solvers_)
+      {
+        const auto context = std::dynamic_pointer_cast<WGSContext>(solver->GetContext());
+        OpenSnLogicalErrorIf(not context or context->initial_residual < 0.0,
+                             "A groupset solve did not measure its initial residual.");
+        residual = std::max(residual, context->initial_residual);
+      }
+      last_error = residual;
+      // The rate at which the residual falls per pass is a diagnostic. It does not enter the test.
+      const double rho = rate_estimator.Update(residual);
+
+      AppendNumericField(iter_stats, "residual", residual, Scientific(6));
+      AppendNumericField(iter_stats, "rho_est", rho, Fixed(4));
+
+      if (residual < tolerance_ or residual < ConvergenceRateEstimator::kRoundoffRelativeChange)
+        converged = true;
+    }
+    else if (measures_change and convergence_check_ == AGSConvergenceCheck::POINTWISE)
     {
       double pw_change = ComputePointwisePhiChange(lbs_problem_, phi_old);
       last_error = pw_change;
@@ -299,6 +333,12 @@ AGSLinearSolver::Solve()
         wgs_status == IterationStatus::CONVERGED)
       converged = true;
 
+    // A lagged source is computed from the flux of one pass and applied in the next, so the flux of
+    // the first pass of a solve can lack the source that this pass produced. An absolute or
+    // flux-relative test can pass on that flux, so the iteration makes at least two passes.
+    if (has_lagged_source and iter == 0)
+      converged = false;
+
     const auto iteration_status = IterationStatusFromSolve(converged, false, wgs_status);
     if (iteration_status != IterationStatus::NONE)
       iter_stats << ", status = " << IterationStatusName(iteration_status);
@@ -329,8 +369,12 @@ AGSLinearSolver::Solve()
   last_solve_.status = reports_as_iteration
                          ? IterationStatusFromSolve(converged, true, inner_status)
                          : IterationStatus::NONE;
-  last_solve_.metric_name = pointwise_convergence_ ? "pw_change" : "l2_change";
+  last_solve_.metric_name = convergence_check_ == AGSConvergenceCheck::RESIDUAL    ? "residual"
+                            : convergence_check_ == AGSConvergenceCheck::POINTWISE ? "pw_change"
+                                                                                   : "l2_change";
   last_solve_.metric_value = last_error;
+  if (rate_estimator.HasRate())
+    last_solve_.rate = rate_estimator.GetRate();
   if (print_ags_stats and (last_solve_.status == IterationStatus::FAILED or
                            last_solve_.status == IterationStatus::LIMIT))
     log.Log() << no_wrap << FormatIterationSummary("AGS", last_solve_);

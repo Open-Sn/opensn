@@ -14,6 +14,7 @@
 #include <cmath>
 #include <iomanip>
 #include <limits>
+#include <sstream>
 #include <map>
 #include <utility>
 #include <unordered_set>
@@ -43,7 +44,6 @@ double
 GetInflow(const DiscreteOrdinatesProblem& do_problem,
           const Cell& cell,
           const CellMapping& cell_mapping,
-          const std::vector<UnitCellMatrices>& unit_cell_matrices,
           const CellFace& face,
           const std::shared_ptr<AngularQuadrature> quadrature,
           SweepBoundary& boundary,
@@ -51,7 +51,7 @@ GetInflow(const DiscreteOrdinatesProblem& do_problem,
           int gs_id,
           unsigned int g)
 {
-  const auto& fe_vals = unit_cell_matrices.at(cell.local_id);
+  const auto& fe_vals = do_problem.GetUnitCellMatrices().at(cell.local_id);
   const auto& int_f_shape_i = fe_vals.intS_shapeI[f];
   const unsigned int num_face_nodes = cell_mapping.GetNumFaceNodes(f);
   const size_t num_angles = quadrature->GetNumAngles();
@@ -273,6 +273,28 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
   };
   std::vector<SpeciesRates> local_species(species_types.size());
 
+  // Absorption accounts for all material groups. If the solve stops earlier, scattering out
+  // of the modeled interval has no matching source. Use the same P0 orientation as the solve.
+  std::map<const MultiGroupXS*, std::vector<double>> inactive_transfer;
+  for (const auto& [block_id, xs] : block_id_to_xs_map)
+  {
+    if (xs->GetNumGroups() <= num_groups or inactive_transfer.contains(xs.get()))
+      continue;
+
+    auto& rate = inactive_transfer[xs.get()];
+    rate.assign(num_groups, 0.0);
+    const auto& scatter = xs->GetTransferMatrices(adjoint);
+    if (not scatter.empty())
+    {
+      const auto& S0 = scatter.front();
+      for (size_t to = num_groups; to < S0.GetNumRows(); ++to)
+        for (const auto& [_, from, value] : S0.Row(to))
+          if (from < num_groups)
+            rate[from] += value;
+    }
+  }
+  double local_inactive_transfer = 0.0;
+
   // Compute absorption, material-source and in-flow
   double local_out_flow = 0.0;
   double local_in_flow = 0.0;
@@ -463,6 +485,7 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
       adjoint_sigma_a[&xs] =
         ComputeAdjointAbsorption(xs, typed ? particle_types : no_particle_types);
     const auto& sigma_a = adjoint ? adjoint_sigma_a.at(&xs) : xs.GetSigmaAbsorption();
+    const auto transfer = inactive_transfer.find(&xs);
     const auto& inv_vel = xs.GetInverseVelocity();
     const auto& stopping_power = xs_data->GetStoppingPower();
     for (size_t i = 0; i < num_nodes; ++i)
@@ -477,6 +500,8 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
 
         const double abs_contrib = sigma_a[g] * phi_0g * IntV_shapeI(i);
         local_absorption += abs_contrib;
+        if (transfer != inactive_transfer.end())
+          local_inactive_transfer += transfer->second[g] * phi_0g * IntV_shapeI(i);
         local_production += q_0g * IntV_shapeI(i);
         if (typed)
         {
@@ -516,6 +541,18 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
           }
         }
     }
+
+    // Annihilation photons of positrons slowing down through the cutoff, as emitted in the solve.
+    const auto& annihilations = do_problem.GetCSDAAnnihilations();
+    for (size_t a = 0; a < annihilations.size(); ++a)
+      for (size_t i = 0; i < num_nodes; ++i)
+      {
+        const double emitted =
+          do_problem.GetCSDAAnnihilationSource()[a][discretization.MapDOFLocal(*cell, i)] *
+          IntV_shapeI(i);
+        local_production += emitted;
+        local_csda_energy_production += energy.centers[annihilations[a].photon_group] * emitted;
+      }
 
     if (compute_csda_energy_balance)
     {
@@ -674,6 +711,8 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
     local_balance_table.push_back(local_initial);
     local_balance_table.push_back(local_final);
   }
+  if (not inactive_transfer.empty())
+    local_balance_table.push_back(local_inactive_transfer);
   // Report physical rates: curvilinear unit integrals omit the angular extent (2*pi in RZ).
   const double measure_scale = IntegralMeasureScale(grid->GetCoordinateSystem());
   for (auto& value : local_balance_table)
@@ -826,7 +865,11 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
     global_absorption -= global_transfer;
   }
 
-  const double global_balance = (global_production - global_absorption) + global_net_in_flow;
+  std::optional<double> inactive_transfer_rate;
+  if (not inactive_transfer.empty())
+    inactive_transfer_rate = global_balance_table.back();
+  const double global_balance = (global_production - global_absorption) + global_net_in_flow -
+                                inactive_transfer_rate.value_or(0.0);
   double global_initial = 0.0;
   double global_final = 0.0;
   double global_csda_particle_deposition = 0.0;
@@ -908,7 +951,8 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
                        predicted_inventory_change,
                        actual_inventory_change,
                        inventory_residual,
-                       uncollided_outflow_rate};
+                       uncollided_outflow_rate,
+                       inactive_transfer_rate};
     table.species = std::move(species_tables);
     opensn::mpi_comm.barrier();
     return table;
@@ -930,7 +974,8 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
                      std::nullopt,
                      std::nullopt,
                      std::nullopt,
-                     uncollided_outflow_rate};
+                     uncollided_outflow_rate,
+                     inactive_transfer_rate};
   table.species = std::move(species_tables);
   opensn::mpi_comm.barrier();
   return table;
@@ -939,6 +984,14 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
 void
 LogBalanceTable(const BalanceTable& table, const double dt)
 {
+  std::string inactive_line;
+  if (table.inactive_transfer_rate.has_value())
+  {
+    std::ostringstream line;
+    line << std::setprecision(6) << std::scientific
+         << " Inactive transfer rate      = " << table.inactive_transfer_rate.value() << "\n";
+    inactive_line = line.str();
+  }
   if (table.initial_inventory.has_value())
   {
     log.Log() << "\nTimestep balance (dt = " << std::setprecision(6) << std::fixed << dt << "):\n"
@@ -947,7 +1000,7 @@ LogBalanceTable(const BalanceTable& table, const double dt)
               << " In-flow rate                = " << table.inflow_rate << "\n"
               << " Absorption rate             = " << table.absorption_rate << "\n"
               << " Out-flow rate               = " << table.outflow_rate << "\n"
-              << " Balance                     = " << table.balance << "\n"
+              << inactive_line << " Balance                     = " << table.balance << "\n"
               << " Initial inventory           = " << table.initial_inventory.value() << "\n"
               << " Final inventory             = " << table.final_inventory.value_or(0.0) << "\n"
               << " Predicted inventory change  = " << table.predicted_inventory_change.value_or(0.0)
@@ -975,7 +1028,7 @@ LogBalanceTable(const BalanceTable& table, const double dt)
     if (table.uncollided_outflow_rate.has_value())
       log.Log() << "  of which uncollided        = " << table.uncollided_outflow_rate.value()
                 << "\n";
-    log.Log() << " Balance                     = " << table.balance << "\n\n";
+    log.Log() << inactive_line << " Balance                     = " << table.balance << "\n\n";
   }
 
   for (const auto& species : table.species)
@@ -1041,7 +1094,6 @@ ComputeLeakage(DiscreteOrdinatesProblem& do_problem,
   const auto& groupset = do_problem.GetGroupset(groupset_id);
   const auto& cell_transport_views = do_problem.GetCellTransportViews();
   const auto& cell_outflow_views = do_problem.GetCellOutflowViews();
-  const auto& unit_cell_matrices = do_problem.GetUnitCellMatrices();
   const auto& sweep_boundaries = do_problem.GetSweepBoundaries();
   const auto& quad = groupset.quadrature;
   const auto num_gs_groups = groupset.GetNumGroups();
@@ -1066,16 +1118,8 @@ ComputeLeakage(DiscreteOrdinatesProblem& do_problem,
         {
           auto g = gsi + gsg;
           local_leakage[gsg] += outflow_view.Get(f, g);
-          local_leakage[gsg] += GetInflow(do_problem,
-                                          *cell,
-                                          cell_mapping,
-                                          unit_cell_matrices,
-                                          face,
-                                          quad,
-                                          bndry,
-                                          f,
-                                          groupset.id,
-                                          gsg);
+          local_leakage[gsg] +=
+            GetInflow(do_problem, *cell, cell_mapping, face, quad, bndry, f, groupset.id, gsg);
         }
       }
     }
@@ -1114,7 +1158,6 @@ ComputeLeakage(DiscreteOrdinatesProblem& do_problem, const std::vector<uint64_t>
   const auto& groupsets = do_problem.GetGroupsets();
   const auto& cell_transport_views = do_problem.GetCellTransportViews();
   const auto& cell_outflow_views = do_problem.GetCellOutflowViews();
-  const auto& unit_cell_matrices = do_problem.GetUnitCellMatrices();
   const auto& sweep_boundaries = do_problem.GetSweepBoundaries();
 
   std::map<uint64_t, std::vector<double>> local_leakage;
@@ -1145,16 +1188,8 @@ ComputeLeakage(DiscreteOrdinatesProblem& do_problem, const std::vector<uint64_t>
           {
             auto group_num = groupset.first_group + g;
             local_leakage[face.neighbor_id][group_num] += outflow_view.Get(f, group_num);
-            local_leakage[face.neighbor_id][group_num] += GetInflow(do_problem,
-                                                                    *cell,
-                                                                    cell_mapping,
-                                                                    unit_cell_matrices,
-                                                                    face,
-                                                                    quad,
-                                                                    bndry,
-                                                                    f,
-                                                                    groupset.id,
-                                                                    g);
+            local_leakage[face.neighbor_id][group_num] +=
+              GetInflow(do_problem, *cell, cell_mapping, face, quad, bndry, f, groupset.id, g);
           }
         }
       }

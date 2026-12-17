@@ -96,11 +96,12 @@ MultiGroupXS::LoadFromOpenSn(const std::string& filename)
 
         // Check that delayed neutron production and emission spectra were specified
         OpenSnLogicalErrorIf(xsf.nu_delayed_.empty() or
+                               xsf.emission_spectra_.size() != xsf.num_precursors_ or
                                std::any_of(xsf.emission_spectra_.begin(),
                                            xsf.emission_spectra_.end(),
                                            [](const std::vector<double>& x) { return x.empty(); }),
-                             "Both the delay emission spectra and delayed fission neutron yield "
-                             "must be specified when precursors are specified.");
+                             "CHI_DELAYED emission spectra and NU_DELAYED yields are required "
+                             "when precursors are specified.");
 
         // Add delayed fission neutron yield to total
         for (unsigned int g = 0; g < xsf.num_groups_; ++g)

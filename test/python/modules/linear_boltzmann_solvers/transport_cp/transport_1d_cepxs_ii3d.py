@@ -9,6 +9,37 @@ Runs two copper slab cases for comparison:
 - CSDA coupled CEPXS
 
 Both results are plotted on the same figure for Problem II.3.D.
+
+The CEPXS-BFP libraries were generated from the input of case II.3.D of
+L. J. Lorence, Jr., J. E. Morel, and G. D. Valdez, "Results Guide to CEPXS/ONELD: A
+One-Dimensional Coupled Electron-Photon Discrete Ordinates Code Package," SAND89-2211,
+July 1990. The input::
+
+    TITLE
+    Cu
+    CUTOFF .01
+    ENERGY 1.0
+    LEGENDRE 15
+    ELECTRONS
+      LINEAR 40
+    PHOTONS
+      LINEAR 40
+    ELECTRON-SOURCE
+      FULL-COUPLING
+    MATERIAL CU
+    GEOMETRY 1
+      1 50 .07
+    DIRECTION
+      NORMAL
+
+The standard library is this input as written. The CSDA library is the same input with a
+MONTE-CARLO card after the title. No library uses the CSDA card.
+SHA-256 of the checked-in libraries:
+
+- Cu_40ge_40gp_p15_CEPXS_standard.bxslib:
+  95e68ab9d2a90390cb8d0c499a62c0e4f2d0d22e95ef8f682eeb41c8fecdc79f
+- Cu_40ge_40gp_p15_CEPXS_CSDA.bxslib:
+  6b2631ce12b39bc9fa1d423f46f6ca0b10e9ba0688958deb55e080b932d7d6ea
 """
 
 import csv

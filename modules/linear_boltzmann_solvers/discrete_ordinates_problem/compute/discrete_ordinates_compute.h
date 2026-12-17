@@ -94,6 +94,8 @@ struct BalanceTable
   /// Outflow of the uncollided flux, which outflow_rate includes. Present only for a problem with
   /// an uncollided flux. ComputeLeakage does not include it.
   std::optional<double> uncollided_outflow_rate;
+  /// P0 scattering from simulated groups to omitted material groups, when any are omitted.
+  std::optional<double> inactive_transfer_rate;
   /**
    * One table per particle species, in the group order of first appearance, for a problem whose
    * groups have particle types; empty otherwise. In a problem with particle types, absorption_rate

@@ -8,10 +8,15 @@
 #include "framework/math/quadratures/angular/product_quadrature.h"
 #include "framework/math/quadratures/angular/triangular_quadrature.h"
 #include "framework/math/quadratures/angular/curvilinear_product_quadrature.h"
+#include "framework/runtime.h"
 #include <gtest/gtest.h>
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <filesystem>
+#include <fstream>
 #include <numeric>
+#include <string>
 
 using namespace opensn;
 
@@ -261,6 +266,82 @@ TEST(QuadratureTest, SLDFEsqQuadrature3DXYZ)
   }
 }
 
+TEST(QuadratureTest, SLDFEPlotMatchesActiveDirections)
+{
+  if (mpi_comm.size() != 1)
+    GTEST_SKIP() << "Check the plot files on a single rank.";
+
+  const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
+  const auto stem =
+    (std::filesystem::temp_directory_path() / ("opensn_sldfe_" + std::to_string(now))).string();
+  const auto count_rows = [](const std::string& path)
+  {
+    std::ifstream file(path);
+    std::string line;
+    EXPECT_TRUE(std::getline(file, line));
+    size_t rows = 0;
+    while (std::getline(file, line))
+      ++rows;
+    file.close();
+    EXPECT_TRUE(std::filesystem::remove(path));
+    return rows;
+  };
+  const auto check = [&](SLDFEsqQuadrature& rule)
+  {
+    rule.PrintQuadratureToFile(stem);
+    const auto cells = count_rows(stem + "_cells.csv");
+    EXPECT_EQ(4 * cells, rule.GetNumAngles());
+    EXPECT_EQ(count_rows(stem + "_points.csv"), rule.GetNumAngles());
+    EXPECT_EQ(count_rows(stem + "_verts.csv"), 44 * cells);
+  };
+
+  SLDFEsqQuadrature2DXY xy(0, 0);
+  check(xy);
+  // The lower hemisphere contains no active directions in XY.
+  xy.LocallyRefine(Vector3(0, 0, -1), M_PI_2);
+  EXPECT_EQ(xy.GetNumAngles(), 48U);
+  check(xy);
+  xy.LocallyRefine(Vector3(0, 0, 1), M_PI_2);
+  EXPECT_EQ(xy.GetNumAngles(), 192U);
+  check(xy);
+
+  SLDFEsqQuadrature3DXYZ xyz(0, 0);
+  xyz.LocallyRefine(Vector3(0, 0, -1), M_PI_2);
+  EXPECT_EQ(xyz.GetNumAngles(), 240U);
+  check(xyz);
+}
+
+// The plot file must reproduce the directions exactly, so that nearby refined directions stay
+// distinct.
+TEST(QuadratureTest, SLDFEPlotPreservesCoordinates)
+{
+  if (mpi_comm.size() != 1)
+    GTEST_SKIP() << "Check the plot files on a single rank.";
+
+  const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
+  const auto stem =
+    (std::filesystem::temp_directory_path() / ("opensn_plot_" + std::to_string(now))).string();
+  SLDFEsqQuadrature3DXYZ rule(0, 0);
+  rule.PrintQuadratureToFile(stem);
+
+  std::string line;
+  char comma = 0;
+  Vector3 point;
+  double weight = 0.0;
+  std::ifstream points(stem + "_points.csv");
+  ASSERT_TRUE(std::getline(points, line));
+  for (size_t i = 0; i < rule.GetNumAngles(); ++i)
+  {
+    ASSERT_TRUE(points >> point.x >> comma >> point.y >> comma >> point.z >> comma >> weight);
+    EXPECT_EQ(point.x, rule.GetOmega(i).x);
+    EXPECT_EQ(point.y, rule.GetOmega(i).y);
+    EXPECT_EQ(point.z, rule.GetOmega(i).z);
+  }
+  points.close();
+  for (const auto* suffix : {"_cells.csv", "_points.csv", "_verts.csv"})
+    EXPECT_TRUE(std::filesystem::remove(stem + suffix));
+}
+
 TEST(QuadratureTest, GLProductQuadrature1DSlab)
 {
   // n_polar=4: 4 directions along the slab axis (phi=0), scattering_order=1 -> 2 moments (1D)
@@ -369,6 +450,39 @@ TEST(QuadratureTest, GLCProductQuadrature3DXYZ)
     EXPECT_NEAR(quad.GetWeights()[2 * i + 0], w, 1e-12);
     EXPECT_NEAR(quad.GetWeights()[2 * i + 1], w, 1e-12);
   }
+}
+
+TEST(QuadratureTest, TriangularGalerkinThreeUsesRequestedScatteringOrder)
+{
+  using Method = OperatorConstructionMethod;
+  const auto check = [](const AngularQuadrature& quad, size_t expected)
+  {
+    ASSERT_EQ(quad.GetNumMoments(), expected);
+    for (const auto& harmonic : quad.GetMomentToHarmonicsIndexMap())
+      EXPECT_LE(harmonic.ell, quad.GetScatteringOrder());
+    const auto& d = quad.GetDiscreteToMomentOperator();
+    const auto& m = quad.GetMomentToDiscreteOperator();
+    for (size_t i = 0; i < expected; ++i)
+      for (size_t j = 0; j < expected; ++j)
+      {
+        double product = 0.0;
+        for (size_t a = 0; a < quad.GetNumAngles(); ++a)
+          product += d(a, i) * m(a, j);
+        EXPECT_NEAR(product, i == j ? 1.0 : 0.0, 1.0e-12);
+      }
+  };
+
+  for (unsigned int order : {0U, 1U, 2U})
+  {
+    check(GLCTriangularQuadrature2DXY(4, order, false, Method::GALERKIN_THREE),
+          (order + 1UL) * (order + 2UL) / 2UL);
+    check(GLCTriangularQuadrature3DXYZ(4, order, false, Method::GALERKIN_THREE),
+          (order + 1UL) * (order + 1UL));
+  }
+
+  // Galerkin one determines its own order to obtain a square basis.
+  check(GLCTriangularQuadrature2DXY(4, 0, false, Method::GALERKIN_ONE), 12);
+  check(GLCTriangularQuadrature3DXYZ(4, 0, false, Method::GALERKIN_ONE), 24);
 }
 
 TEST(QuadratureTest, GLCTriangularQuadrature2DXY)

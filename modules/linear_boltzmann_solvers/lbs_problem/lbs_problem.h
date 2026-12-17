@@ -129,6 +129,12 @@ public:
    * one entry per local flux-moment unknown.
    */
   void ZeroPhi();
+  /**
+   * Number of times the scalar flux was reset to zero by ZeroPhi(), for example by SetAdjoint() or
+   * by a transient solver that starts from a zero state. A solver that holds an initial guess in
+   * the problem compares it to tell whether the guess is still there.
+   */
+  std::uint64_t GetNumSolutionResets() const { return num_solution_resets_; }
   void CopyPhiNewToOld();
   void SetPhiOldFrom(std::span<const double> phi_old);
   void SetPhiNewFrom(std::span<const double> phi_new);
@@ -472,6 +478,15 @@ public:
   virtual bool IsAdjointSolutionReoriented() const { return false; }
 
   /**
+   * Whether the problem has a lagged across-groupset source: a source applied with the
+   * across-groupset sources but computed from the flux of the previous across-groupset pass. The
+   * across-groupset iteration then iterates even with one groupset, and it cannot converge before
+   * its second pass, so that the source computed in the first pass is applied. With
+   * max_ags_iterations = 1 it stops after one pass without converging.
+   */
+  virtual bool HasLaggedAGSSource() const { return false; }
+
+  /**
    * Maps local flux moments to those of the angular flux at the opposite directions by multiplying
    * each moment of degree ell by (-1)^ell. This converts adjoint flux moments between the solver
    * and the physical orientation, in either direction.
@@ -594,6 +609,29 @@ protected:
                                       bool allow_transient_initialization_from_steady,
                                       bool repartitioned);
   virtual bool WriteProblemRestartData(hid_t file_id) const;
+
+  /// A rank-local solution vector that restart data hold cell by cell, like the flux moments.
+  struct RestartCellwiseVector
+  {
+    /// Name of the restart dataset.
+    std::string name;
+    /// The rank-local values.
+    std::span<double> values;
+    /**
+     * Values of each node, or of each cell when `per_node` is false. The values of node i of a
+     * cell start at MapDOFLocal(cell, i) * stride, and those of a cell at local_id * stride.
+     */
+    size_t stride = 1;
+    bool per_node = true;
+  };
+
+  /**
+   * Solution vectors that restart data hold besides the flux moments and the precursors, such as
+   * state that only a sweep computes. WriteRestartData() writes each one, and ReadRestartData()
+   * requires each one, from any partition. The spans stay valid until the vectors are resized.
+   */
+  virtual std::vector<RestartCellwiseVector> GetRestartCellwiseVectors() { return {}; }
+
   /**
    * Called by ReadRestartData() on every rank once the whole restart, the solver's restart data
    * included, has been read on every rank. A problem commits here what depends on the success of
@@ -674,6 +712,7 @@ protected:
 private:
   bool built_ = false;
   bool initial_condition_loaded_ = false;
+  std::uint64_t num_solution_resets_ = 0;
   /**
    * Identity of the restarts that this problem writes: a run ID, which rank 0 chooses at the
    * first write, and a generation that counts the writes. Every rank holds the same values, and

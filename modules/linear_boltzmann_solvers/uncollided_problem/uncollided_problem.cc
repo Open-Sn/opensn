@@ -100,6 +100,63 @@ FormatDuration(const double seconds)
   return output.str();
 }
 
+/**
+ * Rank zero reports its own projection work. Workers and ranks can finish at different
+ * times, so counting a visit must not require a collective.
+ */
+class ProjectionProgress
+{
+public:
+  ProjectionProgress(const unsigned int interval,
+                     const size_t total,
+                     const char* phase,
+                     const char* unit)
+    : interval_(total > 0 and opensn::mpi_comm.rank() == 0 ? interval : 0),
+      total_(total),
+      phase_(phase),
+      unit_(unit),
+      next_percent_(interval_)
+  {
+  }
+
+  void CompleteVisit()
+  {
+    if (interval_ == 0)
+      return;
+
+    const auto completed = completed_.fetch_add(1, std::memory_order_relaxed) + 1;
+    const auto percent = static_cast<unsigned int>(100 * completed / total_);
+    if (percent < next_percent_.load(std::memory_order_relaxed))
+      return;
+
+    // Serialize only reports. A faster worker may have reported a later visit already.
+    std::scoped_lock lock(report_mutex_);
+    if (percent < next_percent_.load(std::memory_order_relaxed))
+      return;
+
+    // A single visit can cross several thresholds. Always report the final visit,
+    // even when the interval does not divide 100.
+    const auto next = percent == 100 ? 101U : std::min(100U, (percent / interval_ + 1) * interval_);
+    next_percent_.store(next, std::memory_order_relaxed);
+    const double elapsed = timer_.GetTime() / 1000.0;
+    const double remaining =
+      elapsed * static_cast<double>(total_ - completed) / static_cast<double>(completed);
+    log.Log() << phase_ << " projection progress: " << completed << " / " << total_ << " local "
+              << unit_ << " (" << percent << "%), elapsed " << FormatDuration(elapsed) << ", ETA "
+              << FormatDuration(remaining);
+  }
+
+private:
+  const unsigned int interval_;
+  const size_t total_;
+  const char* phase_;
+  const char* unit_;
+  std::atomic<size_t> completed_ = 0;
+  std::atomic<unsigned int> next_percent_;
+  std::mutex report_mutex_;
+  Timer timer_;
+};
+
 /// Concatenates the values of every rank, in rank order, on rank 0. The other ranks get an empty
 /// vector. Collective.
 template <typename T>
@@ -1173,7 +1230,7 @@ UncollidedProblem::BuildSourcePoints()
 void
 UncollidedProblem::AddReflectedSourcePoints()
 {
-  if (reflection_planes_.empty())
+  if (reflection_planes_.empty() or source_points_.empty())
     return;
 
   const size_t physical_source_count = source_points_.size();
@@ -1621,7 +1678,7 @@ UncollidedProblem::Execute(const std::string& file_name,
   const size_t num_source_points = source_points_.size();
   Timer progress_timer;
   unsigned int next_progress_percent = progress_interval;
-  if (progress_interval > 0)
+  if (progress_interval > 0 and num_source_points > 0)
     log.Log() << "Starting uncollided transport for " << num_source_points
               << " physical source points. Progress will be reported every " << progress_interval
               << "%.";
@@ -1769,6 +1826,10 @@ UncollidedProblem::Execute(const std::string& file_name,
   // Closing the file writes what HDF5 still holds, which is part of the output.
   file_handle.Close();
   timings_.output = phase_timer.GetTime() / 1000.0;
+  // No rank returns before every rank holding the file has closed it, so that the file is
+  // complete when any rank reads it: when rank 0 writes the file alone, the others hold no handle
+  // and would otherwise return while rank 0 still holds the file open.
+  opensn::mpi_comm.barrier();
 
   // Wall time of rank 0 in each phase. The phases are collective, so the other ranks spend
   // about the same time in them, part of it waiting.
@@ -1966,9 +2027,10 @@ UncollidedProblem::BuildMaterialHull()
   // The unfolded hull: the hull mirrored across every combination of the reflecting planes,
   // which are mutually orthogonal, without the triangles on the planes, whose two sides are then
   // the same material. Every rank builds the same one.
+  // Only point-source images need this hull. Volumetric rays fold into the original hull.
   unfolded_hull_.reset();
   unfolded_tracer_.reset();
-  if (not reflection_planes_.empty())
+  if (not reflected_source_points_.empty())
   {
     const size_t num_masks = size_t{1} << reflection_planes_.size();
     std::vector<HullTriangle> unfolded;
@@ -2441,14 +2503,11 @@ UncollidedProblem::ProjectReflectedImageSources(const unsigned int progress_inte
   std::vector<double> thread_outflows(num_threads, 0.0);
   std::vector<std::vector<double>> thread_outflows_by_group(num_threads,
                                                             std::vector<double>(num_groups_, 0.0));
-  std::atomic<size_t> completed_cells = 0;
-  std::atomic<unsigned int> next_progress_percent = progress_interval;
   std::exception_ptr worker_exception;
   std::mutex exception_mutex;
   // Set by a failing thread so that the others stop at their next cell. The cells are split
   // statically between the threads, which keeps the order of the thread sums fixed.
   std::atomic<bool> stop_workers = false;
-  Timer progress_timer;
 
   // With the "source_directions" search, the images of one physical source at a time are
   // traced with the direction grid of that source in the unfolded hull, whose paths all end at
@@ -2463,11 +2522,12 @@ UncollidedProblem::ProjectReflectedImageSources(const unsigned int progress_inte
       image_ranges.emplace_back(i, i + 1);
     else
       image_ranges.back().second = i + 1;
-  const size_t num_cell_passes = image_ranges.size() * num_cells;
+  ProjectionProgress progress(
+    progress_interval, image_ranges.size() * num_cells, "Reflected", "cell visits");
 
   log.Log() << "Directly projecting " << reflected_source_points_.size()
-            << " reflected image sources over " << num_cells << " cells with " << num_threads
-            << " threads"
+            << " reflected image sources over " << num_cells << " local cells with " << num_threads
+            << (num_threads == 1 ? " thread" : " threads")
             << (by_physical_source ? ", one physical source at a time in the unfolded hull" : "");
 
   size_t images_begin = 0;
@@ -2618,30 +2678,7 @@ UncollidedProblem::ProjectReflectedImageSources(const unsigned int progress_inte
           }
 
         AddHullCellStatistics(cell.local_id, statistics_before);
-        const size_t completed = completed_cells.fetch_add(1, std::memory_order_relaxed) + 1;
-        if (progress_interval > 0)
-        {
-          const auto completed_percent =
-            static_cast<unsigned int>(100 * completed / std::max<size_t>(1, num_cell_passes));
-          auto next_percent = next_progress_percent.load(std::memory_order_relaxed);
-          while (completed_percent >= next_percent and next_percent <= 100)
-            if (next_progress_percent.compare_exchange_weak(
-                  next_percent,
-                  std::min(101U, next_percent + progress_interval),
-                  std::memory_order_relaxed))
-            {
-              const double elapsed_seconds = progress_timer.GetTime() / 1000.0;
-              const double remaining_seconds = elapsed_seconds *
-                                               static_cast<double>(num_cell_passes - completed) /
-                                               static_cast<double>(completed);
-              log.Log() << std::fixed << std::setprecision(1)
-                        << "Reflected projection progress: " << completed << " / "
-                        << num_cell_passes << " cells (" << completed_percent << "%), elapsed "
-                        << FormatDuration(elapsed_seconds) << ", ETA "
-                        << FormatDuration(remaining_seconds);
-              break;
-            }
-        }
+        progress.CompleteVisit();
       }
       thread_removals[thread_id] += local_removal;
       thread_outflows[thread_id] += local_outflow;
@@ -3024,6 +3061,16 @@ UncollidedProblem::TraceVolumetricRay(const Cell& cell,
       if (consistent and not left_domain)
         AddSegment(std::max(0.0, 1.0 - position) * piece_length);
     }
+    // Every unfolded ray ends on the padded sphere enclosing all emitting cells and
+    // their images. It can end in a nonemitting material, but never in an emitter.
+    // If a vacuum crossing at the edge of a reflecting plane was missed by both
+    // folded pieces, the crossing list can otherwise look consistent. Retry from
+    // the displaced start point just as for an inconsistent material transition.
+    if (consistent and not left_domain and material != exterior)
+    {
+      const auto& source = hull_source_[material];
+      consistent = std::all_of(source.begin(), source.end(), [](double q) { return q == 0.0; });
+    }
     if (consistent)
     {
       for (auto& value : psi)
@@ -3056,14 +3103,12 @@ UncollidedProblem::ProjectVolumetricSources(const unsigned int progress_interval
   std::vector<double> cell_production_by_group(num_cells * num_groups_, 0.0);
   std::vector<double> cell_outflow_by_group(num_cells * num_groups_, 0.0);
   std::atomic<size_t> next_cell = 0;
-  std::atomic<size_t> completed_cells = 0;
-  std::atomic<unsigned int> next_progress_percent = progress_interval;
   std::exception_ptr worker_exception;
   std::mutex exception_mutex;
-  Timer progress_timer;
+  ProjectionProgress progress(progress_interval, num_cells, "Volumetric", "cells");
 
-  log.Log() << "Projecting the volumetric sources over " << num_cells << " cells with "
-            << num_threads << " threads";
+  log.Log() << "Projecting the volumetric sources over " << num_cells << " local cells with "
+            << num_threads << (num_threads == 1 ? " thread" : " threads");
 
   auto ProjectCells = [&](const size_t /*thread_id*/)
   {
@@ -3186,30 +3231,7 @@ UncollidedProblem::ProjectVolumetricSources(const unsigned int progress_interval
         }
 
         AddHullCellStatistics(cell.local_id, statistics_before);
-        const size_t completed = completed_cells.fetch_add(1, std::memory_order_relaxed) + 1;
-        if (progress_interval > 0)
-        {
-          const auto completed_percent =
-            static_cast<unsigned int>(100 * completed / std::max<size_t>(1, num_cells));
-          auto next_percent = next_progress_percent.load(std::memory_order_relaxed);
-          while (completed_percent >= next_percent and next_percent <= 100)
-            if (next_progress_percent.compare_exchange_weak(
-                  next_percent,
-                  std::min(101U, next_percent + progress_interval),
-                  std::memory_order_relaxed))
-            {
-              const double elapsed_seconds = progress_timer.GetTime() / 1000.0;
-              const double remaining_seconds = elapsed_seconds *
-                                               static_cast<double>(num_cells - completed) /
-                                               static_cast<double>(completed);
-              log.Log() << std::fixed << std::setprecision(1)
-                        << "Volumetric projection progress: " << completed << " / " << num_cells
-                        << " cells (" << completed_percent << "%), elapsed "
-                        << FormatDuration(elapsed_seconds) << ", ETA "
-                        << FormatDuration(remaining_seconds);
-              break;
-            }
-        }
+        progress.CompleteVisit();
       }
       FlushHullThreadStatistics();
     }

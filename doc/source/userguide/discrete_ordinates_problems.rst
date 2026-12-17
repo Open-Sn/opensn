@@ -545,9 +545,10 @@ This treatment is useful for localized sources in optically thin or weakly
 scattering regions where a conventional angular quadrature would otherwise
 produce strong ray effects.
 
-Only the scalar flux receives the uncollided component. The stored angular flux
-is the collided part, so the outputs that would stand for the full angular flux
-are not available with an uncollided flux: ``WriteAngularFluxes``,
+The solver adds the uncollided contribution to every retained flux moment,
+including the scalar flux. The stored angular flux contains only the collided
+component. Operations requiring the full angular flux are unavailable.
+In particular, ``WriteAngularFluxes``,
 ``WriteSurfaceAngularFluxes``, and ``sigma_t`` cross-section sensitivities that
 take the forward or adjoint angular flux from the problem raise ``ValueError``.
 ``GetPsi`` returns the collided part. ``ComputeLeakage`` returns the leakage of
@@ -583,17 +584,24 @@ through an edge or a vertex, or along a face, is traced with its ends displaced
 by a few units in the last place of the coordinates, which changes the traced
 lengths by that much.
 
-The solver reports source-point progress every 5 percent by default. Each
-update includes the number of completed source points, elapsed time, and
-estimated remaining time. Set ``progress_interval`` on
-:py:class:`pyopensn.solver.UncollidedSolver` to another percentage, or to zero
-to disable progress reporting.
+The solver reports progress every 5 percent by default. Set
+``progress_interval`` on :py:class:`pyopensn.solver.UncollidedSolver` to
+another integer percentage, or to zero to disable progress reporting.
+Each phase counts its own work. The physical point-source phase counts
+source points. Volumetric projection counts local cells. Reflected-image
+projection counts local cell visits, which can include a pass over the
+cells for each physical source with images.
+
+The projection percentages and time estimates describe the work on MPI
+rank zero. Other ranks can still be working when rank zero reaches 100
+percent. A phase reports its last completed item even if the percentage
+interval does not divide 100.
 
 Internal threading used by the uncollided solver is capped by the environment
 variable ``OPENSN_NUM_THREADS``. If the variable is unset or invalid, OpenSn
 uses ``1`` thread. The uncollided implementation applies this cap to the ray
-tracing of the near-source cells, to reflected-image projection, and to the
-bulk-sweep group solve. The result does not depend on the number of threads.
+tracing of the near-source cells, to reflected-image and volumetric projection,
+and to the bulk-sweep group solve. The result does not depend on the number of threads.
 
 .. code-block:: python
 
@@ -926,9 +934,12 @@ which is built once per source and rank and belongs to no cell.
 Source support
 --------------
 
-The uncollided generator supports:
+The uncollided generator supports two kinds of steady, isotropic sources.
 
-* explicit isotropic :py:class:`pyopensn.source.PointSource` objects.
+* :py:class:`pyopensn.source.PointSource` specifies a point source.
+* :py:class:`pyopensn.source.VolumetricSource` specifies uniform emission
+  within each listed block. It requires ``method="ray_trace"`` and
+  ``ray_tracer="material_hull"``.
 
 The group-wise point-source strengths are total angle-integrated emission
 rates. Angular distributions are not currently supported by the uncollided
@@ -1007,10 +1018,14 @@ With ``method="ray_trace"`` and ``ray_tracer="material_hull"``, a source that is
 constant in each block can instead be given directly as
 :py:class:`pyopensn.source.VolumetricSource` objects with ``block_ids`` and
 ``group_strength``, without a start or end time; a block listed twice counts
-once. Each quadrature point then integrates the emission along
-rays over an angular quadrature (``volumetric_source_directions``), exactly
-along each ray, so the flux inside the source is as accurate as outside. This
-flux is not corrected for conservation.
+once within a source. Contributions from separate sources add. At each
+spatial quadrature point OpenSn integrates the emission exactly along each
+ray. The angular quadrature for these rays is set by
+``volumetric_source_directions``, independently of the groupset quadrature
+used for the collided solve. The first two entries give the polar and
+azimuthal counts near the source, and the last two give the counts for the
+cone of directions farther away. See :ref:`material-hull-tracer` for the
+integration rule. This flux is not corrected for conservation.
 
 Reflecting boundaries
 ---------------------
@@ -1337,6 +1352,13 @@ This is a solver-level method, exposed on
 :py:class:`pyopensn.solver.NonLinearKEigenSolver`. It computes the particle
 balance for the problem and returns a dictionary of balance terms.
 
+When a material has more energy groups than the problem transports, the
+table includes ``inactive_transfer_rate``. This is the signed P0 scattering
+rate from simulated groups into the omitted groups, using the transposed
+matrix for an adjoint solve. The balance subtracts this loss separately
+from ``absorption_rate``, which still refers to the full material. If all
+material groups are simulated, the table omits this entry.
+
 Example:
 
 .. code-block:: python
@@ -1367,6 +1389,10 @@ On a vacuum boundary the net leakage equals the outgoing current. On a boundary
 with an incident flux (isotropic or arbitrary) it is reduced by the inflow and
 can be negative, and on a reflecting boundary it vanishes at convergence. The
 balance table's ``outflow_rate`` instead sums only the outgoing partial currents.
+With ``use_source_moments=True``, the sweep uses the loaded source moments
+in place of volumetric, point and prescribed incident sources. The balance
+table and leakage then count zero prescribed inflow. Reflecting boundaries
+continue to return the outgoing flux.
 Leakage is computed from the face outflow tallies of the last sweeps and the
 incident boundary fluxes, so it does not require ``save_angular_flux=True``.
 If the last solve stored the angular flux (``save_angular_flux=True``,
@@ -1410,9 +1436,23 @@ These are useful for:
 * response studies,
 * source-driven workflows that reuse previously computed fields.
 
+``WriteFluxMoments`` saves the current iterate (``GetPhiNewLocal()``).
+``ReadFluxMoments`` loads the previous iterate (``GetPhiOldLocal()``). After a
+forward solve, ``GetScalarFluxFieldFunction()`` and ``WriteFluxMoments`` still
+use the current solution.
+Use ``ReadFluxMomentsAndMakeSourceMoments`` to build source moments directly
+from a saved flux, or the restart interface to restore a solver state.
+
 Flux-moment and angular-flux files are written one per rank (``<file_base><rank>.h5``)
-and must be read with the same rank count and mesh partition. Angular-flux files
-also record each groupset's quadrature directions and weights, and a file whose
+and must be read with the same rank count and mesh partition. Flux and source
+moment files store the degree and order of every spherical harmonic in
+``moment_harmonics``. The reader matches these pairs to the current problem, so a
+different ordering of the same harmonics preserves the direction of the current.
+It rejects duplicate or incompatible pairs. For older files without labels, use
+the same moment order as the writer. The reader assumes this order and warns
+when there is more than one moment.
+
+Angular-flux files also record each groupset's quadrature directions and weights, and a file whose
 quadrature differs from the problem's is rejected even when the number of
 directions matches. Problem-owned solution files also record whether the solution
 is forward or adjoint and, for an adjoint, whether it is in the internal sweep or
@@ -1464,15 +1504,23 @@ The total response through a surface that separates the forward source from
 the detector scored by the adjoint source equals the detector response when
 the normal points from the source side to the detector side, and its negative
 otherwise. Name the side the source is on: ``x20_u`` when the source is at
-x < 20, ``x20_d`` when it is at x > 20. A surface that does not separate the
-source from the detector gives zero, its outgoing and incoming parts
-cancelling. The :doc:`surface-response tutorial
+x < 20, ``x20_d`` when it is at x > 20. If the source and detector both
+lie entirely on the same side, the outgoing and incoming parts cancel.
+The :doc:`surface-response tutorial
 <../tutorials/applications/detector_response/surface_response/surface_resp>`
 works through both cases for two detectors on opposite sides of a source.
 
-Interior surfaces must lie on cell faces: a plane that cuts through a cell is
-rejected, because the surface would have a hole there and would no longer
-separate the source from the detector.
+If the source or detector extends across the plane, split each into its
+contributions on the two sides. For ``x20_u``, the total is the response of
+the right detector to the left source minus the response of the left detector
+to the right source, where left means x < 20 and right means x > 20.
+The two same-side pairs each give zero net current. The total can therefore
+be nonzero even when both the source and detector span the plane.
+
+Give each interior surface a nonempty name. Interior
+surfaces must lie on cell faces. OpenSn rejects a plane that cuts through a
+cell because a hole in the surface would prevent it from separating the
+source from the detector.
 
 A boundary, written with ``boundary_surfaces``, pairs upwind values, which the
 file stores for boundary tags: the boundary-condition value of each problem (0
@@ -1545,8 +1593,10 @@ geometries, selected by the ``coord_sys`` argument of the mesh generator (the
 problem class has no coordinate-system parameter of its own):
 
 * 2D cylindrical (``r-z``) geometry: a 2D mesh with ``coord_sys="cylindrical"``
-  and :py:class:`pyopensn.aquad.GLCProductQuadrature2DRZ`. The boundaries are
-  ``rmin``, ``rmax``, ``zmin``, and ``zmax``.
+  and :py:class:`pyopensn.aquad.GLCProductQuadrature2DRZ`. Orthogonal meshes
+  use ``rmin``, ``rmax``, ``zmin``, and ``zmax``. Imported unstructured meshes
+  use the boundary names in the file. Each boundary face must be at constant
+  ``r`` or constant ``z``.
 * 1D spherical geometry: a 1D mesh along the radius with
   ``coord_sys="spherical"`` and
   :py:class:`pyopensn.aquad.GLProductQuadrature1DSpherical`. The boundaries are
@@ -1568,16 +1618,22 @@ every rank.
 
 Requirements and current limitations:
 
-* ``angle_aggregation_type`` must be ``"single"`` (the default) or
-  ``"azimuthal"``. In 1D spherical geometry ``"azimuthal"`` forms one inward and
-  one outward angle set.
+* Unstructured ``r-z`` meshes require ``angle_aggregation_type="single"``
+  (the default). Orthogonal ``r-z`` meshes and 1D spherical meshes also
+  support ``"azimuthal"``. In 1D spherical geometry ``"azimuthal"`` forms one
+  inward and one outward angle set.
 * ``sweep_type`` may be ``"AAH"`` or ``"CBC"`` in both geometries on the CPU.
   CBC requires an acyclic spatial sweep graph, which the 1D radial mesh satisfies.
   Both sweep types use the same angular redistribution, starting
   direction, and boundary treatment.
 * In ``r-z``, reflecting boundaries are supported only on the symmetry axis
-  (``rmin`` at :math:`r = 0`) and on constant-``z`` boundaries. An inner radial
-  boundary at :math:`r > 0` (an annulus) may be vacuum or isotropic.
+  (``rmin`` at :math:`r = 0`) and on constant-``z`` boundaries. Both the inner
+  and outer radial walls of an annulus accept ``"vacuum"``, ``"isotropic"``, and
+  ``"arbitrary"``. For an angular callback, tabulate the axisymmetric inflow
+  using the groupset quadrature. In ``quad.omegas[direction_index]``, ``x``,
+  ``y``, and ``z`` are the radial, axial, and azimuthal direction cosines.
+  The quadrature represents both signs of the azimuthal component with
+  one nonnegative value.
 * In 1D spherical geometry the outer surface may be reflecting
   (:math:`\mu \to -\mu`); it is lagged by one sweep, so the inner iteration
   resolves it.

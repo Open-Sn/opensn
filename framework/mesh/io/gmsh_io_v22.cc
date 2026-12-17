@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: MIT
 
 #include "framework/mesh/io/mesh_io.h"
+#include "framework/mesh/io/gmsh_section_line.h"
+#include "framework/mesh/io/gmsh_node_map.h"
 #include "framework/runtime.h"
 #include "framework/logging/log.h"
 #include <cstdint>
@@ -30,7 +32,7 @@ MeshIO::FromGmshV22(const UnpartitionedMesh::Options& options)
   // Check file format version
   std::string file_line;
   std::istringstream iss;
-  while (std::getline(file, file_line))
+  while (ReadGmshSectionLine(file, file_line))
     if (format_section_name == file_line)
       break;
 
@@ -46,7 +48,7 @@ MeshIO::FromGmshV22(const UnpartitionedMesh::Options& options)
   // Read physical section name
   file.seekg(0);
   bool has_physical_names_section = false;
-  while (std::getline(file, file_line))
+  while (ReadGmshSectionLine(file, file_line))
     if (physical_names_section_name == file_line)
     {
       has_physical_names_section = true;
@@ -78,9 +80,8 @@ MeshIO::FromGmshV22(const UnpartitionedMesh::Options& options)
         throw std::logic_error(fname + ": Failed to read physical name ID.");
 
       std::string name;
-      if (not(iss >> name))
+      if (not ReadGmshQuotedName(iss, name))
         throw std::logic_error(fname + ": Failed to read physical name.");
-      name = name.substr(1, name.length() - 2);
 
       physical_names[{dim, phys_name_id}] = name;
     }
@@ -89,7 +90,7 @@ MeshIO::FromGmshV22(const UnpartitionedMesh::Options& options)
   // Read node data
   file.clear();
   file.seekg(0);
-  while (std::getline(file, file_line))
+  while (ReadGmshSectionLine(file, file_line))
     if (node_section_name == file_line)
       break;
 
@@ -105,6 +106,7 @@ MeshIO::FromGmshV22(const UnpartitionedMesh::Options& options)
   auto& vertices = mesh->GetVertices();
   vertices.clear();
   vertices.resize(num_nodes);
+  GmshNodeMap node_map(fname, vertices.size());
 
   for (int n = 0; n < num_nodes; n++)
   {
@@ -112,14 +114,16 @@ MeshIO::FromGmshV22(const UnpartitionedMesh::Options& options)
     iss = std::istringstream(file_line);
 
     int vert_index = 0;
-    if (not(iss >> vert_index))
+    if (not(iss >> vert_index) or vert_index <= 0)
       throw std::logic_error(fname + ": Failed to read vertex index.");
 
     double x = 0.0, y = 0.0, z = 0.0;
     if (not(iss >> x >> y >> z))
       throw std::logic_error(fname + ": Failed while reading vertex coordinates.");
-    vertices[vert_index - 1] = {x, y, z};
+    vertices[node_map.Insert(vert_index)] = {x, y, z};
   }
+
+  node_map.CheckCount();
 
   auto IsElementType1D = [](int type) { return type == 1; };
   auto IsElementType2D = [](int type) { return type == 2 or type == 3; };
@@ -147,17 +151,16 @@ MeshIO::FromGmshV22(const UnpartitionedMesh::Options& options)
         return CellType::GHOST;
     }
   };
-  auto ReadNodes = [&iss, &fname](int num_nodes)
+  auto ReadNodes = [&iss, &fname, &node_map](int num_nodes)
   {
-    std::vector<int> raw_nodes(num_nodes, 0);
-    for (int i = 0; i < num_nodes; ++i)
-      if (not(iss >> raw_nodes[i]))
+    std::vector<uint64_t> nodes(num_nodes);
+    for (auto& id : nodes)
+    {
+      int tag = 0;
+      if (not(iss >> tag) or tag <= 0)
         throw std::logic_error(fname + ": Failed reading element node index.");
-
-    std::vector<uint64_t> nodes(num_nodes, 0);
-    for (int i = 0; i < num_nodes; ++i)
-      if ((raw_nodes[i] - 1) >= 0)
-        nodes[i] = raw_nodes[i] - 1;
+      id = node_map.VertexID(tag);
+    }
     return nodes;
   };
 
@@ -165,7 +168,7 @@ MeshIO::FromGmshV22(const UnpartitionedMesh::Options& options)
   // elements will be read.
   bool mesh_is_2D = true;
   file.seekg(0);
-  while (std::getline(file, file_line))
+  while (ReadGmshSectionLine(file, file_line))
     if (elements_section_name == file_line)
       break;
 
@@ -185,7 +188,7 @@ MeshIO::FromGmshV22(const UnpartitionedMesh::Options& options)
     if (not(iss >> element_index >> element_type >> num_tags))
       throw std::logic_error(fname + ": Failed reading element index, type, and number of tags.");
 
-    if (not(iss >> physical_reg))
+    if (num_tags > 0 and not(iss >> physical_reg))
       throw std::logic_error(fname + ": Failed reading physical region.");
 
     for (int i = 1; i < num_tags; i++)
@@ -210,7 +213,7 @@ MeshIO::FromGmshV22(const UnpartitionedMesh::Options& options)
 
   // Read element data
   file.seekg(0);
-  while (std::getline(file, file_line))
+  while (ReadGmshSectionLine(file, file_line))
     if (elements_section_name == file_line)
       break;
 
@@ -229,7 +232,7 @@ MeshIO::FromGmshV22(const UnpartitionedMesh::Options& options)
       throw std::logic_error(fname + ": Failed reading element index, type, and number of tags.");
 
     unsigned int physical_region = 0;
-    if (not(iss >> physical_region))
+    if (num_tags > 0 and not(iss >> physical_region))
       throw std::logic_error(fname + ": Failed reading physical region.");
 
     int tag = 0;
@@ -301,12 +304,6 @@ MeshIO::FromGmshV22(const UnpartitionedMesh::Options& options)
     auto& cell = *raw_cell;
     cell.block_id = physical_region;
     cell.vertex_ids = ReadNodes(num_cell_nodes);
-    for (const auto vid : cell.vertex_ids)
-      if (vid >= vertices.size())
-        throw std::logic_error(fname + ": Element " + std::to_string(element_index) +
-                               " references vertex index " + std::to_string(vid + 1) +
-                               ", but only " + std::to_string(vertices.size()) +
-                               " vertices were read from the $Nodes section.");
 
     // Populate faces
     if (element_type == 1) // 2-node edge

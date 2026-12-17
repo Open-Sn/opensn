@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "framework/mesh/io/mesh_io.h"
+#include "framework/mesh/io/gmsh_section_line.h"
 #include "framework/runtime.h"
 #include "framework/logging/log.h"
 #include "framework/utils/error.h"
@@ -24,7 +25,7 @@ MeshIO::FromGmsh(const UnpartitionedMesh::Options& options)
 
   // Check file format version
   std::string file_line;
-  while (std::getline(file, file_line))
+  while (ReadGmshSectionLine(file, file_line))
     if ("$MeshFormat" == file_line)
       break;
 

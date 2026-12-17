@@ -480,6 +480,43 @@ HPerpendicular(const CellMapping& cell_mapping, unsigned int f)
 
 } // namespace
 
+// The upwind PWLD trace is affine along the shared edge. Its integral divided by the edge length
+// must be 3/2 in both directions. Scaled down by 1e-5, the edge is shorter than the matching
+// tolerance.
+TEST(SDMTestPWLD, ShortFaceKeepsUpwindTrace)
+{
+  if (opensn::mpi_comm.size() > 2)
+    GTEST_SKIP() << "The grid has only two cells.";
+
+  for (double scale : {1.0, 1.0e-5})
+  {
+    const auto height = 0.075 * scale;
+    auto grid = BuildOrthogonalMesh({{0.0, 0.08 * scale, 0.21 * scale}, {0.0, height}});
+    const auto sdm = PieceWiseLinearDiscontinuous::New(grid);
+    const auto mapping = sdm->MakeInternalFaceNodeMappings();
+    for (const auto& cell : grid->GetLocalCells())
+      for (size_t f = 0; f < cell->faces.size(); ++f)
+      {
+        const auto& face = cell->faces[f];
+        if (not face.has_neighbor)
+          continue;
+
+        const auto& neighbor = grid->GetGlobalCell(face.neighbor_id);
+        const auto& nodes = sdm->GetCellNodeLocations(neighbor);
+        const auto& ids = mapping[cell->local_id][f];
+        ASSERT_EQ(ids.size(), 2U);
+        double mean = 0.0;
+        for (size_t j = 0; j < ids.size(); ++j)
+        {
+          const auto index = ids[j];
+          EXPECT_EQ(neighbor.vertex_ids.at(index), face.vertex_ids[j]);
+          mean += 0.5 * (1.0 + nodes.at(index).y / height);
+        }
+        EXPECT_NEAR(mean, 1.5, 1.0e-14) << "scale " << scale;
+      }
+  }
+}
+
 TEST(SDMTestPWLD, 1D_Ortho)
 {
   if (opensn::mpi_comm.size() != 4)

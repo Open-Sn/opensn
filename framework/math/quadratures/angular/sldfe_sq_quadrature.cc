@@ -3,12 +3,14 @@
 
 #include "framework/math/quadratures/angular/sldfe_sq_quadrature.h"
 #include "framework/math/quadratures/angular/legendre_poly/legendrepoly.h"
+#include "framework/math/math.h"
 #include "framework/data_types/vector3.h"
 #include "framework/logging/log.h"
 #include "framework/runtime.h"
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <iomanip>
 #include <limits>
 #include <stdexcept>
 #include <string>
@@ -225,19 +227,70 @@ SLDFEsqQuadrature::EmpiricalQPOptimization(SphericalQuadrilateral& sq,
                                            std::array<Vector3, 4>& radii_vectors_xy_tilde,
                                            std::array<double, 4>& sub_sub_sqr_areas)
 {
-  auto ComputeWeights =
-    FunctionWeightFromRho(*this, sq_xy_tilde_centroid, radii_vectors_xy_tilde, sq, legendre);
-  double d = 1.0 / std::sqrt(3.0);
-  Vector<double> rho({d, d, d, d});
+  // Use local face coordinates p=(u+dx*s,v+dy*t,1). The four empirical
+  // nodes have s,t = +/-1. Put R=|p|. The LDFE basis spans (R,1,s,t)/R.
+  // Inverting [1,omega] directly loses the mixed term near a pole, where
+  // its size decreases as the fourth power of the cell width.
+  const double root3 = std::sqrt(3.0);
+  const double u = sq_xy_tilde_centroid.x / a_;
+  const double v = sq_xy_tilde_centroid.y / a_;
+  const double dx = std::abs(radii_vectors_xy_tilde[0].x) / (a_ * root3);
+  const double dy = std::abs(radii_vectors_xy_tilde[0].y) / (a_ * root3);
+  const auto radius = [](double x, double y) { return std::sqrt(1.0 + x * x + y * y); };
+  const double rmm = radius(u - dx, v - dy);
+  const double rpm = radius(u + dx, v - dy);
+  const double rmp = radius(u - dx, v + dy);
+  const double rpp = radius(u + dx, v + dy);
 
-  auto weights = ComputeWeights(rho);
+  // At the four nodes R=A+B*s+C*t+D*s*t. Rationalize the first differences.
+  // Since R^2 has no s*t term, A*D + B*C = 0.
+  const double A = (rmm + rpm + rmp + rpp) / 4.0;
+  const double B = u * dx * (1.0 / (rpm + rmm) + 1.0 / (rpp + rmp));
+  const double C = v * dy * (1.0 / (rmp + rmm) + 1.0 / (rpp + rpm));
+  const double D = -B * C / A;
+  const double r0sq = 1.0 + u * u + v * v;
+  const double r0 = std::sqrt(r0sq);
 
+  // Integrate (1,s,t,(R-L)/D)/R with L=A+B*s+C*t. The spherical Jacobian
+  // contributes R^-3. Rationalize R-L using R^2-L^2, whose remainder
+  // (dx^2-B^2)(s^2-1)+(dy^2-C^2)(t^2-1) has zero flat integral because
+  // s,t span [-sqrt(3),sqrt(3)]. Subtract its constant prefactor at the
+  // cell center before dividing by D, evaluating the difference directly.
+  std::array<double, 4> moments{};
+  for (size_t i = 0; i < legendre.qpoints.size(); ++i)
+    for (size_t j = 0; j < legendre.qpoints.size(); ++j)
+    {
+      const double s = root3 * legendre.qpoints[i].x;
+      const double t = root3 * legendre.qpoints[j].x;
+      const double drsq = dx * s * (2.0 * u + dx * s) + dy * t * (2.0 * v + dy * t);
+      const double rsq = r0sq + drsq;
+      const double r = std::sqrt(rsq);
+      const double dl = B * s + C * t;
+      const double dr4 = drsq * (rsq + r0sq) / (r0sq * r0sq);
+      const double delta = dr4 + (1.0 + dr4) * (drsq / (r + r0) + dl) / (r0 + A);
+      const double remainder =
+        (dx * dx - B * B) * (s * s - 1.0) + (dy * dy - C * C) * (t * t - 1.0);
+      const double mixed =
+        (D + 2.0 * (C * s + B * t + A * s * t) - remainder * delta / D) / (r + A + dl);
+      const double weight = legendre.weights[i] * legendre.weights[j] / (rsq * rsq);
+      moments[0] += weight;
+      moments[1] += weight * s;
+      moments[2] += weight * t;
+      moments[3] += weight * mixed;
+    }
+
+  // The four basis values are (1,s,t,s*t) at the nodes.
   for (int i = 0; i < 4; ++i)
   {
-    auto xy_tilde = sq_xy_tilde_centroid + rho(i) * radii_vectors_xy_tilde[i];
-    auto xyz_prime = sq.rotation_matrix * xy_tilde + sq.translation_vector;
+    const auto& offset = radii_vectors_xy_tilde[i];
+    const double s = std::copysign(1.0, offset.x);
+    const double t = std::copysign(1.0, offset.y);
+    const double r = radius(u + s * dx, v + t * dy);
+    sq.sub_sqr_weights[i] =
+      0.75 * dx * dy * r * (moments[0] + s * moments[1] + t * moments[2] + s * t * moments[3]);
+    const auto xy_tilde = sq_xy_tilde_centroid + (1.0 / root3) * offset;
+    const auto xyz_prime = sq.rotation_matrix * xy_tilde + sq.translation_vector;
     sq.sub_sqr_points[i] = xyz_prime.Normalized();
-    sq.sub_sqr_weights[i] = weights[i];
   }
 }
 
@@ -454,7 +507,10 @@ void
 SLDFEsqQuadrature::CopyToAllOctants()
 {
   deployed_SQs.clear();
-  deployed_SQs.reserve(initial_octant_SQs_.size() * 8);
+  // Only the first four octants contain active directions in XY. Keep the
+  // plotted cells and later local refinements on that same hemisphere.
+  const size_t num_octants = dimension_ == 2 ? 4 : 8;
+  deployed_SQs.reserve(initial_octant_SQs_.size() * num_octants);
 
   // clang-format off
   const std::array<Vector3, 8> octant_modifiers = {Vector3( 1.0,  1.0,  1.0),
@@ -478,9 +534,9 @@ SLDFEsqQuadrature::CopyToAllOctants()
     return sq;
   };
 
-  for (const auto& modifier : octant_modifiers)
+  for (size_t i = 0; i < num_octants; ++i)
     for (const auto& sq : initial_octant_SQs_)
-      deployed_SQs.push_back(ApplyModifier(sq, modifier));
+      deployed_SQs.push_back(ApplyModifier(sq, octant_modifiers[i]));
 }
 
 void
@@ -497,15 +553,10 @@ SLDFEsqQuadrature::PopulateQuadratureAbscissae()
     {
       const auto& omega = sq.sub_sqr_points[i];
       const double weight = sq.sub_sqr_weights[i];
-      const double theta = std::acos(omega.z);
-      double phi = std::acos(omega.x / std::sin(theta));
-
-      if (omega.y / std::sin(theta) < 0.0)
-        phi = 2.0 * M_PI - phi;
-
       if (not FilterQuadraturePoint(omega))
         continue;
 
+      const auto [phi, theta] = OmegaToPhiThetaSafe(omega);
       raw_weight_sum_ += weight;
       abscissae_.emplace_back(phi, theta);
       weights_.push_back(weight);
@@ -705,6 +756,8 @@ SLDFEsqQuadrature::PrintQuadratureToFile(const std::string& file_base)
     throw std::runtime_error("SLDFEsqQuadrature: Failed to open \"" + file_base +
                              "_verts.csv\" for writing.");
   {
+    // Preserve distinct coordinates even on small, locally refined cells.
+    vert_file << std::setprecision(std::numeric_limits<double>::max_digits10);
     vert_file << "x,y,z\n";
     for (const auto& sq : deployed_SQs)
     {
@@ -750,6 +803,7 @@ SLDFEsqQuadrature::PrintQuadratureToFile(const std::string& file_base)
     throw std::runtime_error("SLDFEsqQuadrature: Failed to open \"" + file_base +
                              "_points.csv\" for writing.");
   {
+    points_file << std::setprecision(std::numeric_limits<double>::max_digits10);
     points_file << "x,y,z,weights\n";
 
     const bool has_weights = weights_.size() == omegas_.size();
@@ -820,7 +874,9 @@ SLDFEsqQuadrature::LocallyRefine(const Vector3& ref_dir,
     throw std::invalid_argument(
       "SLDFEsqQuadrature: The local refinement cone size must be finite and in [0, " +
       std::to_string(max_cone_size) + "] radians.");
-  auto ref_dir_n = ref_dir.Normalized();
+  if (not std::isfinite(ref_dir.x) or not std::isfinite(ref_dir.y) or not std::isfinite(ref_dir.z))
+    throw std::invalid_argument("SLDFEsqQuadrature: The reference direction must be finite.");
+  const auto ref_dir_n = ref_dir.Normalized();
   double mu_cone = cos(cone_size);
   std::vector<SphericalQuadrilateral> new_deployment;
   new_deployment.reserve(deployed_SQs.size());

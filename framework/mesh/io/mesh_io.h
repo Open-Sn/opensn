@@ -22,23 +22,22 @@ public:
   static std::shared_ptr<UnpartitionedMesh> FromOpenFOAM(const UnpartitionedMesh::Options& options);
 
   /**
-   * Write grid cells into an OBJ file
+   * Write the exterior faces of the local polyhedral cells to one Wavefront OBJ file.
    *
-   * \param grid Grid to be stored
+   * \param grid Grid to export
    * \param file_name Name of the output file
-   * \param per_material Create one file per material
+   * \param per_material Must be false. Separate files per material are not supported.
    */
   static void
   ToOBJ(const std::shared_ptr<Mesh>& grid, const char* file_name, bool per_material = false);
 
   /**
-   * Write grid cells into an ExodusII file
+   * Write a grid to an ExodusII file in serial.
    *
-   * \param grid Grid to be stored
+   * \param grid Grid to export
    * \param file_name Name of the output file
-   * \param per_material Create one file per material
-   * \param write_node_sets Write node sets into the file
-   * \param write_side_sets Write side sets into the file
+   * \param write_node_sets Write boundary node sets
+   * \param write_side_sets Write boundary side sets
    */
   static void ToExodusII(const std::shared_ptr<Mesh>& grid,
                          const std::string& file_name,

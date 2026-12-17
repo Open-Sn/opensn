@@ -31,6 +31,9 @@ struct IterationSummary
   std::string detail;
   std::string metric_name;
   double metric_value = 0.0;
+  /// Convergence-rate estimate of the iteration, logged as rho_est, when two or more iterations
+  /// measured it.
+  std::optional<double> rate;
 };
 
 inline const char*
@@ -180,6 +183,8 @@ FormatIterationSummary(const std::string& label, const IterationSummary& summary
     out << ", detail = " << summary.detail;
   if (not summary.metric_name.empty())
     AppendNumericField(out, summary.metric_name, summary.metric_value, Scientific(6));
+  if (summary.rate)
+    AppendNumericField(out, "rho_est", *summary.rate, Fixed(4));
   return out.str();
 }
 

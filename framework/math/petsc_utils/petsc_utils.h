@@ -264,7 +264,8 @@ private:
   std::vector<Option> parsed_options_;
 };
 
-/// General monitor that print the residual norm relative to the right-hand side norm.
+/// Report the residual norm supplied by PETSc divided by the 2-norm of the right-hand side.
+/// If PETSc reports a zero right-hand-side norm, report the absolute residual norm instead.
 PetscErrorCode KSPMonitorRelativeToRHS(KSP ksp, PetscInt n, PetscReal rnorm, void* context);
 
 /// Copies a PETSc vector to a STL vector. Only the local portion is copied.

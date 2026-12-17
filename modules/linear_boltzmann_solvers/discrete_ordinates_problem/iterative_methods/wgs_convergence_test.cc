@@ -52,6 +52,8 @@ GSConvergenceTest(
     return ierr;
 
   double scaled_residual = rnorm * residual_scale;
+  if (n == 0)
+    context->initial_residual = scaled_residual;
 
   // Print iteration information
   std::stringstream iter_info;

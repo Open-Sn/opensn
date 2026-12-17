@@ -17,7 +17,7 @@ TRANSPORT_KEIGEN_DIR = (
     REPO_ROOT / "test" / "python" / "modules" / "linear_boltzmann_solvers" / "transport_keigen"
 )
 
-DEFAULT_METHODS = ("pi", "pi_cmfd", "pi_scdsa", "pi_smm", "jfnk")
+DEFAULT_METHODS = ("pi", "pi_cmfd", "pi_scdsa", "jfnk")
 
 
 @dataclass

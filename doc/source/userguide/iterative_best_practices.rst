@@ -163,7 +163,9 @@ Practical guidance:
 * if there is significant upscatter and you are free to choose the groupset
   split, strongly consider keeping the coupled groups in the same groupset
 * if you do split them across groupsets, set the solver's ``max_ags_iterations``
-  and ``ags_tolerance`` deliberately and monitor convergence behavior
+  and ``ags_tolerance`` deliberately and monitor convergence behavior. The
+  ``rho_est`` printed on each AGS iteration line estimates how fast the
+  coupling converges (see :doc:`iterative_methods`).
 
 .. note::
 

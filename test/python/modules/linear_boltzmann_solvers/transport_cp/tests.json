@@ -1,5 +1,83 @@
 [
   {
+    "file": "csda_adjacent_species.py",
+    "comment": "Slowing current terminates at the electron cutoff before adjacent positrons",
+    "num_procs": 1,
+    "weight_class": "short",
+    "outfileprefix": "csda_adjacent_species_np1",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "CSDA_ADJACENT_MAX_ERROR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "StrCompare",
+        "key": "AGS will iterate because the problem has a lagged across-groupset source."
+      }
+    ]
+  },
+  {
+    "file": "csda_adjacent_species.py",
+    "comment": "Slowing current terminates at the electron cutoff before adjacent positrons",
+    "num_procs": 2,
+    "weight_class": "short",
+    "outfileprefix": "csda_adjacent_species_np2",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "CSDA_ADJACENT_MAX_ERROR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      }
+    ]
+  },
+  {
+    "file": "csda_annihilation_restart.py",
+    "comment": "Restart data restore the CSDA energy slope and annihilation source across MPI partitions",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "CSDA_RESTART_MAX_ERROR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      }
+    ]
+  },
+  {
+    "file": "csda_material_cutoff.py",
+    "comment": "Each material emits two photons per positron crossing any of its local cutoffs",
+    "num_procs": 1,
+    "weight_class": "short",
+    "outfileprefix": "csda_material_cutoff_np1",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "CSDA_MATERIAL_CUTOFF_MAX_ERROR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      }
+    ]
+  },
+  {
+    "file": "csda_material_cutoff.py",
+    "comment": "Each material emits two photons per positron crossing any of its local cutoffs",
+    "num_procs": 2,
+    "weight_class": "short",
+    "outfileprefix": "csda_material_cutoff_np2",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "CSDA_MATERIAL_CUTOFF_MAX_ERROR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      }
+    ]
+  },
+  {
     "file": "csda_void.py",
     "num_procs": 1,
     "outfileprefix": "csda_void_np1",
@@ -724,6 +802,52 @@
         "key": "CSDA_WGDSA_SHARED_MAX_PHI_REL_ERR=",
         "goldvalue": 0.0,
         "abs_tol": 1e-09
+      }
+    ]
+  },
+  {
+    "file": "transport_1d_cepxs_iv1a.py",
+    "comment": "IV.1.A with the CSDA library: positron annihilation photons at the cutoff (0.511 MeV group leakage against the standard library) and closure of the CSDA balances",
+    "num_procs": 2,
+    "weight_class": "short",
+    "args": ["csda=True"],
+    "outfileprefix": "transport_1d_cepxs_iv1a_csda",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "IV1A_REVERSE_ANNIHILATION_GROUP=",
+        "goldvalue": 0.3255,
+        "rel_tol": 0.10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "IV1A_FORWARD_ANNIHILATION_GROUP=",
+        "goldvalue": 0.8870,
+        "rel_tol": 0.10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "IV1A_CSDA_PARTICLE_BALANCE=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-5
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "IV1A_CSDA_ENERGY_BALANCE=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-5
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "IV1A_CSDA_NUM_SWEEPS=",
+        "goldvalue": 631,
+        "abs_tol": 12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "IV1A_CSDA_FLUX_FILE_SOURCE_REJECTED=",
+        "goldvalue": 1,
+        "abs_tol": 0.5
       }
     ]
   },

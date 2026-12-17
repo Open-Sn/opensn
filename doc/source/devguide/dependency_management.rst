@@ -15,6 +15,17 @@ numeric components, ``MAJOR.MINOR.PATCH``, such as ``1.2.3``. CMake, the Python
 package, and Sphinx read it directly, and CMake and ``setup.py`` reject any
 other format. The build reconfigures automatically when the file changes.
 
+OpenSn reports a version in its start-up banner, in ``pyopensn.__version__``,
+and in Caliper metadata. A build from a clean checkout of the release tag
+``vMAJOR.MINOR.PATCH`` that matches ``VERSION.txt``, or from a source archive
+without git metadata, reports ``VERSION.txt`` alone. A build from any other
+commit adds the commit, as in ``1.2.3+g0123abcde``, and ``.dirty`` when tracked
+files have uncommitted changes. The build finds the commit every time it runs,
+so the reported version follows the checked-out commit without reconfiguring.
+If git is unavailable in a git checkout, the version ends in ``+unknown``. The
+CMake package version, the shared-library version, and the Python package
+metadata use ``VERSION.txt`` alone.
+
 The shared-library ``SOVERSION`` is the major version. Increment ``MAJOR`` for
 changes that break the C++ or Python interface, ``MINOR`` for
 backward-compatible features, and ``PATCH`` for backward-compatible fixes.

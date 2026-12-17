@@ -90,7 +90,7 @@ if __name__ == "__main__":
         adjoint_flux_moments=adj_phi_prefix,
     )
     production_pp.Execute()
-    production_pp.ApplyKEigenvalueScaling(k_eff)
+    production_pp.ApplyKEigenvalueScaling(k_eff=k_eff)
     production_sens = production_pp.GetValue()[0][0]
     production_err = abs(production_sens - analytic_production_sens)
 

@@ -108,6 +108,14 @@ not compared, because libraries with the same group structure often use
 different energy cutoffs, such as 20 MeV or 19.6403 MeV. Materials without a
 group structure are not compared.
 
+A material can have more groups than ``num_groups``. Its remaining groups are
+omitted: they are not transported, and their flux is zero. This is exact only
+if no omitted group scatters or produces particles into a simulated group, so
+the problem is rejected otherwise. A typical use is a neutron-only problem
+with a coupled neutron-photon library whose photon groups come last.
+Scattering from simulated groups into omitted groups is a loss, which the
+balance reports as ``inactive_transfer_rate``.
+
 If multiple block ids should use the same material, put them in the same
 ``block_ids`` list:
 
@@ -904,16 +912,32 @@ not modify its inputs.
 
 Combination semantics are:
 
-* standard one-dimensional XS such as total, absorption, and fission are added
+* standard one-dimensional XS such as total and absorption are added
   with the supplied densities as linear weights
 * transfer matrices are combined with the same density weighting
 * custom one-dimensional XS are combined with the same density weighting
-* fission spectra and precursor fractional yields are weighted so that they
-  remain normalized in the combined material
+* precursor fractional yields and supplied total fission spectra are weighted
+  by the fraction of the total fissile density
+
+OpenSn sums the density weights of the fissionable inputs. If the sum is
+less than :math:`10^{-12}`, the mixture is treated as nonfissionable and omits
+fission and precursor data. The other cross sections still include the
+contributions of these inputs.
+
+At or above the cutoff, OpenSn adds the fission cross sections and
+production matrices with the supplied density weights.
+If any fissionable component with nonzero weight lacks a total spectrum,
+the combined ``chi`` is empty. For example, a production matrix can have a
+different emission spectrum for each incident group. The transport solve
+uses the combined production matrix directly.
 
 Important restrictions:
 
 * all inputs must have the same number of groups
+* all supplied energy bounds must agree for each group
+* for a fissionable mixture, if any fissionable input provides precursor
+  data, every fissionable input must provide them, including those with
+  zero weight
 * if inverse velocity is present, all inputs must have the same group-wise
   inverse velocity
 
@@ -1030,11 +1054,10 @@ Cautions and Best Practices
 * When importing from OpenMC, request only the extra named datasets that you
   actually need as custom XS.
 * When importing CEPXS data for CSDA, use ``csda_format=True`` and keep each
-  contiguous charged-particle group range inside one groupset.
+  contiguous group range of one charged species inside one groupset.
 * When importing Radiant data for CSDA, generate the library in Radiant's OpenSn
-  CSDA mode and keep each contiguous charged-particle group range inside one
-  groupset. With electrons and positrons, list photons between them in Radiant's
-  particle list.
+  CSDA mode and keep each contiguous group range of one charged species inside
+  one groupset.
 
 .. note::
 

@@ -190,8 +190,11 @@ WrapResEval(py::module& response)
     source scores), its response equals the detector response if :math:`n_f` points from the source
     side to the detector side, and the negative of it otherwise. Request the surface by the tag of
     the side the source is on to get the positive value: ``<name>_u`` when the source is on the
-    negative side of the surface, ``<name>_d`` when it is on the positive side. A surface that does
-    not separate them gives zero.
+    negative side of the surface, ``<name>_d`` when it is on the positive side. If the source and
+    detector both lie entirely on the same side, the total is zero. For extended sources and
+    detectors, split each into its parts on the two sides. Along the positive normal, the total
+    is the response of the positive-side detector to the negative-side source minus the response
+    of the negative-side detector to the positive-side source.
 
     Each response is split by the sign of :math:`\mu_{f,d}`: ``outgoing`` sums the directions
     with :math:`\mu_{f,d} > 0`, which cross along :math:`n_f`, and ``incoming`` those with

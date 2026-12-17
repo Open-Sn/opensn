@@ -1290,5 +1290,18 @@
         "abs_tol": 1e-05
       }
     ]
+  },
+  {
+    "file": "transport_2d_cyl_reflecting_faces.py",
+    "comment": "RZ reflection follows face geometry on an imported annulus and a solid cylinder",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RZ-reflection-error=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      }
+    ]
   }
 ]
