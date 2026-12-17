@@ -1358,6 +1358,9 @@ rate from simulated groups into the omitted groups, using the transposed
 matrix for an adjoint solve. The balance subtracts this loss separately
 from ``absorption_rate``, which still refers to the full material. If all
 material groups are simulated, the table omits this entry.
+In a typed problem each species table holds its own share, the transfers into
+omitted groups of the same species, and the total absorption is net of the
+transfers into omitted groups of other species (see :doc:`solvers`).
 
 Example:
 

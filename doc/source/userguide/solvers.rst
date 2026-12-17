@@ -941,9 +941,18 @@ For each species :math:`s` the table holds
   the P0 transfers from groups of other species into the groups of :math:`s`.
   It is a gain of :math:`s`; the loss is already in the absorption of the
   sending species. It is not scaled by :math:`1/k_\text{eff}`, and
+* ``annihilation_photon_rate``: present only on a species that receives the
+  annihilation photons of CSDA positrons (see :doc:`csda`). Its
+  ``cross_species_transfer_rate`` includes these photons, and this key holds
+  that part. The total counts the photons once, in ``production_rate``, and
+  nets only the P0 transfers out of its absorption. The sum over the species
+  of ``cross_species_transfer_rate`` less ``annihilation_photon_rate`` is
+  therefore the total's transfer,
+* ``inactive_transfer_rate``: present when a material has more groups than the
+  problem transports (see below), and
 * ``balance``: ``production_rate + inflow_rate + cross_species_transfer_rate -
-  absorption_rate - outflow_rate``, which vanishes for a converged steady
-  state.
+  absorption_rate - outflow_rate``, less ``inactive_transfer_rate`` when
+  present, which vanishes for a converged steady state.
 
 The top-level rates keep their names and meaning for every problem. In a typed
 problem ``absorption_rate`` is net of the cross-species transfers, the sum of
@@ -954,6 +963,21 @@ still holds for the totals, and scripts that read only the top-level entries
 work unchanged. The preCICE recipe of :doc:`precice_coupling`, which takes the
 source rate from ``production_rate + inflow_rate``, is therefore unchanged
 too.
+
+Omitted groups
+~~~~~~~~~~~~~~
+
+When a material has more groups than the problem transports, the total
+``inactive_transfer_rate`` (see :doc:`discrete_ordinates_problems`) is split by
+species. A transfer from a simulated group into an omitted group of the same
+species is not in the absorption, which counts transfers between groups of one
+species only, so it stays out of the species' absorption and the species
+subtracts it, as ``inactive_transfer_rate``, in its balance. A transfer into an
+omitted group of another species is already a loss in the absorption of the
+sending species, so it is not subtracted again; the total's absorption is net
+of it. The species balances then add up to the total balance. The split follows
+the absorption of the balance: the material's particle types in a forward
+solve and the problem's in an adjoint solve.
 
 Adjoint mode
 ~~~~~~~~~~~~
@@ -973,7 +997,8 @@ For a problem without particle types the dictionary returned by
 same top-level keys and one more, ``species``: a dictionary from the species
 name to a dictionary with the keys ``absorption_rate``, ``production_rate``,
 ``inflow_rate``, ``outflow_rate``, ``cross_species_transfer_rate``, and
-``balance``, in the group order of each species' first appearance.
+``balance``, plus ``inactive_transfer_rate`` and ``annihilation_photon_rate``
+where they apply, in the group order of each species' first appearance.
 
 .. code-block:: python
 

@@ -128,6 +128,12 @@ iterations in either order. Keep ``max_ags_iterations`` above 1. The solve
 reports convergence of this iteration, so a solve that stops at the limit is
 not converged.
 
+The problem-wide charged ranges split where the species of a group changes,
+and the annihilation setup finds the positron and photon groups by species.
+Both read the problem's species map, fixed when the problem is initialized
+(see :doc:`solvers`), not each material's own particle types. Materials that
+disagree on a group's species are reported by the configuration check.
+
 Restart data of a CSDA problem also hold the energy slope of the CSDA flux and
 the annihilation source, which only a sweep computes and the flux moments do not
 determine. A problem that reads them, also on another partition, has the CSDA
@@ -408,6 +414,16 @@ and reports ``csda_particle_balance`` instead.
   species as energy lost at the receiving group's midpoint energy. In the
   species tables that energy leaves the sending species and is a gain of the
   receiving one, as in the particle balance.
+* ``csda_energy_annihilation_photon_rate``: present only on a species that
+  receives annihilation photons, the photons. The energy of the annihilation
+  photons, weighted by the midpoint energy of the photon group that contains
+  0.511 MeV. The species' ``csda_energy_cross_species_transfer_rate`` includes
+  it. The total counts this energy once, in ``csda_energy_production_rate``,
+  and not in its transfer.
+* ``annihilation_photon_rate``: present on the same species; the number of
+  annihilation photons. The species' ``cross_species_transfer_rate`` includes
+  it, and the total counts it once, in ``production_rate``. The positrons that
+  emit them are already deposited at the cutoff.
 * ``csda_particle_balance``: the relative balance of the total with the
   species' cross-species transfer as a gain in the residual and its magnitude
   in the denominator,
