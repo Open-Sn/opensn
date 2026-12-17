@@ -206,7 +206,8 @@ WriteLocalFile(const std::string& file_name,
 }
 
 /// Writes the file above on rank 0, by default with the rates above. Returns on every rank whether
-/// rank 0 wrote it. Collective.
+/// rank 0 wrote it. Collective: every rank waits until all ranks are done with an earlier file of
+/// the same name, which rank 0 truncates, and only then does rank 0 write.
 bool
 WriteFile(const std::string& file_name,
           const FileCells& cells,
@@ -214,6 +215,7 @@ WriteFile(const std::string& file_name,
           const double source_rate = kSourceRate,
           const double outflow_rate = kOutflowRate)
 {
+  mpi_comm.barrier();
   int written = 0;
   if (mpi_comm.rank() == 0)
     written = WriteLocalFile(file_name, cells, by_group, source_rate, outflow_rate) ? 1 : 0;
@@ -223,10 +225,11 @@ WriteFile(const std::string& file_name,
 
 /// Adds to the file, on rank 0, a chunked dataset `name` of `size` doubles whose chunks are never
 /// written, so the file stays small however large the dataset is. Returns on every rank whether
-/// rank 0 added it. Collective.
+/// rank 0 added it. Collective: rank 0 opens the file only once every rank is done with it.
 bool
 AddUnwrittenDataset(const std::string& file_name, const std::string& name, const hsize_t size)
 {
+  mpi_comm.barrier();
   int added = 0;
   if (mpi_comm.rank() == 0)
   {
@@ -315,12 +318,14 @@ RankFileName(const std::string& shared, const int rank)
 
 /// Adds to the file, on rank 0, a dataset `name` of one fixed-length string per value, which
 /// cannot be read as doubles, and an attribute of the root group of the same name holding the
-/// values as doubles. Returns on every rank whether rank 0 added both. Collective.
+/// values as doubles. Returns on every rank whether rank 0 added both. Collective: rank 0 opens
+/// the file only once every rank is done with it.
 bool
 AddUnreadableDatasetAndAttribute(const std::string& file_name,
                                  const std::string& name,
                                  const std::vector<double>& values)
 {
+  mpi_comm.barrier();
   int added = 0;
   if (mpi_comm.rank() == 0)
   {
