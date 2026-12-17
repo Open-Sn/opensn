@@ -69,6 +69,8 @@ public:
    *
    * @note Scaling factors do not compound. Each time this routine is called, the cross sections
    *       are scaled from the original, unscaled data.
+   * @note After problem setup, call SetBlockID2XSMap collectively with the updated map before
+   *       the next accelerated solve. Scaling does not rebuild diffusion operators.
    */
   void Scale(double factor);
 
@@ -76,6 +78,8 @@ public:
    * Replaces the cross sections of this object with those of other. This object keeps its adjoint
    * mode, and transposes built for the old data are rebuilt from the new data, so that a problem
    * in adjoint mode that uses this object sees the new data.
+   * @note After problem setup, call SetBlockID2XSMap collectively with the updated map before
+   *       the next accelerated solve. Replacement does not rebuild diffusion operators.
    */
   void ReplaceContents(MultiGroupXS&& other);
 

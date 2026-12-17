@@ -129,6 +129,20 @@ If you need to replace the material assignment after problem construction, use
 :py:meth:`pyopensn.solver.LBSProblem.SetXSMap` with the same ``xs_map``
 structure.
 
+.. important::
+
+   If you call ``Scale``, ``CreateSimpleOneGroup`` or a ``LoadFrom...`` method on an
+   assigned object after problem setup, including after solver ``Initialize``,
+   call ``problem.SetXSMap(xs_map)`` on all ranks before the next accelerated
+   solve. Pass the complete map even if only one material changed. This
+   rebuilds the WGDSA and TGDSA operators and the diffusion coefficients for
+   voids on both CPU and GPU. Power iteration initializes CMFD at each
+   ``Execute``.
+
+   GPU sweeps refresh total cross sections and inverse velocities. The GPU
+   source kernel also refreshes scattering and prompt fission data. These
+   updates alone leave the diffusion operators unchanged.
+
 .. note::
 
    ``block_ids`` are mesh labels, not material names. A common and simple
