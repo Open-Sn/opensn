@@ -434,11 +434,14 @@ struct Ordering
 
 template <typename Function>
 void
-ForEachOrdering(std::size_t count, std::size_t max_threads, const Function& apply)
+ForEachOrdering(std::size_t count,
+                std::size_t max_threads,
+                const Function& apply,
+                SPMD_ThreadPool* pool = nullptr)
 {
   const auto workers = SetupThreadCount(max_threads, count);
   if (workers > 1)
-    ParallelFor(count, workers, apply);
+    ParallelFor(count, workers, apply, pool);
   else
     for (std::size_t g = 0; g < count; ++g)
       apply(g);
@@ -803,6 +806,8 @@ Peel(const mpi::Communicator& comm,
   PeelResult result;
   // No releases imply quiescence only after all peer requests have completed.
   std::vector<std::size_t> work;
+  // Peel rounds repeat until the peel ends, so one set of workers serves all of them.
+  SPMD_ThreadPool peel_workers;
   const auto peel_local = [&]()
   {
     work.clear();
@@ -832,7 +837,8 @@ Peel(const mpi::Communicator& comm,
             for (const auto* face : std::ranges::equal_range(state.faces, c, {}, face_cell))
               state.released.push_back(face);
         }
-      });
+      },
+      &peel_workers);
   };
   const auto pack_releases = [&]()
   {

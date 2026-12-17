@@ -7,6 +7,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstddef>
+#include <mutex>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -24,20 +25,23 @@ std::string
 RunWithFailures(std::size_t count,
                 std::size_t num_threads,
                 const std::set<std::size_t>& failed,
-                std::vector<std::atomic<int>>& calls)
+                std::vector<std::atomic<int>>& calls,
+                SPMD_ThreadPool* pool = nullptr)
 {
   try
   {
-    ParallelFor(count,
-                num_threads,
-                [&](std::size_t item)
-                {
-                  ++calls[item];
-                  if (item < 8)
-                    std::this_thread::sleep_for(std::chrono::microseconds(200));
-                  if (failed.contains(item))
-                    throw std::runtime_error("item " + std::to_string(item));
-                });
+    ParallelFor(
+      count,
+      num_threads,
+      [&](std::size_t item)
+      {
+        ++calls[item];
+        if (item < 8)
+          std::this_thread::sleep_for(std::chrono::microseconds(200));
+        if (failed.contains(item))
+          throw std::runtime_error("item " + std::to_string(item));
+      },
+      pool);
   }
   catch (const std::runtime_error& error)
   {
@@ -146,4 +150,49 @@ TEST(SweepParallelFor, ReportsTheLowestFailedItemAndRunsTheItemsBelowIt)
     else
       EXPECT_EQ(RunWithFailures(repeated_items, num_threads, {13, 50}, calls), "item 13");
   }
+}
+
+TEST(SweepParallelFor, PoolRunsEachItemOnceAndReportsTheLowestFailure)
+{
+  SPMD_ThreadPool pool;
+  for (std::size_t num_threads = 1; num_threads <= 8; ++num_threads)
+    for (const std::size_t count : {std::size_t{1}, num_threads, std::size_t{10007}})
+    {
+      std::vector<std::atomic<int>> calls(count);
+      ParallelFor(count, num_threads, [&](std::size_t item) { ++calls[item]; }, &pool);
+      for (std::size_t item = 0; item < count; ++item)
+        EXPECT_EQ(calls[item].load(), 1) << "item " << item << ", " << num_threads << " threads";
+    }
+
+  for (std::size_t num_threads = 2; num_threads <= 8; ++num_threads)
+  {
+    std::vector<std::atomic<int>> calls(64);
+    EXPECT_EQ(RunWithFailures(64, num_threads, {7, 8, 40}, calls, &pool), "item 7")
+      << num_threads << " threads";
+    for (std::size_t item = 0; item <= 7; ++item)
+      EXPECT_EQ(calls[item].load(), 1) << "item " << item << ", " << num_threads << " threads";
+  }
+}
+
+TEST(SweepParallelFor, PoolKeepsItsWorkersAcrossCalls)
+{
+  constexpr std::size_t num_threads = 4;
+  SPMD_ThreadPool pool;
+  std::mutex mutex;
+  std::set<std::thread::id> threads;
+  for (int call = 0; call < 20; ++call)
+    ParallelFor(
+      64,
+      num_threads,
+      [&](std::size_t)
+      {
+        std::this_thread::sleep_for(std::chrono::microseconds(50));
+        const std::scoped_lock lock(mutex);
+        threads.insert(std::this_thread::get_id());
+      },
+      &pool);
+  EXPECT_GE(pool.GetSize(), 1U);
+  EXPECT_LE(pool.GetSize(), num_threads - 1);
+  // The pool workers and the caller run every call.
+  EXPECT_LE(threads.size(), pool.GetSize() + 1);
 }
