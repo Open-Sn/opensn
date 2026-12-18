@@ -28,7 +28,7 @@ enum class AAHDKernel
   STEADY,
   /// Sweep of a step of the theta scheme, with one thread per cell, direction, and group.
   TIME_DEPENDENT,
-  /// Steady-state CSDA sweep, with one thread per cell and direction.
+  /// Steady-state CSDA sweep, with ordered energy groups per cell and direction.
   CSDA
 };
 
@@ -139,6 +139,8 @@ private:
     crb::HostVector<gpu_kernel::AAHD_BatchSlot> host_slots;
     /// Device copy of the run's batch slots.
     crb::DeviceMemory<gpu_kernel::AAHD_BatchSlot> device_slots;
+    /// For pipelined CSDA only, one nodal flux and slope per batch member and local cell.
+    crb::DeviceMemory<double> csda_state;
   };
   /// Lanes for concurrent fused runs.
   std::vector<FusedLane> lanes_;

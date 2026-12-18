@@ -227,6 +227,55 @@ AAHDSweepChunk::SubmitFusedBatchRun(std::size_t lane, const std::vector<AAHD_Ang
     (min_num_cell_dofs_ == max_num_cell_dofs_) ? max_num_cell_dofs_ : 0;
 
   auto* device_slots_base = run_lane.device_slots.get();
+  if constexpr (kernel == AAHDKernel::CSDA)
+  {
+    const auto tile = gpu_kernel::CSDATileSize(fixed_ndofs, shared_args.groupset_size);
+    const std::size_t tiles = 1 + (shared_args.groupset_size - 1) / tile;
+    const std::size_t num_cells = grid_->GetLocalCellCount();
+    // Bound the extra storage per lane and the grid-y dimension. Other runs use the
+    // full-groupset kernel below.
+    constexpr std::size_t max_values = (std::size_t{128} * 1024 * 1024) / sizeof(double);
+    if (max_angleset_size == 1 and (fixed_ndofs == 4 or fixed_ndofs == 8) and tiles > 1 and
+        tiles <= 65535 and num_cells <= max_values / batch_size / (fixed_ndofs + 1))
+    {
+      const auto values = batch_size * num_cells * (fixed_ndofs + 1);
+      if (run_lane.csda_state.size() < values)
+        run_lane.csda_state = crb::DeviceMemory<double>(values);
+
+      // At step d, level L sweeps tile d-L. Both its preceding tile and every
+      // upwind level for this tile have finished on this stream. FLUDS reuse
+      // is ordered within each group, and different groups use disjoint entries.
+      const unsigned int width = fused_launch_.linear_block_size / 2;
+      for (std::size_t d = 0; d < max_depth + tiles - 1; ++d)
+      {
+        const auto last = std::min(d, max_depth - 1);
+        const auto first = d + 1 > tiles ? d + 1 - tiles : 0;
+        const auto* sizes = max_level_size_per_level.data();
+        const auto cells = *std::max_element(sizes + first, sizes + last + 1);
+        if (cells == 0)
+          continue;
+        const crb::Dim3 grid(1 + (cells - 1) / width, last - first + 1, batch_size);
+        auto launch = [&](auto fixed_c)
+        {
+          crb::KernelLauncher<gpu_kernel::PipelinedCSDASweepKernel<decltype(fixed_c)::value>>(
+            grid, crb::Dim3(width, 1), 0, run_lane.stream)(shared_args,
+                                                           device_slots_base + last * batch_size,
+                                                           batch_size,
+                                                           num_cells,
+                                                           static_cast<std::uint32_t>(d - last),
+                                                           run_lane.csda_state.get());
+        };
+        if (fixed_ndofs == 4)
+          launch(std::integral_constant<std::uint32_t, 4>{});
+        else
+          launch(std::integral_constant<std::uint32_t, 8>{});
+      }
+      for (auto* as : batch)
+        as->SubmitCompletionCopies();
+      return;
+    }
+  }
+
   for (std::size_t level = 0; level < max_depth; ++level)
   {
     // Large levels use the linear (cell, angle-group) mapping, which leaves no idle lanes. Small

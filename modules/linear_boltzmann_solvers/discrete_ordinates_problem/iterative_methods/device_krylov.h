@@ -56,6 +56,17 @@ void CopyDeviceToHostArray(double* dst, const double* src, std::size_t n);
 /// Copies `n` doubles from host memory to device memory.
 void CopyHostToDeviceArray(double* dst, const double* src, std::size_t n);
 
+#ifdef __OPENSN_WITH_GPU__
+/// Copy moment zero and delayed entries to or from a packed DSA vector. Higher moments
+/// are untouched. The first group of the groupset is at the start of each node.
+void CopyDSAEntries(Vec v,
+                    std::span<double> packed,
+                    std::size_t nodes,
+                    std::size_t groups,
+                    std::size_t node_stride,
+                    bool to_host);
+#endif
+
 /// Copies `n` doubles within device memory.
 void CopyDeviceToDeviceArray(double* dst, const double* src, std::size_t n);
 

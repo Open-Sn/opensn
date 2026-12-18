@@ -7,6 +7,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/arguments.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/fused_main.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/solver.h"
+#include "modules/linear_boltzmann_solvers/lbs_problem/device/view/inline_macro.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/device/view/mesh_view.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/device/view/quadrature_view.h"
 #include "caribou/main.hpp"
@@ -47,7 +48,7 @@ struct CSDADeviceData
 };
 
 /**
- * Sweep every group of the groupset for one cell and direction, in group order.
+ * Sweep a contiguous range of groups for one cell and direction, in group order.
  * A neutral group is solved as solver.h Sweep solves it. A charged group solves the coupled
  * system of its nodal angular fluxes and its cellwise energy slope, which the slowing down from
  * the previous group sources. This matches SolveCSDALocalSystem of the host chunk
@@ -61,6 +62,9 @@ struct CSDADeviceData
  * \param cell_local_idx Local index of the cell.
  * \param angle_idx Index of the direction in the angle set.
  * \param num_moments Number of flux moments.
+ * \param begin First group in the tile, relative to the groupset.
+ * \param end One past the last group in the tile.
+ * \param state Nodal flux and slope carried between tiles, null for a full groupset.
  */
 template <std::size_t ndofs>
 __CRB_DEVICE_FUNC__ void
@@ -70,7 +74,10 @@ CSDASweep(const Arguments<SweepKind::AAH>& args,
           const std::uint64_t* cell_edge_data,
           const std::uint32_t& cell_local_idx,
           const unsigned int& angle_idx,
-          const std::uint32_t& num_moments)
+          const std::uint32_t& num_moments,
+          std::uint32_t begin,
+          std::uint32_t end,
+          double* state)
 {
   constexpr SweepKind k = SweepKind::AAH;
   constexpr std::size_t next = ndofs + 1;
@@ -119,10 +126,11 @@ CSDASweep(const Arguments<SweepKind::AAH>& args,
 
   // Solution of the previous group, which slows down into the next one.
   double psi_up[ndofs];
-  double psi_e_up = 0.0;
-  _Pragma("unroll") for (std::uint32_t i = 0; i < ndofs; ++i) psi_up[i] = 0.0;
+  double psi_e_up = begin == 0 ? 0.0 : state[ndofs];
+  _Pragma("unroll") for (std::uint32_t i = 0; i < ndofs; ++i) psi_up[i] =
+    begin == 0 ? 0.0 : state[i];
 
-  for (std::uint32_t g = 0; g < num_groups; ++g)
+  for (std::uint32_t g = begin; g < end; ++g)
   {
     const unsigned int group_idx = g;
     const unsigned int angle_group_idx = angle_idx * num_groups + g;
@@ -250,21 +258,39 @@ CSDASweep(const Arguments<SweepKind::AAH>& args,
     _Pragma("unroll") for (std::uint32_t i = 0; i < ndofs; ++i) psi_up[i] = psi[i];
     psi_e_up = psi_e;
   }
+
+  if (end < num_groups)
+  {
+    _Pragma("unroll") for (std::uint32_t i = 0; i < ndofs; ++i) state[i] = psi_up[i];
+    state[ndofs] = psi_e_up;
+  }
+}
+
+/// Long four-node sweeps expose more independent work with a single group per tile.
+/// Use pairs on short sweeps and eight-node cells to reuse the cell geometry.
+OPENSN_INLINE_HOST_DEV std::uint32_t
+CSDATileSize(std::uint32_t ndofs, std::uint32_t groups)
+{
+  return ndofs == 4 and groups >= 16 ? 1U : 2U;
 }
 
 /**
- * Sweep every group of one cell and direction of an angle set (see CSDASweep).
+ * Sweep one cell and direction of an angle set (see CSDASweep).
  *
  * \tparam fixed_ndofs Single compiled cell DOF count, or 0 for all counts (see DispatchCellDOFs).
  * \param args Arguments of the angle set.
  * \param cell_local_idx Local index of the cell.
  * \param angle_idx Index of the direction in the angle set.
+ * \param begin First group of the tile.
+ * \param state Flux and slope carried between tiles, null to sweep the entire groupset.
  */
 template <std::uint32_t fixed_ndofs>
 __CRB_DEVICE_FUNC__ void
 CSDASweepCell(const Arguments<SweepKind::AAH>& args,
               const std::uint32_t cell_local_idx,
-              const unsigned int angle_idx)
+              const unsigned int angle_idx,
+              std::uint32_t begin = 0,
+              double* state = nullptr)
 {
   CellView cell;
   MeshView(args.mesh_data).GetCellView(cell, cell_local_idx);
@@ -278,10 +304,21 @@ CSDASweepCell(const Arguments<SweepKind::AAH>& args,
     num_moments = quadrature.num_moments;
     quadrature.GetDirectionView(direction, args.directions[angle_idx]);
   }
+  const auto tile = CSDATileSize(fixed_ndofs, args.groupset_size);
+  const auto end =
+    state != nullptr and args.groupset_size - begin > tile ? begin + tile : args.groupset_size;
   auto sweep = [&](auto dof_c)
   {
-    CSDASweep<decltype(dof_c)::value>(
-      args, cell, direction, cell_edge_data, cell_local_idx, angle_idx, num_moments);
+    CSDASweep<decltype(dof_c)::value>(args,
+                                      cell,
+                                      direction,
+                                      cell_edge_data,
+                                      cell_local_idx,
+                                      angle_idx,
+                                      num_moments,
+                                      begin,
+                                      end,
+                                      state);
   };
   DispatchCellDOFs<fixed_ndofs>(cell.num_nodes, sweep);
 }
@@ -333,6 +370,33 @@ AAHDFusedCSDASweepKernel(crb::Index index,
     return;
   const Arguments<SweepKind::AAH> args = SlotArguments(shared_args, slot);
   CSDASweepCell<fixed_ndofs>(args, slot.cells_to_sweep[cell_idx], angle_idx);
+}
+
+/// One diagonal of the spatial level / energy tile grid for single-direction angle sets.
+/// The first slot points at the highest spatial level on this diagonal.
+template <std::uint32_t ndofs>
+__CRB_GLOBAL_FUNC__ void
+PipelinedCSDASweepKernel(crb::Index index,
+                         Arguments<SweepKind::AAH> shared_args,
+                         const AAHD_BatchSlot* slots,
+                         std::size_t batch_size,
+                         std::size_t num_cells,
+                         std::uint32_t first_tile,
+                         double* state)
+{
+  const auto member = index.get_group<2>();
+  const auto row = index.get_group<1>();
+  const auto x = index.get_global_id<0>();
+  const auto& slot = (slots - row * batch_size)[member];
+  if (x >= slot.num_cells)
+    return;
+  const auto cell = slot.cells_to_sweep[x];
+  const auto begin = (first_tile + row) * CSDATileSize(ndofs, shared_args.groupset_size);
+  CSDASweepCell<ndofs>(SlotArguments(shared_args, slot),
+                       cell,
+                       0,
+                       begin,
+                       state + (member * num_cells + cell) * (ndofs + 1));
 }
 
 // NOLINTEND(cppcoreguidelines-pro-type-reinterpret-cast, modernize-use-auto)

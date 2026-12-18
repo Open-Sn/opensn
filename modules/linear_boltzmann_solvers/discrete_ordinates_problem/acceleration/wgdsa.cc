@@ -5,6 +5,9 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/csda_sweep_helper.h"
 #include "modules/diffusion/diffusion_mip_solver.h"
+#include "framework/math/petsc_utils/petsc_utils.h"
+#include "framework/logging/log.h"
+#include "framework/runtime.h"
 #include "caliper/cali.h"
 #include <algorithm>
 #include <string>
@@ -166,7 +169,8 @@ ApplyEnergyOrdered(DiscreteOrdinatesProblem& do_problem,
                    const LBSGroupset& groupset,
                    std::span<const double> phi_change,
                    const bool subtract_old_delayed_psi,
-                   std::span<double> phi_new)
+                   std::span<double> phi_new,
+                   bool packed = false)
 {
   const auto grid = do_problem.GetGrid();
   const auto& sdm = do_problem.GetSpatialDiscretization();
@@ -184,6 +188,12 @@ ApplyEnergyOrdered(DiscreteOrdinatesProblem& do_problem,
   const auto gsi = groupset.first_group;
   const auto gss = groupset.GetNumGroups();
   const auto num_dofs = sdm.GetNumLocalDOFs(dphi_uk_man);
+
+  const auto scalar_index = [&](const Cell& cell, std::size_t node)
+  {
+    const auto& view = transport_views[cell.local_id];
+    return packed ? (view.GetFirstNode() + node) * gss : view.MapBlockDOF(node, 0, gsi);
+  };
 
   // Adds the P0 transfer into groupset group g from the groupset groups [0, g_end) of `source`.
   const auto add_transfer = [&](const SparseMatrix& S0,
@@ -212,7 +222,7 @@ ApplyEnergyOrdered(DiscreteOrdinatesProblem& do_problem,
     for (size_t i = 0; i < num_nodes; ++i)
     {
       const auto dphi_map = sdm.MapDOFLocal(*cell, i, dphi_uk_man, 0, 0);
-      const double* dphi = &phi_change[transport_views[cell->local_id].MapBlockDOF(i, 0, gsi)];
+      const double* dphi = &phi_change[scalar_index(*cell, i)];
       for (unsigned int g = 0; g < gss; ++g)
         add_transfer(
           transfer_matrices[0],
@@ -238,9 +248,17 @@ ApplyEnergyOrdered(DiscreteOrdinatesProblem& do_problem,
   for (unsigned int g = 0; g < gss; ++g)
   {
     auto& q = correction[g];
-    if (g > 0)
+    // TranslateBCs supplies homogeneous error boundary conditions. Only the volume
+    // mass matrix and the explicitly lagged face source enter this right-hand side.
+    // Single-group PWLD cell nodes are contiguous and owned by exactly one rank.
+    if (solvers[g]->options.verbose)
+      log.Log() << "Starting assembly";
+    ScopedVecArray<false> rhs(solvers[g]->GetRHS());
+    for (const auto& cell : grid->GetLocalCells())
     {
-      for (const auto& cell : grid->GetLocalCells())
+      const auto first = static_cast<std::size_t>(sdm.MapDOFLocal(*cell, 0, dphi_uk_man, 0, 0));
+      const auto num_nodes = sdm.GetCellMapping(*cell).GetNumNodes();
+      if (g > 0)
       {
         const auto& xs = *block_id_to_xs_map.at(cell->block_id);
         const auto csda_data = MakeCSDAMaterialData(xs, energy);
@@ -249,10 +267,9 @@ ApplyEnergyOrdered(DiscreteOrdinatesProblem& do_problem,
           slows_down ? (*csda_data.stopping_power)[gsi + g - 1] / (*csda_data.delta_e)[gsi + g - 1]
                      : 0.0;
         const auto& transfer_matrices = xs.GetTransferMatrices(adjoint);
-        const size_t num_nodes = sdm.GetCellMapping(*cell).GetNumNodes();
         for (size_t i = 0; i < num_nodes; ++i)
         {
-          const auto dphi_map = sdm.MapDOFLocal(*cell, i, dphi_uk_man, 0, 0);
+          const auto dphi_map = first + i;
           if (not transfer_matrices.empty())
             add_transfer(
               transfer_matrices[0],
@@ -263,10 +280,20 @@ ApplyEnergyOrdered(DiscreteOrdinatesProblem& do_problem,
           q[dphi_map] += feed * correction[g - 1][dphi_map];
         }
       }
+      const auto& mass = do_problem.GetUnitCellMatrices()[cell->local_id].intV_shapeI_shapeJ;
+      for (size_t i = 0; i < num_nodes; ++i)
+      {
+        double value = 0.0;
+        for (size_t j = 0; j < num_nodes; ++j)
+          value += mass(i, j) * q[first + j];
+        if (not lagged_source.empty())
+          value += lagged_source[g][first + i];
+        rhs.Get()[first + i] = value;
+      }
     }
-    solvers[g]->Assemble_b(q);
-    if (not lagged_source.empty())
-      solvers[g]->AddToRHS(lagged_source[g]);
+    rhs.Restore();
+    if (solvers[g]->options.verbose)
+      log.Log() << "Assembly completed";
     solvers[g]->Solve(q);
   }
 
@@ -276,7 +303,7 @@ ApplyEnergyOrdered(DiscreteOrdinatesProblem& do_problem,
     for (size_t i = 0; i < num_nodes; ++i)
     {
       const auto dphi_map = sdm.MapDOFLocal(*cell, i, dphi_uk_man, 0, 0);
-      double* phi_new_mapped = &phi_new[transport_views[cell->local_id].MapBlockDOF(i, 0, gsi)];
+      double* phi_new_mapped = &phi_new[scalar_index(*cell, i)];
       for (unsigned int g = 0; g < gss; ++g)
         phi_new_mapped[g] += correction[g][dphi_map];
     }
@@ -284,6 +311,18 @@ ApplyEnergyOrdered(DiscreteOrdinatesProblem& do_problem,
 }
 
 } // namespace
+
+void
+WGDSA::ApplyPacked(DiscreteOrdinatesProblem& do_problem,
+                   const LBSGroupset& groupset,
+                   std::span<double> phi)
+{
+  OpenSnLogicalErrorIf(
+    groupset.wgdsa_group_solvers.empty() or
+      phi.size() != do_problem.GetFluxMomentLayout().GetNumLocalNodes() * groupset.GetNumGroups(),
+    "Packed WGDSA requires energy-ordered solvers and one scalar per node and group.");
+  ApplyEnergyOrdered(do_problem, groupset, phi, false, phi, true);
+}
 
 void
 WGDSA::Init(DiscreteOrdinatesProblem& do_problem, LBSGroupset& groupset)

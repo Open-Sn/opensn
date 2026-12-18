@@ -15,7 +15,7 @@ namespace opensn
 /**
  * Device AAH sweep chunk for CSDA problems.
  *
- * Each thread sweeps every group of the groupset for one cell and direction, in group order,
+ * Groups are swept in order for each cell and direction, optionally in successive tiles,
  * because a charged group needs the solution of the previous one. A charged group solves the
  * coupled system of its nodal angular fluxes and its cellwise energy slope. This matches the host
  * chunk AAHCSDASweepChunk.

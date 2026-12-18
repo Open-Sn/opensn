@@ -15,6 +15,8 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 namespace opensn
@@ -35,8 +37,32 @@ ApplyDSAPreconditioner(WGSContext& gs_context, Vec phi_input, Vec pc_output)
   DiscreteOrdinatesProblem& do_problem = gs_context.do_problem;
   LBSGroupset& groupset = gs_context.groupset;
 
-  const auto block_size =
+  const auto full_size =
     do_problem.GetPhiNewLocal().GetBlockSize(do_problem.GetFluxBlock(groupset));
+  bool packed = false;
+  auto block_size = full_size;
+#ifdef __OPENSN_WITH_GPU__
+  const auto& layout = do_problem.GetFluxMomentLayout();
+  const auto nodes = layout.GetNumLocalNodes();
+  const auto groups = groupset.GetNumGroups();
+  const auto node_stride = layout.GetMomentStride(groupset.first_group) * layout.GetNumMoments();
+  packed = gs_context.device_krylov and groupset.apply_wgdsa and not groupset.apply_tgdsa and
+           not groupset.wgdsa_group_solvers.empty() and layout.GetNumMoments() > 1 and
+           node_stride * nodes == full_size and
+           (nodes == 0 or layout.MapBlockDOF(0, 0, groupset.first_group) == 0) and
+           nodes * groups <= 0xffff'ffffU;
+  if (packed)
+  {
+    VecType type = nullptr;
+    PetscBool bound = PETSC_FALSE;
+    OpenSnPETScCall(VecGetType(pc_output, &type));
+    OpenSnPETScCall(VecBoundToCPU(pc_output, &bound));
+    packed = not bound and type != nullptr and
+             (std::string_view(type) == VECSEQCUDA or std::string_view(type) == VECMPICUDA);
+    if (packed)
+      block_size = nodes * groups;
+  }
+#endif
   // Index of the last flux entry; the delayed angular unknowns follow it.
   const auto last_flux_index = static_cast<int64_t>(block_size) - 1;
   // Device Krylov vectors are copied to one host buffer of the context, which the preconditioner
@@ -54,8 +80,20 @@ ApplyDSAPreconditioner(WGSContext& gs_context, Vec phi_input, Vec pc_output)
   {
     PetscInt local_size = 0;
     OpenSnPETScCall(VecGetLocalSize(phi_input, &local_size));
-    gs_context.krylov_in.resize(static_cast<size_t>(local_size));
-    CopyVecToHost(phi_input, gs_context.krylov_in);
+    OpenSnLogicalErrorIf(std::cmp_less(local_size, full_size),
+                         "DSA input is smaller than its flux block.");
+    gs_context.krylov_in.resize(static_cast<size_t>(local_size) - full_size + block_size);
+#ifdef __OPENSN_WITH_GPU__
+    if (packed)
+    {
+      // Preserve the higher moments entirely on device for distinct PETSc vectors.
+      if (phi_input != pc_output)
+        OpenSnPETScCall(VecCopy(phi_input, pc_output));
+      CopyDSAEntries(pc_output, gs_context.krylov_in, nodes, groups, node_stride, true);
+    }
+    else
+#endif
+      CopyVecToHost(phi_input, gs_context.krylov_in);
     output = gs_context.krylov_in.data();
   }
   else
@@ -89,7 +127,10 @@ ApplyDSAPreconditioner(WGSContext& gs_context, Vec phi_input, Vec pc_output)
   {
     CALI_CXX_MARK_SCOPE("Acceleration/WGDSA");
 
-    WGDSA::Apply(do_problem, groupset, phi, false, phi);
+    if (packed)
+      WGDSA::ApplyPacked(do_problem, groupset, phi);
+    else
+      WGDSA::Apply(do_problem, groupset, phi, false, phi);
   }
   // Apply TGDSA
   if (groupset.apply_tgdsa)
@@ -116,7 +157,7 @@ ApplyDSAPreconditioner(WGSContext& gs_context, Vec phi_input, Vec pc_output)
       for (size_t i = 0; i < block_size; ++i)
         delta_phi[i] = phi[i] - input[i];
     }
-    ApplyDSACorrectionToDelayedAngularFlux(do_problem, groupset, delta_phi);
+    ApplyDSACorrectionToDelayedAngularFlux(do_problem, groupset, delta_phi, packed);
   }
 
   if (groupset.angle_agg)
@@ -126,7 +167,14 @@ ApplyDSAPreconditioner(WGSContext& gs_context, Vec phi_input, Vec pc_output)
   }
 
   if (staged)
-    CopyHostToVec(gs_context.krylov_in, {}, pc_output);
+  {
+#ifdef __OPENSN_WITH_GPU__
+    if (packed)
+      CopyDSAEntries(pc_output, gs_context.krylov_in, nodes, groups, node_stride, false);
+    else
+#endif
+      CopyHostToVec(gs_context.krylov_in, {}, pc_output);
+  }
   if (input_checkout)
     input_checkout->Restore();
   if (output_checkout)

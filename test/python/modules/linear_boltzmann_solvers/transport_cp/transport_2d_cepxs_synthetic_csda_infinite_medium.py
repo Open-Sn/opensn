@@ -26,7 +26,12 @@ boundaries that lag their incoming flux, the correction includes the inward
 partial current of the change of the lagged flux. Without that boundary source
 the error after three iterations is about four times larger.
 
-With use_gpus=True the sweeps run on the GPU.
+With use_gpus=True the sweeps run on the GPU. Set fused=True as well to
+exercise the single-direction fused sweep. With three groups and two groups
+per tile, the last group receives slowing-down inflow across a tile boundary.
+The packed_test case uses P3 and GMRES to exercise higher moments and the
+WGDSA preconditioner on lagged reflecting boundaries. The uniform isotropic
+solution is independent of the order of the additional moments.
 """
 
 import math
@@ -145,6 +150,7 @@ def volume_value(ff, op_type, logical_volume):
 
 
 if __name__ == "__main__":
+    packed_test = bool(globals().get("packed_test", False))
     apply_wgdsa = bool(globals().get("apply_wgdsa", False))
     max_its = int(globals().get("max_its", 2000))
     nx = 12
@@ -167,7 +173,8 @@ if __name__ == "__main__":
     xs.LoadFromCEPXS(xs_path, material_id=0, csda_format=True)
 
     src = VolumetricSource(block_ids=[0], group_strength=Q)
-    pquad = GLCProductQuadrature2DXY(n_polar=8, n_azimuthal=16, scattering_order=0)
+    pquad = GLCProductQuadrature2DXY(
+        n_polar=8, n_azimuthal=16, scattering_order=3 if packed_test else 0)
 
     problem = DiscreteOrdinatesProblem(
         mesh=grid,
@@ -176,8 +183,8 @@ if __name__ == "__main__":
             {
                 "groups_from_to": (0, G - 1),
                 "angular_quadrature": pquad,
-                "inner_linear_method": "classic_richardson",
-                "l_abs_tol": 1.0e-10,
+                "inner_linear_method": "petsc_gmres" if packed_test else "classic_richardson",
+                "l_abs_tol": 1.0e-12 if packed_test else 1.0e-10,
                 "l_max_its": max_its,
                 "apply_wgdsa": apply_wgdsa,
                 "wgdsa_l_abs_tol": 1.0e-12,
@@ -194,6 +201,7 @@ if __name__ == "__main__":
         **({"use_gpus": True} if globals().get("use_gpus", False) else {}),
         options={
             "csda_enabled": True,
+            "fused_aao_sweep": bool(globals().get("fused", False)),
             "field_function_prefix": "synth2d_csda",
         },
     )

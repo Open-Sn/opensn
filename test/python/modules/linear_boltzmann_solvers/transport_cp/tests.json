@@ -1005,6 +1005,154 @@
     },
     {
       "file": "transport_2d_cepxs_synthetic_csda_infinite_medium.py",
+      "comment": "2D synthetic CEPXS CSDA infinite medium with reflecting boundaries. Fused GPU sweeps carry the nodal flux and slope into a partial final energy tile.",
+      "num_procs": 4,
+      "requires_gpu": "True",
+      "outfileprefix": "transport_2d_cepxs_synthetic_csda_infinite_medium_fused_gpu",
+      "args": [
+        "use_gpus=True",
+        "fused=True"
+      ],
+      "checks": [
+        {
+          "type": "KeyValuePair",
+          "key": "GROUP_0_AVG=",
+          "goldvalue": 0.7051282051282,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "GROUP_1_AVG=",
+          "goldvalue": 0.4688467731944,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "GROUP_2_AVG=",
+          "goldvalue": 0.05767228565162,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "EDEP_AVG=",
+          "goldvalue": 2.5,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "EDEP_MIN=",
+          "goldvalue": 2.5,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "EDEP_MAX=",
+          "goldvalue": 2.5,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "CDEP_AVG=",
+          "goldvalue": 0.04989853630876,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "CSDA_EDEP_AVG=",
+          "goldvalue": 2.5,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "CEPXS_EDEP_AVG=",
+          "goldvalue": 0.983611212556,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "CSDA_CDEP_AVG=",
+          "goldvalue": 0.06069393988893,
+          "abs_tol": 1e-10
+        }
+      ]
+    },
+    {
+      "file": "transport_2d_cepxs_synthetic_csda_infinite_medium.py",
+      "comment": "2D synthetic CEPXS CSDA infinite medium with reflecting boundaries. Fused GPU GMRES with P3, WGDSA and delayed angular corrections.",
+      "num_procs": 4,
+      "requires_gpu": "True",
+      "outfileprefix": "transport_2d_cepxs_synthetic_csda_infinite_medium_packed_gpu",
+      "args": [
+        "use_gpus=True",
+        "fused=True",
+        "apply_wgdsa=True",
+        "packed_test=True"
+      ],
+      "checks": [
+        {
+          "type": "KeyValuePair",
+          "key": "GROUP_0_AVG=",
+          "goldvalue": 0.7051282051282,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "GROUP_1_AVG=",
+          "goldvalue": 0.4688467731944,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "GROUP_2_AVG=",
+          "goldvalue": 0.05767228565162,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "EDEP_AVG=",
+          "goldvalue": 2.5,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "EDEP_MIN=",
+          "goldvalue": 2.5,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "EDEP_MAX=",
+          "goldvalue": 2.5,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "CDEP_AVG=",
+          "goldvalue": 0.04989853630876,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "CSDA_EDEP_AVG=",
+          "goldvalue": 2.5,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "CEPXS_EDEP_AVG=",
+          "goldvalue": 0.983611212556,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "CSDA_CDEP_AVG=",
+          "goldvalue": 0.06069393988893,
+          "abs_tol": 1e-10
+        }
+      ]
+    },
+    {
+      "file": "transport_2d_cepxs_synthetic_csda_infinite_medium.py",
       "comment": "2D synthetic CEPXS CSDA infinite medium with reflecting boundaries and CSDA WGDSA (DSA-corrected lagged reflected angular fluxes with CSDA energy slopes); same exact reference. GPU sweeps, checked against the same reference as the CPU test.",
       "num_procs": 4,
       "requires_gpu": "True",

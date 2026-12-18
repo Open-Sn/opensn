@@ -63,6 +63,11 @@ public:
                     bool subtract_old_delayed_psi,
                     std::span<double> phi_new);
 
+  /// Apply energy-ordered WGDSA in place to scalar moments packed by local node and groupset group.
+  static void ApplyPacked(DiscreteOrdinatesProblem& do_problem,
+                          const LBSGroupset& groupset,
+                          std::span<double> phi);
+
   /// Cleans up memory consuming items.
   static void CleanUp(LBSGroupset& groupset);
 
