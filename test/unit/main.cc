@@ -8,7 +8,9 @@
 int
 main(int argc, char** argv)
 {
-  mpicpp_lite::Environment mpi_env;
+  // The sweeps call MPI from several threads, so the tests need MPI_THREAD_MULTIPLE, as the console
+  // does.
+  mpicpp_lite::Environment mpi_env(argc, argv, mpicpp_lite::ThreadSupport::MULTIPLE);
   opensn::mpi_comm = MPI_COMM_WORLD;
 
   opensn::BindDevice(MPI_COMM_WORLD);
