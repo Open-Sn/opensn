@@ -9,6 +9,7 @@
 #include "framework/utils/error.h"
 #include "framework/utils/collective_error.h"
 #include "framework/field_functions/field_function_grid_based.h"
+#include "framework/math/spatial_weight_function.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/discrete_ordinates_keigen_acceleration.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/cmfd_acceleration.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/scdsa_acceleration.h"
@@ -498,6 +499,9 @@ WrapLBS(py::module& slv)
       const auto& unit_cell_matrices = self.GetUnitCellMatrices();
       const auto& cells = grid.GetLocalCells();
       const auto num_cells = static_cast<py::ssize_t>(cells.size());
+      // The unit cell matrices omit the angular extent of curvilinear cells (2*pi in RZ, 4*pi
+      // in 1D spherical geometry); the exported matrices give physical volume integrals.
+      const double measure_scale = IntegralMeasureScale(grid.GetCoordinateSystem());
 
       py::ssize_t num_nodes = 0;
       py::ssize_t num_matrix_entries = 0;
@@ -542,7 +546,7 @@ WrapLBS(py::module& slv)
                              "GetLocalCellData: mass matrix size differs from the node count.");
         for (std::size_t i = 0; i < mass.Rows(); ++i)
           for (std::size_t j = 0; j < mass.Columns(); ++j)
-            *entry++ = mass(i, j);
+            *entry++ = measure_scale * mass(i, j);
         ++c;
       }
 
@@ -570,6 +574,7 @@ WrapLBS(py::module& slv)
         - ``mass_matrices``: ``float64`` array, the mass matrix
           :math:`M_{ij} = \int_K b_i b_j \, dV` of each cell :math:`K`, cell by cell, each
           stored row by row. A cell with :math:`n` nodes contributes :math:`n^2` values.
+          :math:`dV` is the physical volume element (see the notes).
 
     Notes
     -----
@@ -585,9 +590,10 @@ WrapLBS(py::module& slv)
     of each cell, and ``numpy.split(node_locations, numpy.cumsum(num_cell_nodes)[:-1])`` its
     nodes.
 
-    In curvilinear coordinates the integrals include the weight of the coordinate system,
-    :math:`r` for cylindrical and :math:`r^2` for spherical coordinates, without the factor
-    :math:`2\pi` or :math:`4\pi`.
+    The integrals are physical volume integrals, as in the balance, the response evaluator, and
+    :py:class:`pyopensn.fieldfunc.FieldFunctionInterpolationVolume`: :math:`dV = 2\pi r\,dr\,dz`
+    in RZ geometry, with :math:`r` the x coordinate of ``node_locations``, and
+    :math:`dV = 4\pi r^2\,dr` in 1D spherical geometry, with :math:`r` the z coordinate.
     )"
   );
   lbs_problem.def(
