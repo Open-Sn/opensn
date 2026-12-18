@@ -12,6 +12,8 @@ This problem is designed to be predictable in serial and MPI:
 
 With no leakage, the solution is spatially uniform. The reference is the exact
 groupwise infinite-medium algebraic system for the same discrete CSDA model.
+
+With use_gpus=True the sweeps run on the GPU.
 """
 
 import os
@@ -174,6 +176,7 @@ if __name__ == "__main__":
             {"name": "ymin", "type": "reflecting"},
             {"name": "ymax", "type": "reflecting"},
         ],
+        **({"use_gpus": True} if globals().get("use_gpus", False) else {}),
         options={
             "csda_enabled": True,
             "field_function_prefix": "synth2d_csda",

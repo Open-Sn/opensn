@@ -146,6 +146,8 @@ public:
   std::uint64_t
   GetOffsetToAngleset(const FaceNode& face_node, AngleSet& anglset, bool is_outgoing) override;
 
+  std::uint64_t GetAngularSlopeShift(int groupset_id) const override;
+
   double* PsiOutgoingE(uint64_t cell_local_id,
                        unsigned int face_num,
                        unsigned int fi,

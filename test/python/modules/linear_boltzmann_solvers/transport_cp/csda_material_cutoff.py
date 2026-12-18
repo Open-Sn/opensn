@@ -15,6 +15,8 @@ slope = -12 phi/7 and edge current = 26 phi/7. Thus the uniform integrated
 flux is 7/33 and the low-edge current is 26/33. When the group terminates
 on the left half, two photons per positron yield 26/33 photons there.
 The 1e-9 tolerance allows for GMRES (1e-12) and AGS (1e-10).
+
+With use_gpus=True the sweeps run on the GPU.
 """
 
 import math
@@ -87,6 +89,7 @@ for left, right in [([1, 1], [1, 1]), ([1, 0], [1, 0]), ([1, 0], [1, 1]),
         xs_map=[dict(block_ids=[0], xs=make_xs(left)), dict(block_ids=[1], xs=make_xs(right))],
         volumetric_sources=[VolumetricSource(block_ids=[0, 1], group_strength=strength)],
         boundary_conditions=[dict(name=name, type="reflecting") for name in ("zmin", "zmax")],
+        **({"use_gpus": True} if globals().get("use_gpus", False) else {}),
         options=dict(csda_enabled=True, verbose_inner_iterations=False),
     )
     solver = SteadyStateSourceSolver(problem=problem, ags_tolerance=1e-10)

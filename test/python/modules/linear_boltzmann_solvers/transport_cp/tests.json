@@ -850,5 +850,552 @@
         "abs_tol": 0.5
       }
     ]
-  }
+  },
+    {
+      "file": "csda_balance.py",
+      "comment": "GPU sweeps, checked against the same reference as the CPU test.",
+      "num_procs": 4,
+      "requires_gpu": "True",
+      "outfileprefix": "csda_balance_gpu_np4",
+      "args": [
+        "use_gpus=True"
+      ],
+      "checks": [
+        {
+          "type": "KeyValuePair",
+          "key": "CSDA_BALANCE_MAX_ERROR=",
+          "goldvalue": 0.0,
+          "abs_tol": 1e-09
+        }
+      ]
+    },
+    {
+      "file": "csda_void.py",
+      "comment": "GPU sweeps, checked against the same reference as the CPU test.",
+      "num_procs": 4,
+      "requires_gpu": "True",
+      "outfileprefix": "csda_void_gpu_np4",
+      "args": [
+        "use_gpus=True"
+      ],
+      "checks": [
+        {
+          "type": "KeyValuePair",
+          "key": "CSDA_VOID_RELATIVE_ERROR=",
+          "goldvalue": 0.0,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "CSDA_VOID_LIMIT_ERROR=",
+          "goldvalue": 0.0,
+          "abs_tol": 1e-08
+        }
+      ]
+    },
+    {
+      "file": "csda_adjacent_species.py",
+      "comment": "Slowing current terminates at the electron cutoff before adjacent positrons. GPU sweeps, checked against the same reference as the CPU test.",
+      "num_procs": 2,
+      "weight_class": "short",
+      "requires_gpu": "True",
+      "outfileprefix": "csda_adjacent_species_gpu_np2",
+      "args": [
+        "use_gpus=True"
+      ],
+      "checks": [
+        {
+          "type": "KeyValuePair",
+          "key": "CSDA_ADJACENT_MAX_ERROR=",
+          "goldvalue": 0.0,
+          "abs_tol": 1e-09
+        }
+      ]
+    },
+    {
+      "file": "csda_material_cutoff.py",
+      "comment": "Each material emits two photons per positron crossing any of its local cutoffs. GPU sweeps, checked against the same reference as the CPU test.",
+      "num_procs": 2,
+      "weight_class": "short",
+      "requires_gpu": "True",
+      "outfileprefix": "csda_material_cutoff_gpu_np2",
+      "args": [
+        "use_gpus=True"
+      ],
+      "checks": [
+        {
+          "type": "KeyValuePair",
+          "key": "CSDA_MATERIAL_CUTOFF_MAX_ERROR=",
+          "goldvalue": 0.0,
+          "abs_tol": 1e-09
+        }
+      ]
+    },
+    {
+      "file": "transport_2d_cepxs_synthetic_csda_infinite_medium.py",
+      "comment": "2D synthetic CEPXS CSDA infinite medium with reflecting boundaries. GPU sweeps, checked against the same reference as the CPU test.",
+      "num_procs": 4,
+      "requires_gpu": "True",
+      "outfileprefix": "transport_2d_cepxs_synthetic_csda_infinite_medium_gpu",
+      "args": [
+        "use_gpus=True"
+      ],
+      "checks": [
+        {
+          "type": "KeyValuePair",
+          "key": "GROUP_0_AVG=",
+          "goldvalue": 0.7051282051282,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "GROUP_1_AVG=",
+          "goldvalue": 0.4688467731944,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "GROUP_2_AVG=",
+          "goldvalue": 0.05767228565162,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "EDEP_AVG=",
+          "goldvalue": 2.5,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "EDEP_MIN=",
+          "goldvalue": 2.5,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "EDEP_MAX=",
+          "goldvalue": 2.5,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "CDEP_AVG=",
+          "goldvalue": 0.04989853630876,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "CSDA_EDEP_AVG=",
+          "goldvalue": 2.5,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "CEPXS_EDEP_AVG=",
+          "goldvalue": 0.983611212556,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "CSDA_CDEP_AVG=",
+          "goldvalue": 0.06069393988893,
+          "abs_tol": 1e-10
+        }
+      ]
+    },
+    {
+      "file": "transport_2d_cepxs_synthetic_csda_infinite_medium.py",
+      "comment": "2D synthetic CEPXS CSDA infinite medium with reflecting boundaries. Fused GPU sweeps carry the nodal flux and slope into a partial final energy tile.",
+      "num_procs": 4,
+      "requires_gpu": "True",
+      "outfileprefix": "transport_2d_cepxs_synthetic_csda_infinite_medium_fused_gpu",
+      "args": [
+        "use_gpus=True",
+        "fused=True"
+      ],
+      "checks": [
+        {
+          "type": "KeyValuePair",
+          "key": "GROUP_0_AVG=",
+          "goldvalue": 0.7051282051282,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "GROUP_1_AVG=",
+          "goldvalue": 0.4688467731944,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "GROUP_2_AVG=",
+          "goldvalue": 0.05767228565162,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "EDEP_AVG=",
+          "goldvalue": 2.5,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "EDEP_MIN=",
+          "goldvalue": 2.5,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "EDEP_MAX=",
+          "goldvalue": 2.5,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "CDEP_AVG=",
+          "goldvalue": 0.04989853630876,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "CSDA_EDEP_AVG=",
+          "goldvalue": 2.5,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "CEPXS_EDEP_AVG=",
+          "goldvalue": 0.983611212556,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "CSDA_CDEP_AVG=",
+          "goldvalue": 0.06069393988893,
+          "abs_tol": 1e-10
+        }
+      ]
+    },
+    {
+      "file": "transport_2d_cepxs_synthetic_csda_infinite_medium.py",
+      "comment": "2D synthetic CEPXS CSDA infinite medium with reflecting boundaries. Fused GPU GMRES with P3, WGDSA and delayed angular corrections.",
+      "num_procs": 4,
+      "requires_gpu": "True",
+      "outfileprefix": "transport_2d_cepxs_synthetic_csda_infinite_medium_packed_gpu",
+      "args": [
+        "use_gpus=True",
+        "fused=True",
+        "apply_wgdsa=True",
+        "packed_test=True"
+      ],
+      "checks": [
+        {
+          "type": "KeyValuePair",
+          "key": "GROUP_0_AVG=",
+          "goldvalue": 0.7051282051282,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "GROUP_1_AVG=",
+          "goldvalue": 0.4688467731944,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "GROUP_2_AVG=",
+          "goldvalue": 0.05767228565162,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "EDEP_AVG=",
+          "goldvalue": 2.5,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "EDEP_MIN=",
+          "goldvalue": 2.5,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "EDEP_MAX=",
+          "goldvalue": 2.5,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "CDEP_AVG=",
+          "goldvalue": 0.04989853630876,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "CSDA_EDEP_AVG=",
+          "goldvalue": 2.5,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "CEPXS_EDEP_AVG=",
+          "goldvalue": 0.983611212556,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "CSDA_CDEP_AVG=",
+          "goldvalue": 0.06069393988893,
+          "abs_tol": 1e-10
+        }
+      ]
+    },
+    {
+      "file": "transport_2d_cepxs_synthetic_csda_infinite_medium.py",
+      "comment": "2D synthetic CEPXS CSDA infinite medium with reflecting boundaries and CSDA WGDSA (DSA-corrected lagged reflected angular fluxes with CSDA energy slopes); same exact reference. GPU sweeps, checked against the same reference as the CPU test.",
+      "num_procs": 4,
+      "requires_gpu": "True",
+      "outfileprefix": "transport_2d_cepxs_synthetic_csda_infinite_medium_wgdsa_gpu",
+      "args": [
+        "apply_wgdsa=True",
+        "use_gpus=True"
+      ],
+      "checks": [
+        {
+          "type": "KeyValuePair",
+          "key": "GROUP_0_AVG=",
+          "goldvalue": 0.7051282051282,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "GROUP_1_AVG=",
+          "goldvalue": 0.4688467731944,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "GROUP_2_AVG=",
+          "goldvalue": 0.05767228565162,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "EDEP_AVG=",
+          "goldvalue": 2.5,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "EDEP_MIN=",
+          "goldvalue": 2.5,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "EDEP_MAX=",
+          "goldvalue": 2.5,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "CDEP_AVG=",
+          "goldvalue": 0.04989853630876,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "CSDA_EDEP_AVG=",
+          "goldvalue": 2.5,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "CEPXS_EDEP_AVG=",
+          "goldvalue": 0.983611212556,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "CSDA_CDEP_AVG=",
+          "goldvalue": 0.06069393988893,
+          "abs_tol": 1e-10
+        }
+      ]
+    },
+    {
+      "file": "transport_2d_cepxs_synthetic_csda_infinite_medium_unstructured.py",
+      "comment": "2D unstructured synthetic CEPXS CSDA infinite medium with reflecting boundaries. GPU sweeps, checked against the same reference as the CPU test.",
+      "num_procs": 4,
+      "requires_gpu": "True",
+      "outfileprefix": "transport_2d_cepxs_synthetic_csda_infinite_medium_unstructured_gpu",
+      "args": [
+        "use_gpus=True"
+      ],
+      "checks": [
+        {
+          "type": "KeyValuePair",
+          "key": "GROUP_0_AVG=",
+          "goldvalue": 0.7051282051282,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "GROUP_1_AVG=",
+          "goldvalue": 0.4688467731946,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "GROUP_2_AVG=",
+          "goldvalue": 0.05767228565203,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "EDEP_AVG=",
+          "goldvalue": 2.5,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "EDEP_MIN=",
+          "goldvalue": 2.5,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "EDEP_MAX=",
+          "goldvalue": 2.5,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "CDEP_AVG=",
+          "goldvalue": 0.04989853630877,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "CSDA_EDEP_AVG=",
+          "goldvalue": 2.5,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "CEPXS_EDEP_AVG=",
+          "goldvalue": 0.9836112125561,
+          "abs_tol": 1e-10
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "CSDA_CDEP_AVG=",
+          "goldvalue": 0.06069393988893,
+          "abs_tol": 1e-10
+        }
+      ]
+    },
+    {
+      "file": "csda_gpu_parity.py",
+      "comment": "3D CSDA with a void gap and a reflecting boundary. GPU sweeps, with and without the fused scheduler, reproduce the CPU flux and depositions.",
+      "num_procs": 1,
+      "requires_gpu": "True",
+      "outfileprefix": "csda_gpu_parity_np1",
+      "checks": [
+        {
+          "type": "KeyValuePair",
+          "key": "CSDA_GPU_PARITY_AAO_PHI_ERROR=",
+          "goldvalue": 0.0,
+          "abs_tol": 1e-09
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "CSDA_GPU_PARITY_AAO_DEPOSITION_ERROR=",
+          "goldvalue": 0.0,
+          "abs_tol": 1e-09
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "CSDA_GPU_PARITY_AAO_BALANCE=",
+          "goldvalue": 0.0,
+          "abs_tol": 1e-09
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "CSDA_GPU_PARITY_FUSED_PHI_ERROR=",
+          "goldvalue": 0.0,
+          "abs_tol": 1e-09
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "CSDA_GPU_PARITY_FUSED_DEPOSITION_ERROR=",
+          "goldvalue": 0.0,
+          "abs_tol": 1e-09
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "CSDA_GPU_PARITY_FUSED_BALANCE=",
+          "goldvalue": 0.0,
+          "abs_tol": 1e-09
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "CSDA_GPU_PARITY_CPU_BALANCE=",
+          "goldvalue": 0.0,
+          "abs_tol": 1e-09
+        }
+      ]
+    },
+    {
+      "file": "csda_gpu_parity.py",
+      "comment": "3D CSDA with a void gap and a reflecting boundary. GPU sweeps, with and without the fused scheduler, reproduce the CPU flux and depositions.",
+      "num_procs": 4,
+      "requires_gpu": "True",
+      "outfileprefix": "csda_gpu_parity_np4",
+      "checks": [
+        {
+          "type": "KeyValuePair",
+          "key": "CSDA_GPU_PARITY_AAO_PHI_ERROR=",
+          "goldvalue": 0.0,
+          "abs_tol": 1e-09
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "CSDA_GPU_PARITY_AAO_DEPOSITION_ERROR=",
+          "goldvalue": 0.0,
+          "abs_tol": 1e-09
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "CSDA_GPU_PARITY_AAO_BALANCE=",
+          "goldvalue": 0.0,
+          "abs_tol": 1e-09
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "CSDA_GPU_PARITY_FUSED_PHI_ERROR=",
+          "goldvalue": 0.0,
+          "abs_tol": 1e-09
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "CSDA_GPU_PARITY_FUSED_DEPOSITION_ERROR=",
+          "goldvalue": 0.0,
+          "abs_tol": 1e-09
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "CSDA_GPU_PARITY_FUSED_BALANCE=",
+          "goldvalue": 0.0,
+          "abs_tol": 1e-09
+        },
+        {
+          "type": "KeyValuePair",
+          "key": "CSDA_GPU_PARITY_CPU_BALANCE=",
+          "goldvalue": 0.0,
+          "abs_tol": 1e-09
+        }
+      ]
+    }
 ]

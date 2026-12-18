@@ -355,8 +355,8 @@ on the host from the stored angular flux, in a fixed order: angle sets in
 aggregation order, then their directions. The option applies to every solver and
 to AAH and CBC sweeps. On CPUs this includes time-dependent, CSDA, and
 curvilinear problems. On GPUs it covers the configurations that GPU sweeps
-support: time-dependent problems with ``sweep_type="AAH"``, and neither CSDA nor
-curvilinear problems. It is meant for debugging and for
+support, except CSDA problems: steady-state problems, and time-dependent
+problems with ``sweep_type="AAH"``. It is meant for debugging and for
 comparisons that need identical iteration histories, not as a production
 setting.
 
@@ -491,6 +491,8 @@ Current restrictions:
 * both ``"AAH"`` and ``"CBC"`` sweep types support GPU acceleration,
 * curvilinear problems do not support GPU acceleration,
 * time-dependent problems support GPU acceleration only with ``sweep_type="AAH"``,
+* CSDA problems support GPU acceleration with ``sweep_type="AAH"``, the only
+  sweep type that CSDA supports, and without ``deterministic_sweeps``,
 * ``options.fused_aao_sweep=True`` requires ``sweep_type="AAH"``.
 
 With ``sweep_type="AAH"`` and the default all-at-once GPU scheduler

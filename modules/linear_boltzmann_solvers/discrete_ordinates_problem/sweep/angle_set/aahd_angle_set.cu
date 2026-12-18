@@ -101,14 +101,19 @@ AAHD_AngleSet::SyncDeviceAngleIndices()
 void
 AAHD_AngleSet::CopyBoundaryOffsetToDevice()
 {
-  if (host_boundary_offsets_.empty())
+  auto copy = [](std::vector<std::uint64_t>& host, crb::DeviceMemory<std::uint64_t>& device)
   {
-    device_boundary_offsets_.reset();
-    return;
-  }
-  device_boundary_offsets_ = crb::DeviceMemory<std::uint64_t>(host_boundary_offsets_.size());
-  crb::copy(device_boundary_offsets_, host_boundary_offsets_, host_boundary_offsets_.size());
-  host_boundary_offsets_.clear();
+    if (host.empty())
+    {
+      device.reset();
+      return;
+    }
+    device = crb::DeviceMemory<std::uint64_t>(host.size());
+    crb::copy(device, host, host.size());
+    host.clear();
+  };
+  copy(host_boundary_offsets_, device_boundary_offsets_);
+  copy(host_boundary_slope_offsets_, device_boundary_slope_offsets_);
 }
 
 void
@@ -146,6 +151,7 @@ AAHD_AngleSet::FillBatchSlots(std::size_t num_levels,
   gpu_kernel::AAHD_BatchSlot slot;
   slot.directions = device_angle_indices_.get();
   slot.boundary_offset = device_boundary_offsets_.get();
+  slot.boundary_slope_offset = device_boundary_slope_offsets_.get();
   slot.angleset_size = static_cast<std::uint32_t>(angles_.size());
   slot.flud_index = aahd_fluds->GetCommonData().GetDeviceIndex();
   slot.flud_data = aahd_fluds->GetDevicePointerSet();

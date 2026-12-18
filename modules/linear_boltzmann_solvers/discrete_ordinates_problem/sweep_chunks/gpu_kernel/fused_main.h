@@ -62,6 +62,7 @@ SlotArguments(const Arguments<SweepKind::AAH>& shared_args, const AAHD_BatchSlot
   Arguments<SweepKind::AAH> args = shared_args;
   args.directions = slot.directions;
   args.boundary_offset = slot.boundary_offset;
+  args.boundary_slope_offset = slot.boundary_slope_offset;
   args.angleset_size = slot.angleset_size;
   args.flud_index = slot.flud_index;
   args.flud_data = slot.flud_data;

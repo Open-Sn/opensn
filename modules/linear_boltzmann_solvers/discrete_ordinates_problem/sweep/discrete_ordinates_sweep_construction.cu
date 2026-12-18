@@ -6,6 +6,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/aahd_fluds.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/aahd_sweep_chunk.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/aahd_sweep_chunk_td.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/aahd_csda_sweep_chunk.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_set/cbcd_angle_set.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbcd_fluds.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/cbcd_sweep_chunk.h"
@@ -18,8 +19,10 @@ DiscreteOrdinatesProblem::CreateAAHD_FLUDS(unsigned int num_groups,
                                            std::size_t num_angles,
                                            const FLUDSCommonData& common_data)
 {
-  return std::make_shared<AAHD_FLUDS>(
-    num_groups, num_angles, dynamic_cast<const AAHD_FLUDSCommonData&>(common_data));
+  return std::make_shared<AAHD_FLUDS>(num_groups,
+                                      num_angles,
+                                      dynamic_cast<const AAHD_FLUDSCommonData&>(common_data),
+                                      options_.csda_enabled);
 }
 
 std::shared_ptr<AngleSet>
@@ -42,6 +45,8 @@ DiscreteOrdinatesProblem::CreateAAHD_SweepChunk(LBSGroupset& groupset, bool time
 {
   if (time_dependent)
     return std::make_shared<AAHDSweepChunkTD>(*this, groupset);
+  if (options_.csda_enabled)
+    return std::make_shared<AAHDCSDASweepChunk>(*this, groupset);
   return std::make_shared<AAHDSweepChunk>(*this, groupset);
 }
 
