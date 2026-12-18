@@ -307,7 +307,9 @@ not depend on the normalization of :math:`\Psi` or :math:`\Psi^\dagger`. The
 result is :math:`\partial k/\partial x`, or :math:`x\,\partial k/\partial x`
 with ``relative=True``. The usual relative sensitivity coefficient
 :math:`(x/k)\,\partial k/\partial x` is the relative result divided by
-:math:`k`.
+:math:`k`. When the selected cells contain materials with different values of
+:math:`x`, the relative result weights each cell by its own value; see the end
+of the next section.
 
 Discrete form
 ^^^^^^^^^^^^^
@@ -346,11 +348,13 @@ factors :math:`W` cancel:
    \phi^{\dagger,g}_{m,i}\,M_{ij}\,\phi^{g'}_{m,j},
    \qquad
    \frac{\partial R}{\partial\nu\sigma_{f,g'}}
-   =\frac{1}{\nu\sigma_{f,g'}}\sum_g\sum_{\mathrm{cells}}\sum_{i,j}
+   =\sum_{\mathrm{cells}}\frac{1}{\nu\sigma_{f,g'}}\sum_g\sum_{i,j}
    F_{gg'}\,\phi^{\dagger,g}_{0,i}\,M_{ij}\,\phi^{g'}_{0,j},
 
 where :math:`m\in\ell` runs over the moments of degree :math:`\ell` and
-:math:`F_{gg'}` is the fission production matrix the solvers apply. These
+:math:`F_{gg'}` is the fission production matrix the solvers apply. The
+coefficient :math:`\nu\sigma_{f,g'}` and the matrix :math:`F_{gg'}` are those
+of the material of each cell, so the division is done cell by cell. These
 sensitivities need only the flux moments. The denominator
 :math:`(\Psi^\dagger,F\Psi)` of the eigenvalue formula reduces in the same way
 to :math:`\sum_{g,g'}\sum_{\mathrm{cells}}\sum_{i,j}
@@ -361,9 +365,24 @@ type, including the treatment of delayed neutrons and of materials with
 In the sensitivities, the sums over cells run over the selected cells; the
 denominator of the eigenvalue formula sums over all cells. The result is the
 derivative with respect to the coefficient in those cells, with the coefficient
-in the other cells held fixed. The sensitivities of disjoint sets of cells that
-cover the domain add up to the sensitivity to a uniform change of the
-coefficient.
+in the other cells held fixed. If the selected cells contain materials with
+different values :math:`x_c` of the coefficient, the absolute result is the
+derivative for the same additive change :math:`\delta` of every :math:`x_c`.
+The relative result multiplies the contribution of each cell by its own
+:math:`x_c` before the sum,
+
+.. math::
+
+   \sum_{c}x_c\,\frac{\partial R}{\partial x_c},
+
+which is the derivative of :math:`R` with respect to :math:`\epsilon` for the
+same fractional change :math:`x_c\to(1+\epsilon)\,x_c` of every :math:`x_c`.
+It equals :math:`x\,\partial R/\partial x` only when all selected cells have
+the same value :math:`x`. The sensitivities of disjoint sets of cells that
+cover the domain add up, for absolute results, to the sensitivity to the same
+additive change of the coefficient in every cell, and for relative results to
+the sensitivity to the same fractional change of the coefficient in every
+cell.
 
 The sensitivity gives the first-order change of the response,
 :math:`R(x+\delta x)\approx R(x)+(\partial R/\partial x)\,\delta x`. The

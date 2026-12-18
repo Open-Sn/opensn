@@ -10,6 +10,13 @@ must be reoriented to the physical adjoint by both k-eigenvalue solvers. The sig
 pairs forward and adjoint angular fluxes, and the P1 scatter sensitivity pairs odd flux moments,
 so both require that reorientation. The central-difference truncation error is O(h^2) and the
 eigenvalue tolerance is 1e-13, so the relative agreement is limited to about 1e-7.
+
+One selection contains two materials with different sigma_t, the reflector (1.0) and the absorber
+(2.0). The relative sensitivity multiplies the contribution of each cell by the sigma_t of that
+cell, so it is the derivative of k with respect to a common factor applied to sigma_t of both
+materials, and it is compared with the central difference in that factor. The absolute and the
+relative results of the selection must also equal the sum, and the sigma_t-weighted sum, of the
+absolute results of the two blocks.
 """
 
 import os
@@ -45,7 +52,15 @@ def raises_on_all_ranks(action, error_type):
 
 
 PREFIX = "xs_sens_keigen_2d_"
-BASE = {"nu_sigma_f": 0.35, "sigma_s0_refl": 0.9, "sigma_s1_refl": 0.3, "sigma_t_abs": 2.0}
+SIGMA_T_REFL = 1.0
+# sigma_t_factor multiplies sigma_t of the reflector and of the absorber.
+BASE = {
+    "nu_sigma_f": 0.35,
+    "sigma_s0_refl": 0.9,
+    "sigma_s1_refl": 0.3,
+    "sigma_t_abs": 2.0,
+    "sigma_t_factor": 1.0,
+}
 
 
 def write_xs(path, sigma_t, sigma_s0, sigma_s1, sigma_f=0.0, nu_sigma_f=0.0):
@@ -66,9 +81,12 @@ def write_xs(path, sigma_t, sigma_s0, sigma_s1, sigma_f=0.0, nu_sigma_f=0.0):
 def load_xs(tag, params):
     files = [f"{PREFIX}{tag}_{name}.xs" for name in ("refl", "core", "abs")]
     if rank == 0:
-        write_xs(files[0], 1.0, params["sigma_s0_refl"], params["sigma_s1_refl"])
+        factor = params["sigma_t_factor"]
+        write_xs(
+            files[0], SIGMA_T_REFL * factor, params["sigma_s0_refl"], params["sigma_s1_refl"]
+        )
         write_xs(files[1], 1.0, 0.6, 0.1, sigma_f=0.1, nu_sigma_f=params["nu_sigma_f"])
-        write_xs(files[2], params["sigma_t_abs"], 0.5, 0.0)
+        write_xs(files[2], params["sigma_t_abs"] * factor, 0.5, 0.0)
     barrier()
     xs = []
     for path in files:
@@ -142,7 +160,10 @@ if __name__ == "__main__":
     def central_difference(key):
         return (perturbed_k(key, h) - perturbed_k(key, -h)) / (2.0 * h)
 
-    fd = {key: central_difference(key) for key in ("sigma_t_abs", "nu_sigma_f", "sigma_s1_refl")}
+    fd = {
+        key: central_difference(key)
+        for key in ("sigma_t_abs", "nu_sigma_f", "sigma_s1_refl", "sigma_t_factor")
+    }
 
     # Forward and adjoint solves at the base state.
     problem = make_problem("base", BASE)
@@ -211,6 +232,21 @@ if __name__ == "__main__":
         ),
     }
 
+    # Reflector and absorber in one selection. The relative result is the derivative of k with
+    # respect to the common factor of their sigma_t.
+    two_blocks = {"sensitivity_type": "sigma_t", "block_ids": [0, 2], "group": 0}
+    two_blocks_abs = sensitivity(adj_psi, adj_phi, **two_blocks)
+    two_blocks_rel = sensitivity(adj_psi, adj_phi, relative=True, **two_blocks)
+    results["SIGMA_T_TWO_BLOCKS"] = (two_blocks_rel, fd["sigma_t_factor"])
+
+    refl_abs = sensitivity(adj_psi, adj_phi, sensitivity_type="sigma_t", block_ids=[0], group=0)
+    absorber_abs = results["SIGMA_T"][0]
+    weighted_sum = SIGMA_T_REFL * refl_abs + BASE["sigma_t_abs"] * absorber_abs
+    two_blocks_sum_err = max(
+        abs(two_blocks_abs - (refl_abs + absorber_abs)) / abs(two_blocks_abs),
+        abs(two_blocks_rel - weighted_sum) / abs(two_blocks_rel),
+    )
+
     invalid_moment_rejected = raises_on_all_ranks(
         lambda: CrossSectionSensitivityPostprocessor(
             problem=problem,
@@ -240,6 +276,7 @@ if __name__ == "__main__":
         for name, (adjoint_value, fd_value) in results.items():
             rel_err = abs(adjoint_value - fd_value) / abs(fd_value)
             print(f"XS_SENS_KEIGEN_2D_{name}_REL_ERR={rel_err:.12e}")
+        print(f"XS_SENS_KEIGEN_2D_SIGMA_T_TWO_BLOCKS_SUM_ERR={two_blocks_sum_err:.12e}")
         print(f"XS_SENS_KEIGEN_2D_INPUT_REJECTED={invalid_moment_rejected * empty_block_rejected}")
 
     barrier()
