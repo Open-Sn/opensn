@@ -1515,11 +1515,14 @@ WrapLBS(py::module& slv)
           - wgdsa_verbose: bool, default=False
               Verbose WGDSA output.
           - wgdsa_petsc_options: str, default=''
-              PETSc options string for the WGDSA solver. Options must carry the solver's
-              prefix, the problem name followed by ``_WGDSA``. With ``wgdsa_energy_coupling``, or
-              with ``csda_enabled`` and charged-particle groups in the groupset, the groupset has
-              one solver per group, whose prefix is the problem name followed by ``_WGDSA_g`` and
-              the global group index. The options reach only the solvers of this groupset.
+              PETSc options for the WGDSA solver of this groupset, without the options prefix,
+              for example ``'-ksp_type gmres'``. With ``wgdsa_energy_coupling``, or with
+              ``csda_enabled`` and charged-particle groups in the groupset, the groupset has one
+              solver per group, and the options apply to each. The options reach only the
+              solvers of this groupset. The options prefix of the solver is
+              ``<problem name>_gs<groupset index>_wgdsa_``, or
+              ``<problem name>_gs<groupset index>_wgdsa_g<group index>_`` with one solver per
+              group.
           - wgdsa_solver_policy: {'auto', 'direct', 'iterative', 'petsc_options'}, default='auto'
               WGDSA diffusion solver policy. ``auto`` uses a direct PETSc LU solve on one MPI
               process at or below ``wgdsa_direct_solve_threshold`` global unknowns, and
@@ -1556,9 +1559,9 @@ WrapLBS(py::module& slv)
           - tgdsa_verbose: bool, default=False
               Verbose TGDSA output.
           - tgdsa_petsc_options: str, default=''
-              PETSc options string for the TGDSA solver. Options must carry the solver's
-              prefix, the problem name followed by ``_TGDSA``. The options reach only the
-              solver of this groupset.
+              PETSc options for the TGDSA solver of this groupset, without the options prefix,
+              for example ``'-ksp_type gmres'``. The options reach only this solver. Its
+              options prefix is ``<problem name>_gs<groupset index>_tgdsa_``.
           - tgdsa_solver_policy: {'auto', 'direct', 'iterative', 'petsc_options'}, default='auto'
               TGDSA diffusion solver policy. ``auto`` uses a direct PETSc LU solve on one MPI
               process at or below ``tgdsa_direct_solve_threshold`` global unknowns, and
@@ -1699,8 +1702,8 @@ WrapLBS(py::module& slv)
             coarse solve can still change the last bits. An iterative coarse solver without a
             factorization does not. Set both its Krylov method and its preconditioner with the
             ``petsc_options`` of :class:`pyopensn.solver.CMFDAcceleration`, for example
-            ``-cmfd_ksp_type fgmres -cmfd_pc_type asm`` with ``name="cmfd_"``. Setting only the
-            Krylov method keeps the SuperLU_DIST factorization as its preconditioner.
+            ``"-ksp_type fgmres -pc_type asm"``. Setting only the Krylov method keeps the
+            SuperLU_DIST factorization as its preconditioner.
           - adjoint: bool, default=False
           - csda_enabled: bool, default=False
             Enable CSDA charged-particle transport for CEPXS data loaded with
@@ -2257,11 +2260,13 @@ WrapLBS(py::module& slv)
           - wgdsa_verbose: bool, default=False
               Verbose WGDSA output.
           - wgdsa_petsc_options: str, default=''
-              PETSc options string for the WGDSA solver. Options must carry the solver's
-              prefix, the problem name followed by ``_WGDSA``. With ``wgdsa_energy_coupling``,
-              the groupset has one solver per group, whose prefix is the problem name followed by
-              ``_WGDSA_g`` and the global group index. The options reach only the solvers
-              of this groupset.
+              PETSc options for the WGDSA solver of this groupset, without the options prefix,
+              for example ``'-ksp_type gmres'``. With ``wgdsa_energy_coupling``, the groupset
+              has one solver per group, and the options apply to each. The options reach only
+              the solvers of this groupset. The options prefix of the solver is
+              ``<problem name>_gs<groupset index>_wgdsa_``, or
+              ``<problem name>_gs<groupset index>_wgdsa_g<group index>_`` with one solver per
+              group.
           - wgdsa_solver_policy: {'auto', 'direct', 'iterative', 'petsc_options'}, default='auto'
               WGDSA diffusion solver policy. ``auto`` uses a direct PETSc LU solve on one MPI
               process at or below ``wgdsa_direct_solve_threshold`` global unknowns, and
@@ -2297,9 +2302,9 @@ WrapLBS(py::module& slv)
           - tgdsa_verbose: bool, default=False
               Verbose TGDSA output.
           - tgdsa_petsc_options: str, default=''
-              PETSc options string for the TGDSA solver. Options must carry the solver's
-              prefix, the problem name followed by ``_TGDSA``. The options reach only the
-              solver of this groupset.
+              PETSc options for the TGDSA solver of this groupset, without the options prefix,
+              for example ``'-ksp_type gmres'``. The options reach only this solver. Its
+              options prefix is ``<problem name>_gs<groupset index>_tgdsa_``.
           - tgdsa_solver_policy: {'auto', 'direct', 'iterative', 'petsc_options'}, default='auto'
               TGDSA diffusion solver policy. ``auto`` uses a direct PETSc LU solve on one MPI
               process at or below ``tgdsa_direct_solve_threshold`` global unknowns, and
@@ -2433,8 +2438,8 @@ WrapLBS(py::module& slv)
             coarse solve can still change the last bits. An iterative coarse solver without a
             factorization does not. Set both its Krylov method and its preconditioner with the
             ``petsc_options`` of :class:`pyopensn.solver.CMFDAcceleration`, for example
-            ``-cmfd_ksp_type fgmres -cmfd_pc_type asm`` with ``name="cmfd_"``. Setting only the
-            Krylov method keeps the SuperLU_DIST factorization as its preconditioner.
+            ``"-ksp_type fgmres -pc_type asm"``. Setting only the Krylov method keeps the
+            SuperLU_DIST factorization as its preconditioner.
           - csda_enabled: bool, default=False
             Enable CSDA charged-particle transport for CEPXS data loaded with
             ``csda_format=True``. CSDA is not supported for this curvilinear
@@ -3605,8 +3610,12 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
         Maximum allowable iterations of the diffusion solves. Must be at least 1.
     verbose: bool, default=False
         If true, enables verbose output.
-    petsc_options: str, default="ssss"
-        Additional PETSc options.
+    petsc_options: str, default=""
+        PETSc options for the diffusion solver, without the options prefix, for example
+        ``"-ksp_type gmres"``.
+    name: str, default="SCDSAAcceleration"
+        Name of the accelerator. Followed by ``_``, it is the PETSc options prefix of its
+        diffusion solver.
     pi_max_its: int, default=50
         Maximum allowable iterations for inner power iterations. Must be at least 1.
     pi_k_tol: float, default=1.0e-10
@@ -3670,8 +3679,12 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
         Maximum allowable iterations of the diffusion solves. Must be at least 1.
     verbose: bool, default=False
         If true, enables verbose output.
-    petsc_options: str, default="ssss"
-        Additional PETSc options.
+    petsc_options: str, default=""
+        PETSc options for the diffusion solver, without the options prefix, for example
+        ``"-ksp_type gmres"``.
+    name: str, default="SMMAcceleration"
+        Name of the accelerator. Followed by ``_``, it is the PETSc options prefix of its
+        diffusion solver.
     pi_max_its: int, default=50
         Maximum allowable iterations for inner power iterations. Must be at least 1.
     pi_k_tol: float, default=1.0e-10
@@ -3786,13 +3799,13 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
         If true, prints the coarse-cell optical thickness, operator sign counts, balance
         residuals, correction metrics and timings.
     petsc_options: str, default=""
-        PETSc options for the coarse linear solver. They reach only the coarse solver of this
-        accelerator. Their prefix is the accelerator ``name``
-        with nothing in between, so with ``name="cmfd_"`` the KSP type is
-        ``"-cmfd_ksp_type fgmres"``. They are applied after the automatic choice and replace it
-        where they overlap.
+        PETSc options for the coarse linear solver, without the options prefix, for example
+        ``"-ksp_type fgmres -pc_type asm"``. They reach only the coarse solver of this
+        accelerator. They are applied after the automatic choice and replace it where they
+        overlap.
     name: str, default="CMFDAcceleration"
-        Name of the accelerator, and the PETSc options prefix of its coarse linear solver.
+        Name of the accelerator. Followed by ``_``, it is the PETSc options prefix of its coarse
+        linear solver.
 
     Notes
     -----

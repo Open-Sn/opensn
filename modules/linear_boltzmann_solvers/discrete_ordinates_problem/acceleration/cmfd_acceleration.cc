@@ -267,8 +267,9 @@ CMFDAcceleration::GetInputParameters()
   params.ChangeExistingParamToOptional(
     "petsc_options",
     std::string(""),
-    "PETSc options for the coarse linear solver, prefixed by the accelerator name. Options "
-    "that set the KSP or PC type replace the automatic choice of the coarse linear solver.");
+    "PETSc options for the coarse linear solver, without the options prefix, which is the "
+    "accelerator name followed by \"_\". Options that set the KSP or PC type replace the "
+    "automatic choice of the coarse linear solver.");
 
   return params;
 }
@@ -1714,12 +1715,14 @@ CMFDAcceleration::InitializeLinearSystem()
   OpenSnPETScCall(VecSetType(rhs_, VECMPI));
   OpenSnPETScCall(VecSetSizes(rhs_, local_unknowns, global_unknowns));
 
-  // Accelerations of other problems can have the same name, so the coarse solver keeps its options
-  // apart and puts them in the global database only while it uses them.
-  petsc_options_db_ = std::make_unique<PETScOptionsDatabase>();
+  // The options prefix is the accelerator name followed by `_`. Accelerations of other problems can
+  // have the same name, so the coarse solver keeps its options apart and puts them in the global
+  // database only while it uses them.
+  const std::string options_prefix = GetName() + "_";
+  petsc_options_db_ = std::make_unique<PETScOptionsDatabase>(options_prefix);
   OpenSnPETScCall(KSPCreate(opensn::mpi_comm, &ksp_));
   OpenSnPETScCall(KSPSetOperators(ksp_, A_, A_));
-  OpenSnPETScCall(KSPSetOptionsPrefix(ksp_, GetName().c_str()));
+  OpenSnPETScCall(KSPSetOptionsPrefix(ksp_, options_prefix.c_str()));
   ConfigureCoarseLinearSolver();
   OpenSnPETScCall(KSPSetTolerances(
     ksp_, coarse_linear_rel_tol, coarse_linear_abs_tol, PETSC_DEFAULT, coarse_linear_max_its));

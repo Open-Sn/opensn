@@ -207,9 +207,10 @@ DiffusionSolver::Initialize()
                           "Unsupported diffusion solver policy \"" + options.solver_policy +
                             "\". Valid values are auto, direct, iterative, and petsc_options.");
 
-  // Solvers of the groupsets of a problem share a name, so each keeps its options apart and puts
-  // them in the global database only while it uses them.
-  petsc_options_ = std::make_unique<PETScOptionsDatabase>();
+  // Solvers of problems with the same name share a prefix, so each solver keeps its options apart
+  // and puts them in the global database only while it uses them.
+  const std::string options_prefix = name_ + "_";
+  petsc_options_ = std::make_unique<PETScOptionsDatabase>(options_prefix);
   if (not direct_policy and not petsc_options_policy)
   {
     std::vector<std::string> pc_options = {"pc_hypre_boomeramg_agg_nl 1",
@@ -226,18 +227,18 @@ DiffusionSolver::Initialize()
       pc_options.emplace_back("pc_hypre_boomeramg_strong_threshold 0.8");
 
     for (const auto& option : pc_options)
-      petsc_options_->Insert("-" + name_ + option);
+      petsc_options_->Insert("-" + option);
   }
 
   petsc_options_->Insert(options.additional_options_string);
 
   // A change of solver type through PETSc options can select a direct factorization even under the
-  // iterative policy. Check the effective prefixed options before creating the matrix.
+  // iterative policy. Check the effective options before creating the matrix.
   const PETScOptionsDatabase::Scope petsc_options_scope(*petsc_options_);
   PetscBool pc_override = PETSC_FALSE;
   PetscBool ksp_override = PETSC_FALSE;
-  OpenSnPETScCall(PetscOptionsHasName(nullptr, name_.c_str(), "-pc_type", &pc_override));
-  OpenSnPETScCall(PetscOptionsHasName(nullptr, name_.c_str(), "-ksp_type", &ksp_override));
+  OpenSnPETScCall(PetscOptionsHasName(nullptr, options_prefix.c_str(), "-pc_type", &pc_override));
+  OpenSnPETScCall(PetscOptionsHasName(nullptr, options_prefix.c_str(), "-ksp_type", &ksp_override));
   if ((direct_policy or petsc_options_policy or pc_override or ksp_override) and
       not petsc_comm_.is_valid())
     petsc_comm_ = opensn::mpi_comm.duplicate();
@@ -262,7 +263,7 @@ DiffusionSolver::Initialize()
 
   // Create KSP
   OpenSnPETScCall(KSPCreate(comm, &ksp_));
-  OpenSnPETScCall(KSPSetOptionsPrefix(ksp_, name_.c_str()));
+  OpenSnPETScCall(KSPSetOptionsPrefix(ksp_, options_prefix.c_str()));
 
   OpenSnPETScCall(
     KSPSetTolerances(ksp_, 1.0e-50, options.residual_tolerance, 1.0e50, options.max_iters));

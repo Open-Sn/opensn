@@ -1176,8 +1176,8 @@ WGDSA controls:
   for the automatic direct solve. The count is the number of spatial nodes times
   the number of groups in the groupset, or the number of spatial nodes for the
   per-group systems of an energy-coupled or CSDA groupset. The default is ``20000``.
-- ``wgdsa_petsc_options``: PETSc options for the diffusion solver. They must
-  carry the solver's prefix (see :doc:`groupsets`).
+- ``wgdsa_petsc_options``: PETSc options for the diffusion solver, without
+  the options prefix, for example ``"-ksp_type gmres"`` (see :doc:`groupsets`).
 
 The direct solve ignores ``wgdsa_l_abs_tol`` and ``wgdsa_l_max_its``.
 

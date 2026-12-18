@@ -186,7 +186,7 @@ if __name__ == "__main__":
             problem=phys,
             coarse_mesh=coarse_mesh,
             verbose=get_option("cmfd_verbose", False),
-            petsc_options="-CMFDAccelerationksp_type gmres -CMFDAccelerationpc_type jacobi",
+            petsc_options="-ksp_type gmres -pc_type jacobi",
         )
         cmfd = CMFDAcceleration(**cmfd_kwargs)
         solver = PowerIterationKEigenSolver(

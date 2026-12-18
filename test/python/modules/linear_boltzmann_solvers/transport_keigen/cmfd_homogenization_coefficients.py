@@ -45,8 +45,7 @@ from pyopensn.xs import MultiGroupXS
 
 # A coarse linear solve limited to zero iterations fails, so CMFD homogenizes the transport
 # iterate and then skips its correction: the final scalar flux is the iterate it homogenized.
-SKIP_CORRECTION = ("-CMFDAccelerationksp_type gmres -CMFDAccelerationksp_max_it 0 "
-                   "-CMFDAccelerationpc_type jacobi")
+SKIP_CORRECTION = "-ksp_type gmres -ksp_max_it 0 -pc_type jacobi"
 
 
 def max_abs_difference(actual, expected):
