@@ -11,12 +11,7 @@ namespace opensn
 
 MeshCarrier::MeshCarrier(LBSProblem& lbs_problem, TotalXSCarrier& xs, OutflowCarrier& outflow)
 {
-  std::uint64_t size = ComputeSize(lbs_problem);
-  host_memory_.reserve(size);
-  host_memory_.resize(size);
-  Assemble(lbs_problem, xs, outflow);
-  device_memory_ = crb::DeviceMemory<char>(size);
-  crb::copy(device_memory_, host_memory_, size);
+  Upload(ComputeSize(lbs_problem), [&](char* data) { Assemble(data, lbs_problem, xs, outflow); });
 }
 
 std::uint64_t
@@ -74,7 +69,10 @@ MeshCarrier::ComputeSize(LBSProblem& lbs_problem)
 }
 
 void
-MeshCarrier::Assemble(LBSProblem& lbs_problem, TotalXSCarrier& xs, OutflowCarrier& outflow)
+MeshCarrier::Assemble(char* data,
+                      LBSProblem& lbs_problem,
+                      TotalXSCarrier& xs,
+                      OutflowCarrier& outflow)
 {
   // get information
   Mesh& mesh = *(lbs_problem.GetGrid());
@@ -82,7 +80,6 @@ MeshCarrier::Assemble(LBSProblem& lbs_problem, TotalXSCarrier& xs, OutflowCarrie
   const SpatialDiscretization& discretization = lbs_problem.GetSpatialDiscretization();
   const std::vector<CellLBSView>& cell_transport_views = lbs_problem.GetCellTransportViews();
   // number of cells in the mesh
-  char* data = host_memory_.data();
   std::uint64_t* num_cell_data = reinterpret_cast<std::uint64_t*>(data);
   std::uint64_t num_cells = mesh.GetLocalCellCount();
   *(num_cell_data++) = num_cells;

@@ -18,7 +18,8 @@ public:
 
 protected:
   std::uint64_t ComputeSize(const LBSGroupset& groupset);
-  void Assemble(const LBSGroupset& groupset);
+  /// Write the quadrature data into the host buffer `data` of ComputeSize() bytes.
+  void Assemble(char* data, const LBSGroupset& groupset);
 };
 
 } // namespace opensn

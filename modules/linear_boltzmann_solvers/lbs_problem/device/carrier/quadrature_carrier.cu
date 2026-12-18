@@ -12,12 +12,7 @@ namespace opensn
 
 QuadratureCarrier::QuadratureCarrier(const LBSGroupset& groupset)
 {
-  std::uint64_t size = ComputeSize(groupset);
-  host_memory_.reserve(size);
-  host_memory_.resize(size);
-  Assemble(groupset);
-  device_memory_ = crb::DeviceMemory<char>(size);
-  crb::copy(device_memory_, host_memory_, size);
+  Upload(ComputeSize(groupset), [&](char* data) { Assemble(data, groupset); });
 }
 
 std::uint64_t
@@ -36,12 +31,11 @@ QuadratureCarrier::ComputeSize(const LBSGroupset& groupset)
 }
 
 void
-QuadratureCarrier::Assemble(const LBSGroupset& groupset)
+QuadratureCarrier::Assemble(char* data, const LBSGroupset& groupset)
 {
   // get information
   const AngularQuadrature& quadrature = *(groupset.quadrature);
   // number of angles and number of moments
-  char* data = reinterpret_cast<char*>(host_memory_.data());
   std::uint32_t* num_angles_and_moments_data = reinterpret_cast<std::uint32_t*>(data);
   std::size_t num_angles = quadrature.GetNumAngles();
   *(num_angles_and_moments_data++) = num_angles;
