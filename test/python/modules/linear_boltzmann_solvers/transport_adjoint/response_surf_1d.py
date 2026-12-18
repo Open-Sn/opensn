@@ -89,7 +89,7 @@ if __name__ == "__main__":
     )
     solve(fwd)
     fwd.WriteSurfaceAngularFluxes(
-        "response_surf_1d_F_", boundary_surfaces=boundaries, interior_surfaces=interior
+        "response_surf_1d_F_", boundary_surfaces=boundaries, planar_surfaces=interior
     )
 
     adj_a = make(True, vacuum)
@@ -99,7 +99,7 @@ if __name__ == "__main__":
     solve(adj_a)
     adj_a.WriteFluxMoments("response_surf_1d_Aphi_")
     adj_a.WriteSurfaceAngularFluxes(
-        "response_surf_1d_A_", boundary_surfaces=boundaries, interior_surfaces=interior
+        "response_surf_1d_A_", boundary_surfaces=boundaries, planar_surfaces=interior
     )
 
     def incoming(group, direction):
@@ -111,7 +111,7 @@ if __name__ == "__main__":
     solve(adj_b)
     adj_b.WriteFluxMoments("response_surf_1d_Bphi_")
     adj_b.WriteSurfaceAngularFluxes(
-        "response_surf_1d_B_", boundary_surfaces=boundaries, interior_surfaces=interior
+        "response_surf_1d_B_", boundary_surfaces=boundaries, planar_surfaces=interior
     )
 
     surfaces = boundaries + ["plane"]
