@@ -149,7 +149,9 @@ protected:
   const PetscInt num_global_dofs_;
 
   /**
-   * Duplicate of opensn::mpi_comm owned by this solver, on which the matrix and KSP are created.
+   * Owned duplicate for the matrix and KSP when direct factorization is possible. The default
+   * iterative path borrows opensn::mpi_comm so energy-ordered WGDSA does not allocate a private
+   * OpenSn communicator per group. In that case this member stays null.
    * PETSc keeps one SuperLU_DIST process grid per matrix communicator, and PETSc releases (at
    * least through 3.24.5) the grid of a second factorization on the same communicator twice.
    * A communicator per solver keeps coexisting direct diffusion solvers (e.g. WGDSA and TGDSA)
