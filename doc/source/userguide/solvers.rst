@@ -940,14 +940,16 @@ For each species :math:`s` the table holds
 
   the P0 transfers from groups of other species into the groups of :math:`s`.
   It is a gain of :math:`s`; the loss is already in the absorption of the
-  sending species. It is not scaled by :math:`1/k_\text{eff}`, and
-* ``annihilation_photon_rate``: present only on a species that receives the
-  annihilation photons of CSDA positrons (see :doc:`csda`). Its
-  ``cross_species_transfer_rate`` includes these photons, and this key holds
-  that part. The total counts the photons once, in ``production_rate``, and
-  nets only the P0 transfers out of its absorption. The sum over the species
-  of ``cross_species_transfer_rate`` less ``annihilation_photon_rate`` is
-  therefore the total's transfer,
+  sending species. This P0 part is not scaled by :math:`1/k_\text{eff}`, and
+* ``annihilation_photon_rate``: present when the problem has a CSDA
+  annihilation coupling into a group of the species (see :doc:`csda`); it is
+  0.0 when no positron emits. Its ``cross_species_transfer_rate`` includes
+  these photons, scaled by the balance table's scaling factor as the
+  total's production is (:math:`1/k_\text{eff}` in the eigenvalue solvers),
+  and this key holds that part. The total counts the photons once, in
+  ``production_rate``, and nets only the P0 transfers out of its absorption.
+  The sum over the species of ``cross_species_transfer_rate`` less
+  ``annihilation_photon_rate`` is therefore the total's transfer,
 * ``inactive_transfer_rate``: present when a material has more groups than the
   problem transports (see below), and
 * ``balance``: ``production_rate + inflow_rate + cross_species_transfer_rate -

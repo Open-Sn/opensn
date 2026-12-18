@@ -28,7 +28,8 @@ struct SpeciesBalanceTable
   double cross_species_transfer_rate = 0.0;
   /// Annihilation photons emitted into the species' groups by positrons slowing down through the
   /// cutoffs, the part of cross_species_transfer_rate that the total counts in production_rate.
-  /// Present only for a species that receives annihilation photons.
+  /// Present when the problem has a CSDA annihilation coupling into a group of the species; it is
+  /// 0.0 when no positron slows down through its cutoff.
   std::optional<double> annihilation_photon_rate;
   /// P0 scattering from the species' groups to omitted groups that absorption_rate does not count,
   /// those of the same species; transfers to omitted groups of other species are in
