@@ -4,9 +4,9 @@
 """
 Surface angular-flux export validation.
 
-1. An interior surface whose generated tag (<name>_u or <name>_d) equals a requested boundary
+1. A planar surface whose generated tag (<name>_u or <name>_d) equals a requested boundary
    name is rejected before any output file is created.
-   An interior surface whose name equals a requested boundary name is rejected the same way.
+   A planar surface whose name equals a requested boundary name is rejected the same way.
 2. A boundary whose name ends in _u is written and read back as a boundary, while the tags of an
    interior surface written with it are read back as interior sides.
 3. An interior plane that lies inside the mesh bounds but matches no face, here in the gap
@@ -119,19 +119,19 @@ if __name__ == "__main__":
         prefix,
         "collides with a requested boundary name",
         boundary_surfaces=["plane_u"],
-        interior_surfaces={"plane": ("x", 2.0)},
+        planar_surfaces={"plane": ("x", 2.0)},
     )
     expect_rejected(
         problem,
         prefix,
-        "Interior surface name plane_u collides with a requested boundary name",
+        "Planar surface name plane_u collides with a requested boundary name",
         boundary_surfaces=["plane_u"],
-        interior_surfaces={"plane_u": ("x", 2.0)},
+        planar_surfaces={"plane_u": ("x", 2.0)},
     )
 
     # 2. The file records the kind of each tag, so the boundary plane_u is read back as a boundary.
     problem.WriteSurfaceAngularFluxes(
-        prefix, boundary_surfaces=["plane_u"], interior_surfaces={"mid": ("x", 2.0)}
+        prefix, boundary_surfaces=["plane_u"], planar_surfaces={"mid": ("x", 2.0)}
     )
     kinds = {
         entry["surface_name"]: entry["interior"]
@@ -164,7 +164,7 @@ if __name__ == "__main__":
         two_block_problem,
         prefix,
         "matches no mesh faces",
-        interior_surfaces={"gap": ("x", 1.5)},
+        planar_surfaces={"gap": ("x", 1.5)},
     )
 
     # 4. Face keys on a translated mesh with 1e-8 cm cells.
@@ -181,7 +181,7 @@ if __name__ == "__main__":
     micro_grid.SetUniformBlockID(0)
     micro_problem = make_problem(micro_grid, ["xmin", "xmax", "ymin", "ymax"])
     micro_problem.WriteSurfaceAngularFluxes(
-        prefix, interior_surfaces={"mid": ("x", origin + 4.0 * scale)}
+        prefix, planar_surfaces={"mid": ("x", origin + 4.0 * scale)}
     )
     up, down = micro_problem.ReadSurfaceAngularFluxes(prefix, ["mid_u", "mid_d"])
     up_keys = set(up["mapping"]["cell_map"].keys())

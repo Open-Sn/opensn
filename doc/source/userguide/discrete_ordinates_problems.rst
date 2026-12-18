@@ -364,8 +364,8 @@ The option stores the angular flux in host memory, as ``save_angular_flux``
 does, but it does not enable ``save_angular_flux``. Steady-state restart files
 include the angular flux only when both ``save_angular_flux`` and
 ``write_angular_flux_to_restart`` are set. Time-dependent restart files always
-include it. ``WriteSurfaceAngularFluxes`` runs only when ``save_angular_flux``
-is set. ``WriteAngularFluxes`` writes whatever angular flux is stored, so it
+include it. ``WriteSurfaceAngularFluxes`` and ``GetSurfaceAngularFluxes`` run
+only when ``save_angular_flux`` is set. ``WriteAngularFluxes`` writes whatever angular flux is stored, so it
 also writes the angular flux stored by this option.
 Each sweep makes one extra pass over the stored flux on the host. GPU sweeps
 also copy the angular flux from the device to the host after every sweep, so
@@ -1467,6 +1467,40 @@ as ``surface_angular_fluxes`` in the ``data`` option of
 rank may read any file of the set, so all files must be on a file system that
 every reading rank can access.
 
+To use surface angular fluxes without a file, for example to pass them to
+another code or post-process them right after a solve, call
+:py:meth:`GetSurfaceAngularFluxes` with the surfaces you would pass to
+:py:meth:`WriteSurfaceAngularFluxes`. It returns this rank's data in the layout
+of :py:meth:`ReadSurfaceAngularFluxes`, the same values that the write and a
+read of this rank's file would give:
+
+.. code-block:: python
+
+   solver.Execute()
+   surfaces = phys.GetSurfaceAngularFluxes(
+       boundary_surfaces=["xmax"],
+       planar_surfaces={"x20": ("x", 20.0)},
+   )
+   for entry in surfaces:
+       psi = entry["data"]["psi"]  # this rank's faces of entry["surface_name"]
+
+The call is collective. The first call for a set of surfaces checks them against
+the mesh and selects their faces. The problem keeps the selection, so later calls
+with the same arguments, and writes of the same surfaces, skip the checks and
+extract only the current angular flux, which suits workflows that solve
+repeatedly. Setters that rebuild the problem's runtime objects, such as
+``SetXSMap``, discard the selection, so the next call selects the faces again.
+The returned values
+are Python lists by default. Pass ``as_numpy=True``, to this call or to
+:py:meth:`ReadSurfaceAngularFluxes`, to get 1-D NumPy arrays instead. They use
+about a quarter of the memory of lists, are built without copying the data,
+and can be passed directly to vectorized code or to other codes, for example
+through mpi4py buffers. The ``mapping`` arrays are read-only and shared by the
+entries of a tag. The :doc:`snapshot-matrix tutorial
+<../tutorials/workflows/postprocessing/surface_flux_snapshots>` collects the
+angular flux entering a detector after each solve of a cross-section sweep and
+computes its POD across ranks.
+
 Surface Responses
 -----------------
 
@@ -1475,7 +1509,7 @@ OpenSn rejects adjoint mode for curvilinear problems, so surface responses are
 available for Cartesian geometries only; surface files written by a forward
 curvilinear problem can still be read with :py:meth:`ReadSurfaceAngularFluxes`.
 
-An interior surface written with ``interior_surfaces={"x20": ("x", 20.0)}`` is
+A planar surface written with ``planar_surfaces={"x20": ("x", 20.0)}`` is
 stored under two tags, one per side: ``x20_u``, the faces of the cells on the
 negative side, whose outward normal is the positive axis, and ``x20_d``, the
 faces of the cells on the positive side, whose outward normal is the negative
@@ -1509,10 +1543,41 @@ to the right source, where left means x < 20 and right means x > 20.
 The two same-side pairs each give zero net current. The total can therefore
 be nonzero even when both the source and detector span the plane.
 
-Give each interior surface a nonempty name. Interior
-surfaces must lie on cell faces. OpenSn rejects a plane that cuts through a
-cell because a hole in the surface would prevent it from separating the
-source from the detector.
+Give each planar surface a nonempty name. Planar surfaces must lie on cell
+faces: a plane that cuts through a cell is rejected, because the surface would
+have a hole there and would no longer separate the source from the detector.
+
+Surfaces that are not planes have two more forms, written with the same
+``_u`` and ``_d`` tags and read and evaluated the same way:
+
+* ``logvol_surfaces={"det": volume}`` takes any logical volume. Its faces are
+  those between the cells whose centroids lie inside the volume and the cells
+  whose centroids do not, the cells that ``SetBlockIDFromLogicalVolume``
+  selects. ``det_u`` holds the faces of the inside cells, whose normal points
+  out of the volume, and ``det_d`` those of the outside cells. For a detector
+  enclosed by the surface and a source outside it, the response along
+  ``det_d`` equals the detector response. A volume may reach the exterior
+  boundary: the boundary faces of its inside cells have no outside cell and are
+  not written, so the surface is open there, and a warning gives the number of
+  omitted faces. The response along ``det_d`` then leaves out the boundary
+  part, which contributes nothing where the boundary is vacuum, or reflecting,
+  in both the forward and adjoint problems. Where particles enter through the
+  boundary, it no longer equals the detector response. The ``logical_volumes`` of
+  :py:class:`pyopensn.post.SurfacePostprocessor` select faces differently: they
+  keep the boundary faces whose centroids lie inside a volume.
+* ``group_surfaces=["DetBottom"]`` takes physical groups of the mesh file
+  of dimension one less than the mesh, such as gmsh curve groups of a 2D mesh,
+  and exports their faces inside the mesh. The group need not be closed. Its
+  ``_u`` normal follows the vertex order of the mesh-file elements: in 2D the
+  direction of travel rotated clockwise, so it points out of a loop traversed
+  counterclockwise. Only meshes set up by a mesh generator's ``Execute`` from a
+  file keep these groups.
+
+The :doc:`surface-response tutorial
+<../tutorials/applications/detector_response/surface_response/surface_resp>`
+writes both forms on the same closed surfaces, around each detector and around
+the source, and shows that they select the same faces and give the same
+detector responses as each other and as planes on the same mesh.
 
 A boundary, written with ``boundary_surfaces``, pairs upwind values, which the
 file stores for boundary tags: the boundary-condition value of each problem (0

@@ -3,8 +3,9 @@ Postprocessing
 
 Postprocessing tutorials turn transport solutions into scalar quantities suitable for analysis,
 comparison, and reporting. The examples cover regional reaction rates, cross-section sensitivity,
-boundary leakage, partial and net currents through parts of a boundary, and exporting transport
-solutions for use by external programs.
+boundary leakage, partial and net currents through parts of a boundary, exporting transport
+solutions for use by external programs, and assembling snapshot matrices from surface angular
+fluxes in memory.
 
 See the :doc:`postprocessor reference </userguide/post_processors>` for other supported reductions
 and response multipliers.
@@ -20,3 +21,4 @@ and response multipliers.
    surface_postprocessors
    fuel_fission_rate
    cf252_flux_export
+   surface_flux_snapshots

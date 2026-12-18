@@ -770,6 +770,9 @@ DiscreteOrdinatesProblem::BuildRuntimeData()
 void
 DiscreteOrdinatesProblem::RebuildRuntimeObjects()
 {
+  // Cached surface selections hold cell-node indices of the current spatial discretization.
+  surface_selections_.clear();
+
   // Rebuilding the boundaries and sweep schedulers zeroes the lagged angular fluxes of reflecting
   // boundaries and sweep cycles. They are solution state (e.g. the steady state a transient starts
   // from), so restore them when the boundary types, and therefore their layout, are unchanged.
@@ -1973,6 +1976,15 @@ DiscreteOrdinatesProblem::GetBoundaryInflowType(const uint64_t boundary_id) cons
                        "No boundary inflow has been recorded for boundary " +
                          std::to_string(boundary_id) + ".");
   return it->second;
+}
+
+void
+DiscreteOrdinatesProblem::CacheSurfaceSelection(std::shared_ptr<const SurfaceSelection> selection)
+{
+  OpenSnLogicalErrorIf(selection == nullptr, "Cannot cache an empty surface selection.");
+  if (surface_selections_.size() >= max_cached_surface_selections)
+    surface_selections_.erase(surface_selections_.begin());
+  surface_selections_.push_back(std::move(selection));
 }
 
 double
