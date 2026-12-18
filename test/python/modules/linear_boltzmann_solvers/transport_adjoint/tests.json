@@ -193,6 +193,98 @@
     ]
   },
   {
+    "file": "response_2d_surf_logvol.py",
+    "comment": "Surface of a logical volume, split across 2 ranks: outward _u normals, face count, rejected requests, and surface-response identities along the inward and outward normals; a volume reaching the vacuum boundary writes only its interior faces and keeps the inward identity",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Det faces=",
+        "goldvalue": 28,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Open faces=",
+        "goldvalue": 30,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Open inward identity error=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Forward QoI=",
+        "goldvalue": 3.97277626e-02,
+        "rel_tol": 1e-6
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Adjoint identity error=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Inward identity error=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Outward identity error=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "LOGVOL_SURFACE_CHECKS_PASSED=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ]
+  },
+  {
+    "file": "response_2d_surf_groups.py",
+    "comment": "Group surfaces from gmsh line groups, 2 ranks: an open group matches the plane x = 6, element order sets _u normals, rejected requests, and the response across the group equals the forward QoI (the gold of response_2d_surf.py)",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Wall faces=",
+        "goldvalue": 20,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Shelf faces=",
+        "goldvalue": 16,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Forward QoI=",
+        "goldvalue": 4.943814e-04,
+        "rel_tol": 1e-6
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Wall identity error=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "INTERIOR_FACE_GROUP_CHECKS_PASSED=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ]
+  },
+  {
     "file": "response_2d_surf_repartition.py",
     "outfileprefix": "response_2d_surf_repartition_2",
     "comment": "Surface response from forward and adjoint surface data written on different partitions (forward cut at the interior plane), 2 ranks; equals forward and adjoint QoI",
@@ -1811,6 +1903,154 @@
         "key": "MODE_SWITCH_SRC_MOMENTS_ADJ_ERR=",
         "goldvalue": 0.0,
         "abs_tol": 1e-09
+      }
+    ]
+  },
+  {
+    "file": "surface_get_roundtrip.py",
+    "comment": "GetSurfaceAngularFluxes on boundary, interior, and logical-volume surface tags of two groupsets equals ReadSurfaceAngularFluxes of the written file after forward and adjoint solves; its boundary currents equal ComputeLeakage; a cached selection returns the new solution after a re-solve; invalid requests raise on every rank; as_numpy output equals the lists, gives the same leakage vectorized, and outlives the cached selection",
+    "num_procs": 1,
+    "outfileprefix": "surface_get_roundtrip_1",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Tags=",
+        "goldvalue": 6,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Roundtrip mismatches=",
+        "goldvalue": 0,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Adjoint roundtrip mismatches=",
+        "goldvalue": 0,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Vacuum leakage error=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Reflecting leakage error=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Linearity error=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-07
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Rejections=",
+        "goldvalue": 2,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Mixed time level rejections=",
+        "goldvalue": 2,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "NumPy mismatches=",
+        "goldvalue": 0,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "NumPy leakage error=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "NumPy lifetime mismatches=",
+        "goldvalue": 0,
+        "abs_tol": 0
+      }
+    ]
+  },
+  {
+    "file": "surface_get_roundtrip.py",
+    "comment": "GetSurfaceAngularFluxes on boundary, interior, and logical-volume surface tags of two groupsets equals ReadSurfaceAngularFluxes of the written file after forward and adjoint solves; its boundary currents equal ComputeLeakage; a cached selection returns the new solution after a re-solve; invalid requests raise on every rank; as_numpy output equals the lists, gives the same leakage vectorized, and outlives the cached selection",
+    "num_procs": 4,
+    "outfileprefix": "surface_get_roundtrip_4",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Tags=",
+        "goldvalue": 6,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Roundtrip mismatches=",
+        "goldvalue": 0,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Adjoint roundtrip mismatches=",
+        "goldvalue": 0,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Vacuum leakage error=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Reflecting leakage error=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Linearity error=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-07
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Rejections=",
+        "goldvalue": 2,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Mixed time level rejections=",
+        "goldvalue": 2,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "NumPy mismatches=",
+        "goldvalue": 0,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "NumPy leakage error=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "NumPy lifetime mismatches=",
+        "goldvalue": 0,
+        "abs_tol": 0
       }
     ]
   }
