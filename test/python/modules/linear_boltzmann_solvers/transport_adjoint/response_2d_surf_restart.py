@@ -126,7 +126,7 @@ if __name__ == "__main__":
     adjoint_surface_prefix = "RestartAdjSurf_p"
     rejected_surface_prefix = "RestartRejectedSurf_p"
     restarted_surface_prefix = "RestartedAdjSurf_p"
-    interior_surfaces = {"inter_x": ("x", 6.0)}
+    planar_surfaces = {"inter_x": ("x", 6.0)}
     # The interior surface name reads both stored sides, inter_x_u and inter_x_d.
     interior_tags = ["inter_x"]
 
@@ -149,7 +149,7 @@ if __name__ == "__main__":
     interpolator.Execute()
     forward_qoi = detector_sigma_a * interpolator.GetValue()
     forward_problem.WriteSurfaceAngularFluxes(
-        forward_surface_prefix, interior_surfaces=interior_surfaces
+        forward_surface_prefix, planar_surfaces=planar_surfaces
     )
 
     # Adjoint solve that writes restart data, including the angular flux.
@@ -164,7 +164,7 @@ if __name__ == "__main__":
     adjoint_solver.Initialize()
     adjoint_solver.Execute()
     adjoint_problem.WriteSurfaceAngularFluxes(
-        adjoint_surface_prefix, interior_surfaces=interior_surfaces
+        adjoint_surface_prefix, planar_surfaces=planar_surfaces
     )
 
     # A new adjoint problem reads the restart data when its solver is initialized. Its solution is
@@ -175,7 +175,7 @@ if __name__ == "__main__":
     internal_orientation_rejected = False
     try:
         restarted_problem.WriteSurfaceAngularFluxes(
-            rejected_surface_prefix, interior_surfaces=interior_surfaces
+            rejected_surface_prefix, planar_surfaces=planar_surfaces
         )
     except ValueError as error:
         internal_orientation_rejected = "physical orientation" in str(error)
@@ -187,7 +187,7 @@ if __name__ == "__main__":
     # Executing the adjoint solver after the restart read leaves the physical orientation.
     restarted_solver.Execute()
     restarted_problem.WriteSurfaceAngularFluxes(
-        restarted_surface_prefix, interior_surfaces=interior_surfaces
+        restarted_surface_prefix, planar_surfaces=planar_surfaces
     )
 
     def surface_data(name, prefix):

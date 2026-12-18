@@ -22,6 +22,7 @@ namespace opensn
 {
 
 class DiscreteOrdinatesProblem;
+class LogicalVolume;
 
 struct UncollidedFluxData
 {
@@ -44,6 +45,29 @@ using UncollidedFluxVisitor = std::function<void(unsigned int moment,
                                                  std::uint64_t cell_local_id,
                                                  unsigned int node,
                                                  std::span<const double> groups)>;
+
+/**
+ * The surfaces of a surface angular-flux export, as passed to
+ * DiscreteOrdinatesProblemIO::WriteSurfaceAngularFluxes (see there for the rules of each kind).
+ * Two requests are equal when their names, axes, and coordinates are equal and their
+ * logical-volume surfaces use the same logical-volume objects.
+ */
+struct SurfaceRequest
+{
+  /// Boundary names.
+  std::vector<std::string> boundary_surfs;
+  /// Planar surfaces, keyed by name, as an axis ("x", "y", or "z") and a coordinate.
+  std::map<std::string, std::pair<std::string, double>> planar_surfs;
+  /// Logical-volume surfaces, keyed by name, each the boundary of the cells inside a logical
+  /// volume.
+  std::map<std::string, std::shared_ptr<LogicalVolume>> logvol_surfs;
+  /// Names of physical groups of the mesh file whose interior faces are exported.
+  std::vector<std::string> group_surfs;
+
+  bool operator==(const SurfaceRequest& other) const = default;
+};
+
+struct SurfaceSelection;
 
 class DiscreteOrdinatesProblemIO
 {
@@ -157,7 +181,7 @@ public:
     /// Origin subtracted from face centroids
     std::array<double, 3> centroid_origin = {0.0, 0.0, 0.0};
     /// Spacing used to key faces by centroid: 1e-9 times the global mesh extent.
-    double centroid_spacing = 1.0e-6;
+    double centroid_spacing = 1.0e-9;
     /**
      * Surface face index keyed by the face centroid, with centroid_origin subtracted from each
      * coordinate before division by centroid_spacing and rounding to the nearest integer. The
@@ -242,14 +266,39 @@ public:
    * \param do_problem Discrete ordinates problem
    * \param file_base File name base
    * \param boundary_surfs Boundary surface names
-   * \param interior_surfs Interior surface definitions, keyed by name, as an axis ("x", "y", or
+   * \param planar_surfs Planar surfaces, keyed by name, as an axis ("x", "y", or
    * "z") and a coordinate. Each surface must lie inside the mesh, on cell faces (it must not cut
    * through a cell), must match at least one cell face, must not coincide with an exterior
    * boundary, and must not share a plane with another requested surface. Each surface is written
    * with an `_u` tag for face normals aligned with the positive specified axis and a `_d` tag for
-   * the opposite orientation; neither these tags nor the surface name may equal a requested
-   * boundary name. Each tag's `mesh/<tag>` group records in its `interior` attribute whether the
-   * tag is one side of an interior surface or a boundary, so boundaries may have any name.
+   * the opposite orientation. Surfaces of every kind follow the same naming rules: the name must be
+   * nonempty, and neither the name nor its tags may equal a requested boundary or surface name or
+   * another surface's tag. Each tag's `mesh/<tag>` group records in its `interior` attribute
+   * whether the tag is one side of an interior surface or a boundary, so boundaries may have any
+   * name.
+   * \param logvol_surfs Logical-volume surfaces, keyed by name, each given by a logical volume. A
+   * logical-volume surface is the boundary between the cells whose centroids lie inside the volume
+   * and the cells whose centroids do not, which is the cell test SetBlockIDFromLogicalVolume uses.
+   * A volume that cuts through cells therefore selects the cell faces that enclose the selected
+   * cells. Each face of the surface is written twice, like a planar surface: under `<name>_u`
+   * from the inside cell, whose outward normal points out of the volume, and under `<name>_d` from
+   * the outside cell. Where the volume reaches an exterior boundary, the boundary faces of inside
+   * cells have no outside cell and are not written, so the surface is open there; a warning gives
+   * the number of omitted faces. A surface response along such a surface omits the boundary part,
+   * which contributes nothing only where the boundary is vacuum in both the forward and adjoint
+   * problems. A logical-volume surface must match at least one interior cell face and must not
+   * share a face with another logical-volume, group, or planar surface. Its name follows the naming
+   * rules of planar surfaces. Every rank must request the same logical-volume surface names.
+   * \param group_surfs Names of physical groups of the mesh file, of dimension one less
+   * than the mesh, whose faces inside the mesh are exported (Mesh::GetInteriorFaceTags). The
+   * group need not be closed. Each face is written twice: under `<name>_u` from the cell whose
+   * outward normal points along the face's reference normal, and under `<name>_d` from the other
+   * cell. The reference normal comes from the vertex order of the mesh-file element: in 2D the
+   * tangent v1 - v0 rotated clockwise, and in 3D (v1 - v0) x (v2 - v0); for a 2D loop traversed
+   * counterclockwise it points out of the loop. A group must have at least one face inside the
+   * mesh (faces on the exterior boundary are exported with boundary_surfs instead), must not
+   * share a face with another requested surface, and follows the naming rules of planar surfaces.
+   * Every rank must request the same groups.
    *
    * Collective over all ranks. Surface selections may differ by rank, but each file contains only
    * its rank's tags, and DistributeSurfaceAngularFluxes requires every requested tag in every file
@@ -264,13 +313,64 @@ public:
    * Requires `options.save_angular_flux=true`. An adjoint problem must hold its solution in the
    * physical orientation (`IsAdjointSolutionReoriented()`), which an adjoint steady-state or
    * k-eigenvalue solve leaves. Restart data are loaded in the internal sweep orientation, so an
-   * adjoint solver must be executed after a restart read. Throws `std::invalid_argument` otherwise.
+   * adjoint solver must be executed after a restart read. The stored angular flux must not mix two
+   * time levels on any rank (DiscreteOrdinatesProblem::IsAngularFluxMixed()), as a time step that
+   * failed after its sweeps began to overwrite it leaves it. Throws `std::invalid_argument`
+   * otherwise.
+   *
+   * The data are those GetSurfaceAngularFluxes returns for the same surfaces, so a write reuses
+   * the problem's cached surface selection.
    */
   static void WriteSurfaceAngularFluxes(
     DiscreteOrdinatesProblem& do_problem,
     const std::string& file_base,
     const std::vector<std::string>& boundary_surfs,
-    const std::map<std::string, std::pair<std::string, double>>& interior_surfs);
+    const std::map<std::string, std::pair<std::string, double>>& planar_surfs,
+    const std::map<std::string, std::shared_ptr<LogicalVolume>>& logvol_surfs = {},
+    const std::vector<std::string>& group_surfs = {});
+
+  /**
+   * Check `request` against the mesh and select its faces on this rank, with their geometry and
+   * finite-element data. The rules, errors, and tags are those of WriteSurfaceAngularFluxes. The
+   * selection depends only on the mesh and the spatial discretization, not on the solution.
+   *
+   * Collective over all ranks. Throws `std::invalid_argument` on every rank for an invalid request
+   * and `std::logic_error` when no rank requests a surface or two faces of a tag on a rank have
+   * the same centroid key.
+   */
+  static std::shared_ptr<const SurfaceSelection>
+  SelectSurfaces(const DiscreteOrdinatesProblem& do_problem, const SurfaceRequest& request);
+
+  /**
+   * Return this rank's surface angular fluxes of the problem's stored solution on the faces of
+   * `selection`, one entry per groupset and tag, groupset-major, with tags in the order of
+   * `selection.tags`. The entries hold the values WriteSurfaceAngularFluxes writes and
+   * ReadSurfaceAngularFluxes returns for this rank's file, with `num_partitions` the number of
+   * ranks and `file_set_id` 0. Their `mapping` is shared with `selection`.
+   *
+   * Not collective. Throws `std::invalid_argument` if the stored solution cannot be exported (see
+   * WriteSurfaceAngularFluxes); the conditions are the same on every rank, except that a mixed
+   * angular flux is rejected on the ranks that hold one. It does not check that
+   * the recorded boundary values are at the time of the angular flux, which depends on the
+   * boundaries each rank requests: GetSurfaceAngularFluxes and WriteSurfaceAngularFluxes check
+   * that collectively.
+   */
+  static std::vector<SurfaceAngularFlux>
+  ExtractSurfaceAngularFluxes(const DiscreteOrdinatesProblem& do_problem,
+                              const SurfaceSelection& selection);
+
+  /**
+   * Return this rank's surface angular fluxes of the problem's stored solution on the surfaces of
+   * `request`, as ExtractSurfaceAngularFluxes does, without writing a file.
+   *
+   * The selection of a request is cached on the problem and reused by later calls with an equal
+   * request (see SurfaceRequest) until the problem rebuilds its runtime objects, so only the first
+   * call checks the surfaces against the mesh. Collective over all ranks: if any rank has no cached
+   * selection for its request, every rank selects its surfaces again. Throws as SelectSurfaces and
+   * ExtractSurfaceAngularFluxes do.
+   */
+  static std::vector<SurfaceAngularFlux>
+  GetSurfaceAngularFluxes(DiscreteOrdinatesProblem& do_problem, const SurfaceRequest& request);
 
   /**
    * Read surface angular fluxes from one file of a file set.
@@ -295,6 +395,44 @@ public:
    */
   static std::vector<SurfaceAngularFlux> ReadSurfaceAngularFluxes(
     const std::string& file_base, uint64_t partition, const std::vector<std::string>& surfaces);
+};
+
+/**
+ * The faces of a SurfaceRequest on one rank, made by DiscreteOrdinatesProblemIO::SelectSurfaces.
+ * It holds the geometry of each tag and, for each face, the cell nodes whose angular flux is
+ * exported, so the angular flux of any later solution on the same discretization can be extracted
+ * without checking the surfaces again.
+ */
+struct SurfaceSelection
+{
+  /// A selected face of a local cell.
+  struct Face
+  {
+    std::uint32_t cell_local_id = 0;
+    unsigned int face_index = 0;
+    /// Boundary ID of a boundary face; unset for a face of an interior tag.
+    std::optional<uint64_t> boundary_id;
+    /// Index of the face's tag in `tags`.
+    std::size_t tag = 0;
+    /// Outward normal of the face of the cell.
+    Vector3 normal;
+    /// Cell node index of each face node, in face-node order.
+    std::vector<std::size_t> node_indices;
+  };
+
+  SurfaceRequest request;
+  /// Every tag of the request, sorted, including tags without faces on this rank.
+  std::vector<std::string> tags;
+  /// Per tag, whether it is one side of an interior surface rather than a boundary.
+  std::vector<bool> interior;
+  /// Origin subtracted from face centroids: the minimum corner of the global mesh bounding box.
+  std::array<double, 3> centroid_origin = {0.0, 0.0, 0.0};
+  /// Face centroid key spacing: 1e-9 times the global mesh extent.
+  double centroid_spacing = 1.0e-9;
+  /// Selected faces, ordered by local cell and face; each tag's faces appear in its map's order.
+  std::vector<Face> faces;
+  /// Per tag, the geometry of its faces on this rank, including the centroid keys.
+  std::vector<std::shared_ptr<const DiscreteOrdinatesProblemIO::SurfaceMap>> maps;
 };
 
 } // namespace opensn

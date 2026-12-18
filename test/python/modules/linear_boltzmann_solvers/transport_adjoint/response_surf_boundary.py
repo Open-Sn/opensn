@@ -172,7 +172,7 @@ if __name__ == "__main__":
     )
     solve(forward)
     forward.WriteSurfaceAngularFluxes(
-        prefix + "F_", boundary_surfaces=boundaries, interior_surfaces=interior
+        prefix + "F_", boundary_surfaces=boundaries, planar_surfaces=interior
     )
 
     # A. Volumetric detector source, vacuum adjoint boundaries.
@@ -185,7 +185,7 @@ if __name__ == "__main__":
     solve(adjoint_a)
     adjoint_a.WriteFluxMoments(prefix + "A_phi_")
     adjoint_a.WriteSurfaceAngularFluxes(
-        prefix + "A_", boundary_surfaces=boundaries, interior_surfaces=interior
+        prefix + "A_", boundary_surfaces=boundaries, planar_surfaces=interior
     )
 
     # B. Incoming adjoint flux on xmax that depends on the direction and the group.
@@ -198,7 +198,7 @@ if __name__ == "__main__":
     solve(adjoint_b)
     adjoint_b.WriteFluxMoments(prefix + "B_phi_")
     adjoint_b.WriteSurfaceAngularFluxes(
-        prefix + "B_", boundary_surfaces=boundaries, interior_surfaces=interior
+        prefix + "B_", boundary_surfaces=boundaries, planar_surfaces=interior
     )
 
     # C. Forward problem driven only by an isotropic incoming flux on xmin; its detector response,
@@ -217,7 +217,7 @@ if __name__ == "__main__":
         interpolator.Execute()
         qoi_c += 0.8 * interpolator.GetValue()
     forward_c.WriteSurfaceAngularFluxes(
-        prefix + "C_", boundary_surfaces=boundaries, interior_surfaces=interior
+        prefix + "C_", boundary_surfaces=boundaries, planar_surfaces=interior
     )
 
     surfaces = boundaries + ["plane"]
