@@ -1493,7 +1493,10 @@ are Python lists by default. Pass ``as_numpy=True``, to this call or to
 about a quarter of the memory of lists, are built without copying the data,
 and can be passed directly to vectorized code or to other codes, for example
 through mpi4py buffers. The ``mapping`` arrays are read-only and shared by the
-entries of a tag.
+entries of a tag. The :doc:`snapshot-matrix tutorial
+<../tutorials/workflows/postprocessing/surface_flux_snapshots>` collects the
+angular flux entering a detector after each solve of a cross-section sweep and
+computes its POD across ranks.
 
 Surface Responses
 -----------------
@@ -1566,6 +1569,12 @@ Surfaces that are not planes have two more forms, written with the same
   direction of travel rotated clockwise, so it points out of a loop traversed
   counterclockwise. Only meshes set up by a mesh generator's ``Execute`` from a
   file keep these groups.
+
+The :doc:`surface-response tutorial
+<../tutorials/applications/detector_response/surface_response/surface_resp>`
+writes both forms on the same closed surfaces, around each detector and around
+the source, and shows that they select the same faces and give the same
+detector responses as each other and as planes on the same mesh.
 
 A boundary, written with ``boundary_surfaces``, pairs upwind values, which the
 file stores for boundary tags: the boundary-condition value of each problem (0
