@@ -955,14 +955,18 @@ For each species :math:`s` the table holds
   present, which vanishes for a converged steady state.
 
 The top-level rates keep their names and meaning for every problem. In a typed
-problem ``absorption_rate`` is net of the cross-species transfers, the sum of
-the species' absorption rates minus the sum of their transfer rates, which is
-what the same data give when the absorption is inferred over all groups. So
-``production_rate + inflow_rate - absorption_rate - outflow_rate = balance``
-still holds for the totals, and scripts that read only the top-level entries
-work unchanged. The preCICE recipe of :doc:`precice_coupling`, which takes the
-source rate from ``production_rate + inflow_rate``, is therefore unchanged
-too.
+problem ``absorption_rate`` is net of the cross-species transfers: the sum of
+the species' absorption rates, less the sum of their P0 transfer rates, which
+is what the same data give when the absorption is inferred over all groups,
+and less the part of the inactive transfer that the species' absorption already
+counts (see below). The annihilation photons are not netted out, since the
+total counts them in ``production_rate``. So
+``production_rate + inflow_rate - absorption_rate - outflow_rate`` equals the
+total ``balance`` for a problem without omitted groups, and scripts that read
+only the top-level entries work unchanged. With omitted groups the total
+``balance`` is that sum less the total ``inactive_transfer_rate``. The preCICE
+recipe of :doc:`precice_coupling`, which takes the source rate from
+``production_rate + inflow_rate``, is unchanged.
 
 Omitted groups
 ~~~~~~~~~~~~~~
@@ -978,6 +982,11 @@ sending species, so it is not subtracted again; the total's absorption is net
 of it. The species balances then add up to the total balance. The split follows
 the absorption of the balance: the material's particle types in a forward
 solve and the problem's in an adjoint solve.
+
+A forward material without particle types has no species of its own for its
+omitted groups. All its transfers into omitted groups are then assigned to the
+sending group's species as inactive transfer, and none of them is netted out of
+the total's absorption.
 
 Adjoint mode
 ~~~~~~~~~~~~
@@ -1006,6 +1015,11 @@ where they apply, in the group order of each species' first appearance.
    total_balance = table["balance"]
    for name, rates in table["species"].items():
        print(name, rates["cross_species_transfer_rate"], rates["balance"])
+
+In a CSDA problem the ``balance`` key is omitted in the total and in every
+species table, which report ``csda_particle_balance`` instead (see
+:doc:`csda`); the example then raises ``KeyError``. Read
+``table.get("balance")`` or the CSDA keys in that case.
 
 The problem resolves the species of its groups once, when it is initialized.
 If the materials change afterwards, for example by reloading cross sections in

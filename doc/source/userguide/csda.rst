@@ -403,7 +403,9 @@ and reports ``csda_particle_balance`` instead.
   transfers into the species' own groups only.
 * ``csda_energy_cross_species_transfer_rate``: the P0 transfers from groups of
   other species into the groups of the species, each weighted by the midpoint
-  energy :math:`E_h` of the receiving group :math:`h`,
+  energy :math:`E_h` of the receiving group :math:`h`, plus the energy of the
+  annihilation photons on a species that receives them (next entries but one).
+  The P0 part is
 
   .. math::
 
@@ -449,13 +451,18 @@ and a signed denominator could then approach zero. The transfer stays signed in
 the residual.
 
 Both balances follow the zero-gain rule above. Summed over the species, the
-collision and continuous losses less the energy transfers equal the total
-collision and continuous loss, and ``csda_particle_deposition_rate`` adds up to
-the total. The logged species block prints the two balances and, as the
-total does, not ``balance``.
+collision and continuous losses less the P0 energy transfers (the
+``csda_energy_cross_species_transfer_rate`` without
+``csda_energy_annihilation_photon_rate``) equal the total collision and
+continuous loss, and ``csda_particle_deposition_rate`` adds up to the total.
+The annihilation energy is not subtracted, since the total counts it in
+``csda_energy_production_rate``. The logged species block prints the standard
+rates (absorption, production, in-flow, out-flow, cross-species transfer, its
+annihilation component and the inactive transfer where they apply) and the two
+balances, and, as the total does, not ``balance``.
 
-The console balance summary prints only ``csda_particle_balance`` and
-``csda_energy_balance``. The other entries are available only from
+The console summary of the total prints only ``csda_particle_balance`` and
+``csda_energy_balance``. The other entries of the total are available only from
 ``ComputeBalanceTable``.
 
 To get the total deposited energy or charge, integrate the
