@@ -31,13 +31,13 @@ namespace opensn::gpu_kernel
 struct CSDADeviceData
 {
   /// Stopping power of the group, or 0 where the block's material does not slow the group down.
-  static constexpr std::uint32_t stopping_power = 0;
+  static constexpr std::size_t stopping_power = 0;
   /// Energy width of the group, or 1 where the block's material does not slow the group down.
-  static constexpr std::uint32_t energy_width = 1;
+  static constexpr std::size_t energy_width = 1;
   /// Kind of the group: neutral, charged, or charged_with_inflow.
-  static constexpr std::uint32_t kind = 2;
+  static constexpr std::size_t kind = 2;
   /// Number of arrays per block.
-  static constexpr std::uint32_t num_values = 3;
+  static constexpr std::size_t num_values = 3;
 
   /// A group that is neutral in every material. It has no energy slope.
   static constexpr double neutral = 0.0;
@@ -237,7 +237,7 @@ CSDASweep(const Arguments<SweepKind::AAH>& args,
         cell.GetFaceView(face, f);
         AAHD_NodeIndex idx(cell_edge_data[face_node_counter]);
         if (not idx.IsUndefined() and idx.IsOutgoing() and
-            not(idx.IsBoundary() and not idx.IsReflecting()))
+            (not idx.IsBoundary() or idx.IsReflecting()))
         {
           for (std::uint32_t fi = 0; fi < face.num_face_nodes; ++fi)
           {
