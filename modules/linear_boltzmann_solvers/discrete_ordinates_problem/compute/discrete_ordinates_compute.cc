@@ -882,8 +882,9 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
       species_table.inflow_rate = global_species_table[offset + 2];
       species_table.outflow_rate = outflow;
       // The annihilation photons are a transfer into the species that receives them (photons).
+      // The total counts them in production, so they take its scaling factor.
       const double p0_transfer = global_species_table[offset + 5];
-      const double annihilation = global_species_table[offset + 8];
+      const double annihilation = global_species_table[offset + 8] * scaling_factor;
       species_table.cross_species_transfer_rate = p0_transfer + annihilation;
       if (has_annihilation_photons[s])
         species_table.annihilation_photon_rate = annihilation;
@@ -920,7 +921,7 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
         const double energy_out_flow = global_species_table[offset + 15];
         const double energy_net_in_flow = global_species_table[offset + 16];
         const double energy_transfer = global_species_table[offset + 17];
-        const double energy_annihilation = global_species_table[offset + 18];
+        const double energy_annihilation = global_species_table[offset + 18] * scaling_factor;
         species_table.csda_particle_deposition_rate = deposition;
         species_table.csda_particle_balance =
           ComputeSignedRelativeBalance(species_table.production_rate + species_table.inflow_rate +
