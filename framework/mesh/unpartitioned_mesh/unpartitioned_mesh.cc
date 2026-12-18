@@ -10,7 +10,9 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <map>
 #include <numeric>
+#include <set>
 #include <span>
 #include <sstream>
 #include <string>
@@ -761,13 +763,23 @@ UnpartitionedMesh::BuildInteriorFaceTags()
     return vertex_ids;
   };
 
+  // A face can carry one element per physical group, as MSH 2.2 files list them. The first element
+  // of a face in file order is kept, as the MSH 4.1 readers keep the first physical group of an
+  // entity, and the faces that other groups also list are counted for a warning.
   std::map<std::vector<uint64_t>, const LightWeightCell*> boundary_cells;
+  std::set<std::vector<uint64_t>> multi_group_keys;
   for (const auto& boundary_cell : raw_boundary_cells_)
-    boundary_cells.emplace(SortedKey(boundary_cell->vertex_ids), boundary_cell.get());
+  {
+    auto key = SortedKey(boundary_cell->vertex_ids);
+    const auto [it, inserted] = boundary_cells.try_emplace(key, boundary_cell.get());
+    if (not inserted and it->second->block_id != boundary_cell->block_id)
+      multi_group_keys.insert(std::move(key));
+  }
 
   interior_face_tags_.clear();
   if (boundary_cells.empty())
     return;
+  size_t num_multi_group_faces = 0;
   for (const auto& cell : raw_cells_)
     for (const auto& face : cell->faces)
     {
@@ -775,10 +787,22 @@ UnpartitionedMesh::BuildInteriorFaceTags()
         continue;
       auto key = SortedKey(face.vertex_ids);
       const auto it = boundary_cells.find(key);
-      if (it != boundary_cells.end())
-        interior_face_tags_.try_emplace(
-          std::move(key), InteriorFaceTag{it->second->block_id, it->second->vertex_ids});
+      if (it == boundary_cells.end())
+        continue;
+      const bool multi_group = multi_group_keys.count(key) > 0;
+      // Each interior face is visited from both of its cells; count it once.
+      if (interior_face_tags_
+            .try_emplace(std::move(key),
+                         InteriorFaceTag{it->second->block_id, it->second->vertex_ids})
+            .second and
+          multi_group)
+        ++num_multi_group_faces;
     }
+  if (num_multi_group_faces > 0)
+    log.Log0Warning() << num_multi_group_faces
+                      << " interior faces belong to more than one physical group. Only the first "
+                         "physical group of each face in the mesh file is kept, so the faces are "
+                         "missing from the other groups.";
 }
 
 void

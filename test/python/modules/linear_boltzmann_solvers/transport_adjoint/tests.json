@@ -249,7 +249,7 @@
   },
   {
     "file": "response_2d_surf_groups.py",
-    "comment": "Group surfaces from gmsh line groups, 2 ranks: an open group matches the plane x = 6, element order sets _u normals, rejected requests, and the response across the group equals the forward QoI (the gold of response_2d_surf.py)",
+    "comment": "Group surfaces from gmsh line groups, 2 ranks: an open group matches the plane x = 6, element order sets _u normals, rejected requests (including ranks that request different groups with cached selections, and names with NUL characters), the warning for the two faces that WallPart repeats from Wall, and the response across the group equals the forward QoI (the gold of response_2d_surf.py)",
     "num_procs": 2,
     "checks": [
       {
@@ -281,6 +281,10 @@
         "key": "INTERIOR_FACE_GROUP_CHECKS_PASSED=",
         "goldvalue": 1,
         "abs_tol": 0
+      },
+      {
+        "type": "StrCompare",
+        "key": "2 interior faces belong to more than one physical group"
       }
     ]
   },

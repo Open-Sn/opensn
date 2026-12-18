@@ -308,10 +308,12 @@ public:
    * the outside cell. Where the volume reaches an exterior boundary, the boundary faces of inside
    * cells have no outside cell and are not written, so the surface is open there; a warning gives
    * the number of omitted faces. A surface response along such a surface omits the boundary part,
-   * which contributes nothing only where the boundary is vacuum in both the forward and adjoint
-   * problems. A logical-volume surface must match at least one interior cell face and must not
-   * share a face with another logical-volume, group, or planar surface. Its name follows the naming
-   * rules of planar surfaces. Every rank must request the same logical-volume surface names.
+   * which contributes nothing where the boundary is vacuum, or reflecting, in both the forward and
+   * adjoint problems, but not where particles enter through it. A logical-volume surface must
+   * match at least one interior cell face and must not share a face with another logical-volume,
+   * group, or planar surface. Its name follows the naming rules of planar surfaces. Every rank
+   * must request the same logical-volume surface names, and the same logical volume: ranks that
+   * classify the cells at their partition boundaries differently are rejected.
    * \param group_surfs Names of physical groups of the mesh file, of dimension one less
    * than the mesh, whose faces inside the mesh are exported (Mesh::GetInteriorFaceTags). The
    * group need not be closed. Each face is written twice: under `<name>_u` from the cell whose
@@ -387,9 +389,11 @@ public:
    * `request`, as ExtractSurfaceAngularFluxes does, without writing a file.
    *
    * The selection of a request is cached on the problem and reused by later calls with an equal
-   * request (see SurfaceRequest) until the problem rebuilds its runtime objects, so only the first
-   * call checks the surfaces against the mesh. Collective over all ranks: if any rank has no cached
-   * selection for its request, every rank selects its surfaces again. Throws as SelectSurfaces and
+   * request (see SurfaceRequest) until the problem rebuilds its runtime objects, which setters such
+   * as SetBlockID2XSMap do, so only the first call checks the surfaces against the mesh. Every call
+   * extracts the current angular flux. Collective over all ranks: if any rank has no cached
+   * selection for its request, every rank selects its surfaces again, and every call checks that
+   * the ranks request the same logical-volume and group surfaces. Throws as SelectSurfaces and
    * ExtractSurfaceAngularFluxes do.
    */
   static std::vector<SurfaceAngularFlux>
@@ -401,11 +405,13 @@ public:
    * \param file_base File name base
    * \param partition File index; the file `<file_base><partition>.h5` is read.
    * \param surfaces Surface names to read. Must be non-empty. A name that is a stored tag reads
-   * that tag: a boundary name, or one side of an interior surface (`_u` for face normals aligned
-   * with the positive specified axis, `_d` for the opposite orientation). Any other name must be
-   * an interior surface whose tags `<name>_u` and `<name>_d` both exist and are recorded as
-   * interior; both are read, `_u` first. Each tag must be present in the file, possibly without
-   * faces, and the names must not resolve to the same tag twice.
+   * that tag: a boundary name, or one side of an interior surface. `_u` holds the faces whose
+   * outward normal is the positive axis of a planar surface, points out of the volume of a
+   * logical-volume surface, or points along the reference normal of the mesh-file element of a
+   * group surface; `_d` holds the opposite side. Any other name must be an interior surface whose
+   * tags `<name>_u` and `<name>_d` both exist and are recorded as interior; both are read, `_u`
+   * first. Each tag must be present in the file, possibly without faces, and the names must not
+   * resolve to the same tag twice.
    *
    * Returns one entry per groupset and resolved tag, groupset-major, with `surface_name` set to
    * the tag. The file must have format version SURFACE_FILE_FORMAT_VERSION and carry every

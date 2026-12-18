@@ -276,7 +276,9 @@ if __name__ == "__main__":
         )
 
     set_source(1.0)
-    solver = SteadyStateSourceSolver(problem=problem)
+    # The linearity check below accepts 1e-7, so the across-groupset iteration, which the two
+    # groupsets with upscatter need, converges well below it.
+    solver = SteadyStateSourceSolver(problem=problem, max_ags_iterations=200, ags_tolerance=1.0e-10)
     solver.Initialize()
     solver.Execute()
 

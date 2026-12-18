@@ -190,6 +190,8 @@ if __name__ == "__main__":
     invalid_interior_cases = [
         ({"cuts_cells": ("x", 6.25)}, "cuts through mesh cells"),
         ({"outside": ("x", 12.0)}, "lies outside the mesh"),
+        # A NaN passes every comparison with the mesh and would match every face.
+        ({"nan": ("x", float("nan"))}, "non-finite coordinate"),
         ({"first": ("y", 4.0), "second": ("y", 4.0)}, "defined on the same plane"),
         # The name plane_u would also name side u of the planar surface plane.
         (

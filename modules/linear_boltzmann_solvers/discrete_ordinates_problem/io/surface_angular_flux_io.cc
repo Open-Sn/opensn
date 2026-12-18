@@ -206,9 +206,19 @@ FindPlanarSurface(const CellMapping& cell_mapping,
 void
 RequireSameNamesOnEveryRank(const std::vector<std::string>& names, const std::string& kind)
 {
-  std::string local;
+  // The count of names and the length of each name precede the names, so that different lists,
+  // including names that contain NUL characters, never serialize alike.
+  std::string local = std::to_string(names.size());
+  local.push_back(';');
   for (const auto& name : names)
-    local.append(name).push_back('\0');
+  {
+    local.append(std::to_string(name.size())).push_back(':');
+    local.append(name);
+  }
+  bool too_long = local.size() > static_cast<size_t>(std::numeric_limits<int>::max());
+  mpi_comm.all_reduce(too_long, mpi::op::logical_or<bool>());
+  OpenSnInvalidArgumentIf(too_long,
+                          "The " + kind + " surface names are too long to compare across ranks.");
   int length = static_cast<int>(local.size());
   mpi_comm.broadcast(length, 0);
   std::string root = local;
@@ -217,6 +227,17 @@ RequireSameNamesOnEveryRank(const std::vector<std::string>& names, const std::st
   bool differs = root != local;
   mpi_comm.all_reduce(differs, mpi::op::logical_or<bool>());
   OpenSnInvalidArgumentIf(differs, "Every rank must request the same " + kind + " surface names.");
+}
+
+/// The names of the requested logical-volume surfaces, in request order. Local.
+std::vector<std::string>
+LogVolNames(const SurfaceRequest& request)
+{
+  std::vector<std::string> names;
+  names.reserve(request.logvol_surfs.size());
+  for (const auto& [name, volume] : request.logvol_surfs)
+    names.push_back(name);
+  return names;
 }
 
 /// Global mesh bounds and the planar-surface tolerance derived from them.
@@ -391,6 +412,9 @@ SelectPlanarSurfaces(const DiscreteOrdinatesProblem& do_problem,
                                 "Planar surface " + name +
                                   " has an invalid axis. Expected 'x', 'y', or 'z'.");
         const auto axis = AxisIndex(axis_name);
+        // A NaN would pass the comparisons below and match every face.
+        OpenSnInvalidArgumentIf(not std::isfinite(slice),
+                                "Planar surface " + name + " has a non-finite coordinate.");
         OpenSnInvalidArgumentIf(slice < extent.global_min[axis] - surface_tolerance or
                                   slice > extent.global_max[axis] + surface_tolerance,
                                 "Planar surface " + name + " lies outside the mesh.");
@@ -495,11 +519,7 @@ SelectLogVolSurfaces(const DiscreteOrdinatesProblem& do_problem,
                      SelectedTags& tags)
 {
   const auto& logvol_surfs = request.logvol_surfs;
-  std::vector<std::string> logvol_names;
-  logvol_names.reserve(logvol_surfs.size());
-  for (const auto& [name, volume] : logvol_surfs)
-    logvol_names.push_back(name);
-  RequireSameNamesOnEveryRank(logvol_names, "logical-volume");
+  RequireSameNamesOnEveryRank(LogVolNames(request), "logical-volume");
   if (logvol_surfs.empty())
     return;
 
@@ -522,8 +542,12 @@ SelectLogVolSurfaces(const DiscreteOrdinatesProblem& do_problem,
   // outward normal points out of the volume; the outside cell's copy is tagged <name>_d. Neighbor
   // cells are local or ghost cells, which every rank stores for its local cells' faces. A boundary
   // face of an inside cell has no outside cell, so it is not part of the surface: the surface is
-  // left open there, and the omitted faces are counted for a warning.
-  std::vector<uint64_t> local_logvol_faces(logvol_surfs.size(), 0);
+  // left open there, and the omitted faces are counted for a warning. The faces claimed from inside
+  // and from outside cells are counted separately: each face of the surface is claimed once from
+  // each side, so the counts differ only if ranks classify the cells at their partition boundaries
+  // differently, which logical volumes that differ by rank would do.
+  std::vector<uint64_t> local_inside_faces(logvol_surfs.size(), 0);
+  std::vector<uint64_t> local_outside_faces(logvol_surfs.size(), 0);
   std::vector<uint64_t> local_boundary_faces(logvol_surfs.size(), 0);
   RunWithCollectiveErrors<std::invalid_argument>(
     [&]()
@@ -557,7 +581,7 @@ SelectLogVolSurfaces(const DiscreteOrdinatesProblem& do_problem,
             if (cell_inside == CellInside(grid->GetGlobalCell(face.neighbor_id)))
               continue;
 
-            ++local_logvol_faces[s];
+            ++(cell_inside ? local_inside_faces : local_outside_faces)[s];
             ClaimInteriorFace(*cell,
                               f,
                               cell_mapping,
@@ -573,32 +597,39 @@ SelectLogVolSurfaces(const DiscreteOrdinatesProblem& do_problem,
       }
     });
 
-  std::vector<uint64_t> logvol_faces(logvol_surfs.size(), 0);
-  mpi_comm.all_reduce(local_logvol_faces.data(),
-                      static_cast<int>(logvol_surfs.size()),
-                      logvol_faces.data(),
-                      mpi::op::sum<uint64_t>());
-  // Rank 0 logs the warning, so it needs the global count of omitted faces.
-  std::vector<uint64_t> boundary_faces(logvol_surfs.size(), 0);
-  mpi_comm.all_reduce(local_boundary_faces.data(),
-                      static_cast<int>(logvol_surfs.size()),
-                      boundary_faces.data(),
-                      mpi::op::sum<uint64_t>());
+  // Every rank needs the global counts to reject a surface; rank 0 also logs the warning.
+  const auto GlobalCounts = [&logvol_surfs](std::vector<uint64_t>& local)
+  {
+    std::vector<uint64_t> global(logvol_surfs.size(), 0);
+    mpi_comm.all_reduce(
+      local.data(), static_cast<int>(logvol_surfs.size()), global.data(), mpi::op::sum<uint64_t>());
+    return global;
+  };
+  const auto inside_faces = GlobalCounts(local_inside_faces);
+  const auto outside_faces = GlobalCounts(local_outside_faces);
+  const auto boundary_faces = GlobalCounts(local_boundary_faces);
   size_t s = 0;
   for (const auto& [name, volume] : logvol_surfs)
   {
-    OpenSnInvalidArgumentIf(logvol_faces[s] == 0,
+    OpenSnInvalidArgumentIf(inside_faces[s] + outside_faces[s] == 0,
                             "Logical-volume surface " + name + " matches no mesh faces.");
+    OpenSnInvalidArgumentIf(
+      inside_faces[s] != outside_faces[s],
+      "Logical-volume surface " + name + " selects " + std::to_string(inside_faces[s]) +
+        " faces from cells inside its volume but " + std::to_string(outside_faces[s]) +
+        " from cells outside it, so the ranks classify the cells at their "
+        "partition boundaries differently. Pass the same logical volume on "
+        "every rank.");
     if (boundary_faces[s] > 0)
-      // Each interior face is counted once from each of its two cells.
       log.Log0Warning() << "Logical-volume surface " << name
                         << " reaches an exterior boundary: " << boundary_faces[s]
                         << " face(s) of cells inside its volume lie on the domain boundary and "
                            "are not written; "
-                        << name << "_u and " << name << "_d hold only the " << logvol_faces[s] / 2
+                        << name << "_u and " << name << "_d hold only the " << inside_faces[s]
                         << " interior face(s). A surface response along " << name
-                        << " omits the boundary part, which contributes nothing only where the "
-                           "boundary is vacuum in both the forward and adjoint problems."
+                        << " omits the boundary part, which contributes nothing where the "
+                           "boundary is vacuum, or reflecting, in both the forward and adjoint "
+                           "problems, but not where particles enter through it."
                         << std::endl;
     ++s;
   }
@@ -884,6 +915,112 @@ DiscreteOrdinatesProblemIO::SelectSurfaces(const DiscreteOrdinatesProblem& do_pr
   return selection;
 }
 
+namespace
+{
+
+/**
+ * Return this rank's surface angular fluxes of groupset `gs` of the problem's stored solution on
+ * the faces of `selection`, one entry per tag, in the order of `selection.tags`. Requires the
+ * checks of ExtractSurfaceAngularFluxes. Local.
+ */
+std::vector<DiscreteOrdinatesProblemIO::SurfaceAngularFlux>
+ExtractGroupsetSurfaceAngularFluxes(const DiscreteOrdinatesProblem& do_problem,
+                                    const SurfaceSelection& selection,
+                                    const size_t gs)
+{
+  const auto num_tags = selection.tags.size();
+  OpenSnLogicalErrorIf(selection.interior.size() != num_tags or selection.maps.size() != num_tags,
+                       "The surface selection has inconsistent tag data.");
+  const auto& psi = do_problem.GetPsiNewLocal();
+  const bool adjoint = do_problem.IsAdjoint();
+  const auto num_partitions = static_cast<uint64_t>(opensn::mpi_comm.size());
+
+  const auto& groupset = do_problem.GetGroupsets()[gs];
+  const auto groupset_id = groupset.id;
+  const auto& quadrature = groupset.quadrature;
+  const auto num_gs_dirs = quadrature->GetNumAngles();
+  const auto num_gs_groups = groupset.GetNumGroups();
+
+  const auto [omegas, weights] = QuadratureArrays(*quadrature);
+
+  std::vector<DiscreteOrdinatesProblemIO::SurfaceData> data(num_tags);
+  for (size_t t = 0; t < num_tags; ++t)
+  {
+    const auto num_values = selection.maps[t]->nodes_x.size() * num_gs_dirs * num_gs_groups;
+    data[t].psi.reserve(num_values);
+    if (not selection.interior[t])
+      data[t].upwind_psi.reserve(num_values);
+  }
+
+  // On a boundary face, a direction that enters the domain takes its upwind value from the
+  // boundary condition: mu_d < 0 for a forward problem, and mu_d > 0 for an adjoint problem in
+  // physical orientation, whose transport direction is -Omega_d. The values are those the solve
+  // recorded, indexed by sweep direction, which for an adjoint problem is the direction opposite
+  // to the physical one. A reflection commutes with reversing the direction, so the recorded
+  // reflected angular flux of sweep direction opposite[d] is that of physical direction d.
+  const auto opposite = adjoint ? quadrature->MapOppositeDirections() : std::vector<size_t>{};
+
+  for (const auto& surface_face : selection.faces)
+  {
+    auto& surface_data = data[surface_face.tag];
+    const bool on_boundary = surface_face.boundary_id.has_value();
+
+    for (size_t fi = 0; fi < surface_face.node_indices.size(); ++fi)
+    {
+      const auto i = surface_face.node_indices[fi];
+      for (size_t d = 0; d < num_gs_dirs; ++d)
+      {
+        const auto mu_d = quadrature->GetOmega(d).Dot(surface_face.normal);
+        const bool enters = adjoint ? mu_d > 0.0 : mu_d < 0.0;
+        for (unsigned int g = 0; g < num_gs_groups; ++g)
+        {
+          const double psi_value = psi.Get(surface_face.cell_local_id,
+                                           static_cast<std::uint32_t>(d),
+                                           groupset_id,
+                                           g,
+                                           static_cast<std::uint32_t>(i));
+          surface_data.psi.push_back(psi_value);
+          if (not on_boundary)
+            continue;
+          if (not enters)
+            surface_data.upwind_psi.push_back(psi_value);
+          else
+            surface_data.upwind_psi.push_back(
+              do_problem.GetBoundaryInflow(groupset_id,
+                                           surface_face.cell_local_id,
+                                           surface_face.face_index,
+                                           static_cast<unsigned int>(fi),
+                                           static_cast<unsigned int>(adjoint ? opposite[d] : d),
+                                           g));
+        }
+      }
+    }
+  }
+
+  std::vector<DiscreteOrdinatesProblemIO::SurfaceAngularFlux> surf_fluxes(num_tags);
+  for (size_t t = 0; t < num_tags; ++t)
+  {
+    auto& surf_flux = surf_fluxes[t];
+    surf_flux.groupset_id = groupset_id;
+    surf_flux.adjoint = adjoint;
+    surf_flux.num_partitions = num_partitions;
+    surf_flux.file_set_id = 0;
+    surf_flux.num_directions = num_gs_dirs;
+    surf_flux.num_groups = num_gs_groups;
+    surf_flux.first_group = groupset.first_group;
+    surf_flux.surface_name = selection.tags[t];
+    surf_flux.interior = selection.interior[t];
+    surf_flux.mapping = selection.maps[t];
+    surf_flux.data = std::move(data[t]);
+    surf_flux.data.omega = omegas;
+    surf_flux.data.weights = weights;
+  }
+
+  return surf_fluxes;
+}
+
+} // namespace
+
 std::vector<DiscreteOrdinatesProblemIO::SurfaceAngularFlux>
 DiscreteOrdinatesProblemIO::ExtractSurfaceAngularFluxes(const DiscreteOrdinatesProblem& do_problem,
                                                         const SurfaceSelection& selection)
@@ -892,99 +1029,14 @@ DiscreteOrdinatesProblemIO::ExtractSurfaceAngularFluxes(const DiscreteOrdinatesP
   // Not collective: GetSurfaceAngularFluxes and WriteSurfaceAngularFluxes check every rank first.
   OpenSnInvalidArgumentIf(do_problem.IsAngularFluxMixed(), mixed_angular_flux_message);
 
-  const auto num_tags = selection.tags.size();
-  OpenSnLogicalErrorIf(selection.interior.size() != num_tags or selection.maps.size() != num_tags,
-                       "The surface selection has inconsistent tag data.");
-
-  const auto& groupsets = do_problem.GetGroupsets();
-  const auto& psi = do_problem.GetPsiNewLocal();
-  const bool adjoint = do_problem.IsAdjoint();
-  const auto num_partitions = static_cast<uint64_t>(opensn::mpi_comm.size());
-
-  std::vector<SurfaceAngularFlux> surf_fluxes(groupsets.size() * num_tags);
-  for (size_t gs = 0; gs < groupsets.size(); ++gs)
+  const auto num_groupsets = do_problem.GetGroupsets().size();
+  std::vector<SurfaceAngularFlux> surf_fluxes;
+  surf_fluxes.reserve(num_groupsets * selection.tags.size());
+  for (size_t gs = 0; gs < num_groupsets; ++gs)
   {
-    const auto& groupset = groupsets[gs];
-    const auto groupset_id = groupset.id;
-    const auto& quadrature = groupset.quadrature;
-    const auto num_gs_dirs = quadrature->GetNumAngles();
-    const auto num_gs_groups = groupset.GetNumGroups();
-
-    const auto [omegas, weights] = QuadratureArrays(*quadrature);
-
-    std::vector<SurfaceData> data(num_tags);
-    for (size_t t = 0; t < num_tags; ++t)
-    {
-      const auto num_values = selection.maps[t]->nodes_x.size() * num_gs_dirs * num_gs_groups;
-      data[t].psi.reserve(num_values);
-      if (not selection.interior[t])
-        data[t].upwind_psi.reserve(num_values);
-    }
-
-    // On a boundary face, a direction that enters the domain takes its upwind value from the
-    // boundary condition: mu_d < 0 for a forward problem, and mu_d > 0 for an adjoint problem in
-    // physical orientation, whose transport direction is -Omega_d. The values are those the solve
-    // recorded, indexed by sweep direction, which for an adjoint problem is the direction opposite
-    // to the physical one. A reflection commutes with reversing the direction, so the recorded
-    // reflected angular flux of sweep direction opposite[d] is that of physical direction d.
-    const auto opposite = adjoint ? quadrature->MapOppositeDirections() : std::vector<size_t>{};
-
-    for (const auto& surface_face : selection.faces)
-    {
-      auto& surface_data = data[surface_face.tag];
-      const bool on_boundary = surface_face.boundary_id.has_value();
-
-      for (size_t fi = 0; fi < surface_face.node_indices.size(); ++fi)
-      {
-        const auto i = surface_face.node_indices[fi];
-        for (size_t d = 0; d < num_gs_dirs; ++d)
-        {
-          const auto mu_d = quadrature->GetOmega(d).Dot(surface_face.normal);
-          const bool enters = adjoint ? mu_d > 0.0 : mu_d < 0.0;
-          for (unsigned int g = 0; g < num_gs_groups; ++g)
-          {
-            const double psi_value = psi.Get(surface_face.cell_local_id,
-                                             static_cast<std::uint32_t>(d),
-                                             groupset_id,
-                                             g,
-                                             static_cast<std::uint32_t>(i));
-            surface_data.psi.push_back(psi_value);
-            if (not on_boundary)
-              continue;
-            if (not enters)
-              surface_data.upwind_psi.push_back(psi_value);
-            else
-              surface_data.upwind_psi.push_back(
-                do_problem.GetBoundaryInflow(groupset_id,
-                                             surface_face.cell_local_id,
-                                             surface_face.face_index,
-                                             static_cast<unsigned int>(fi),
-                                             static_cast<unsigned int>(adjoint ? opposite[d] : d),
-                                             g));
-          }
-        }
-      }
-    }
-
-    for (size_t t = 0; t < num_tags; ++t)
-    {
-      auto& surf_flux = surf_fluxes[gs * num_tags + t];
-      surf_flux.groupset_id = groupset_id;
-      surf_flux.adjoint = adjoint;
-      surf_flux.num_partitions = num_partitions;
-      surf_flux.file_set_id = 0;
-      surf_flux.num_directions = num_gs_dirs;
-      surf_flux.num_groups = num_gs_groups;
-      surf_flux.first_group = groupset.first_group;
-      surf_flux.surface_name = selection.tags[t];
-      surf_flux.interior = selection.interior[t];
-      surf_flux.mapping = selection.maps[t];
-      surf_flux.data = std::move(data[t]);
-      surf_flux.data.omega = omegas;
-      surf_flux.data.weights = weights;
-    }
+    auto groupset_fluxes = ExtractGroupsetSurfaceAngularFluxes(do_problem, selection, gs);
+    std::move(groupset_fluxes.begin(), groupset_fluxes.end(), std::back_inserter(surf_fluxes));
   }
-
   return surf_fluxes;
 }
 
@@ -994,11 +1046,18 @@ namespace
 /**
  * Return the problem's cached selection of `request`, or select the surfaces and cache them.
  * Collective: if any rank has no cached selection, every rank selects its surfaces again, so that
- * all ranks take part in the collectives of the selection.
+ * all ranks take part in the collectives of the selection. Throws std::invalid_argument on every
+ * rank if the ranks request different logical-volume or group surfaces.
  */
 std::shared_ptr<const SurfaceSelection>
 FindOrSelectSurfaces(DiscreteOrdinatesProblem& do_problem, const SurfaceRequest& request)
 {
+  // A cached selection on every rank does not show that the ranks requested the same surfaces:
+  // each rank may hit a different selection. The names that every rank must share are therefore
+  // compared on every call, as the selection compares them.
+  RequireSameNamesOnEveryRank(LogVolNames(request), "logical-volume");
+  RequireSameNamesOnEveryRank(request.group_surfs, "group");
+
   std::shared_ptr<const SurfaceSelection> selection;
   for (const auto& cached : do_problem.GetCachedSurfaceSelections())
     if (cached->request == request)
@@ -1076,7 +1135,6 @@ DiscreteOrdinatesProblemIO::WriteSurfaceAngularFluxes(
   const SurfaceRequest request{boundary_surfs, planar_surfs, logvol_surfs, group_surfs};
   const auto selection = FindOrSelectSurfaces(do_problem, request);
   CheckBoundaryInflowTime(do_problem, request);
-  const auto surf_fluxes = ExtractSurfaceAngularFluxes(do_problem, *selection);
 
   const auto& groupsets = do_problem.GetGroupsets();
   const auto num_groupsets = static_cast<uint64_t>(groupsets.size());
@@ -1188,13 +1246,15 @@ DiscreteOrdinatesProblemIO::WriteSurfaceAngularFluxes(
     OpenSnLogicalErrorIf(not H5WriteDataset1D(file.Id(), group_name + "/weights", weights),
                          "Failed to write the quadrature weights of " + group_name + ".");
 
+    // One groupset at a time, so that only its surface angular flux is held.
+    const auto surf_fluxes = ExtractGroupsetSurfaceAngularFluxes(do_problem, *selection, gs);
     for (size_t t = 0; t < num_tags; ++t)
     {
       std::string surf_group = group_name;
       surf_group.append("/").append(selection->tags[t]);
       OpenSnLogicalErrorIf(not H5CreateGroup(file.Id(), surf_group), CreateGroupError(surf_group));
 
-      const auto& data = surf_fluxes[gs * num_tags + t].data;
+      const auto& data = surf_fluxes[t].data;
       OpenSnLogicalErrorIf(not H5WriteDataset1D(file.Id(), surf_group + "/surf_flux", data.psi),
                            "Failed to write surface angular flux for " + surf_group + ".");
       if (not selection->interior[t])
