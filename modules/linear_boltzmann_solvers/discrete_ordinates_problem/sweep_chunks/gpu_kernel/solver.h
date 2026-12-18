@@ -429,8 +429,9 @@ AccumulateOrStoreFlux(const double* psi,
     ComputePhi<ndofs, k>(psi, cell, direction, group_idx, num_moments, args);
   else
   {
-    _Pragma("unroll") for (std::uint32_t i = 0; i < ndofs; ++i)
-      angular[static_cast<std::size_t>(i) * args.groupset_size + group_idx] = psi[i];
+    auto* group_flux = angular + group_idx;
+    _Pragma("unroll") for (std::size_t i = 0; i < ndofs; ++i) group_flux[i * args.groupset_size] =
+      psi[i];
   }
 }
 
