@@ -4,7 +4,6 @@
 #include "python/lib/py_wrappers.h"
 #include <pybind11/functional.h>
 #include "framework/logging/log.h"
-#include "framework/utils/error.h"
 #include <pybind11/stl.h>
 #include "framework/runtime.h"
 #include "framework/utils/error.h"
