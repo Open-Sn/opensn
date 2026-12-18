@@ -44,6 +44,11 @@ photons; Phi_g^b the integral of the group flux over block b):
   CAS_ANN_BALANCE_MAX: the largest |csda_particle_balance| and |csda_energy_balance| of the total
     and of each species.
   CAS_ELE_LAYOUT: as CAS_ANN_LAYOUT for ELE.
+  CAS_ELE_SOURCE_ERR: relative errors of the electron production_rate and of the total
+    production_rate against the source 1.5 (1 per cm over block 1, 1.5 cm; no annihilation
+    photons are produced, so the total is the source alone).
+  CAS_ELE_DEPOSITION_POSITIVE: 1 when the electron csda_particle_deposition_rate is finite and
+    positive (the electrons slow down out of group 0, the only electron group).
   CAS_ELE_POSITRON_MAX: the largest |rate| of the positron table (absorption, production, inflow,
     outflow, transfer, deposition) and |annihilation_photon_rate| of the photon (exactly 0: no
     slowing down crosses from the electron group into the adjacent positron group).
@@ -66,15 +71,14 @@ from mpi4py import MPI
 comm = MPI.COMM_WORLD
 rank = comm.rank
 
-if "opensn_console" not in globals():
-    sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
-    from pyopensn.aquad import GLProductQuadrature1DSlab
-    from pyopensn.mesh import OrthogonalMeshGenerator
-    from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
-    from pyopensn.source import VolumetricSource
-    from pyopensn.xs import MultiGroupXS
-    from pyopensn.fieldfunc import FieldFunctionInterpolationVolume
-    from pyopensn.logvol import RPPLogicalVolume
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
+from pyopensn.aquad import GLProductQuadrature1DSlab
+from pyopensn.mesh import OrthogonalMeshGenerator
+from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
+from pyopensn.source import VolumetricSource
+from pyopensn.xs import MultiGroupXS
+from pyopensn.fieldfunc import FieldFunctionInterpolationVolume
+from pyopensn.logvol import RPPLogicalVolume
 
 ORDER = ["electron", "positron", "photon"]
 SPECIES = ["electron", "positron", "positron", "photon", "photon"]
@@ -292,6 +296,12 @@ def ele_case(out):
         out.append("CAS_ELE_HAS_KEY=0")
         return table
     out.append(f"CAS_ELE_LAYOUT={layout(species)}")
+    fixed = SOURCES["ELE"][0] * (LENGTH - SPLIT)
+    electron = species["electron"]
+    source_errors = [err(electron["production_rate"], fixed), err(table["production_rate"], fixed)]
+    out.append(f"CAS_ELE_SOURCE_ERR={finite_max(source_errors):.6e}")
+    deposition = electron["csda_particle_deposition_rate"]
+    out.append(f"CAS_ELE_DEPOSITION_POSITIVE={int(math.isfinite(deposition) and deposition > 0.0)}")
     positron = species["positron"]
     photon = species["photon"]
     values = [positron[key] for key in RATE_KEYS | {"csda_particle_deposition_rate"}]

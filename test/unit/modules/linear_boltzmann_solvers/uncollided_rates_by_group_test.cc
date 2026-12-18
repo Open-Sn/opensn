@@ -305,6 +305,36 @@ InvalidArgument(const F& f)
   return "";
 }
 
+/// Whether `ok` holds on every rank. Collective: a fatal assertion on it is taken by every rank or
+/// by none, so a rank that fails alone does not leave the test while the others go on into a
+/// collective call.
+bool
+OnEveryRank(const bool ok)
+{
+  int every = ok ? 1 : 0;
+  mpi_comm.all_reduce(every, mpi::op::min<int>());
+  return every == 1;
+}
+
+/// Reads the uncollided flux file on this rank into `data`. Returns on every rank whether every
+/// rank read it, with this rank's error, if any, in `error`. Collective.
+bool
+ReadOnEveryRank(const DiscreteOrdinatesProblem& problem,
+                const std::string& file_name,
+                UncollidedFluxData& data,
+                std::string& error)
+{
+  try
+  {
+    data = DiscreteOrdinatesProblemIO::ReadUncollidedFlux(problem, file_name);
+  }
+  catch (const std::exception& err)
+  {
+    error = err.what();
+  }
+  return OnEveryRank(error.empty());
+}
+
 const RatesByGroup kBothRates{kSourceByGroup, kOutflowByGroup};
 const RatesByGroup kNoRates{};
 
@@ -824,7 +854,8 @@ TEST(UncollidedRatesByGroupTest, ChecksTheRatesByGroupAgainstTheirTotals)
     if (c.accepted)
     {
       UncollidedFluxData data;
-      ASSERT_NO_THROW(data = DiscreteOrdinatesProblemIO::ReadUncollidedFlux(*problem, file_name));
+      std::string error;
+      ASSERT_TRUE(ReadOnEveryRank(*problem, file_name, data, error)) << error;
       EXPECT_EQ(data.source_rate, c.source_rate);
       EXPECT_EQ(data.outflow_rate, c.outflow_rate);
       EXPECT_EQ(std::optional(data.source_rate_by_group), c.by_group.source);
@@ -877,7 +908,8 @@ TEST(UncollidedRatesByGroupTest, EveryRankRefusesTheFileOfOneRank)
     for (const int failing_rank : failing_ranks)
     {
       SCOPED_TRACE(c.name + ", rank " + std::to_string(failing_rank));
-      ASSERT_TRUE(WriteLocalFile(own_file, cells, rank == failing_rank ? c.rates : kBothRates));
+      ASSERT_TRUE(
+        OnEveryRank(WriteLocalFile(own_file, cells, rank == failing_rank ? c.rates : kBothRates)));
       mpi_comm.barrier();
       for (const bool typed : {false, true})
       {
@@ -894,7 +926,7 @@ TEST(UncollidedRatesByGroupTest, EveryRankRefusesTheFileOfOneRank)
       }
 
       mpi_comm.barrier();
-      ASSERT_TRUE(WriteLocalFile(own_file, cells, kBothRates));
+      ASSERT_TRUE(OnEveryRank(WriteLocalFile(own_file, cells, kBothRates)));
       mpi_comm.barrier();
       std::shared_ptr<DiscreteOrdinatesProblem> problem;
       ASSERT_NO_THROW(problem = MakeProblem(true, own_file));
@@ -983,7 +1015,8 @@ TEST(UncollidedRatesByGroupTest, ComparesTheRatesByGroupWithoutOverflow)
       if (c.accepted)
       {
         UncollidedFluxData data;
-        ASSERT_NO_THROW(data = DiscreteOrdinatesProblemIO::ReadUncollidedFlux(*problem, file_name));
+        std::string error;
+        ASSERT_TRUE(ReadOnEveryRank(*problem, file_name, data, error)) << error;
         EXPECT_EQ(outflow ? data.outflow_rate : data.source_rate, c.total);
         EXPECT_EQ(outflow ? data.outflow_rate_by_group : data.source_rate_by_group, c.rates);
         EXPECT_NO_THROW(MakeProblem(true, file_name));

@@ -4,7 +4,9 @@
 #include "test/unit/common/mesh_builders.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/compute/discrete_ordinates_compute.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/solvers/steady_state_solver.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/lbs_problem.h"
+#include "modules/linear_boltzmann_solvers/lbs_problem/volumetric_source/volumetric_source.h"
 #include "framework/field_functions/field_function_grid_based.h"
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
 #include "framework/math/quadratures/angular/product_quadrature.h"
@@ -15,13 +17,16 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <memory>
 #include <sstream>
 #include <stdexcept>
 #include <string>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 using namespace opensn;
@@ -444,13 +449,18 @@ TEST(ParticleSpeciesMapTest, CSDARefusesParticleTypesOfAnotherGroupCount)
       ASSERT_EQ(fed_by_none->GetParticleTypes(), xs->GetParticleTypes());
       EXPECT_NO_THROW(MakeProblem(fed_by_none, fed_by_none, 40, false));
     }
-    try
+    // With the library's own number of groups the CSDA metadata fits: the labeled CSDA library
+    // builds, and the unlabeled standard library, without stopping powers, is refused for that.
+    if (csda_format)
+      EXPECT_NO_THROW(MakeProblem(xs, xs, 80, true));
+    else
     {
-      MakeProblem(xs, xs, 80, true);
-    }
-    catch (const std::invalid_argument& err)
-    {
-      EXPECT_EQ(std::string(err.what()).find(csda_message), std::string::npos) << err.what();
+      const auto message = InvalidArgument([&] { MakeProblem(xs, xs, 80, true); });
+      EXPECT_EQ(message.find(csda_message), std::string::npos) << message;
+      EXPECT_NE(message.find("CSDA requires at least one charged-particle group with nonzero "
+                             "stopping power."),
+                std::string::npos)
+        << message;
     }
   }
 }
@@ -933,5 +943,215 @@ TEST(ParticleSpeciesMapTest, MapOfAnotherSizeOnOneRankIsRefusedOnEveryRank)
       problem->SetParticleTypes({N, P});
     EXPECT_NO_THROW(problem->CheckParticleTypesCurrent());
     EXPECT_NO_THROW(ComputeBalanceTable(*problem));
+  }
+}
+
+namespace
+{
+
+/// The CSDA fixture of the regression input csda_annihilation_species.py, as a CEPXS file written
+/// on this rank: five groups, electron 0, positron 1 and 2, photon 3 and 4, with the bounds record
+/// (2.0, 0.4, 1.0, 0.4, 1.2, 0.3) MeV. sigma_t 1/cm and self-scatter 0.1/cm in every group,
+/// stopping power 0.8 MeV/cm in the charged groups, and the P0 transfers 0 -> 3 of 0.1, 3 -> 0 of
+/// 0.05, 1 -> 2 of 0.1, 2 -> 4 of 0.05 and 3 -> 4 of 0.1. The positrons leaving the cutoff group 2
+/// emit annihilation photons into photon group 4.
+std::shared_ptr<MultiGroupXS>
+AnnihilationFixture()
+{
+  constexpr size_t n = 17;
+  std::vector<double> table(n * 5, 0.0);
+  for (size_t g = 0; g < 5; ++g)
+  {
+    table[n * g + 1] = 0.01;
+    table[n * g + 2] = 0.1;
+    table[n * g + 4] = g < 3 ? 0.8 : 0.0;
+    table[n * g + 7] = 1.0;
+  }
+  const std::vector<std::tuple<size_t, size_t, double>> transfers = {{0, 0, 0.1},
+                                                                     {1, 1, 0.1},
+                                                                     {2, 2, 0.1},
+                                                                     {3, 3, 0.1},
+                                                                     {4, 4, 0.1},
+                                                                     {0, 3, 0.1},
+                                                                     {3, 0, 0.05},
+                                                                     {1, 2, 0.1},
+                                                                     {2, 4, 0.05},
+                                                                     {3, 4, 0.1}};
+  for (const auto& [from, to, value] : transfers)
+    table[n * to + 12 + to - from] = value; // 12 + (to - from) >= 8
+
+  static int counter = 0;
+  const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
+  const auto path = std::filesystem::temp_directory_path() /
+                    ("opensn_species_annihilation_r" + std::to_string(mpi_comm.rank()) + "_" +
+                     std::to_string(now) + "_" + std::to_string(counter++) + ".bxslib");
+  {
+    std::ofstream out(path, std::ios::binary);
+    // A Fortran unformatted record: the payload between two copies of its length in bytes.
+    const auto record = [&](const void* data, const std::uint32_t size)
+    {
+      const void* marker = &size;
+      out.write(static_cast<const char*>(marker), sizeof(size));
+      out.write(static_cast<const char*>(data), size);
+      out.write(static_cast<const char*>(marker), sizeof(size));
+    };
+    const std::string title = "CSDA ANNIHILATION SPECIES";
+    const std::int32_t sizes[8] = {5, 1, static_cast<std::int32_t>(n), 8, 13, 1, 0, 1};
+    const double bounds[6] = {2.0, 0.4, 1.0, 0.4, 1.2, 0.3};
+    record(title.data(), static_cast<std::uint32_t>(title.size()));
+    record(sizes, sizeof(sizes));
+    record(bounds, sizeof(bounds));
+    record(table.data(), static_cast<std::uint32_t>(table.size() * sizeof(double)));
+  }
+  try
+  {
+    auto xs = std::make_shared<MultiGroupXS>(
+      MultiGroupXS::LoadFromCEPXS(path.string(), 0, true, {"electron", "positron", "photon"}));
+    std::filesystem::remove(path);
+    return xs;
+  }
+  catch (...)
+  {
+    std::filesystem::remove(path);
+    throw;
+  }
+}
+
+} // namespace
+
+/// The scaling factor of the balance table multiplies the source, and with it the annihilation
+/// photons, which the total counts in production and each species as a cross-species transfer of
+/// the photons: at scale 2 the annihilation photon rate and its energy are twice those at scale 1,
+/// the absorption and the P0 cross-species transfers are unchanged, and at both scales the species
+/// particle and CSDA energy residuals add up to those of the total. The fixture of
+/// AnnihilationFixture on a reflecting 2 cm slab of 32 cells with sources (1, 2, 0, 0.5, 0) per
+/// cm, groupsets (0, 2) and (3, 4), solved to 1e-13 (the identities hold for any flux).
+TEST(ParticleSpeciesBalanceTest, ScalingFactorScalesTheAnnihilationPhotons)
+{
+  auto grid = BuildLineMesh(2.0, 32, 0.0);
+  grid->SetUniformBlockID(0);
+
+  ParameterBlock groupsets("groupsets");
+  groupsets.ChangeToArray();
+  for (const auto& [first, last] : std::vector<std::pair<int, int>>{{0, 2}, {3, 4}})
+  {
+    ParameterBlock groupset(first == 0 ? "0" : "1");
+    groupset.AddParameter(ParameterBlock("groups_from_to", std::vector<int>{first, last}));
+    groupset.AddParameter(
+      "angular_quadrature",
+      std::shared_ptr<AngularQuadrature>(std::make_shared<GLProductQuadrature1DSlab>(8, 0)));
+    groupset.AddParameter("inner_linear_method", std::string("petsc_gmres"));
+    groupset.AddParameter("l_abs_tol", 1.0e-13);
+    groupset.AddParameter("l_max_its", 5000);
+    groupset.AddParameter("gmres_restart_interval", 300);
+    groupsets.AddParameter(groupset);
+  }
+  ParameterBlock xs_entry("0");
+  xs_entry.AddParameter(ParameterBlock("block_ids", std::vector<int>{0}));
+  xs_entry.AddParameter("xs", AnnihilationFixture());
+  ParameterBlock xs_map("xs_map");
+  xs_map.ChangeToArray();
+  xs_map.AddParameter(xs_entry);
+
+  ParameterBlock source_params;
+  source_params.AddParameter(ParameterBlock("block_ids", std::vector<int>{0}));
+  source_params.AddParameter(
+    ParameterBlock("group_strength", std::vector<double>{1.0, 2.0, 0.0, 0.5, 0.0}));
+  ParameterBlock sources("volumetric_sources");
+  sources.ChangeToArray();
+  sources.AddParameter("0", VolumetricSource::Create(source_params));
+
+  ParameterBlock boundary_conditions("boundary_conditions");
+  boundary_conditions.ChangeToArray();
+  for (const std::string name : {"zmin", "zmax"})
+  {
+    ParameterBlock boundary(name == "zmin" ? "0" : "1");
+    boundary.AddParameter("name", name);
+    boundary.AddParameter("type", std::string("reflecting"));
+    boundary_conditions.AddParameter(boundary);
+  }
+  ParameterBlock options("options");
+  options.AddParameter("csda_enabled", true);
+  options.AddParameter("verbose_inner_iterations", false);
+  options.AddParameter("verbose_outer_iterations", false);
+
+  ParameterBlock params;
+  params.AddParameter("mesh", grid);
+  params.AddParameter("num_groups", 5);
+  params.AddParameter(groupsets);
+  params.AddParameter(xs_map);
+  params.AddParameter(sources);
+  params.AddParameter(boundary_conditions);
+  params.AddParameter(options);
+  const auto problem = DiscreteOrdinatesProblem::Create(params);
+
+  ParameterBlock solver_params;
+  solver_params.AddParameter("problem", std::shared_ptr<Problem>(problem));
+  solver_params.AddParameter("ags_tolerance", 1.0e-12);
+  solver_params.AddParameter("max_ags_iterations", 200);
+  const auto solver = SteadyStateSourceSolver::Create(solver_params);
+  solver->Initialize();
+  solver->Execute();
+
+  const auto one = ComputeBalanceTable(*problem, 1.0);
+  const auto two = ComputeBalanceTable(*problem, 2.0);
+  for (const auto* table : {&one, &two})
+  {
+    ASSERT_EQ(table->species.size(), 3U);
+    EXPECT_EQ(table->species[0].particle_type, E);
+    EXPECT_EQ(table->species[1].particle_type, ParticleType::POSITRON);
+    EXPECT_EQ(table->species[2].particle_type, P);
+    ASSERT_TRUE(table->species[2].annihilation_photon_rate.has_value());
+    ASSERT_TRUE(table->species[2].csda_energy_annihilation_photon_rate.has_value());
+    ASSERT_TRUE(table->csda_energy_balance.has_value());
+  }
+  // A missing value reads NaN, which fails every comparison below.
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const double annihilation = one.species[2].annihilation_photon_rate.value_or(nan);
+  ASSERT_GT(annihilation, 0.0);
+  // Doubling is exact in floating point.
+  EXPECT_EQ(two.species[2].annihilation_photon_rate.value_or(nan), 2.0 * annihilation);
+  EXPECT_EQ(two.species[2].csda_energy_annihilation_photon_rate.value_or(nan),
+            2.0 * one.species[2].csda_energy_annihilation_photon_rate.value_or(nan));
+  EXPECT_EQ(two.production_rate, 2.0 * one.production_rate);
+  EXPECT_EQ(two.absorption_rate, one.absorption_rate);
+  for (size_t s = 0; s < 3; ++s)
+  {
+    SCOPED_TRACE("species " + std::to_string(s));
+    EXPECT_EQ(two.species[s].absorption_rate, one.species[s].absorption_rate);
+    EXPECT_EQ(two.species[s].production_rate, 2.0 * one.species[s].production_rate);
+    // The P0 part of the cross-species transfer does not scale. No transfer enters the positron
+    // groups from another species.
+    const auto p0 = [s](const BalanceTable& table)
+    {
+      const auto& species = table.species[s];
+      return species.cross_species_transfer_rate - species.annihilation_photon_rate.value_or(0.0);
+    };
+    EXPECT_EQ(std::abs(p0(one)) > 0.0, s != 1);
+    EXPECT_NEAR(p0(two), p0(one), 1.0e-14 * std::abs(p0(one)));
+  }
+
+  for (const auto* table : {&one, &two})
+  {
+    SCOPED_TRACE(table == &one ? "scale 1" : "scale 2");
+    const double gain = table->production_rate + table->inflow_rate;
+    const double energy_gain = table->csda_energy_production_rate.value_or(nan) +
+                               table->csda_energy_inflow_rate.value_or(nan);
+    double particle_sum = 0.0;
+    double energy_sum = 0.0;
+    for (const auto& species : table->species)
+    {
+      particle_sum += species.balance;
+      // The residual is the relative balance times its gain.
+      energy_sum += species.csda_energy_balance.value_or(nan) *
+                    (species.csda_energy_production_rate.value_or(nan) +
+                     species.csda_energy_inflow_rate.value_or(nan) +
+                     std::abs(species.csda_energy_cross_species_transfer_rate.value_or(nan)));
+    }
+    const double energy_total = table->csda_energy_balance.value_or(nan) * energy_gain;
+    EXPECT_LE(std::abs(particle_sum - table->balance), 1.0e-12 * gain)
+      << particle_sum << " vs " << table->balance;
+    EXPECT_LE(std::abs(energy_sum - energy_total), 1.0e-12 * energy_gain)
+      << energy_sum << " vs " << energy_total;
   }
 }

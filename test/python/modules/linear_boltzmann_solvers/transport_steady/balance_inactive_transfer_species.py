@@ -32,9 +32,12 @@ Checks (Phi_g and Psi_g the integrals of the group flux over blocks 0 and 1):
     + 0.58 Psi_1, all-species absorption.
   IXS_TRUNC_SUM_ERR: |sum of the species balances - the total balance| / the total production.
   IXS_TRUNC_BALANCE_MAX: the largest |balance| / production_rate of the total and of each species.
-  IXS_TRUNC_LAYOUT: 1 when each species holds inactive_transfer_rate.
-  IXS_FULL_LAYOUT: 1 when no table holds inactive_transfer_rate.
+  IXS_TRUNC_LAYOUT: 1 when species is keyed exactly neutron, photon and each holds
+    inactive_transfer_rate.
+  IXS_FULL_LAYOUT: 1 when species is keyed exactly neutron, photon and no table holds
+    inactive_transfer_rate.
   IXS_FULL_BALANCE_MAX: as IXS_TRUNC_BALANCE_MAX for FULL.
+A balance that is not finite gives inf in the BALANCE_MAX checks.
 """
 
 import math
@@ -137,7 +140,12 @@ def err(value, ref):
 
 def balance_max(table):
     rows = [table] + list(table["species"].values())
-    return max(abs(t["balance"]) / t["production_rate"] for t in rows)
+    values = [abs(t["balance"]) / t["production_rate"] for t in rows]
+    return max(values) if all(math.isfinite(v) for v in values) else math.inf
+
+
+def keyed(species):
+    return sorted(species) == ["neutron", "photon"]
 
 
 if __name__ == "__main__":
@@ -162,12 +170,13 @@ if __name__ == "__main__":
     total = sum(t["balance"] for t in species.values())
     out.append(f"IXS_TRUNC_SUM_ERR={abs(total - table['balance']) / table['production_rate']:.6e}")
     out.append(f"IXS_TRUNC_BALANCE_MAX={balance_max(table):.6e}")
-    out.append("IXS_TRUNC_LAYOUT="
-               f"{int(all('inactive_transfer_rate' in t for t in species.values()))}")
+    trunc_layout = keyed(species) and all("inactive_transfer_rate" in t for t in species.values())
+    out.append(f"IXS_TRUNC_LAYOUT={int(trunc_layout)}")
 
     table, _ = solve(4)
     rows = [table] + list(table["species"].values())
-    out.append(f"IXS_FULL_LAYOUT={int(not any('inactive_transfer_rate' in t for t in rows))}")
+    full_layout = keyed(table["species"]) and not any("inactive_transfer_rate" in t for t in rows)
+    out.append(f"IXS_FULL_LAYOUT={int(full_layout)}")
     out.append(f"IXS_FULL_BALANCE_MAX={balance_max(table):.6e}")
     if comm.rank == 0:
         for line in out:
