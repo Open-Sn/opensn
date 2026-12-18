@@ -21,6 +21,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <iomanip>
 #include <limits>
 #include <memory>
 #include <sstream>
@@ -175,9 +176,11 @@ LoadCEPXSAsset(const std::string& name,
 /// The cross sections without the transfers from groups num_groups and above into groups below
 /// num_groups, which a problem of num_groups groups refuses: exported to the native format, those
 /// transfer lines removed, and reloaded. The particle types of every group are kept. The export
-/// must be read to its end and hold a complete transfer section that keeps at least one transfer,
-/// and the rewritten file must be written, so that a truncated file is refused instead of loading
-/// without transfers. Each rank writes and reads a file of its own. Collective, as Load.
+/// must be read to its end and hold a complete transfer section, at least one removed transfer
+/// must be nonzero, and the rewritten file must be written. Every transfer matrix of the result
+/// must equal that of `xs` with the removed transfers zero. So an export that is truncated, or
+/// that lacks the transfers to remove or any other, is refused instead of passing unchanged. Each
+/// rank writes and reads a file of its own. Collective, as Load.
 std::shared_ptr<MultiGroupXS>
 WithoutOmittedGroupSources(const MultiGroupXS& xs, const unsigned int num_groups)
 {
@@ -199,7 +202,7 @@ WithoutOmittedGroupSources(const MultiGroupXS& xs, const unsigned int num_groups
           if (not in.is_open())
             throw std::runtime_error("failed to open the export \"" + path.string() + "\"");
           bool begun = false, ended = false;
-          size_t transfers = 0;
+          size_t removed = 0;
           std::string line;
           while (std::getline(in, line))
           {
@@ -209,19 +212,25 @@ WithoutOmittedGroupSources(const MultiGroupXS& xs, const unsigned int num_groups
             begun = begun or token == "TRANSFER_MOMENTS_BEGIN";
             ended = ended or (begun and token == "TRANSFER_MOMENTS_END");
             unsigned int ell = 0, from = 0, to = 0;
-            if (token == "M_GFROM_GTO_VAL" and (words >> ell >> from >> to))
+            double value = 0.0;
+            if (token == "M_GFROM_GTO_VAL" and (words >> ell >> from >> to >> value) and
+                from >= num_groups and to < num_groups)
             {
-              if (from >= num_groups and to < num_groups)
-                continue;
-              ++transfers;
+              if (value != 0.0)
+                ++removed;
+              continue;
             }
             kept << line << "\n";
           }
           if (in.bad() or not in.eof())
             throw std::runtime_error("failed to read the export \"" + path.string() + "\"");
-          if (not ended or transfers == 0)
+          if (not ended)
             throw std::runtime_error("the export \"" + path.string() +
-                                     "\" has no complete transfer section with a kept transfer");
+                                     "\" has no complete transfer section");
+          if (removed == 0)
+            throw std::runtime_error(
+              "the export \"" + path.string() + "\" has no nonzero transfer from a group of " +
+              std::to_string(num_groups) + " or above into a lower group to remove");
         }
         {
           std::ofstream out(path);
@@ -232,6 +241,36 @@ WithoutOmittedGroupSources(const MultiGroupXS& xs, const unsigned int num_groups
         }
         reloaded = std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromOpenSn(path.string()));
         std::filesystem::remove(path);
+
+        // Every entry of either matrix, at its value in `xs`, or zero where it was removed.
+        const auto& source = xs.GetTransferMatrices(false);
+        const auto& result = reloaded->GetTransferMatrices(false);
+        if (result.size() != source.size())
+          throw std::runtime_error("the reload has " + std::to_string(result.size()) +
+                                   " transfer moments, not " + std::to_string(source.size()));
+        for (size_t ell = 0; ell < source.size(); ++ell)
+        {
+          if (result[ell].GetNumRows() != source[ell].GetNumRows() or
+              result[ell].GetNumCols() != source[ell].GetNumCols())
+            throw std::runtime_error("the reloaded transfer matrix of moment " +
+                                     std::to_string(ell) + " has another size");
+          for (const auto* matrix : {&source[ell], &result[ell]})
+            for (size_t to = 0; to < matrix->rowI_indices.size(); ++to)
+              for (const auto from : matrix->rowI_indices[to])
+              {
+                const double expected =
+                  from >= num_groups and to < num_groups ? 0.0 : source[ell].GetValueIJ(to, from);
+                const double found = result[ell].GetValueIJ(to, from);
+                if (found != expected)
+                {
+                  std::ostringstream message;
+                  message << std::setprecision(std::numeric_limits<double>::max_digits10)
+                          << "the reloaded transfer of moment " << ell << " from group " << from
+                          << " to group " << to << " is " << found << ", not " << expected;
+                  throw std::runtime_error(message.str());
+                }
+              }
+        }
       }
       catch (...)
       {
@@ -468,6 +507,21 @@ TEST(ParticleSpeciesMapTest, MapUsesTheFirstNumGroupsEntries)
     ASSERT_EQ(labeled->GetParticleTypes(), ep);
     const auto problem = MakeProblem(labeled, labeled, 40);
     EXPECT_EQ(problem->GetParticleTypes(), (std::vector<ParticleType>(40, E)));
+    // The rewrite refuses cross sections whose photon groups feed no electron group, on every
+    // rank, so it cannot pass without removing a transfer.
+    try
+    {
+      WithoutOmittedGroupSources(*labeled, 40);
+      ADD_FAILURE() << "the rewrite accepted cross sections without a transfer to remove";
+    }
+    catch (const std::runtime_error& err)
+    {
+      EXPECT_NE(
+        std::string(err.what())
+          .find("has no nonzero transfer from a group of 40 or above into a lower group to remove"),
+        std::string::npos)
+        << err.what();
+    }
   }
 }
 
