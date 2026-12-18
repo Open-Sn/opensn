@@ -122,6 +122,26 @@ face-connected part of the transport cells in it, so a region in two disconnecte
 coarse cells and an empty region gives none. A coarse cell may span ranks. It is owned by the
 rank owning its fine cell with the smallest global id.
 
+Two nonconvex coarse cells can have their centroids at the centroid of their common face.
+There is then no diffusion distance across the face, and CMFD rejects the mesh at setup.
+CMFD checks each owned side of an interior face. For each of the two cells, it adds
+the absolute coordinate differences between the cell and face centroids. It treats
+this distance as zero if it is at most the sum of the two centroid rounding error
+bounds. Both distances must meet this condition on the same side.
+
+The bounds account for averaging mesh vertices and combining fine cells or faces
+into coarse ones, including intermediate averages across partitions. They use the
+fine mesh volumes and face areas as supplied. Larger coordinates and longer sums
+can increase the bounds, so a small physical separation can be indistinguishable
+from roundoff. Moving the coordinate origin closer to the mesh can help.
+
+The product and summation bounds follow Higham [#cmfdhigham]_. The argument
+after equation (4.4) applies to any order of addition.
+
+.. [#cmfdhigham] N. J. Higham, *Accuracy and Stability of Numerical Algorithms*,
+   2nd ed., SIAM, Philadelphia, 2002, Section 3.1, Lemma 3.1, and Section 4.2,
+   Algorithm 4.1 and the backward error bound derived from (4.1) after (4.4).
+
 The lattice and Cartesian coarse meshes have planes, so CMFD checks them against the transport
 mesh at setup. Logical volumes have no planes and get neither check. CMFD logs the number of
 coarse cells and the number of fine faces between coarse cells that do not lie on a coarse-mesh

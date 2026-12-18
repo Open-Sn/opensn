@@ -432,32 +432,37 @@ namespace
  * third region.
  */
 std::pair<std::shared_ptr<Mesh>, std::vector<std::shared_ptr<LogicalVolume>>>
-BuildTwoCentroidsOnFaceGeometry()
+BuildTwoCentroidsOnFaceGeometry(double shift = 0.0, double displacement = 0.0)
 {
   std::vector<double> x_nodes;
   for (int i = -9; i <= 8; ++i)
-    x_nodes.push_back(static_cast<double>(i));
+    x_nodes.push_back(static_cast<double>(i) + shift + (i == 0 ? displacement : 0.0));
   std::vector<double> y_nodes;
   for (int j = -3; j <= 4; ++j)
     y_nodes.push_back(static_cast<double>(j) - 0.5);
   auto grid = BuildOrthogonalMesh({x_nodes, y_nodes});
 
+  // Cell centroids lie on a grid of spacing 1. A tolerance of 1/4 classifies each cell by its grid
+  // index, so moving the interface nodes does not change the regions.
+  constexpr double tol = 0.25;
   const auto At = [](const Vector3& point, const double x, const double y)
-  { return std::fabs(point.x - x) < 1.0e-9 and std::fabs(point.y - y) < 1.0e-9; };
-  const auto InA = [At](const Vector3& point)
+  { return std::fabs(point.x - x) < tol and std::fabs(point.y - y) < tol; };
+  const auto InA = [At, shift](Vector3 point)
   {
-    if (std::fabs(point.y) < 1.0e-9 and point.x > -4.0 and point.x < 4.0)
+    point.x -= shift;
+    if (std::fabs(point.y) < tol and point.x > -4.0 and point.x < 4.0)
       return true;
     for (const double x : {-3.5, -0.5, 1.5, 2.5})
       if (At(point, x, 1.0) or At(point, x, -1.0))
         return true;
     return false;
   };
-  const auto InB = [At](const Vector3& point)
+  const auto InB = [At, shift](Vector3 point)
   {
-    if (std::fabs(std::fabs(point.y) - 3.0) < 1.0e-9 and point.x > -9.0 and point.x < 6.0)
+    point.x -= shift;
+    if (std::fabs(std::fabs(point.y) - 3.0) < tol and point.x > -9.0 and point.x < 6.0)
       return true;
-    if (std::fabs(point.x - 5.5) < 1.0e-9 and std::fabs(point.y) < 2.5)
+    if (std::fabs(point.x - 5.5) < tol and std::fabs(point.y) < 2.5)
       return true;
     for (const double y : {-2.0, -1.0, 1.0, 2.0})
       if (At(point, 0.5, y))
@@ -479,6 +484,68 @@ TEST(CMFDCoarseMesh, CountsFacesWithBothCentroidsOnFace)
   const auto [grid, regions] = BuildTwoCentroidsOnFaceGeometry();
   const auto coarse_mesh = CMFDCoarseMesh::BuildLogicalVolumeOverlay(*grid, regions);
   EXPECT_EQ(coarse_mesh.CountFacesWithBothCentroidsOnFace(), 2);
+}
+
+TEST(CMFDCoarseMesh, CountsFacesFarFromOrigin)
+{
+  // All nodes are exact. At this shift the moment of the 42 unit cells has a spacing
+  // of 64 coordinate ulps. Its exact value is 42 ulps past a multiple of 64, so even
+  // the nearest representable moment misses by more than half an ulp after division.
+  constexpr double shift = 0x1.cp20 + 0x1p-32;
+  const auto [grid, regions] = BuildTwoCentroidsOnFaceGeometry(shift);
+  const auto translated = CMFDCoarseMesh::BuildLogicalVolumeOverlay(*grid, regions);
+  EXPECT_EQ(translated.CountFacesWithBothCentroidsOnFace(), 2);
+
+  // Move the interface by one part in 2^20 of a cell, beyond the rounding error.
+  const auto [moved_grid, moved_regions] = BuildTwoCentroidsOnFaceGeometry(shift, 0x1p-20);
+  const auto moved = CMFDCoarseMesh::BuildLogicalVolumeOverlay(*moved_grid, moved_regions);
+  EXPECT_EQ(moved.FineToCoarseCellMap(), translated.FineToCoarseCellMap());
+  EXPECT_EQ(moved.CountFacesWithBothCentroidsOnFace(), 0);
+}
+
+TEST(CMFDCoarseMesh, CountsFacesByCentroidLevel)
+{
+  // One fine cell per aggregate keeps the geometry identical across builders and ranks.
+  const auto check =
+    [](double shift, double displacement, size_t identity, size_t local, size_t global)
+  {
+    SCOPED_TRACE(shift);
+    SCOPED_TRACE(displacement);
+    const auto grid = BuildTwoCentroidsOnFaceGeometry(shift, displacement).first;
+    EXPECT_EQ(CMFDCoarseMesh::BuildIdentity(*grid).CountFacesWithBothCentroidsOnFace(), identity);
+    EXPECT_EQ(
+      CMFDCoarseMesh::BuildLocalAggregation(*grid, 1, true).CountFacesWithBothCentroidsOnFace(),
+      local);
+    EXPECT_EQ(
+      CMFDCoarseMesh::BuildGlobalAggregation(*grid, 1, true).CountFacesWithBothCentroidsOnFace(),
+      global);
+  };
+
+  constexpr double shift = 0x1.cp20 + 0x1p-32;
+  check(shift, 0.0, 0, 0, 0);
+  check(shift, 0x1p-20, 0, 0, 0);
+
+  // Each interior face counts twice. Its distance to either centroid is 1/2.
+  // Four cell vertices and two face vertices give a combined bound of about
+  // (6 + 4 * levels) * u * shift. Choose u * shift = 3/64 and 1/16 so that
+  // first only level 2, then both levels 1 and 2, reach the half-cell distance.
+  constexpr size_t all = size_t{2} * (16 * 7 + 17 * 6);
+  check(0x1.8p48, 0.0, 0, 0, all);
+  check(0x1p49, 0.0, 0, all, all);
+}
+
+TEST(CMFDCoarseMesh, DistinguishesTranslatedAndDisplacedFaces)
+{
+  // This translation is exact at every node, but can be lost when summing first moments.
+  const auto [grid, regions] = BuildTwoCentroidsOnFaceGeometry(0x1p-48);
+  const auto translated = CMFDCoarseMesh::BuildLogicalVolumeOverlay(*grid, regions);
+  EXPECT_EQ(translated.CountFacesWithBothCentroidsOnFace(), 2);
+
+  // Moving only the interface leaves the coarse centroids at zero to first order.
+  const auto [moved_grid, moved_regions] = BuildTwoCentroidsOnFaceGeometry(0.0, 0x1p-36);
+  const auto displaced = CMFDCoarseMesh::BuildLogicalVolumeOverlay(*moved_grid, moved_regions);
+  EXPECT_EQ(displaced.FineToCoarseCellMap(), translated.FineToCoarseCellMap());
+  EXPECT_EQ(displaced.CountFacesWithBothCentroidsOnFace(), 0);
 }
 
 TEST(CMFDCoarseMesh, AccelerationRejectsFacesWithBothCentroidsOnEveryRank)

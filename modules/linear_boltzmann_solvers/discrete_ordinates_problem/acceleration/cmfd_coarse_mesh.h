@@ -25,6 +25,14 @@ struct CMFDFineFace
   int neighbor_partition_id = 0;
 };
 
+/// Absolute first moments and weighted vertex-mean error for the centroid test.
+/// The associated fine cell or fine face list supplies the number of terms.
+struct CMFDCentroidMoments
+{
+  Vector3 absolute;
+  double vertex_error = 0.0;
+};
+
 struct CMFDCoarseFace
 {
   bool has_neighbor = false;
@@ -36,6 +44,8 @@ struct CMFDCoarseFace
   Vector3 centroid;
   double area = 0.0;
   std::vector<CMFDFineFace> fine_faces;
+  CMFDCentroidMoments moments;
+  double neighbor_centroid_error = 0.0;
 };
 
 struct CMFDCoarseCell
@@ -48,6 +58,7 @@ struct CMFDCoarseCell
   double volume = 0.0;
   std::vector<uint64_t> fine_cell_ids;
   std::vector<CMFDCoarseFace> faces;
+  CMFDCentroidMoments moments;
 };
 
 struct CMFDLocalFineCellMembership
@@ -101,7 +112,12 @@ public:
   /**
    * Number of sides of interior coarse faces on which both coarse-cell centroids lie, summed over
    * all ranks. Such a face, between two nonconvex coarse cells, has no diffusion distance. A face
-   * counts once from each side. Collective.
+   * side counts when each cell-to-face distance in the 1-norm is at most the sum of the
+   * two centroid error bounds. These cover vertex averaging and weighted aggregation
+   * with the fine mesh volumes and areas as given. Collective.
+   * The bounds use N. J. Higham, Accuracy and Stability of Numerical Algorithms, 2nd ed.,
+   * SIAM, Philadelphia, 2002, Sec. 3.1, Lemma 3.1 and Sec. 4.2, Algorithm 4.1 and the
+   * argument from (4.1) immediately after (4.4).
    */
   size_t CountFacesWithBothCentroidsOnFace() const;
   /// Geometry diagnostics of a Cartesian or reactor-lattice overlay. Empty for other coarse meshes.
@@ -114,6 +130,8 @@ public:
   static constexpr double overlay_sliver_fraction = 0.1;
 
 private:
+  /// Number of weighted averages along a path from a fine entity to its coarse centroid.
+  std::size_t centroid_levels_ = 1;
   void AddLocalCell(CMFDCoarseCell&& coarse_cell);
   void AddLocalFineCellMembership(uint64_t fine_cell_id,
                                   uint64_t coarse_cell_id,
