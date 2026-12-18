@@ -8,6 +8,8 @@
 #include <cstdint>
 #include <limits>
 #include <map>
+#include <utility>
+#include <vector>
 
 namespace opensn
 {
@@ -15,7 +17,7 @@ namespace opensn
 /**
  * \brief Object managing the total cross section map on GPU.
  * \details For each block ID, the `num_groups` total cross sections are followed by the
- * `num_groups` inverse velocities (zeros when the cross sections have none), and the blocks are
+ * `num_groups` inverse velocities (zeros if absent in steady state), and the blocks are
  * stored side by side in device memory. The constructor initializes a map from each block ID to
  * its position.
  */
@@ -31,6 +33,14 @@ public:
    */
   double* GetXSGPUData(int block_id);
 
+  /**
+   * Update the device data in place before a sweep if any cross section changed.
+   * \throw std::logic_error If the block map size changed without a rebuild.
+   * \throw std::runtime_error If a group count changed or a time-dependent problem lacks an
+   *        inverse velocity for every group.
+   */
+  void Refresh(LBSProblem& lbs_problem);
+
   /// Number of groups.
   std::size_t num_groups = std::numeric_limits<std::size_t>::max();
   /// Number of block IDs.
@@ -44,8 +54,14 @@ protected:
   /**
    * Gather the total cross sections into a contiguous chunk of memory on the host before copying
    * the data to the device.
+   * \throw std::runtime_error If a group count changed or a time-dependent problem lacks an
+   *        inverse velocity for every group.
    */
   void Assemble(LBSProblem& lbs_problem);
+
+private:
+  /// Cross-section objects and revisions last copied to the device, in block map order.
+  std::vector<std::pair<const MultiGroupXS*, std::uint64_t>> revisions_;
 };
 
 } // namespace opensn

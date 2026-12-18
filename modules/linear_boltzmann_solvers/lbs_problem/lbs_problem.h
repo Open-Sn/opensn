@@ -40,6 +40,7 @@ class TotalXSCarrier;
 class OutflowCarrier;
 class MeshCarrier;
 class MaterialSourceCarrier;
+class SourceFunction;
 template <typename T>
 class DeviceVectorMirror;
 
@@ -391,6 +392,15 @@ public:
 
   SetSourceFunction GetActiveSetSourceFunction() const;
 
+  /// Returns true if source is the active built-in source or a copy of it.
+  /// Only this source can be replaced by the device source kernel.
+  bool IsBuiltinSource(const SetSourceFunction& source) const
+  {
+    const auto* active = active_set_source_function_.target<BuiltinSource>();
+    const auto* candidate = source.target<BuiltinSource>();
+    return active and candidate and active->function == candidate->function;
+  }
+
   /**
    * Gets the local and global number of iterative unknowns. This is
    * typically only the flux moments, however, the sweep based solvers
@@ -591,7 +601,20 @@ protected:
   /// Initializes boundaries.
   virtual void InitializeBoundaries() {}
 
+  /// Install a source that persists across runtime rebuilds. An empty source restores the
+  /// built-in source at the next rebuild.
   void SetActiveSetSourceFunction(SetSourceFunction source_function);
+
+  /// Copies of a built-in callback share the same source object.
+  struct BuiltinSource
+  {
+    std::shared_ptr<SourceFunction> function;
+
+    void operator()(const LBSGroupset& groupset,
+                    const GroupsetBlockedSpan<double>& q,
+                    const GroupsetBlockedSpan<const double>& phi,
+                    SourceFlags flags) const;
+  };
 
   std::shared_ptr<FieldFunctionGridBased> CreateEmptyFieldFunction(const std::string& name) const;
   std::string MakeFieldFunctionName(const std::string& base_name) const;
