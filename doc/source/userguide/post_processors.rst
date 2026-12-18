@@ -682,9 +682,23 @@ the postprocessor at it:
   written by ``WriteFluxMoments``; used for ``"scatter"`` and
   ``"production"``, and by ``ApplyKEigenvalueScaling`` below.
 * ``flux_moments_single_file`` — set ``True`` to read the flux moments
-  from the single file ``<prefix>.h5`` instead of one file per rank
-  (``<prefix><rank>.h5``). This is supported only in serial runs; a
-  multi-rank run raises an error before opening any file.
+  from the single file ``<prefix>.h5`` instead of the file set
+  ``<prefix><k>.h5``. A single file can be read on any number of ranks.
+  ``WriteFluxMoments`` always writes numbered files, ``<prefix>0.h5`` even
+  on one rank, so make the single file by writing the whole mesh on one rank
+  and renaming ``<prefix>0.h5`` to ``<prefix>.h5``. A file renamed from a
+  multi-rank write records the larger set and is rejected; to read such a
+  set, leave this option off and keep the numbered files.
+
+Flux-moment and angular-flux file sets that record their number of files
+(``num_partitions``) may have been written by any number of ranks with any
+partitioning of the same mesh. Sets written before that number was recorded
+must be read with the rank count that wrote them. File k of a set is read on
+rank k mod P, possibly on another node than the one that wrote it, so the
+files must be on a file system that every rank can access, or each file
+staged where the rank that reads it can open it. All files of a set must come
+from one write: a set whose files record different write identifiers or
+different solution provenance is rejected.
 
 Leaving a prefix empty (the default) uses the problem's current state for
 that term. The postprocessor checks that each term has the right kind of
@@ -707,9 +721,9 @@ reads the problem's stored angular flux, so the problem must store it: set
 raises ``ValueError``. A term read from a file is
 held in memory until ``Execute`` or ``ApplyKEigenvalueScaling`` returns: the
 angular flux of every groupset for ``"sigma_t"``, or the flux moments
-otherwise. While the file is read, the reader also holds the values as stored
-in the file: the angular flux of one groupset at a time, or all the flux
-moments.
+otherwise. While the file is read, each rank also holds the values of one
+exchange between ranks at a time: up to 64 MiB that it sends, and the values
+that the other ranks send it.
 
 Relative Sensitivities
 ----------------------

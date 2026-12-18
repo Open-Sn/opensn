@@ -7,6 +7,7 @@
 #include <pybind11/stl.h>
 #include "framework/runtime.h"
 #include "framework/utils/error.h"
+#include "framework/utils/collective_error.h"
 #include "framework/field_functions/field_function_grid_based.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/discrete_ordinates_keigen_acceleration.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/cmfd_acceleration.h"
@@ -495,17 +496,26 @@ WrapLBS(py::module& slv)
       LBSSolverIO::WriteFluxMoments(self, file_base);
     },
     R"(
-    Write the current flux-moment iterate (:py:meth:`LBSProblem.GetPhiNewLocal`) to file.
+    Write the current flux-moment iterate (:py:meth:`LBSProblem.GetPhiNewLocal`) to one file per
+    rank, ``<file_base><rank>.h5``.
+
+    Each file records the number of files in the set, so the set can be read on any number of
+    ranks with any partitioning of the same mesh.
 
     Parameters
     ----------
     file_base: str
         File basename.
 
+    Notes
+    -----
+    Every rank writes its own file, so every rank must call this with the same ``file_base``. This
+    call is collective.
+
     Raises
     ------
     RuntimeError
-        If the file cannot be written.
+        On every rank, if any rank fails to write its file.
     )",
     py::arg("file_base")
   );
@@ -513,11 +523,24 @@ WrapLBS(py::module& slv)
     "CreateAndWriteSourceMoments",
     [](LBSProblem& self, const std::string& file_base)
     {
-      std::vector<double> source_moments = self.MakeSourceMomentsFromPhi();
+      // The writer is collective, so a rank that fails to make its source moments reports it on
+      // every rank before any rank enters the write.
+      std::string operation;
+      std::vector<double> source_moments;
+      const auto error = CaptureError(
+        [&]
+        {
+          operation = "Making source moments for " + file_base;
+          source_moments = self.MakeSourceMomentsFromPhi();
+        });
+      ThrowIfAnyRankFailed(opensn::mpi_comm, error, operation);
       LBSSolverIO::WriteFluxMoments(self, file_base, source_moments);
     },
     R"(
-    Write source moments from latest flux iterate to file.
+    Write source moments from latest flux iterate to one file per rank, ``<file_base><rank>.h5``.
+
+    The files have the layout of :py:meth:`WriteFluxMoments` and can be read on any number of
+    ranks.
 
     Source moments are in the solver orientation that :py:meth:`LBSProblem.ReadSourceMoments`
     expects: after an adjoint solve, the moments are made from the adjoint flux mapped back from
@@ -531,10 +554,15 @@ WrapLBS(py::module& slv)
     file_base: str
         File basename.
 
+    Notes
+    -----
+    Every rank writes its own file, so every rank must call this with the same ``file_base``. This
+    call is collective.
+
     Raises
     ------
     RuntimeError
-        If the file cannot be written.
+        On every rank, if any rank fails to make its source moments or to write its file.
     )",
     py::arg("file_base")
   );
@@ -576,16 +604,28 @@ WrapLBS(py::module& slv)
     file_base: str
         File basename.
     single_file_flag: bool
-        True to read the single file ``<file_base>.h5`` instead of the per-rank file
-        ``<file_base><rank>.h5``. Serial runs only: a multi-rank run raises ``ValueError``
-        before any file is opened.
+        True to read the single file ``<file_base>.h5`` instead of the file set
+        ``<file_base><k>.h5``. A single file is read on rank 0 and its cells sent to the ranks
+        that own them, so it can be read on any number of ranks; it must not record a set of more
+        than one file.
+
+    Notes
+    -----
+    The files may have been written by any number of ranks with any partitioning of the same mesh.
+    Numbered files written before the number of files was recorded must be read on the rank count
+    that wrote them. A rank may read files that other ranks wrote; see
+    :ref:`userguide_transport_state_files` for how a set is distributed over the ranks and where
+    its files must be. This call is collective.
 
     Raises
     ------
     RuntimeError
         If the problem has a lagged across-groupset source, such as the annihilation photons of
         a CSDA problem with positrons. That source depends on the energy slope of the positron
-        flux, which a flux file does not hold.
+        flux, which a flux file does not hold. Also on every rank, if a file is missing,
+        malformed, or does not match the problem, if the files of the set record different write
+        identifiers, solution provenance (roles, adjoint orientations, or whether they record
+        them), or moment labels, or if a local cell is in no file.
     )",
     py::arg("file_base"),
     py::arg("single_file_flag")
@@ -611,9 +651,26 @@ WrapLBS(py::module& slv)
     file_base: str
         File basename.
     single_file_flag: bool
-        True to read the single file ``<file_base>.h5`` instead of the per-rank file
-        ``<file_base><rank>.h5``. Serial runs only: a multi-rank run raises ``ValueError``
-        before any file is opened.
+        True to read the single file ``<file_base>.h5`` instead of the file set
+        ``<file_base><k>.h5``. A single file is read on rank 0 and its cells sent to the ranks
+        that own them, so it can be read on any number of ranks; it must not record a set of more
+        than one file.
+
+    Notes
+    -----
+    The files may have been written by any number of ranks with any partitioning of the same mesh.
+    Numbered files written before the number of files was recorded must be read on the rank count
+    that wrote them. A rank may read files that other ranks wrote; see
+    :ref:`userguide_transport_state_files` for how a set is distributed over the ranks and where
+    its files must be. This call is collective.
+
+    Raises
+    ------
+    RuntimeError
+        On every rank, if a file is missing, malformed, or does not match the problem, if the
+        files of the set record different write identifiers, solution provenance (roles, adjoint
+        orientations, or whether they record them), or moment labels, or if a local cell is in no
+        file.
     )",
     py::arg("file_base"),
     py::arg("single_file_flag")
@@ -637,9 +694,26 @@ WrapLBS(py::module& slv)
     file_base: str
         File basename.
     single_file_flag: bool
-        True to read the single file ``<file_base>.h5`` instead of the per-rank file
-        ``<file_base><rank>.h5``. Serial runs only: a multi-rank run raises ``ValueError``
-        before any file is opened.
+        True to read the single file ``<file_base>.h5`` instead of the file set
+        ``<file_base><k>.h5``. A single file is read on rank 0 and its cells sent to the ranks
+        that own them, so it can be read on any number of ranks; it must not record a set of more
+        than one file.
+
+    Notes
+    -----
+    The files may have been written by any number of ranks with any partitioning of the same mesh.
+    Numbered files written before the number of files was recorded must be read on the rank count
+    that wrote them. A rank may read files that other ranks wrote; see
+    :ref:`userguide_transport_state_files` for how a set is distributed over the ranks and where
+    its files must be. This call is collective.
+
+    Raises
+    ------
+    RuntimeError
+        On every rank, if a file is missing, malformed, or does not match the problem, if the
+        files of the set record different write identifiers, solution provenance (roles, adjoint
+        orientations, or whether they record them), or moment labels, or if a local cell is in no
+        file.
     )",
     py::arg("file_base"),
     py::arg("single_file_flag")
@@ -651,21 +725,31 @@ WrapLBS(py::module& slv)
       DiscreteOrdinatesProblemIO::WriteAngularFluxes(self, file_base);
     },
     R"(
-    Write angular flux data to file.
+    Write angular flux data to one file per rank, ``<file_base><rank>.h5``.
+
+    Each file records the number of files in the set and the quadrature of each groupset, so the
+    set can be read on any number of ranks with any partitioning of the same mesh.
 
     Parameters
     ----------
     file_base: str
         File basename.
 
+    Notes
+    -----
+    Requires the problem to hold its angular flux, as with ``options.save_angular_flux=True``.
+    Every rank writes its own file, so every rank must call this with the same ``file_base``. This
+    call is collective.
+
     Raises
     ------
     ValueError
         If the problem has an uncollided flux, whose stored angular flux holds only the collided
-        part, or if the problem does not store angular fluxes. Enable ``options.save_angular_flux``
-        before the solve to retain them.
+        part. On every rank, before any file is written, if a rank's stored angular flux does not
+        match the problem, as when the problem does not store angular fluxes. Enable
+        ``options.save_angular_flux`` before the solve to retain them.
     RuntimeError
-        If the file cannot be written.
+        On every rank, if any rank fails to write its file.
     )",
     py::arg("file_base")
   );
@@ -676,12 +760,30 @@ WrapLBS(py::module& slv)
       DiscreteOrdinatesProblemIO::ReadAngularFluxes(self, file_base);
     },
     R"(
-    Read angular fluxes from file.
+    Read angular fluxes from the file set ``<file_base><k>.h5`` written by
+    :py:meth:`WriteAngularFluxes`.
 
     Parameters
     ----------
     file_base: str
         File basename.
+
+    Notes
+    -----
+    The files may have been written by any number of ranks with any partitioning of the same mesh.
+    Files written before the number of files was recorded must be read on the rank count that wrote
+    them. A rank may read files that other ranks wrote; see
+    :ref:`userguide_transport_state_files` for how a set is distributed over the ranks and where
+    its files must be. The quadrature must match the problem's; files that record the number of
+    files must also record their quadrature. This call is collective.
+
+    Raises
+    ------
+    RuntimeError
+        On every rank, if a file is missing, malformed, or does not match the problem, if the
+        files of the set record different write identifiers or solution provenance
+        (roles, adjoint orientations, or whether they record them), or if a local cell is in no
+        file.
     )",
     py::arg("file_base")
   );
