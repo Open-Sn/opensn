@@ -7,6 +7,8 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/wgs_context.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/iterative_methods/iteration_logging.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/compute/lbs_compute.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/sweep_wgs_context.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/sweep_chunk.h"
 #include "framework/logging/log.h"
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
 #include "framework/mesh/mesh/mesh.h"
@@ -71,6 +73,22 @@ DiscreteOrdinatesSolver::DiscreteOrdinatesSolver(const InputParameters& params)
   ags_groupset_order_ = order == "descending" ? AGSGroupsetOrder::DESCENDING
                         : order == "auto"     ? AGSGroupsetOrder::AUTO
                                               : AGSGroupsetOrder::ASCENDING;
+}
+
+ScopedRestore
+DiscreteOrdinatesSolver::PrepareSweepBuffers() const
+{
+  const auto context = [this](int id) -> SweepWGSContext&
+  { return dynamic_cast<SweepWGSContext&>(do_problem_->GetWGSContext(id)); };
+  ScopedRestore release(
+    [this, context]
+    {
+      for (const auto& groupset : do_problem_->GetGroupsets())
+        context(groupset.id).sweep_chunk->FreeSweepBuffers();
+    });
+  for (const auto& groupset : do_problem_->GetGroupsets())
+    context(groupset.id).sweep_scheduler.PrepareForSolve();
+  return release;
 }
 
 ScopedRestore

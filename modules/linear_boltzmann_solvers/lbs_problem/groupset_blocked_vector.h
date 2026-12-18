@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "framework/simd/simd_allocator.h"
 #include <cassert>
 #include <cstddef>
 #include <cstdint>
@@ -21,6 +22,12 @@ class GroupsetBlockedSpan;
  * Owner of a local flux-moment vector, such as the scalar flux or the source moments: one
  * contiguous buffer split into blocks, one per groupset, in the order of FluxMomentLayout.
  *
+ * The buffer and each block start on a SIMD-width boundary. Block offsets follow
+ * FluxMomentLayout::ComputeBlockOffsets. Up to FluxMomentLayout::GetBlockAlignment() - 1 pad
+ * entries come before each block after the first. Resize zeros the pad entries. Fill and Assign
+ * preserve them, and Scale keeps them zero for a finite factor. Code that writes through Data
+ * must also preserve zero padding.
+ *
  * Block(b) returns the current storage of block b. That is the owned storage, unless a
  * ScopedBlockOverride redirects the block to other memory of the same size for the guard's
  * lifetime, for example to let a transport sweep write directly into a solver's vector. Code that
@@ -34,7 +41,7 @@ class GroupsetBlockedSpan;
  * The buffer can also hold a tail: spare entries directly after the last block, which a solver
  * can use to extend the last block's storage with unknowns that are not flux moments (see
  * ReserveTail and OwnedBlockWithTail). The tail is not part of the vector: Size, Empty, Data, Fill,
- * Scale and Assign cover the blocks only.
+ * Scale and Assign cover the blocks and the pad entries between them only.
  *
  * Fill, Scale and Assign keep the buffer address. Only Resize and ReserveTail can reallocate the
  * buffer, and they then increment GetGeneration, so holders of pointers into the owned storage can
@@ -49,7 +56,14 @@ public:
 
   GroupsetBlockedVector() = default;
 
-  /// Allocates zero-filled blocks with the given entry counts.
+  /**
+   * Zero-filled vector with a specified block layout.
+   *
+   * Use the offsets from FluxMomentLayout::ComputeBlockOffsets.
+   *
+   * \param block_sizes Entry count of each groupset block.
+   * \throw std::length_error If the block layout exceeds the vector size limit.
+   */
   explicit GroupsetBlockedVector(const std::vector<std::size_t>& block_sizes);
 
   // Overrides point at the vector, so it can be neither copied nor moved.
@@ -60,9 +74,15 @@ public:
   ~GroupsetBlockedVector() = default;
 
   /**
-   * Sets the block entry counts and every entry, including the tail, to zero. Keeps the tail
-   * capacity. The generation changes when the block sizes or the buffer address change. Throws
-   * std::logic_error while a block is redirected.
+   * Resize the blocks and zero the storage.
+   *
+   * Use the offsets from FluxMomentLayout::ComputeBlockOffsets and retain the tail capacity.
+   * Zero the block entries, padding, and tail. The generation changes when the layout or address
+   * changes.
+   *
+   * \param block_sizes New entry count of each groupset block.
+   * \throw std::logic_error If any block has an active override.
+   * \throw std::length_error If the block layout and tail exceed the vector size limit.
    */
   void Resize(const std::vector<std::size_t>& block_sizes);
 
@@ -86,13 +106,24 @@ public:
     return block_offset_[block];
   }
 
+  /**
+   * Return the entry count of a groupset block.
+   *
+   * \param block Valid zero-based block index.
+   * \return Number of entries in the block, excluding padding.
+   */
   std::size_t GetBlockSize(std::size_t block) const
   {
     assert(block < GetNumBlocks() && "GroupsetBlockedVector: block out of range.");
-    return block_offset_[block + 1] - block_offset_[block];
+    return block_size_[block];
   }
 
-  /// Total entry count of all blocks, without the tail.
+  /**
+   * Return the size of the whole vector.
+   *
+   * Count the block entries and padding before the tail. For a FluxMomentLayout, this is
+   * GetStorageSize().
+   */
   std::size_t Size() const { return block_offset_.back(); }
 
   bool Empty() const { return Size() == 0; }
@@ -147,7 +178,14 @@ public:
    */
   std::span<double> OwnedBlockWithTail(std::size_t block, std::size_t tail_size);
 
-  /// The whole owned vector, without the tail. Throws std::logic_error while a block is redirected.
+  /**
+   * Return the writable portion of the owned vector before the tail.
+   *
+   * The span includes padding. Writes must preserve zero padding.
+   *
+   * \return Span of the owned block entries and padding.
+   * \throw std::logic_error If any block has an active override.
+   */
   std::span<double> Data()
   {
     if (IsRedirected())
@@ -176,16 +214,28 @@ public:
    */
   GroupsetBlockedSpan<const double> ConstBlocks() const;
 
-  /// Sets every entry. Throws std::logic_error while a block is redirected.
+  /**
+   * Fill every block with a value.
+   *
+   * Padding retains its value.
+   *
+   * \param value Value to write to each block entry.
+   * \throw std::logic_error If any block has an active override.
+   */
   void Fill(double value);
 
   /// Multiplies every entry by `factor`. Throws std::logic_error while a block is redirected.
   void Scale(double factor);
 
   /**
-   * Copies `values` into the whole buffer; `values` may be the buffer itself, but must not
-   * otherwise overlap it. Throws std::invalid_argument unless `values` has Size() entries, and
-   * std::logic_error while a block is redirected.
+   * Copy flux-moment block entries from another vector.
+   *
+   * Copy the blocks and preserve the padding. The source may be the owned buffer itself. Any other
+   * overlap is invalid.
+   *
+   * \param values Whole vector with the same block offsets.
+   * \throw std::invalid_argument If values does not contain Size() entries.
+   * \throw std::logic_error If any block has an active override.
    */
   void Assign(std::span<const double> values);
 
@@ -203,10 +253,17 @@ private:
   [[noreturn]] static void ThrowReadOnlyBlock(std::size_t block);
   [[noreturn]] static void ThrowRedirected(const char* operation);
 
-  /// The blocks, in order, followed by the tail.
-  std::vector<double> data_;
-  /// Offset of each block, followed by the total entry count of the blocks.
+  /// The blocks, in order, followed by the tail. The buffer starts on a SIMD-width boundary.
+  SimdVector<double> data_;
+  /**
+   * Offsets of the blocks followed by the end of the last block.
+   *
+   * See FluxMomentLayout::ComputeBlockOffsets.
+   */
   std::vector<std::size_t> block_offset_{0};
+  /// Entry count of each block, without pad entries.
+  std::vector<std::size_t> block_size_;
+  /// Current override for each groupset block.
   std::vector<Redirect> redirect_;
   std::size_t num_redirected_ = 0;
   std::uint64_t generation_ = 0;
@@ -300,7 +357,7 @@ public:
 
   /**
    * Blocks of `buffer`, a whole vector in the order of `layout`. Throws std::invalid_argument
-   * unless `buffer` has layout.GetNumLocalDOFs() entries.
+   * unless `buffer` has layout.GetStorageSize() entries.
    */
   GroupsetBlockedSpan(std::span<T> buffer, const FluxMomentLayout& layout);
 

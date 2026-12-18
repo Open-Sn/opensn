@@ -75,8 +75,14 @@ into many messages, and each one adds posting, matching, and polling work. With
 a 32 KiB limit, GPU sweeps on a few nodes ran up to 2.8 times slower. Messages
 below the limit are not affected, so the default rarely needs changing.
 
+The same option limits ordinary messages and delayed chunks in CPU CBC sweeps.
+The minimum is 1024 bytes, including the OpenSn message header where present.
+Communicating AAH ranks must use the same limit. Ordinary host CBC messages
+use the sending rank's limit. Delayed host CBC chunks use the smallest limit
+across all ranks, rounded down to whole doubles.
+
 The ``max_mpi_outstanding_sends`` problem option limits how many sweep messages
-each rank may have posted and not yet completed in a CPU AAH sweep. Messages
+each rank may have posted and not yet completed in a CPU AAH or CBC sweep. Messages
 beyond the limit wait in a queue and are posted as earlier ones complete. With
 CSDA, the angular-flux message and its energy-derivative partner count as two
 sends and are posted together. A pair is posted when no other send is
@@ -86,12 +92,16 @@ that OFI is failing to make progress on posting a send because of rendezvous
 message resource exhaustion, and a run can hang. Set the limit a little below
 ``FI_CXI_DEFAULT_TX_SIZE``, for example 448 for a transmit queue of 512. The
 limit does not change the solution, but a small limit can slow the sweep. The
-option requires ``sweep_type="AAH"`` and ``use_gpus=False``.
+option requires a CPU sweep (``use_gpus=False``) when positive. Ordinary and
+delayed host CBC sends share one limit per rank and groupset.
 
 Running with GPUs
 =================
 
 GPU acceleration is requested in the problem definition with ``use_gpus=True``.
+See :doc:`discrete_ordinates_problems` for the GPU options that must agree on
+all MPI ranks.
+
 For example:
 
 .. code-block:: python
@@ -145,7 +155,10 @@ Each MPI rank selects its GPU at startup:
   runtime that reaches one GPU through two backends, for example Level Zero and
   OpenCL, lists it twice, and OpenSn counts it once. If the device does not
   report its PCI address or UUID, OpenSn compares device indices instead, which
-  is correct when every rank sees all GPUs of its node or only its own. A
+  is correct when every rank sees all GPUs of its node or only its own. If only
+  some ranks can read these identifiers, a rank without them takes the
+  identifiers of the first rank on its node that has them and sees as many
+  GPUs. This assumes that both ranks list the same GPUs in the same order. A
   PETSc built with SYCL keeps its own GPU selection.
 * An MPI library built with GPU support can create a context on the first GPU
   each rank sees while MPI initializes, before OpenSn selects a GPU. When
@@ -189,6 +202,40 @@ On AMD MI300A nodes with Cray MPICH, GPU-aware AAH sweeps have shown
 intermittent GPU memory access faults with Cray MPICH's intra-node GPU IPC
 path. Set ``MPICH_GPU_IPC_ENABLED=0`` to use its other intra-node path. In
 OpenSn scaling runs this cost no measurable time.
+
+Peak memory reporting
+=====================
+
+On normal completion, the console and the Python module report peak memory
+usage in decimal GB (10⁹ bytes) with up to six significant digits. For example:
+
+.. code-block:: text
+
+   Total peak host memory usage:           1.84236 GB
+   Total peak device memory usage:        13.2119  GB (OpenSn allocations, 8 ranks)
+   Total peak host + device memory usage: 15.0543  GB (upper bound)
+
+``Total peak host memory usage`` is the sum of the peak resident set sizes
+(RSS) of all MPI ranks. The line appears only when every rank can read its
+peak RSS.
+
+``Total peak device memory usage`` is the sum, over all MPI ranks, of the peak
+bytes that OpenSn requested on the GPU. If host threads allocate and free at
+the same time, the reported value can exceed the actual peak. It excludes pinned
+host memory and memory that libraries such as PETSc and GPU-aware MPI allocate.
+The line appears when the sum is positive and gives the number of MPI ranks in
+the sum.
+
+``Total peak host + device memory usage`` is the sum of the two values above.
+It appears only when both of the other lines appear. It is an upper bound on
+the peak of host RSS plus OpenSn device bytes. The peaks of different ranks can
+occur at different times. The host and device peaks of one rank can also occur
+at different times.
+
+When Caliper is active, each rank with an available peak RSS records it in bytes
+as ``opensn.memory.highwatermark_bytes``.
+In GPU builds, every rank records its device value in bytes as
+``opensn.memory.device.highwatermark_bytes``, including zero.
 
 Typical execution pattern
 =========================

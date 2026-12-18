@@ -11,7 +11,11 @@ setting.
 terms.
 
 FP_RATIO_ACTUAL = 1.2 from scaling sigma_f by 1.2.
+The option sweep_type selects "AAH" (default) or "CBC".
 """
+
+# The prescribed step gives the reference ratio of 1.2. The 1e-06 limit allows for iteration and
+# roundoff errors.
 
 import os
 import sys
@@ -78,6 +82,7 @@ if __name__ == "__main__":
             "verbose_inner_iterations": False,
             "verbose_outer_iterations": False,
         },
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
     keigen = PowerIterationKEigenSolver(problem=phys)

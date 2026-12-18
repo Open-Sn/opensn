@@ -5,7 +5,11 @@
 1D 1G keigenvalue test using power iteration
 The problem sets use_precursors=False, so it computes the prompt eigenvalue k_p.
 Test: Final k-eigenvalue: 0.9945456
+The option sweep_type selects "AAH" (default) or "CBC".
 """
+
+# The discrete S32 reference in keigenvalue_transport_1d_1g_cmfd.py gives k = 0.9945456, within
+# 1e-5 of the 0.99454 gold.
 
 import os
 import sys
@@ -67,7 +71,8 @@ if __name__ == "__main__":
             "use_precursors": False,
             "verbose_inner_iterations": False,
             "verbose_outer_iterations": True,
-        }
+        },
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
     k_solver = NonLinearKEigenSolver(
         problem=phys,

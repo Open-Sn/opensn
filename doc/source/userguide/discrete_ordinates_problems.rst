@@ -190,6 +190,13 @@ This selects the sweep type:
 ------------
 
 This requests GPU acceleration where supported.
+Use the same ``use_gpus`` value on every MPI rank.
+For GPU sweeps, use the same ``deterministic_sweeps`` value on every rank.
+Construction raises ``ValueError`` on all ranks if either required value differs.
+
+GPU sweeps support up to 10 spatial degrees of freedom per cell.
+If any cell exceeds this limit, construction raises ``RuntimeError`` on all
+MPI ranks and reports the global maximum.
 
 Fused GPU scheduling options
 ----------------------------
@@ -322,6 +329,7 @@ the reading problem's layout differs on any rank, a steady-state restart logs a
 warning and starts from zero delayed angular flux, which affects only the
 initial iterate, and a full transient restart raises an error. Restart files
 written before the fingerprint was added are checked by size only.
+For CBC, the fingerprint also includes the cut faces and their vertex order.
 
 .. note::
 
@@ -386,6 +394,19 @@ The option covers the sweeps only. With CMFD acceleration on several MPI ranks,
 a SuperLU_DIST coarse solve can still change the last bits from run to run. See
 :ref:`cmfd-coarse-linear-solver` for a coarse solver that does not.
 
+Sweep setup threads
+-------------------
+
+Set ``sweep_setup_threads`` to limit host threads per rank for sweep ordering
+and FLUDS setup, including rebuilds. GPU CBC FLUDS setup is serial. The
+number of independent setup tasks also limits the thread count.
+
+The default, ``0``, uses the OpenSn thread count set by ``OPENSN_NUM_THREADS``
+(default ``1``). Positive values are capped at that count. To use two setup
+threads, set ``OPENSN_NUM_THREADS=2`` and leave the option at zero.
+The calling thread handles MPI. The option preserves the sweep
+orderings and FLUDS data.
+
 Setting options after construction
 ----------------------------------
 
@@ -424,8 +445,11 @@ Operationally, the two sweep types are different:
 
 * ``"AAH"`` is the more general aggregated sweeper and should be treated as the
   default production choice.
+  AAH starts an angle set when its ordinary upstream messages and boundary
+  dependencies are ready. The CPU sweeps local cells in dependency order. Both
+  AAH GPU schedulers use dependency levels.
 * ``"CBC"`` is a cell-by-cell sweeper that preserves exact cell-to-cell
-  dependencies.
+  dependencies on ordinary upwind faces.
 
 The practical differences are:
 
@@ -433,12 +457,19 @@ The practical differences are:
 * ``AAH`` can break both local and inter-partition sweep cycles by removing
   feedback-arc-set edges and lagging the corresponding angular-flux
   dependencies.
-* ``CBC`` does not support local sweep cycles.
+* Host CBC starts angle sets in configured order and starts more when all
+  active sets have to wait. Each ready cell runs when its required face values
+  are available. The host queues ordinary outgoing values as cells finish.
+* Host CBC cuts local cell dependencies and selected nonlocal faces in cell
+  cycles with ``allow_cycles=True``. It uses delayed angular flux on cut faces.
+  With an acyclic global cell graph, CBC needs no spatial cuts even if rank
+  dependencies are cyclic.
 
 .. note::
 
-   In the ``AAH`` implementation, the lagged data is tied specifically to
-   cycle-breaking dependencies. It is not a general statement that all angular
+   In the ``AAH`` implementation, spatial lagging is tied specifically to
+   cycle-breaking dependencies. Opposing reflecting boundaries can also lag
+   incoming angular flux. It is not a general statement that all angular
    fluxes are always lagged.
 
 Practical recommendation:
@@ -448,9 +479,7 @@ Practical recommendation:
 * Both ``AAH`` and ``CBC`` support time-dependent (transient) mode.
 * Both ``AAH`` and ``CBC`` are available for CPU curvilinear
   :py:class:`pyopensn.solver.DiscreteOrdinatesCurvilinearProblem` solves.
-* Choose ``CBC`` only when the sweep graph is known to be acyclic or when
-  you have verified it meets the acyclicity requirement for your specific
-  problem.
+* GPU ``CBC`` requires an acyclic cell graph. GPU transient mode requires ``AAH``.
 
 Problem Modes
 =============
@@ -1615,7 +1644,8 @@ Requirements and current limitations:
   support ``"azimuthal"``. In 1D spherical geometry ``"azimuthal"`` forms one
   inward and one outward angle set.
 * ``sweep_type`` may be ``"AAH"`` or ``"CBC"`` in both geometries on the CPU.
-  CBC requires an acyclic spatial sweep graph, which the 1D radial mesh satisfies.
+  The 1D radial mesh has an acyclic spatial sweep graph. Host CBC can break
+  spatial sweep cycles in RZ geometry with ``allow_cycles=True``.
   Both sweep types use the same angular redistribution, starting
   direction, and boundary treatment.
 * In ``r-z``, reflecting boundaries are supported only on the symmetry axis

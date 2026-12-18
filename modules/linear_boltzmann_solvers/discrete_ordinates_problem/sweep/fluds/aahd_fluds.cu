@@ -128,7 +128,7 @@ AAHD_DelayedLocalBank::UploadOldToDevice(crb::Stream& stream)
 }
 
 double*
-AAHD_DelayedLocalBank::GetOldDeviceStorage()
+AAHD_DelayedLocalBank::GetOldDeviceStorage() const
 {
   return device_old_storage.get();
 }

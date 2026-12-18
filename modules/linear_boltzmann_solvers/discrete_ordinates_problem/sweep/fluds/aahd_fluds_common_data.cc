@@ -416,12 +416,14 @@ void
 AAHD_FLUDSCommonData::CopyFlattenNodeIndexToDevice()
 {
 }
+#endif
 
 void
 AAHD_FLUDSCommonData::DeallocateDeviceMemory()
 {
+  device_node_indexes_ = nullptr;
+  device_node_indexes_memory_.reset();
 }
-#endif
 
 AAHD_FLUDSCommonData::~AAHD_FLUDSCommonData()
 {

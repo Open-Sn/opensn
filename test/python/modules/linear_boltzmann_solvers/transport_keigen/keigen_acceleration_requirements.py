@@ -28,9 +28,16 @@ configuration that satisfies it:
 15. A valid 2-by-2 reactor-lattice CMFD mesh (accepted and creates four coarse cells).
 16. sweeps_per_update with SCDSA acceleration (rejected: it applies only with CMFD).
 
+17-19. For SCDSA with CBC, opposing reflecting boundaries add delayed
+    angular degrees of freedom. Each rank rejects one sweep and accepts two.
+    With vacuum boundaries and no delayed angular degrees of freedom, each rank
+    accepts one sweep.
+
 Checks:
-  KEIGEN_ACCELERATION_REQUIREMENTS_PASSED: number of cases (of 16) that behave as described.
+  KEIGEN_ACCELERATION_REQUIREMENTS_PASSED: count of the 19 cases with the expected result.
 """
+
+# The expected rejection follows from the input constraints. This check has no host AAH flux gold.
 
 import os
 import sys
@@ -53,7 +60,7 @@ from pyopensn.aquad import (
     GLCProductQuadrature2DXY,
     GLProductQuadrature1DSpherical,
 )
-from pyopensn.mesh import OrthogonalMeshGenerator
+from pyopensn.mesh import KBAGraphPartitioner, OrthogonalMeshGenerator
 from pyopensn.solver import (
     CMFDAcceleration,
     DiscreteOrdinatesCurvilinearProblem,
@@ -77,13 +84,15 @@ def groupset(groups, quadrature, **extra):
     return block
 
 
-def xy_problem(grid, xs, num_groups, groupsets, boundary_conditions=None, options=None):
+def xy_problem(grid, xs, num_groups, groupsets, boundary_conditions=None, options=None,
+               sweep_type="AAH"):
     return DiscreteOrdinatesProblem(
         mesh=grid,
         num_groups=num_groups,
         groupsets=groupsets,
         xs_map=[{"block_ids": [0], "xs": xs}],
         boundary_conditions=boundary_conditions or [],
+        sweep_type=sweep_type,
         options={"verbose_inner_iterations": False, "verbose_outer_iterations": False,
                  **(options or {})},
     )
@@ -273,6 +282,26 @@ if __name__ == "__main__":
         )
         == "rejected"
     )
+
+    # Only one rank has delayed angular flux with the opposing reflecting faces.
+    save_psi = {"save_angular_flux": True}
+    cbc_grid = OrthogonalMeshGenerator(
+        node_sets=[[0.0, 0.5, 1.0], [0.0, 0.5, 1.0]],
+        partitioner=KBAGraphPartitioner(nx=size, xcuts=[i / size for i in range(1, size)]),
+    ).Execute()
+    cbc_grid.SetUniformBlockID(0)
+    reflecting = [{"name": name, "type": "reflecting"} for name in ("xmin", "xmax")]
+    for boundaries, sweeps, expected in ((reflecting, 1, "rejected"),
+                                         (reflecting, 2, "accepted"),
+                                         ([], 1, "accepted")):
+        problem = xy_problem(
+            cbc_grid, fissile, 1, [groupset((0, 0), xy_quad(), l_max_its=sweeps)],
+            boundaries, save_psi, sweep_type="CBC",
+        )
+        passed += on_all_ranks(
+            outcome(pi(problem, SCDSAAcceleration(problem=problem)),
+                    "one sweep per iteration") == expected
+        )
 
     MPIAllReduce(0)
     if rank == 0:

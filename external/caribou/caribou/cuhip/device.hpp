@@ -5,9 +5,11 @@
  */
 #pragma once
 
-#include <cstddef>  // std::size_t
-#include <cstdint>  // std::uint32_t
-#include <string>   // std::string
+#include <cstddef>    // std::size_t
+#include <cstdint>    // std::uint32_t
+#include <optional>   // std::optional
+#include <stdexcept>  // std::runtime_error, std::invalid_argument
+#include <string>     // std::string
 
 #include "caribou/backend.hpp"
 #include "caribou/cuhip/api.hpp"        // GPU_API, CUDA_OR_HIP
@@ -77,13 +79,21 @@ inline int get_device_attribute(std::uint32_t device_id, ::CUDA_OR_HIP(DeviceAtt
 }
 
 inline std::uint32_t get_num_compute_units(std::uint32_t device_id) {
-    return static_cast<std::uint32_t>(get_device_attribute(
-        device_id, ::CUDA_OR_HIP(DevAttrMultiProcessorCount, DeviceAttributeMultiprocessorCount)));
+    return static_cast<std::uint32_t>(
+        get_device_attribute(device_id, ::CUDA_OR_HIP(DevAttrMultiProcessorCount, DeviceAttributeMultiprocessorCount)));
 }
 
 inline std::uint32_t get_warp_size(std::uint32_t device_id = get_current_device()) {
     return static_cast<std::uint32_t>(
         get_device_attribute(device_id, ::CUDA_OR_HIP(DevAttrWarpSize, DeviceAttributeWarpSize)));
 }
+
+inline bool is_integrated(std::uint32_t device_id) {
+    return get_device_attribute(device_id, ::CUDA_OR_HIP(DevAttrIntegrated, DeviceAttributeIntegrated)) != 0;
+}
+
+inline std::optional<std::string> try_get_pci_bus_id(std::uint32_t device_id) { return get_pci_bus_id(device_id); }
+
+inline std::optional<std::string> try_get_uuid(std::uint32_t device_id) { return get_uuid(device_id); }
 
 }  // namespace caribou::impl

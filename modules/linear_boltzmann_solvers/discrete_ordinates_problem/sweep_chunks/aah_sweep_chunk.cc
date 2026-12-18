@@ -32,44 +32,14 @@ AAHSweepChunk::AAHSweepChunk(DiscreteOrdinatesProblem& problem, LBSGroupset& gro
     cell_data_(problem.GetAAHCellSweepData()),
     sweep_impl_(&AAHSweepChunk::Sweep_Generic)
 {
-  // Sweep_FixedN<N> specializes the entire mesh sweep at compile time and is strictly faster
-  // than the per-cell dispatch in AAH_Sweep_Unified when it applies -- but it only applies when
-  // every cell in the mesh shares the same node count N, and N is in [2, 8]. AAH_Sweep_Unified's
-  // per-cell solve-strategy switch adds fixed overhead that's negligible for large group counts
-  // but could dominate few-group problems. Per-cell dispatch is only the fallback for genuinely
-  // mixed-topology meshes or a uniform N outside [2, 8].
-  if (min_num_cell_dofs_ == max_num_cell_dofs_ and min_num_cell_dofs_ >= 2 and
-      min_num_cell_dofs_ <= 8)
-  {
-    switch (min_num_cell_dofs_)
-    {
-      case 2:
-        sweep_impl_ = &AAHSweepChunk::Sweep_FixedN<2>;
-        break;
-      case 3:
-        sweep_impl_ = &AAHSweepChunk::Sweep_FixedN<3>;
-        break;
-      case 4:
-        sweep_impl_ = &AAHSweepChunk::Sweep_FixedN<4>;
-        break;
-      case 5:
-        sweep_impl_ = &AAHSweepChunk::Sweep_FixedN<5>;
-        break;
-      case 6:
-        sweep_impl_ = &AAHSweepChunk::Sweep_FixedN<6>;
-        break;
-      case 7:
-        sweep_impl_ = &AAHSweepChunk::Sweep_FixedN<7>;
-        break;
-      case 8:
-        sweep_impl_ = &AAHSweepChunk::Sweep_FixedN<8>;
-        break;
-      default:
-        break;
-    }
-  }
+  if (min_num_cell_dofs_ == max_num_cell_dofs_)
+    sweep_impl_ = detail::SelectFixedNodeSweepKernel(min_num_cell_dofs_,
+                                                     &AAHSweepChunk::Sweep_Generic,
+                                                     []<unsigned int N>
+                                                     { return &AAHSweepChunk::Sweep_FixedN<N>; });
   group_block_size_ = ComputeGroupBlockSize(groupset_.GetNumGroups());
   EnableCompactGroupsetMoments(problem.GetFluxMomentLayout());
+  EnableMassWeightedSource(problem.GetMassWeightedSourceStorage(), opensn_num_threads);
 }
 
 void
@@ -101,7 +71,8 @@ AAHSweepChunk::Sweep_Generic(AngleSet& angle_set)
                     nullptr,
                     group_block_size_,
                     &cell_data_,
-                    GetGroupsetMoments()};
+                    GetGroupsetMoments(),
+                    GetMassWeightedSource()};
 
   AAH_Sweep_Unified(data, angle_set);
 }
