@@ -223,6 +223,20 @@ before the next starts, which serializes the small batches that form when angle
 sets become ready a few at a time on multiple ranks. More lanes help until the
 ready work no longer fills them. The option is ignored unless ``fused_aao_sweep=True``.
 
+For steady transport with single-direction angle sets, the fused GPU sweep can
+transform moments in batches. This applies when each local cell has the same
+number of nodes (four or eight), there are at least ten moments and
+``deterministic_sweeps`` is off. See the CSDA guide for the separate conditions
+on charged-particle sweeps.
+
+Up to four directions share a read of each source moment before the local
+sweep. After the sweep, their contributions to each flux moment are summed
+before a single atomic update. The change in summation order can affect
+roundoff. Each lane reuses a buffer of up to 512 MiB per groupset for
+directional sources and angular fluxes. A large batch runs in subsets.
+If even one direction exceeds the limit, the sweep computes the transforms
+within each cell.
+
 ``time_dependent``
 ------------------
 

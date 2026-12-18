@@ -288,6 +288,15 @@ reuses this storage between batches, up to 128 MiB per lane per groupset.
 Batches that exceed this limit and other sweep configurations use one
 thread per cell and direction for the entire groupset.
 
+For four-node cells, the fused sweep can also transform source moments to
+angular sources before the sweep and transform the resulting angular fluxes
+back to moments afterwards. Up to four ready directions share each source
+load and contribute a single sum to each flux moment. This changes the order
+of floating-point additions. The lane reuses one buffer for both transforms,
+limited to 512 MiB per lane per groupset. Wider batches run in subsets. If
+one direction exceeds this limit, the sweep computes moments inside each
+cell instead.
+
 When the Krylov vectors reside on a CUDA device, energy-ordered within-group
 DSA can transfer just the scalar flux and delayed angular entries to the
 host. Higher moments remain on the device. The diffusion solves, energy

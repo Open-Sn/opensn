@@ -141,6 +141,8 @@ private:
     crb::DeviceMemory<gpu_kernel::AAHD_BatchSlot> device_slots;
     /// For pipelined CSDA only, one nodal flux and slope per batch member and local cell.
     crb::DeviceMemory<double> csda_state;
+    /// Reused for the source and then the solution of a subset of ready directions.
+    crb::DeviceMemory<double> angular;
   };
   /// Lanes for concurrent fused runs.
   std::vector<FusedLane> lanes_;

@@ -64,6 +64,7 @@ struct CSDADeviceData
  * \param num_moments Number of flux moments.
  * \param begin First group in the tile, relative to the groupset.
  * \param end One past the last group in the tile.
+ * \param angular Optional directional source workspace, overwritten with nodal angular flux.
  * \param state Nodal flux and slope carried between tiles, null for a full groupset.
  */
 template <std::size_t ndofs>
@@ -77,7 +78,8 @@ CSDASweep(const Arguments<SweepKind::AAH>& args,
           const std::uint32_t& num_moments,
           std::uint32_t begin,
           std::uint32_t end,
-          double* state)
+          double* state,
+          double* angular)
 {
   constexpr SweepKind k = SweepKind::AAH;
   constexpr std::size_t next = ndofs + 1;
@@ -145,7 +147,8 @@ CSDASweep(const Arguments<SweepKind::AAH>& args,
                                 angle_group_idx,
                                 group_idx,
                                 num_moments,
-                                args);
+                                args,
+                                angular);
     ComputeSurfaceIntegral<ndofs, k>(
       buffer.A(), buffer.b(), cell, direction, cell_edge_data, angle_group_idx, group_idx, args);
 
@@ -249,7 +252,7 @@ CSDASweep(const Arguments<SweepKind::AAH>& args,
         face_node_counter += face.num_face_nodes;
       }
     }
-    ComputePhi<ndofs, k>(psi, cell, direction, group_idx, num_moments, args);
+    AccumulateOrStoreFlux<ndofs, k>(psi, cell, direction, group_idx, num_moments, args, angular);
     crb::atomic_add(args.phi_e + static_cast<std::uint64_t>(cell_local_idx) * num_groups + g,
                     direction.d2m[0] * psi_e);
     if (args.saved_psi != nullptr)
@@ -282,6 +285,7 @@ CSDATileSize(std::uint32_t ndofs, std::uint32_t groups)
  * \param cell_local_idx Local index of the cell.
  * \param angle_idx Index of the direction in the angle set.
  * \param begin First group of the tile.
+ * \param angular Optional directional workspace for all nodes of this direction.
  * \param state Flux and slope carried between tiles, null to sweep the entire groupset.
  */
 template <std::uint32_t fixed_ndofs>
@@ -290,7 +294,8 @@ CSDASweepCell(const Arguments<SweepKind::AAH>& args,
               const std::uint32_t cell_local_idx,
               const unsigned int angle_idx,
               std::uint32_t begin = 0,
-              double* state = nullptr)
+              double* state = nullptr,
+              double* angular = nullptr)
 {
   CellView cell;
   MeshView(args.mesh_data).GetCellView(cell, cell_local_idx);
@@ -304,6 +309,8 @@ CSDASweepCell(const Arguments<SweepKind::AAH>& args,
     num_moments = quadrature.num_moments;
     quadrature.GetDirectionView(direction, args.directions[angle_idx]);
   }
+  if (angular != nullptr)
+    angular += (cell.phi_node_moment_offset / num_moments) * args.groupset_size;
   const auto tile = CSDATileSize(fixed_ndofs, args.groupset_size);
   const auto end =
     state != nullptr and args.groupset_size - begin > tile ? begin + tile : args.groupset_size;
@@ -318,7 +325,8 @@ CSDASweepCell(const Arguments<SweepKind::AAH>& args,
                                       num_moments,
                                       begin,
                                       end,
-                                      state);
+                                      state,
+                                      angular);
   };
   DispatchCellDOFs<fixed_ndofs>(cell.num_nodes, sweep);
 }
@@ -382,7 +390,8 @@ PipelinedCSDASweepKernel(crb::Index index,
                          std::size_t batch_size,
                          std::size_t num_cells,
                          std::uint32_t first_tile,
-                         double* state)
+                         double* state,
+                         double* angular)
 {
   const auto member = index.get_group<2>();
   const auto row = index.get_group<1>();
@@ -396,7 +405,10 @@ PipelinedCSDASweepKernel(crb::Index index,
                        cell,
                        0,
                        begin,
-                       state + (member * num_cells + cell) * (ndofs + 1));
+                       state + (member * num_cells + cell) * (ndofs + 1),
+                       angular == nullptr
+                         ? nullptr
+                         : angular + member * num_cells * ndofs * shared_args.groupset_size);
 }
 
 // NOLINTEND(cppcoreguidelines-pro-type-reinterpret-cast, modernize-use-auto)

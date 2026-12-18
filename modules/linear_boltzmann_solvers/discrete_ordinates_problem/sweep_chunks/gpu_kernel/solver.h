@@ -105,7 +105,8 @@ ComputeGMS(double* sweep_matrix,
            const unsigned int& angle_group_idx,
            const unsigned int& group_idx,
            const std::uint32_t& num_moments,
-           const Arguments<k>& args)
+           const Arguments<k>& args,
+           const double* angular_source = nullptr)
 {
   // get sigmaT
   double sigma_t = cell.total_xs[args.groupset_start + group_idx];
@@ -117,18 +118,26 @@ ComputeGMS(double* sweep_matrix,
     tau = cell.total_xs[args.xs_num_groups + args.groupset_start + group_idx] * args.inv_theta_dt;
     sigma_t += tau;
   }
-  // compute source term
-  const double* src_moment = args.src_moment + args.phi_groupset_base +
-                             cell.phi_node_moment_offset * args.phi_moment_stride + group_idx;
-  _Pragma("unroll") for (std::uint32_t i = 0; i < ndofs; ++i)
+  // A batched transform can supply the directional source at every node.
+  if (angular_source != nullptr)
   {
-    double src_per_moment = 0.0;
-    for (std::uint32_t m = 0; m < num_moments; ++m)
+    _Pragma("unroll") for (std::uint32_t i = 0; i < ndofs; ++i) s[i] =
+      angular_source[static_cast<std::size_t>(i) * args.groupset_size + group_idx];
+  }
+  else
+  {
+    const double* src_moment = args.src_moment + args.phi_groupset_base +
+                               cell.phi_node_moment_offset * args.phi_moment_stride + group_idx;
+    _Pragma("unroll") for (std::uint32_t i = 0; i < ndofs; ++i)
     {
-      src_per_moment += direction.m2d[m] * (*src_moment);
-      src_moment += args.phi_moment_stride;
+      double src_per_moment = 0.0;
+      for (std::uint32_t m = 0; m < num_moments; ++m)
+      {
+        src_per_moment += direction.m2d[m] * (*src_moment);
+        src_moment += args.phi_moment_stride;
+      }
+      s[i] = src_per_moment;
     }
-    s[i] = src_per_moment;
   }
   if constexpr (time_dependent)
   {
@@ -404,6 +413,27 @@ SaveAngularFlux(const double* psi,
   }
 }
 
+/// Hand off the solved angular flux to a later direction reduction, or accumulate it now.
+/// For a separate transform the nodal sources of this cell and group are no longer needed.
+template <std::size_t ndofs, SweepKind k>
+__CRB_DEVICE_FUNC__ void
+AccumulateOrStoreFlux(const double* psi,
+                      CellView& cell,
+                      DirectionView& direction,
+                      unsigned int group_idx,
+                      std::uint32_t num_moments,
+                      const Arguments<k>& args,
+                      double* angular)
+{
+  if (angular == nullptr)
+    ComputePhi<ndofs, k>(psi, cell, direction, group_idx, num_moments, args);
+  else
+  {
+    _Pragma("unroll") for (std::uint32_t i = 0; i < ndofs; ++i)
+      angular[static_cast<std::size_t>(i) * args.groupset_size + group_idx] = psi[i];
+  }
+}
+
 /// Template device function performing the sweep
 template <std::size_t ndofs, SweepKind k, bool time_dependent = false>
 __CRB_DEVICE_FUNC__ void
@@ -413,7 +443,8 @@ Sweep(const Arguments<k>& args,
       const std::uint64_t* cell_edge_data,
       const unsigned int& angle_group_idx,
       const unsigned int& group_idx,
-      const std::uint32_t& num_moments)
+      const std::uint32_t& num_moments,
+      double* angular = nullptr)
 {
   // initialize buffer
   Buffer<ndofs> buffer;
@@ -426,7 +457,8 @@ Sweep(const Arguments<k>& args,
                                        angle_group_idx,
                                        group_idx,
                                        num_moments,
-                                       args);
+                                       args,
+                                       angular);
   ComputeSurfaceIntegral<ndofs, k>(
     buffer.A(), buffer.b(), cell, direction, cell_edge_data, angle_group_idx, group_idx, args);
   // solve for the angular flux
@@ -434,7 +466,8 @@ Sweep(const Arguments<k>& args,
   // save the result: the downwind flux, outflow, and scalar flux use psi at t^{n+theta}
   WritePsiToFludsAndOutflow<ndofs, k>(
     buffer.b(), cell, direction, cell_edge_data, angle_group_idx, group_idx, args);
-  ComputePhi<ndofs, k>(buffer.b(), cell, direction, group_idx, num_moments, args);
+  AccumulateOrStoreFlux<ndofs, k>(
+    buffer.b(), cell, direction, group_idx, num_moments, args, angular);
   if (args.saved_psi != nullptr)
     SaveAngularFlux<ndofs, k, time_dependent>(buffer.b(), cell, angle_group_idx, args);
 }
