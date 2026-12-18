@@ -84,28 +84,16 @@ SCDSAAcceleration::Initialize()
 
   if (sdm_ == "pwld")
   {
-    diffusion_solver_ = std::make_shared<DiffusionMIPSolver>(std::string(GetName() + "_WGDSA"),
-                                                             sdm,
-                                                             uk_man,
-                                                             bcs,
-                                                             matid_2_mgxs_map,
-                                                             unit_cell_matrices,
-                                                             false,
-                                                             true);
+    diffusion_solver_ = std::make_shared<DiffusionMIPSolver>(
+      GetName(), sdm, uk_man, bcs, matid_2_mgxs_map, unit_cell_matrices, false, true);
   }
   else
   {
     const auto& sdm = do_problem_.GetSpatialDiscretization();
     pwlc_ptr_ = PieceWiseLinearContinuous::New(sdm.GetGrid());
     ghost_info_ = MakePWLDGhostInfo(sdm, do_problem_.GetUnknownManager());
-    diffusion_solver_ = std::make_shared<DiffusionPWLCSolver>(std::string(GetName() + "_WGDSA"),
-                                                              *pwlc_ptr_,
-                                                              uk_man,
-                                                              bcs,
-                                                              matid_2_mgxs_map,
-                                                              unit_cell_matrices,
-                                                              false,
-                                                              true);
+    diffusion_solver_ = std::make_shared<DiffusionPWLCSolver>(
+      GetName(), *pwlc_ptr_, uk_man, bcs, matid_2_mgxs_map, unit_cell_matrices, false, true);
   }
 
   auto& ds = *diffusion_solver_;
@@ -114,19 +102,14 @@ SCDSAAcceleration::Initialize()
   ds.options.verbose = verbose_;
   ds.options.additional_options_string = petsc_options_;
 
-  log.Log() << "Initializing diffusion solver";
   ds.Initialize();
-  opensn::mpi_comm.barrier();
-  log.Log() << "Done Initializing diffusion solver";
 
-  log.Log() << "Assembling A and b";
   std::vector<double> dummy_rhs;
   if (sdm_ == "pwld")
     dummy_rhs.assign(sdm.GetNumLocalDOFs(uk_man), 0.0);
   else
     dummy_rhs.assign(pwlc_ptr_->GetNumLocalAndGhostDOFs(uk_man), 0.0);
   ds.AssembleAand_b(dummy_rhs);
-  log.Log() << "Done Assembling A and b";
 }
 
 namespace

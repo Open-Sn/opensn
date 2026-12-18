@@ -432,26 +432,42 @@ process, ``"direct"`` requires a PETSc build with a parallel LU package.
 default threshold is ``20000`` global unknowns.
 
 OpenSn passes ``wgdsa_petsc_options`` to the groupset's WGDSA solver with
-every policy. Each solver reads only options that carry its prefix. The
-prefix starts with the problem ``name`` followed by ``_WGDSA`` for a
-single WGDSA solver or ``_TGDSA`` for TGDSA. For a problem with the default
-name, ``"-DiscreteOrdinatesProblem_WGDSAksp_type gmres"`` selects GMRES for
-the single WGDSA solver.
-
+every policy. The options are given without the options prefix, which OpenSn
+adds: ``"-ksp_type gmres -pc_type gamg"`` selects GMRES preconditioned by GAMG.
 With ``wgdsa_energy_coupling``, or with ``csda_enabled`` and charged-particle
-groups in the groupset, WGDSA uses one solver per group. Its prefix is the
-problem name followed by ``_WGDSA_g`` and the global group index. For
-example, in a groupset spanning groups 2 through 4,
-``"-DiscreteOrdinatesProblem_WGDSA_g2ksp_type gmres"`` selects GMRES for
-the first group of the groupset.
+groups in the groupset, WGDSA uses one solver per group, and the options apply
+to each. ``-help`` lists the options that the solver reads. ``-ksp_rtol`` and
+``-ksp_max_it`` replace the tolerance and iteration limit that
+``wgdsa_l_abs_tol`` and ``wgdsa_l_max_its`` set, and ``-ksp_atol`` adds an
+absolute tolerance. This holds for options given in ``wgdsa_petsc_options``, in
+``PETSC_OPTIONS`` or in a ``.petscrc`` file.
+
+The options prefix of a WGDSA solver is the problem ``name``, ``_gs``, the
+groupset index, and ``_wgdsa_``. The groupset index is the position of the
+groupset in ``groupsets``, starting at 0. With one solver per group, ``g``, the
+global group index and ``_`` follow. For a problem with the default name, the
+WGDSA solver of the second groupset has the prefix
+``DiscreteOrdinatesProblem_gs1_wgdsa_``, and the solver of group 4 in it has
+``DiscreteOrdinatesProblem_gs1_wgdsa_g4_``. The prefix identifies the solver in
+PETSc output, such as that of ``-ksp_view``, and in ``PETSC_OPTIONS`` and the
+``.petscrc`` files, whose options apply to every solver with that prefix. The
+groupset options take precedence over them.
+
+The iterative WGDSA solvers share the OpenSn communicator. Each still has its
+own matrix and preconditioner. A solver that can factor its matrix gets a
+communicator of its own, which keeps parallel factorizations apart. That is a
+solver with the ``"direct"`` or ``"petsc_options"`` policy, one for which
+``"auto"`` chooses the direct solve, and one whose options, including those of
+``PETSC_OPTIONS`` and the ``.petscrc`` files, set ``-ksp_type`` or
+``-pc_type``. An MPI implementation supports a limited number of communicators,
+so with one solver per group and many groups, such solvers can exhaust them
+even on a few ranks.
 
 Each solver puts its options in the PETSc options database only while
-it sets up or solves, so the options of one groupset do not reach the solvers
-of the other groupsets, which have the same prefix, or of a later problem with
-the same name. PETSc objects that the solver creates, such as the block solvers
-of ``pc_type bjacobi`` and direct solver packages, read the options too. The
-options of ``PETSC_OPTIONS`` and the ``.petscrc`` files apply to every solver,
-and the groupset options take precedence over them.
+it sets up or solves, so they do not reach the solvers of a later problem with
+the same name, which have the same prefix. PETSc objects that the solver creates,
+such as the block solvers of ``pc_type bjacobi`` and direct solver packages, read
+the options too.
 
 ``wgdsa_boundary_closure`` sets the boundary condition of the diffusion
 correction on every boundary where the incoming angular flux is prescribed
@@ -567,8 +583,10 @@ The main TGDSA controls are:
 ``tgdsa_solver_policy``, ``tgdsa_direct_solve_threshold``, ``tgdsa_l_abs_tol``,
 ``tgdsa_l_max_its`` and ``tgdsa_petsc_options`` have the same meaning for the
 TGDSA diffusion correction solve that the corresponding WGDSA options have for
-WGDSA. The TGDSA system has one unknown per spatial node, whatever the number of
-groups. The default threshold is ``20000`` global unknowns.
+WGDSA. The options prefix of the TGDSA solver is the problem ``name``, ``_gs``,
+the groupset index, and ``_tgdsa_``. The TGDSA system has one unknown per
+spatial node, whatever the number of groups. The default threshold is ``20000``
+global unknowns.
 
 TGDSA follows the two-grid method of :cite:t:`gs-adams1993two` in the Jacobi
 form of :cite:t:`gs-ragusa_hanus_TG_2020`. Each groupset iteration lags the

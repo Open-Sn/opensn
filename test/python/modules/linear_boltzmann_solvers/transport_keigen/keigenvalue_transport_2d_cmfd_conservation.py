@@ -80,11 +80,11 @@ if __name__ == "__main__":
                                  for name in ["xmin", "xmax", "ymin", "ymax"]],
             options=dict(verbose_inner_iterations=False, verbose_outer_iterations=False),
             sweep_type="AAH")
-        prefix = f"conservation_{closure}_"
+        name = f"conservation_{closure}"
         matrix_path = f"cmfd_conservation_matrix_{closure}.txt"
         acceleration = CMFDAcceleration(
-            problem=problem, name=prefix, coarse_mesh="identity", coarse_groups=1,
-            petsc_options=f"-{prefix}ksp_view_mat ascii:{matrix_path}")
+            problem=problem, name=name, coarse_mesh="identity", coarse_groups=1,
+            petsc_options=f"-ksp_view_mat ascii:{matrix_path}")
         solver = PowerIterationKEigenSolver(problem=problem, acceleration=acceleration,
                                             max_iters=1, k_tol=1e-10)
         solver.Initialize()

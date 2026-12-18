@@ -62,6 +62,10 @@ public:
   } options;
 
 public:
+  /**
+   * Creates the solver. `name` identifies the solver in messages, and `name` followed by `_` is the
+   * options prefix of its PETSc solver.
+   */
   DiffusionSolver(std::string name,
                   const SpatialDiscretization& sdm,
                   const UnknownManager& uk_man,
@@ -98,8 +102,11 @@ public:
    * sparsity pattern. Creating the RHS vector. Creating the KSP solver. Setting the very
    * specialized parameters for Hypre's BooomerAMG. Note: `PCSetFromOptions` and `KSPSetFromOptions`
    * are called at the end, with the options of PETSC_OPTIONS and the .petscrc files, then the
-   * BoomerAMG parameters, then `options.additional_options_string`. The options are in the global
-   * database only while this solver uses them, so they do not reach other solvers.
+   * BoomerAMG parameters, then `options.additional_options_string`, whose options are given without
+   * the options prefix. The options are in the global database only while this solver uses them, so
+   * they do not reach other solvers. The KSP tolerances and iteration limit are set from
+   * `options.residual_tolerance` and `options.max_iters` before `KSPSetFromOptions`, so PETSc
+   * options replace them. Changes to these two options after this call have no effect.
    */
   void Initialize();
 
@@ -134,6 +141,12 @@ public:
   void Solve(Vec petsc_solution, bool use_initial_guess = false);
 
 protected:
+  /**
+   * Logs the nonzeros used and allocated and the mallocs of the assembled matrix, if the solver is
+   * verbose. Collective over the solver's communicator.
+   */
+  void LogMatrixAssembly() const;
+
   const std::string name_;
   const std::shared_ptr<Mesh> grid_;
   const class SpatialDiscretization& sdm_;
@@ -149,7 +162,9 @@ protected:
   const PetscInt num_global_dofs_;
 
   /**
-   * Duplicate of opensn::mpi_comm owned by this solver, on which the matrix and KSP are created.
+   * Owned duplicate for the matrix and KSP when direct factorization is possible. The default
+   * iterative path borrows opensn::mpi_comm so energy-ordered WGDSA does not allocate a private
+   * OpenSn communicator per group. In that case this member stays null.
    * PETSc keeps one SuperLU_DIST process grid per matrix communicator, and PETSc releases (at
    * least through 3.24.5) the grid of a second factorization on the same communicator twice.
    * A communicator per solver keeps coexisting direct diffusion solvers (e.g. WGDSA and TGDSA)
