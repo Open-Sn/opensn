@@ -30,6 +30,10 @@ public:
 
   explicit CrossSectionSensitivityPostprocessor(const InputParameters& params);
 
+  /**
+   * Computes the sensitivities. If it throws, the values and the scaling state of the previous
+   * call are kept.
+   */
   void Execute();
   void ApplyKEigenvalueScaling(double k_eff);
 

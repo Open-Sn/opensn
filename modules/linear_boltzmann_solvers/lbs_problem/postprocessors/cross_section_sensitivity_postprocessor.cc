@@ -411,6 +411,10 @@ CrossSectionSensitivityPostprocessor::LoadFluxMoments(std::vector<double>& forwa
 void
 CrossSectionSensitivityPostprocessor::Execute()
 {
+  // The rows are computed into a copy and stored only when all of them have been computed, so an
+  // Execute that throws leaves the values and the scaling state of the previous call.
+  auto values = values_;
+
   if (sensitivity_type_ == SensitivityType::SIGMA_T)
   {
     AngularFluxTerm forward_psi;
@@ -422,7 +426,7 @@ CrossSectionSensitivityPostprocessor::Execute()
       const auto sensitivities =
         ComputeTotalSensitivity(cell_local_ids_[i], forward_psi, adjoint_psi);
       for (size_t j = 0; j < sensitivities.size(); ++j)
-        values_(i, j) = sensitivities[j];
+        values(i, j) = sensitivities[j];
     }
   }
   else
@@ -438,10 +442,11 @@ CrossSectionSensitivityPostprocessor::Execute()
           ? ComputeScatterSensitivity(cell_local_ids_[i], forward_phi, adjoint_phi)
           : ComputeProductionSensitivity(cell_local_ids_[i], forward_phi, adjoint_phi);
       for (size_t j = 0; j < sensitivities.size(); ++j)
-        values_(i, j) = sensitivities[j];
+        values(i, j) = sensitivities[j];
     }
   }
 
+  values_ = std::move(values);
   executed_ = true;
   k_eigenvalue_scaled_ = false;
 }

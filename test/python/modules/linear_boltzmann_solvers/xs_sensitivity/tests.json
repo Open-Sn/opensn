@@ -193,7 +193,7 @@
   },
   {
     "file": "keigen_fission_operator_infinite_medium.py",
-    "comment": "In a 2-group infinite medium, the k-eigenvalue production, sigma_t, and scatter sensitivities, normalized with the solver's fission operator, match exact eigenvector derivatives. The fission data are an explicit non-separable PRODUCTION_MATRIX with a CHI block. Repeated or premature k-eigenvalue scaling is rejected.",
+    "comment": "In a 2-group infinite medium, the k-eigenvalue production, sigma_t, and scatter sensitivities, normalized with the solver's fission operator, match exact eigenvector derivatives. The fission data are an explicit non-separable PRODUCTION_MATRIX with a CHI block. Repeated or premature k-eigenvalue scaling is rejected. An array returned by GetValue before the scaling keeps the unscaled values.",
     "args": [
       "scenario=\"matrix\""
     ],
@@ -203,6 +203,12 @@
       {
         "type": "KeyValuePair",
         "key": "XS_SENS_K_SCALING_GUARDED=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "XS_SENS_GETVALUE_IS_COPY=",
         "goldvalue": 1,
         "abs_tol": 0
       },
@@ -363,6 +369,12 @@
       {
         "type": "KeyValuePair",
         "key": "XS_SENS_K_SCALING_GUARDED=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "XS_SENS_GETVALUE_IS_COPY=",
         "goldvalue": 1,
         "abs_tol": 0
       },

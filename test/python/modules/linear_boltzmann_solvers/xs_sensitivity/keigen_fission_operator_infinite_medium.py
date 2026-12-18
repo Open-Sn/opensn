@@ -35,6 +35,10 @@ With use_gpus=True the sweeps run on the GPU.
 XS_SENS_K_SCALING_GUARDED is 1 when ApplyKEigenvalueScaling raises RuntimeError before Execute and
 when the values are already scaled, leaves them unchanged then, and scales them the same way again
 after a new Execute.
+
+XS_SENS_GETVALUE_IS_COPY is 1 when an array returned by GetValue before ApplyKEigenvalueScaling
+still holds the unscaled values after it, while a new GetValue returns the scaled values. GetValue
+used to return a view of the postprocessor's storage, which the scaling changed in place.
 """
 
 import os
@@ -262,6 +266,22 @@ if __name__ == "__main__":
 
     k_scaling_guarded = scaling_guarded()
 
+    def getvalue_is_copy():
+        pp = CrossSectionSensitivityPostprocessor(
+            problem=problem,
+            sensitivity_type="production",
+            group=0,
+            forward_flux_moments=fwd_phi,
+            adjoint_flux_moments=adj_phi,
+        )
+        pp.Execute()
+        unscaled = pp.GetValue()
+        unscaled_value = float(unscaled[0][0])
+        pp.ApplyKEigenvalueScaling(k_eff)
+        return int(unscaled[0][0] == unscaled_value and pp.GetValue()[0][0] != unscaled_value)
+
+    value_is_copy = getvalue_is_copy()
+
     def zero_column_checks():
         relative = relative_k_sensitivity(sensitivity_type="production", group=1)
         pp = CrossSectionSensitivityPostprocessor(
@@ -283,6 +303,7 @@ if __name__ == "__main__":
 
     if rank == 0:
         print(f"XS_SENS_K_SCALING_GUARDED={k_scaling_guarded}")
+        print(f"XS_SENS_GETVALUE_IS_COPY={value_is_copy}")
         print(f"XS_SENS_FISSION_OP_K_REL_ERR={rel_err(k_eff, k_exact):.6e}")
         print(f"XS_SENS_FISSION_OP_PRODUCTION_REL_ERR={production_err:.6e}")
         print(f"XS_SENS_FISSION_OP_SIGMA_T_REL_ERR={sigma_t_err:.6e}")

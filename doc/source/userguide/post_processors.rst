@@ -700,6 +700,13 @@ and ``RuntimeError`` when a file is:
 Leaving both prefixes of a pair empty is therefore an error, as is reading a
 forward file as the adjoint term or the reverse.
 
+These checks concern the kind of solution, not whether it has been computed.
+For an adjoint current state the postprocessor requires that the solver has
+finished. For a forward current state there is no such check: a forward
+problem that has not been solved holds a zero flux, and ``Execute`` then
+returns zero sensitivities without an error. Solve the forward problem before
+calling ``Execute``.
+
 A current-state term is read in place, not copied, so it needs no memory
 beyond what the problem already holds. A current-state ``"sigma_t"`` term
 reads the problem's stored angular flux, so the problem must store it: set
@@ -800,13 +807,29 @@ adjoint pair of states:
 the adjoint state at this point, so the default (current state) is correct
 for that term; only the forward term needs to be pointed at the saved file.
 
+For ``"sigma_t"``, the scaled result is a product of the forward and adjoint
+angular fluxes divided by a product of the forward and adjoint flux moments.
+An eigenvector is defined only up to a factor, and two solves of the same
+problem, for example with the power iteration and with the nonlinear solver,
+can return it with different factors. The angular fluxes and the flux moments
+of the forward term must therefore come from the same forward solve, and those
+of the adjoint term from the same adjoint solve. The postprocessor cannot check
+this. For ``"scatter"`` and ``"production"`` both products use the flux
+moments, so the condition holds when ``Execute`` and
+``ApplyKEigenvalueScaling`` read the same sources.
+
 Results
 -------
 
 After calling ``Execute()``, retrieve results with ``GetValue()``. The
 return value is a 2D array indexed as ``result[region][column]``, where
 ``column`` runs over groups (``"sigma_t"``), scattering moments
-(``"scatter"``), or is a single entry (``"production"``):
+(``"scatter"``), or is a single entry (``"production"``). It is a copy of the
+values of the last successful ``Execute()``, k-eigenvalue scaled if
+``ApplyKEigenvalueScaling()`` has succeeded since, so a later ``Execute()`` or
+``ApplyKEigenvalueScaling()`` does not change an array returned earlier. An
+``Execute()`` that ends with an error leaves the values and the scaling state
+of the previous call:
 
 .. code-block:: python
 
