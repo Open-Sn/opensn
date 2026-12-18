@@ -125,10 +125,20 @@ class AAHD_FLUDS : public FLUDS
 public:
   /// \name Constructor
   /// \{
-  /// Construct and allocate memory for the FLUDS on both the host and device.
+  /**
+   * Construct and allocate memory for the FLUDS on both the host and device.
+   *
+   * \param num_groups Number of groups of the groupset.
+   * \param num_angles Number of directions of the angle set.
+   * \param common_data Data shared by the angle sets of a sweep ordering.
+   * \param energy_slope Whether every face node also holds the CSDA energy slope of each
+   *        direction and group. The slopes follow the node's angular fluxes in every bank, so the
+   *        delayed and non-local views, and the messages between ranks, hold both.
+   */
   AAHD_FLUDS(unsigned int num_groups,
              std::size_t num_angles,
-             const AAHD_FLUDSCommonData& common_data);
+             const AAHD_FLUDSCommonData& common_data,
+             bool energy_slope);
   /// \}
 
   /// \name Deallocate banks
@@ -158,20 +168,22 @@ public:
   /// Get size of non-local incoming bank.
   std::size_t GetNonLocalIncomingNumUnknowns(std::size_t loc) const
   {
-    return common_data_.GetNumNonLocalIncomingNodes()[loc] * num_groups_and_angles_;
+    return common_data_.GetNumNonLocalIncomingNodes()[loc] * node_stride_;
   }
   /// Get size of non-local delayed incoming bank
   std::size_t GetNonLocalDelayedIncomingNumUnknowns(std::size_t loc) const
   {
-    return common_data_.GetNumNonLocalDelayedIncomingNodes()[loc] * num_groups_and_angles_;
+    return common_data_.GetNumNonLocalDelayedIncomingNodes()[loc] * node_stride_;
   }
   /// Get size of non-local outgoing bank
   std::size_t GetNonLocalOutgoingNumUnknowns(std::size_t loc) const
   {
-    return common_data_.GetNumNonLocalOutgoingNodes()[loc] * num_groups_and_angles_;
+    return common_data_.GetNumNonLocalOutgoingNodes()[loc] * node_stride_;
   }
   /// Get number of groups by number of angles
   std::size_t GetStrideSize() const { return num_groups_and_angles_; }
+  /// Get the number of values per face node: GetStrideSize(), or twice that with energy slopes.
+  std::size_t GetNodeStride() const { return node_stride_; }
   /// \}
 
   /// \name Copy delayed fluxes
@@ -186,6 +198,8 @@ public:
   void SetDelayedLocalPsiNewToOld() override;
   /// Add an isotropic nodal correction to the new delayed local and non-local incoming psi.
   void CorrectNewDelayedAngularFlux(const DelayedFluxCorrection& correction) override;
+  /// Add a nodal value to the new delayed local and non-local incoming CSDA energy slopes.
+  void AddToNewDelayedAngularSlope(const DelayedFluxCorrection& correction) override;
   /// Tally the inward partial current of the delayed local and non-local incoming psi.
   void TallyDelayedIncomingCurrent(const AngularQuadrature& quadrature,
                                    const std::vector<std::uint32_t>& angle_indices,
@@ -215,13 +229,20 @@ protected:
    * Calls `fn(cell_local_id, face, face_node, loc, offset)` for every incoming face node of a
    * local cell that reads delayed angular fluxes. `loc` is the index of the delayed predecessor
    * location that sends them, or -1 for a cyclic dependency within this location. The value of
-   * direction n and group g is at `offset + n * num_groups + g` of that delayed storage.
+   * direction n and group g is at `offset + n * num_groups + g` of that delayed storage, and its
+   * energy slope, if stored, num_groups * num_angles entries later.
    */
   template <typename Fn>
   void ForEachDelayedIncomingNode(const Fn& fn) const;
 
+  /// Add the nodal values to the new delayed values `slot_offset` entries into each node's slot.
+  void AddToNewDelayedValues(const DelayedFluxCorrection& correction, std::size_t slot_offset);
+
   /// Reference to the common data.
   const AAHD_FLUDSCommonData& common_data_;
+
+  /// Values per face node in every bank: the angular fluxes, then the energy slopes if stored.
+  const std::size_t node_stride_;
 
   /// Device storage of local angular fluxes.
   crb::DeviceMemory<double> local_psi_;

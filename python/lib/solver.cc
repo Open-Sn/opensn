@@ -1699,9 +1699,10 @@ WrapLBS(py::module& slv)
           - csda_enabled: bool, default=False
             Enable CSDA charged-particle transport for CEPXS data loaded with
             ``csda_format=True``. CSDA requires a Cartesian
-            :class:`SteadyStateSourceSolver` solve, ``sweep_type='AAH'``, CPU
-            sweeps, no ``apply_tgdsa`` in any groupset, and charged-particle
-            group ranges that are not split across groupsets. ``apply_wgdsa``
+            :class:`SteadyStateSourceSolver` solve, ``sweep_type='AAH'``, no
+            ``deterministic_sweeps`` with ``use_gpus=True``, no ``apply_tgdsa``
+            in any groupset, and charged-particle group ranges that are not
+            split across groupsets. ``apply_wgdsa``
             uses a CSDA diffusion operator in groupsets with charged-particle
             groups. All materials must supply identical per-group energy bounds
             or omit them; at least one material must supply the shared structure.

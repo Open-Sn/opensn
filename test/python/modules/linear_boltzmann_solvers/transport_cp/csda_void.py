@@ -14,6 +14,8 @@ the problem energies and preserve conservative deposition and balance. An
 ordinary material with no charge-deposition data must deposit no charge.
 The 1e-10 comparison tolerance covers a 1e-12 linear solve and MPI roundoff;
 the 1e-8 small-stopping-power tolerance also covers the O(1e-10) perturbation.
+
+With use_gpus=True the sweeps run on the GPU.
 """
 
 import os
@@ -101,6 +103,7 @@ def run(gap, stopping=0.0, ordinary_void=False, gap_total=0.0):
         }],
         xs_map=[{"block_ids": [0, 2], "xs": active}, {"block_ids": [1], "xs": void}],
         volumetric_sources=[VolumetricSource(block_ids=[0], group_strength=[1.0])],
+        **({"use_gpus": True} if globals().get("use_gpus", False) else {}),
         options={"csda_enabled": True},
     )
     solver = SteadyStateSourceSolver(problem=problem)

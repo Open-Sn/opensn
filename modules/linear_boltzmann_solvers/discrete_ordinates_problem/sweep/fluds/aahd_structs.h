@@ -197,6 +197,11 @@ struct AAHD_FLUDSPointerSet : public FLUDSPointerSet
   double* __restrict__ delayed_local_psi_old = nullptr;
   /// Pointer to non-local old delayed incoming angular fluxes.
   double* __restrict__ nonlocal_delayed_incoming_psi_old = nullptr;
+  /**
+   * Values stored per face node in every bank. It is stride_size, or twice that with CSDA energy
+   * slopes, which follow the angular fluxes of the node.
+   */
+  std::uint64_t node_stride = 0;
 
   /// Get pointer to the incoming angular flux (if the face is not incoming, a nullptr is returned).
   constexpr double* GetIncomingFluxPointer(const AAHD_NodeIndex& node_index,
@@ -221,11 +226,11 @@ struct AAHD_FLUDSPointerSet : public FLUDSPointerSet
     {
       if (node_index.IsDelayed())
       {
-        return delayed_local_psi_old + node_index.GetIndex() * stride_size + angle_group_idx;
+        return delayed_local_psi_old + node_index.GetIndex() * node_stride + angle_group_idx;
       }
       else
       {
-        return local_psi + node_index.GetIndex() * stride_size + angle_group_idx;
+        return local_psi + node_index.GetIndex() * node_stride + angle_group_idx;
       }
     }
     // non-local case
@@ -233,12 +238,12 @@ struct AAHD_FLUDSPointerSet : public FLUDSPointerSet
     {
       if (node_index.IsDelayed())
       {
-        return nonlocal_delayed_incoming_psi_old + node_index.GetIndex() * stride_size +
+        return nonlocal_delayed_incoming_psi_old + node_index.GetIndex() * node_stride +
                angle_group_idx;
       }
       else
       {
-        return nonlocal_incoming_psi + node_index.GetIndex() * stride_size + angle_group_idx;
+        return nonlocal_incoming_psi + node_index.GetIndex() * node_stride + angle_group_idx;
       }
     }
   }
@@ -260,18 +265,53 @@ struct AAHD_FLUDSPointerSet : public FLUDSPointerSet
     {
       if (node_index.IsDelayed())
       {
-        return delayed_local_psi + node_index.GetIndex() * stride_size + angle_group_idx;
+        return delayed_local_psi + node_index.GetIndex() * node_stride + angle_group_idx;
       }
       else
       {
-        return local_psi + node_index.GetIndex() * stride_size + angle_group_idx;
+        return local_psi + node_index.GetIndex() * node_stride + angle_group_idx;
       }
     }
     // non-local case
     else
     {
-      return nonlocal_outgoing_psi + node_index.GetIndex() * stride_size + angle_group_idx;
+      return nonlocal_outgoing_psi + node_index.GetIndex() * node_stride + angle_group_idx;
     }
+  }
+
+  /**
+   * Get pointer to the incoming CSDA energy slope of a face node, or nullptr where the slope is
+   * zero (a boundary that is not reflecting). The banks must hold energy slopes.
+   */
+  constexpr const double*
+  GetIncomingSlopePointer(const AAHD_NodeIndex& node_index,
+                          unsigned int angle_group_idx,
+                          const double* boundary,
+                          const std::uint64_t* boundary_slope_offset) const noexcept
+  {
+    if (node_index.IsBoundary())
+    {
+      if (not node_index.IsReflecting())
+        return nullptr;
+      return boundary + boundary_slope_offset[node_index.GetIndex()] + angle_group_idx;
+    }
+    return GetIncomingFluxPointer(node_index, angle_group_idx, 0, nullptr, nullptr, false) +
+           stride_size;
+  }
+
+  /**
+   * Get pointer to the outgoing CSDA energy slope of a face node. The banks must hold energy
+   * slopes, and a boundary node must be on a reflecting boundary.
+   */
+  constexpr double*
+  GetOutgoingSlopePointer(const AAHD_NodeIndex& node_index,
+                          unsigned int angle_group_idx,
+                          double* boundary,
+                          const std::uint64_t* boundary_slope_offset) const noexcept
+  {
+    if (node_index.IsBoundary())
+      return boundary + boundary_slope_offset[node_index.GetIndex()] + angle_group_idx;
+    return GetOutgoingFluxPointer(node_index, angle_group_idx, nullptr, nullptr) + stride_size;
   }
 };
 

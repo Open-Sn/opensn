@@ -80,7 +80,10 @@ struct Arguments
     phi = scalar_flux->GetDevicePtr();
     // Copy groupset data to GPU
     if constexpr (k == SweepKind::AAH)
+    {
       boundary_offset = angle_set.GetDeviceBoudnaryOffset();
+      boundary_slope_offset = angle_set.GetDeviceBoundarySlopeOffset();
+    }
     // Copy FLUDS data to GPU and retrieve the pointer set
     flud_data = fluds.GetDevicePointerSet();
     flud_index = fluds.GetCommonData().GetDeviceIndex();
@@ -116,6 +119,23 @@ struct Arguments
   FLUDSPointerSetType flud_data;
   // Source active
   bool is_surface_source_active = false;
+  /**
+   * \name CSDA sweeps
+   * Set by the CSDA sweep chunk, not by the constructor, except for the boundary offsets.
+   * \{
+   */
+  /// Offsets in the boundary storage of the energy slopes of the angle set's boundary nodes.
+  const std::uint64_t* __restrict__ boundary_slope_offset = nullptr;
+  /**
+   * Scalar moment of the energy slope, which the sweep adds to: group g of the groupset in local
+   * cell c is at c * groupset_size + g.
+   */
+  double* __restrict__ phi_e = nullptr;
+  /// CSDA data of the groupset's groups in every block (see CSDADeviceData).
+  const double* __restrict__ csda_data = nullptr;
+  /// Total cross sections of the first block, from which a cell's block index follows.
+  const double* __restrict__ total_xs_base = nullptr;
+  /** \} */
   /**
    * \name Angular-flux storage
    * Device copy of the groupset's angular flux (GpuPsiLocalStorage), laid out cell > angle set >

@@ -16,6 +16,8 @@ active CSDA slowing-down from the sourced group: both downstream fluxes must be
 zero. Acceptance is 1e-9 for a 1e-12 iterative tolerance; no discretization
 error enters these conservation identities or the spatially uniform threshold
 solution.
+
+With use_gpus=True the sweeps run on the GPU.
 """
 
 import math
@@ -140,6 +142,7 @@ def run_case(threshold=False, reflecting=True, rebuild=False):
         xs_map=[{"block_ids": [0], "xs": make_xs(threshold)}],
         volumetric_sources=[source(2.0)],
         boundary_conditions=[{"name": name, "type": boundary} for name in ("zmin", "zmax")],
+        **({"use_gpus": True} if globals().get("use_gpus", False) else {}),
         options={"csda_enabled": True},
     )
     solver = SteadyStateSourceSolver(problem=problem)

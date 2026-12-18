@@ -223,6 +223,20 @@ before the next starts, which serializes the small batches that form when angle
 sets become ready a few at a time on multiple ranks. More lanes help until the
 ready work no longer fills them. The option is ignored unless ``fused_aao_sweep=True``.
 
+For steady transport with single-direction angle sets, the fused GPU sweep can
+transform moments in batches. This applies when each local cell has the same
+number of nodes (four or eight), there are at least ten moments and
+``deterministic_sweeps`` is off. See the CSDA guide for the separate conditions
+on charged-particle sweeps.
+
+Up to four directions share a read of each source moment before the local
+sweep. After the sweep, their contributions to each flux moment are summed
+before a single atomic update. The change in summation order can affect
+roundoff. Each lane reuses a buffer of up to 512 MiB per groupset for
+directional sources and angular fluxes. A large batch runs in subsets.
+If even one direction exceeds the limit, the sweep computes the transforms
+within each cell.
+
 ``time_dependent``
 ------------------
 
@@ -355,8 +369,8 @@ on the host from the stored angular flux, in a fixed order: angle sets in
 aggregation order, then their directions. The option applies to every solver and
 to AAH and CBC sweeps. On CPUs this includes time-dependent, CSDA, and
 curvilinear problems. On GPUs it covers the configurations that GPU sweeps
-support: time-dependent problems with ``sweep_type="AAH"``, and neither CSDA nor
-curvilinear problems. It is meant for debugging and for
+support, except CSDA problems: steady-state problems, and time-dependent
+problems with ``sweep_type="AAH"``. It is meant for debugging and for
 comparisons that need identical iteration histories, not as a production
 setting.
 
@@ -491,6 +505,8 @@ Current restrictions:
 * both ``"AAH"`` and ``"CBC"`` sweep types support GPU acceleration,
 * curvilinear problems do not support GPU acceleration,
 * time-dependent problems support GPU acceleration only with ``sweep_type="AAH"``,
+* CSDA problems support GPU acceleration with ``sweep_type="AAH"``, the only
+  sweep type that CSDA supports, and without ``deterministic_sweeps``,
 * ``options.fused_aao_sweep=True`` requires ``sweep_type="AAH"``.
 
 With ``sweep_type="AAH"`` and the default all-at-once GPU scheduler

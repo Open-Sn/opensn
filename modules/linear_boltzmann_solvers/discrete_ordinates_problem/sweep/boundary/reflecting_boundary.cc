@@ -688,4 +688,12 @@ ReflectingBoundary::GetOffsetToAngleset(const FaceNode& face_node,
   return (offset_[groupset_id] + node_angle_offset) * bank_[groupset_id].groupset_size;
 }
 
+std::uint64_t
+ReflectingBoundary::GetAngularSlopeShift(int groupset_id) const
+{
+  if (not delayed_angular_slope_enabled_)
+    return 0;
+  return extra_data_[groupset_id].slope_stride * bank_[groupset_id].groupset_size;
+}
+
 } // namespace opensn

@@ -222,16 +222,18 @@ AAHD_NonLocalDelayedBank::SetNewToOld()
 
 AAHD_FLUDS::AAHD_FLUDS(unsigned int num_groups,
                        std::size_t num_angles,
-                       const AAHD_FLUDSCommonData& common_data)
+                       const AAHD_FLUDSCommonData& common_data,
+                       bool energy_slope)
   : FLUDS(num_groups, num_angles, common_data.GetSPDS()),
     common_data_(common_data),
-    local_psi_(common_data_.GetLocalNodeStackSize() * num_groups_and_angles_),
+    node_stride_((energy_slope ? 2 : 1) * num_groups_and_angles_),
+    local_psi_(common_data_.GetLocalNodeStackSize() * node_stride_),
     nonlocal_incoming_psi_bank_(common_data_.GetNumNonLocalIncomingNodes(),
                                 common_data_.GetNonLocalIncomingNodeOffsets(),
-                                num_groups_and_angles_),
+                                node_stride_),
     nonlocal_outgoing_psi_bank_(common_data_.GetNumNonLocalOutgoingNodes(),
                                 common_data_.GetNonLocalOutgoingNodeOffsets(),
-                                num_groups_and_angles_)
+                                node_stride_)
 {
   nonlocal_outgoing_psi_bank_.UpdateViews(deplocI_outgoing_psi_view_);
   nonlocal_incoming_psi_bank_.UpdateViews(prelocI_outgoing_psi_view_);
@@ -241,7 +243,7 @@ void
 AAHD_FLUDS::AllocateDelayedLocalPsi()
 {
   delayed_local_psi_bank_ =
-    AAHD_DelayedLocalBank(common_data_.GetNumDelayedLocalNodes(), num_groups_and_angles_);
+    AAHD_DelayedLocalBank(common_data_.GetNumDelayedLocalNodes(), node_stride_);
   delayed_local_psi_bank_.UpdateViews(delayed_local_psi_view_, delayed_local_psi_old_view_);
 }
 
@@ -251,7 +253,7 @@ AAHD_FLUDS::AllocateDelayedPrelocIOutgoingPsi()
   nonlocal_delayed_incoming_psi_bank_ =
     AAHD_NonLocalDelayedBank(common_data_.GetNumNonLocalDelayedIncomingNodes(),
                              common_data_.GetNonLocalDelayedIncomingNodeOffsets(),
-                             num_groups_and_angles_);
+                             node_stride_);
   nonlocal_delayed_incoming_psi_bank_.UpdateViews(delayed_prelocI_outgoing_psi_view_,
                                                   delayed_prelocI_outgoing_psi_old_view_);
 }
@@ -285,17 +287,19 @@ void
 AAHD_FLUDS::ForEachDelayedIncomingNode(const Fn& fn) const
 {
   // An incoming face node of the reading (downwind) cell maps to its delayed storage slot. Each
-  // slot holds every direction and group of the angle set, direction-major.
+  // slot holds every direction and group of the angle set, direction-major, and then their energy
+  // slopes if stored.
   for (const auto& node : common_data_.GetDelayedIncomingNodes())
     fn(node.cell_local_id,
        node.face,
        node.face_node,
        node.location,
-       static_cast<std::size_t>(node.node) * num_groups_and_angles_);
+       static_cast<std::size_t>(node.node) * node_stride_);
 }
 
 void
-AAHD_FLUDS::CorrectNewDelayedAngularFlux(const DelayedFluxCorrection& correction)
+AAHD_FLUDS::AddToNewDelayedValues(const DelayedFluxCorrection& correction,
+                                  const std::size_t slot_offset)
 {
   ForEachDelayedIncomingNode(
     [&](
@@ -303,7 +307,7 @@ AAHD_FLUDS::CorrectNewDelayedAngularFlux(const DelayedFluxCorrection& correction
     {
       double* slot = (loc < 0 ? delayed_local_psi_view_.data()
                               : delayed_prelocI_outgoing_psi_view_[loc].data()) +
-                     offset;
+                     offset + slot_offset;
       for (unsigned int g = 0; g < num_groups_; ++g)
       {
         const double delta = correction(cell_local_id, f, fnode, g);
@@ -313,6 +317,19 @@ AAHD_FLUDS::CorrectNewDelayedAngularFlux(const DelayedFluxCorrection& correction
           slot[n * num_groups_ + g] += delta;
       }
     });
+}
+
+void
+AAHD_FLUDS::CorrectNewDelayedAngularFlux(const DelayedFluxCorrection& correction)
+{
+  AddToNewDelayedValues(correction, 0);
+}
+
+void
+AAHD_FLUDS::AddToNewDelayedAngularSlope(const DelayedFluxCorrection& correction)
+{
+  if (node_stride_ > num_groups_and_angles_)
+    AddToNewDelayedValues(correction, num_groups_and_angles_);
 }
 
 void
@@ -409,6 +426,7 @@ AAHD_FLUDS::GetDevicePointerSet()
   }
   // stride size
   pointer_set.stride_size = num_groups_and_angles_;
+  pointer_set.node_stride = node_stride_;
   return pointer_set;
 }
 
