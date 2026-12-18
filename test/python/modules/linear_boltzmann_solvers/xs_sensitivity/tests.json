@@ -445,5 +445,30 @@
         "abs_tol": 0
       }
     ]
+  },
+  {
+    "file": "execute_failure_keeps_values.py",
+    "comment": "An Execute that raises after computing the first of two rows keeps the values and the k-eigenvalue scaling state of the previous call. Block 1 gets a material with a zero production column between the two calls.",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "XS_SENS_EXECUTE_FAILURE_RAISED=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "XS_SENS_EXECUTE_FAILURE_VALUES_KEPT=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "XS_SENS_EXECUTE_FAILURE_SCALING_KEPT=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ]
   }
 ]

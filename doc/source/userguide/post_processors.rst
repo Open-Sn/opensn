@@ -814,9 +814,14 @@ problem, for example with the power iteration and with the nonlinear solver,
 can return it with different factors. The angular fluxes and the flux moments
 of the forward term must therefore come from the same forward solve, and those
 of the adjoint term from the same adjoint solve. The postprocessor cannot check
-this. For ``"scatter"`` and ``"production"`` both products use the flux
-moments, so the condition holds when ``Execute`` and
-``ApplyKEigenvalueScaling`` read the same sources.
+this.
+
+``ApplyKEigenvalueScaling`` reads the flux moments again for the
+normalization, while the numerator was computed by ``Execute``. The flux
+moments must therefore have the same values in both calls, for every
+sensitivity type. If a new solve changes the current state, or a flux-moment
+file is written again, between the two calls, call ``Execute`` again before
+``ApplyKEigenvalueScaling``.
 
 Results
 -------

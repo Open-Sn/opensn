@@ -219,6 +219,10 @@ WrapPostprocessors(py::module& post)
     of flux moments. An eigenvector is defined only up to a factor, so the angular fluxes and the
     flux moments of each term must come from the same solve.
 
+    :meth:`ApplyKEigenvalueScaling` reads the flux moments again, so they must have the values
+    that :meth:`Execute` used. After a new solve, or after a flux-moment file is written again,
+    call :meth:`Execute` before :meth:`ApplyKEigenvalueScaling`.
+
     A term from the current state is read in place, not copied. A term read from a file is held
     in memory until :meth:`Execute` or :meth:`ApplyKEigenvalueScaling` returns: the angular flux
     of every groupset for sigma_t, or the flux moments otherwise. While the file is read, the

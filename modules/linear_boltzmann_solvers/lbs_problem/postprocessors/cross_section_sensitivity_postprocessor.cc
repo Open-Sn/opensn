@@ -412,7 +412,8 @@ void
 CrossSectionSensitivityPostprocessor::Execute()
 {
   // The rows are computed into a copy and stored only when all of them have been computed, so an
-  // Execute that throws leaves the values and the scaling state of the previous call.
+  // Execute that throws leaves the values and the scaling state of the previous call. They are
+  // copied into the existing storage, which GetValue refers to.
   auto values = values_;
 
   if (sensitivity_type_ == SensitivityType::SIGMA_T)
@@ -446,7 +447,7 @@ CrossSectionSensitivityPostprocessor::Execute()
     }
   }
 
-  values_ = std::move(values);
+  std::copy_n(values.data(), values.size(), values_.data());
   executed_ = true;
   k_eigenvalue_scaled_ = false;
 }
