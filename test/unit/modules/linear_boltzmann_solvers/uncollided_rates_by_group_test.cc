@@ -13,6 +13,7 @@
 #include "framework/math/spatial_discretization/spatial_discretization.h"
 #include "framework/parameters/parameter_block.h"
 #include "framework/runtime.h"
+#include "framework/utils/collective_error.h"
 #include "framework/utils/hdf_utils.h"
 #include <gtest/gtest.h>
 #include <algorithm>
@@ -64,27 +65,55 @@ TempFileName(const std::string& stem, const std::string& extension)
     .string();
 }
 
+/// The cross sections of the native file `text`, which each rank writes to a file of its own named
+/// after `stem`, loads and removes. Collective: a failure on any rank, such as a file that cannot
+/// be written, is raised on every rank, so that no rank goes on alone into a collective step.
+std::shared_ptr<MultiGroupXS>
+LoadFromText(const std::string& stem, const std::string& text)
+{
+  std::shared_ptr<MultiGroupXS> xs;
+  RunWithCollectiveErrors(
+    [&]
+    {
+      const auto path = TempFileName(stem, ".xs");
+      try
+      {
+        {
+          std::ofstream out(path);
+          out << text;
+          out.close();
+          if (out.fail())
+            throw std::runtime_error("failed to write \"" + path + "\"");
+        }
+        xs = std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromOpenSn(path));
+        std::filesystem::remove(path);
+      }
+      catch (...)
+      {
+        std::error_code ignored;
+        std::filesystem::remove(path, ignored);
+        throw;
+      }
+    });
+  return xs;
+}
+
 /// Two groups with the transfer 0 -> 1; with `typed`, group 0 is a neutron group and group 1 a
 /// photon group. The total cross sections are the same either way, so one file serves both.
+/// Collective, as LoadFromText.
 std::shared_ptr<MultiGroupXS>
 MakeTwoGroupXS(const bool typed)
 {
-  const auto path = TempFileName(typed ? "rates_by_group_typed" : "rates_by_group_untyped", ".xs");
-  {
-    std::ofstream out(path);
-    out << "NUM_GROUPS 2\nNUM_MOMENTS 1\n";
-    if (typed)
-      out << "PARTICLE_TYPES_BEGIN\n0 neutron\n1 photon\nPARTICLE_TYPES_END\n";
-    out << "SIGMA_T_BEGIN\n0 1.0\n1 2.0\nSIGMA_T_END\n"
-           "TRANSFER_MOMENTS_BEGIN\n"
-           "M_GFROM_GTO_VAL 0 0 0 0.5\n"
-           "M_GFROM_GTO_VAL 0 0 1 0.25\n"
-           "M_GFROM_GTO_VAL 0 1 1 1.0\n"
-           "TRANSFER_MOMENTS_END\n";
-  }
-  auto xs = std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromOpenSn(path));
-  std::filesystem::remove(path);
-  return xs;
+  std::string text = "NUM_GROUPS 2\nNUM_MOMENTS 1\n";
+  if (typed)
+    text += "PARTICLE_TYPES_BEGIN\n0 neutron\n1 photon\nPARTICLE_TYPES_END\n";
+  text += "SIGMA_T_BEGIN\n0 1.0\n1 2.0\nSIGMA_T_END\n"
+          "TRANSFER_MOMENTS_BEGIN\n"
+          "M_GFROM_GTO_VAL 0 0 0 0.5\n"
+          "M_GFROM_GTO_VAL 0 0 1 0.25\n"
+          "M_GFROM_GTO_VAL 0 1 1 1.0\n"
+          "TRANSFER_MOMENTS_END\n";
+  return LoadFromText(typed ? "rates_by_group_typed" : "rates_by_group_untyped", text);
 }
 
 /// A 3D box of 3 x 3 x 3 hexahedra with the cross sections above, P0, vacuum boundaries, and the
@@ -1095,15 +1124,10 @@ TEST(UncollidedRatesByGroupTest, WriterTotalsAreTheSumsOfTheirRatesByGroup)
 /// number of ranks.
 TEST(UncollidedRatesByGroupTest, WriterSumsTheGroupsInGroupOrder)
 {
-  const auto path = TempFileName("rates_by_group_three", ".xs");
-  {
-    std::ofstream out(path);
-    out << "NUM_GROUPS 3\nNUM_MOMENTS 1\n"
-           "SIGMA_T_BEGIN\n0 1.0\n1 0.3\n2 2.5\nSIGMA_T_END\n"
-           "SIGMA_A_BEGIN\n0 1.0\n1 0.3\n2 2.5\nSIGMA_A_END\n";
-  }
-  const auto xs = std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromOpenSn(path));
-  std::filesystem::remove(path);
+  const auto xs = LoadFromText("rates_by_group_three",
+                               "NUM_GROUPS 3\nNUM_MOMENTS 1\n"
+                               "SIGMA_T_BEGIN\n0 1.0\n1 0.3\n2 2.5\nSIGMA_T_END\n"
+                               "SIGMA_A_BEGIN\n0 1.0\n1 0.3\n2 2.5\nSIGMA_A_END\n");
 
   const auto file_name = SharedFileName("rates_by_group_writer_order");
   const SharedFileRemover remover(file_name);

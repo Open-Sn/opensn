@@ -10,6 +10,7 @@
 #include "framework/mesh/mesh_generator/orthogonal_mesh_generator.h"
 #include "framework/parameters/parameter_block.h"
 #include "framework/runtime.h"
+#include "framework/utils/collective_error.h"
 #include <gtest/gtest.h>
 #include <cmath>
 #include <cstddef>
@@ -18,6 +19,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <system_error>
 #include <unistd.h>
 #include <utility>
 #include <vector>
@@ -39,26 +41,46 @@ const std::vector<double> kInverseVelocity = {0.25, 1.0, 2.0};
 /// The constant flux of each group: distinct, so a swap or a sum of groups changes every value.
 const std::vector<double> kFlux = {1.0, 3.0, 0.5};
 
+/// The cross sections of the three groups, loaded from a file that each rank writes and removes.
+/// Collective: a failure on any rank, such as a file that cannot be written, is raised on every
+/// rank, so that no rank goes on alone into the collective construction of the problem.
 std::shared_ptr<MultiGroupXS>
 MakeXS()
 {
-  const auto path = (std::filesystem::temp_directory_path() /
-                     ("opensn_inventory_by_group_" + std::to_string(getpid()) + "_r" +
-                      std::to_string(mpi_comm.rank()) + ".xs"))
-                      .string();
-  {
-    std::ofstream out(path);
-    out << "NUM_GROUPS 3\nNUM_MOMENTS 1\n"
-           "PARTICLE_TYPES_BEGIN\n0 neutron\n1 neutron\n2 photon\nPARTICLE_TYPES_END\n"
-           "SIGMA_T_BEGIN\n0 1.0\n1 0.8\n2 0.1\nSIGMA_T_END\n"
-           "INV_VELOCITY_BEGIN\n0 0.25\n1 1.0\n2 2.0\nINV_VELOCITY_END\n"
-           "TRANSFER_MOMENTS_BEGIN\n"
-           "M_GFROM_GTO_VAL 0 0 1 0.4\n"
-           "M_GFROM_GTO_VAL 0 0 2 0.1\n"
-           "TRANSFER_MOMENTS_END\n";
-  }
-  auto xs = std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromOpenSn(path));
-  std::filesystem::remove(path);
+  std::shared_ptr<MultiGroupXS> xs;
+  RunWithCollectiveErrors(
+    [&]
+    {
+      const auto path = (std::filesystem::temp_directory_path() /
+                         ("opensn_inventory_by_group_" + std::to_string(getpid()) + "_r" +
+                          std::to_string(mpi_comm.rank()) + ".xs"))
+                          .string();
+      try
+      {
+        {
+          std::ofstream out(path);
+          out << "NUM_GROUPS 3\nNUM_MOMENTS 1\n"
+                 "PARTICLE_TYPES_BEGIN\n0 neutron\n1 neutron\n2 photon\nPARTICLE_TYPES_END\n"
+                 "SIGMA_T_BEGIN\n0 1.0\n1 0.8\n2 0.1\nSIGMA_T_END\n"
+                 "INV_VELOCITY_BEGIN\n0 0.25\n1 1.0\n2 2.0\nINV_VELOCITY_END\n"
+                 "TRANSFER_MOMENTS_BEGIN\n"
+                 "M_GFROM_GTO_VAL 0 0 1 0.4\n"
+                 "M_GFROM_GTO_VAL 0 0 2 0.1\n"
+                 "TRANSFER_MOMENTS_END\n";
+          out.close();
+          if (out.fail())
+            throw std::runtime_error("failed to write \"" + path + "\"");
+        }
+        xs = std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromOpenSn(path));
+        std::filesystem::remove(path);
+      }
+      catch (...)
+      {
+        std::error_code ignored;
+        std::filesystem::remove(path, ignored);
+        throw;
+      }
+    });
   return xs;
 }
 
