@@ -644,6 +644,8 @@ MeshIO::FromGmshV41ASCII(const UnpartitionedMesh::Options& options)
         if (it != bnd_cell_to_bnd_id_map.end())
           face.neighbor = it->second;
       }
+  // Physical-group elements on faces inside the mesh are kept as interior face tags.
+  mesh->BuildInteriorFaceTags();
 
   log.Log() << "Done processing " << options.file_name << "\n"
             << "Number of nodes read: " << mesh->GetVertices().size() << "\n"
@@ -1136,6 +1138,8 @@ MeshIO::FromGmshV41Binary(const UnpartitionedMesh::Options& options, int data_si
         if (it != bnd_cell_to_bnd_id_map.end())
           face.neighbor = it->second;
       }
+  // Physical-group elements on faces inside the mesh are kept as interior face tags.
+  mesh->BuildInteriorFaceTags();
 
   log.Log() << "Done processing " << options.file_name << "\n"
             << "Number of nodes read: " << mesh->GetVertices().size() << "\n"
