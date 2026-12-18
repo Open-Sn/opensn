@@ -25,6 +25,8 @@ group averages against the exact reference. After three iterations with
 boundaries that lag their incoming flux, the correction includes the inward
 partial current of the change of the lagged flux. Without that boundary source
 the error after three iterations is about four times larger.
+
+With use_gpus=True the sweeps run on the GPU.
 """
 
 import math
@@ -189,6 +191,7 @@ if __name__ == "__main__":
             {"name": "ymin", "type": "reflecting"},
             {"name": "ymax", "type": "reflecting"},
         ],
+        **({"use_gpus": True} if globals().get("use_gpus", False) else {}),
         options={
             "csda_enabled": True,
             "field_function_prefix": "synth2d_csda",

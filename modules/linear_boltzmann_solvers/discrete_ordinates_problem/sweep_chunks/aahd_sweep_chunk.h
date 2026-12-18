@@ -21,6 +21,17 @@ namespace opensn
 class DiscreteOrdinatesProblem;
 class AAHD_AngleSet;
 
+/// Kernel of a device AAH sweep.
+enum class AAHDKernel
+{
+  /// Steady-state sweep, with one thread per cell, direction, and group.
+  STEADY,
+  /// Sweep of a step of the theta scheme, with one thread per cell, direction, and group.
+  TIME_DEPENDENT,
+  /// Steady-state CSDA sweep, with one thread per cell and direction.
+  CSDA
+};
+
 class AAHDSweepChunk : public SweepChunk
 {
 public:
@@ -88,20 +99,32 @@ protected:
   /**
    * Sweep an angle set on its stream, level by level.
    *
-   * \tparam time_dependent Whether the sweep solves a step of the theta scheme.
+   * \tparam kernel Kernel of the sweep.
    */
-  template <bool time_dependent>
+  template <AAHDKernel kernel>
   void SweepAngleSet(AngleSet& angle_set);
 
   /**
    * Enqueue a fused batch run (see SubmitBatchRun).
    *
-   * \tparam time_dependent Whether the sweep solves a step of the theta scheme.
+   * \tparam kernel Kernel of the sweep.
    */
-  template <bool time_dependent>
+  template <AAHDKernel kernel>
   void SubmitFusedBatchRun(std::size_t lane, const std::vector<AAHD_AngleSet*>& batch);
 
   DiscreteOrdinatesProblem& problem_;
+
+  /// Device data of a CSDA sweep, which AAHDCSDASweepChunk sets. Null for the other kernels.
+  struct CSDADevicePointers
+  {
+    /// Scalar moment of the energy slope (see gpu_kernel::Arguments::phi_e).
+    double* phi_e = nullptr;
+    /// CSDA data of the groupset's groups in every block (see gpu_kernel::CSDADeviceData).
+    const double* data = nullptr;
+    /// Total cross sections of the first block of the total cross-section carrier.
+    const double* total_xs_base = nullptr;
+  };
+  CSDADevicePointers csda_;
 
 private:
   /**
@@ -126,7 +149,7 @@ private:
    */
   struct FusedLaunchParameters
   {
-    /// Threads per block for the linear (cell, angle-group) mapping: two warps.
+    /// Threads per block for the linear mapping: two warps.
     unsigned int linear_block_size = 64;
     /// Fewest angle-groups per cell for the small-level 2D mapping: a quarter of a warp.
     unsigned int min_small_level_stride = 8;

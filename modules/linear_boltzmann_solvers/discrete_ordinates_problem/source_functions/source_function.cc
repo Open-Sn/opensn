@@ -47,7 +47,16 @@ SourceFunction::operator()(const LBSGroupset& groupset,
         else
           AddAdditionalSources(groupset, q, phi, APPLY_FIXED_SOURCES);
       }
-      const bool zero = (source_flags & ZERO_SOURCE_DESTINATION) and not fixed;
+      // The annihilation photons of a CSDA problem are an across-groupset source that only the
+      // host builds.
+      bool annihilation = false;
+      if (source_flags & APPLY_AGS_SCATTER_SOURCES)
+        for (const auto& coupling : do_problem_.GetCSDAAnnihilations())
+          annihilation |= coupling.photon_group >= groupset.first_group and
+                          coupling.photon_group <= groupset.last_group;
+      if (annihilation)
+        AddCSDAAnnihilationSources(groupset, q, phi, APPLY_AGS_SCATTER_SOURCES);
+      const bool zero = (source_flags & ZERO_SOURCE_DESTINATION) and not fixed and not annihilation;
       const auto q_block =
         q.Block(lbs_problem_.GetFluxMomentLayout().GetGroupBlock(groupset.first_group));
       const bool built = lbs_problem_.BuildSourceMomentsOnDevice(

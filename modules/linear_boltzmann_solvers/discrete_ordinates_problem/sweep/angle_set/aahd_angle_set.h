@@ -59,9 +59,18 @@ public:
 
   void AddBoundaryOffset(std::uint64_t offset) { host_boundary_offsets_.push_back(offset); }
 
+  /// Add the offset into the boundary bank of the CSDA energy slope of the next boundary node.
+  void AddBoundarySlopeOffset(std::uint64_t offset)
+  {
+    host_boundary_slope_offsets_.push_back(offset);
+  }
+
   void CopyBoundaryOffsetToDevice();
 
   std::uint64_t* GetDeviceBoudnaryOffset() { return device_boundary_offsets_.get(); }
+
+  /// Offsets of the CSDA energy slopes of the boundary nodes, or nullptr without energy slopes.
+  std::uint64_t* GetDeviceBoundarySlopeOffset() { return device_boundary_slope_offsets_.get(); }
 
   /**
    * \name Fused all-at-once batch interface
@@ -138,6 +147,12 @@ protected:
 
   /// Boundary offset on GPU.
   crb::DeviceMemory<std::uint64_t> device_boundary_offsets_;
+
+  /// Vector of offsets into the boundary bank of the CSDA energy slopes. Empty without them.
+  std::vector<std::uint64_t> host_boundary_slope_offsets_;
+
+  /// Boundary energy-slope offset on GPU.
+  crb::DeviceMemory<std::uint64_t> device_boundary_slope_offsets_;
 };
 
 } // namespace opensn

@@ -245,8 +245,8 @@ Current restrictions are:
 * It is not supported for time-dependent mode.
 * It is not supported with k-eigenvalue solvers.
 * It is not supported with a precomputed uncollided flux.
-* It is not supported with GPU sweeps.
 * It is not supported with ``sweep_type="CBC"``.
+* With ``use_gpus=True`` it is not supported with ``deterministic_sweeps``.
 * It is not supported with two-grid DSA (``apply_tgdsa`` in any groupset). The
   two-grid operator omits the CSDA slowing-down term. Within-group DSA is
   supported; see `Within-Group DSA`_.
@@ -261,6 +261,21 @@ electrons in 30 through 79 and positrons in 80 through 129, the two charged
 blocks may share a groupset or use separate groupsets. The electron current
 at cutoff contributes to deposition in either case. It never enters the
 first positron group. Photon groups may be placed in a separate groupset.
+
+GPU Sweeps
+==========
+
+With ``use_gpus=True`` the CSDA sweeps run on the GPU, with either GPU
+scheduler. The GPU sweep solves the same discrete equations as the CPU sweep,
+so the two agree to floating-point rounding, and all field functions, balance
+table entries, and within-group DSA work as they do on CPUs.
+
+The GPU sweep stores the energy slope of the angular flux beside the angular
+flux on every face node it keeps, so the device memory for face angular fluxes
+is twice that of a problem without CSDA. It handles all groups of a groupset
+for one cell and direction in one GPU thread, because each charged group needs
+the solution of the group above it. A groupset therefore offers the GPU fewer,
+longer threads than a problem without CSDA.
 
 Derived Field Functions
 =======================
