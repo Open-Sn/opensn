@@ -106,20 +106,22 @@ TEST(DiffusionMIP, ConcurrentDirectSolvers)
     GTEST_SKIP() << "Requires PETSc with SuperLU_DIST";
   const std::string options;
 #endif
+  // The other PETSc objects of a problem keep its communicator alive while it rebuilds its
+  // diffusion solvers. An iterative solver does that here.
+  auto keeper = solvers.Make("iterative", 1.0);
   auto first = solvers.Make("direct", 1.0, options);
   solvers.ExpectSolves(*first, 1.0);
   auto second = solvers.Make("direct", 2.0, options);
   solvers.ExpectSolves(*second, 2.0);
   solvers.ExpectSolves(*first, 1.0);
 
-  first.reset();
-  solvers.ExpectSolves(*second, 2.0);
-  first = solvers.Make("direct", 4.0, options);
-  solvers.ExpectSolves(*first, 4.0);
-  solvers.ExpectSolves(*second, 2.0);
   second.reset();
+  solvers.ExpectSolves(*first, 1.0);
   first.reset();
 
-  auto third = solvers.Make("direct", 8.0, options);
-  solvers.ExpectSolves(*third, 8.0);
+  first = solvers.Make("direct", 4.0, options);
+  second = solvers.Make("direct", 8.0, options);
+  solvers.ExpectSolves(*first, 4.0);
+  solvers.ExpectSolves(*second, 8.0);
+  solvers.ExpectSolves(*keeper, 1.0);
 }
