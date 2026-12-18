@@ -12,6 +12,7 @@
 #include "framework/utils/caliper_scopes.h"
 #include "framework/utils/error.h"
 #include "framework/utils/collective_error.h"
+#include <algorithm>
 #include <memory>
 
 namespace opensn
@@ -149,6 +150,11 @@ MeshGenerator::SetupMesh(const std::shared_ptr<UnpartitionedMesh>& input_umesh,
   grid_ptr->GetBoundaryIDMap() = input_umesh->GetBoundaryIDMap();
   grid_ptr->GetBoundaryNameMap() = input_umesh->GetBoundaryNameMap();
 
+  // Interior face tags are looked up only for the faces of local cells, so each rank keeps those
+  // rather than the tags of the whole mesh.
+  const auto& input_face_tags = input_umesh->GetInteriorFaceTags();
+  auto& face_tags = grid_ptr->GetInteriorFaceTags();
+
   size_t cell_global_id = 0;
   const auto& vertex_subs = input_umesh->GetVertextCellSubscriptions();
 
@@ -156,6 +162,18 @@ MeshGenerator::SetupMesh(const std::shared_ptr<UnpartitionedMesh>& input_umesh,
   {
     if (CellHasLocalScope(mpi_comm.rank(), *raw_cell, cell_global_id, vertex_subs, cell_pids))
     {
+      if (not input_face_tags.empty() and cell_pids[cell_global_id] == mpi_comm.rank())
+        for (const auto& face : raw_cell->faces)
+        {
+          if (not face.has_neighbor)
+            continue;
+          auto key = face.vertex_ids;
+          std::sort(key.begin(), key.end());
+          const auto tag = input_face_tags.find(key);
+          if (tag != input_face_tags.end())
+            face_tags.insert(*tag);
+        }
+
       auto cell = SetupCell(*raw_cell, cell_global_id, cell_pids[cell_global_id]);
 
       for (const auto vid : cell->vertex_ids)
