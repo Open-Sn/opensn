@@ -7,6 +7,8 @@
 #include "modules/linear_boltzmann_solvers/lbs_problem/postprocessors/surface_postprocessor.h"
 #include <pybind11/stl.h>
 #include <pybind11/numpy.h>
+#include <algorithm>
+#include <vector>
 
 namespace opensn
 {
@@ -199,6 +201,7 @@ WrapPostprocessors(py::module& post)
         absolute production sensitivity when a selected fissionable block has zero nu_sigma_f in
         the selected group.
     RuntimeError
+        If ``group``, ``moment``, ``ell``, ``from_group``, or ``to_group`` is negative.
         ``Execute`` and ``ApplyKEigenvalueScaling`` raise ``RuntimeError`` if a file cannot be
         read or does not match the problem, if a forward term would come from an adjoint file, or
         if an adjoint term would come from a forward or solver-oriented file.
@@ -207,6 +210,18 @@ WrapPostprocessors(py::module& post)
     -----
     Construction, :meth:`Execute`, and :meth:`ApplyKEigenvalueScaling` are collective. Every MPI
     rank must construct the postprocessor with the same selections and call them together.
+
+    A forward term taken from the current state is not checked for being a solution. A forward
+    problem that has not been solved holds a zero flux, and the sensitivities are then zero
+    without an error. Solve the forward problem before :meth:`Execute`.
+
+    For sigma_t, :meth:`ApplyKEigenvalueScaling` divides a product of angular fluxes by a product
+    of flux moments. An eigenvector is defined only up to a factor, so the angular fluxes and the
+    flux moments of each term must come from the same solve.
+
+    :meth:`ApplyKEigenvalueScaling` reads the flux moments again, so they must have the values
+    that :meth:`Execute` used. After a new solve, or after a flux-moment file is written again,
+    call :meth:`Execute` before :meth:`ApplyKEigenvalueScaling`.
 
     A term from the current state is read in place, not copied. A term read from a file is held
     in memory until :meth:`Execute` or :meth:`ApplyKEigenvalueScaling` returns: the angular flux
@@ -255,17 +270,28 @@ WrapPostprocessors(py::module& post)
     [](CrossSectionSensitivityPostprocessor& self)
     {
       const auto& arr = self.GetValue();
-      auto dims = arr.dimension();
+      const auto dims = arr.dimension();
 
-      return py::array_t<double>(
-        {dims[0], dims[1]},
-        {dims[1] * sizeof(double), sizeof(double)},
-        arr.data(),
-        py::cast(self)
-      );
+      // A copy, so that a later Execute or ApplyKEigenvalueScaling does not change an array the
+      // caller holds.
+      py::array_t<double> values(std::vector<py::ssize_t>{static_cast<py::ssize_t>(dims[0]),
+                                                          static_cast<py::ssize_t>(dims[1])});
+      std::copy_n(arr.data(), dims[0] * dims[1], values.mutable_data());
+      return values;
     },
     R"(
-    Returns the sensitivity values.
+    Returns the sensitivity values as a 2D array indexed as ``result[region][column]``.
+
+    Rows correspond to the logical volumes, or to a single row if no logical volumes are given.
+    Columns correspond to the selected groups (``'sigma_t'``), to the selected scattering moments
+    (``'scatter'``), or to a single entry (``'production'``).
+
+    The result is a copy of the values of the last successful Execute(), k-eigenvalue scaled if
+    ApplyKEigenvalueScaling() has succeeded since, and is the same on every rank. A later
+    Execute() or ApplyKEigenvalueScaling() does not change an array returned earlier. Before the
+    first Execute() every value is zero. An Execute() that raises leaves the values and the
+    scaling state of the previous call, so check that Execute() succeeded before using the
+    result.
     )"
   );
   // Surface post-processor
