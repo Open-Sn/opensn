@@ -105,12 +105,6 @@ DiffusionSolver::~DiffusionSolver()
   OpenSnPETScCall(VecDestroy(&rhs_));
   OpenSnPETScCall(VecDestroy(&x_));
   OpenSnPETScCall(KSPDestroy(&ksp_));
-  if (petsc_comm_.is_valid())
-  {
-    auto finalized = mpi::Environment::is_finalized();
-    if (not finalized)
-      petsc_comm_.free();
-  }
 }
 
 std::string
@@ -232,17 +226,9 @@ DiffusionSolver::Initialize()
 
   petsc_options_->Insert(options.additional_options_string);
 
-  // A change of solver type through PETSc options can select a direct factorization even under the
-  // iterative policy. Check the effective options before creating the matrix.
   const PETScOptionsDatabase::Scope petsc_options_scope(*petsc_options_);
-  PetscBool pc_override = PETSC_FALSE;
-  PetscBool ksp_override = PETSC_FALSE;
-  OpenSnPETScCall(PetscOptionsHasName(nullptr, options_prefix.c_str(), "-pc_type", &pc_override));
-  OpenSnPETScCall(PetscOptionsHasName(nullptr, options_prefix.c_str(), "-ksp_type", &ksp_override));
-  if ((direct_policy or petsc_options_policy or pc_override or ksp_override) and
-      not petsc_comm_.is_valid())
-    petsc_comm_ = opensn::mpi_comm.duplicate();
-  const auto& comm = petsc_comm_.is_valid() ? petsc_comm_ : opensn::mpi_comm;
+  factorization_comm_.Select(direct_policy or petsc_options_policy, options_prefix);
+  const auto& comm = factorization_comm_.Get();
   A_ = CreateSquareMatrix(comm, num_local_dofs_, num_global_dofs_);
   InitMatrixSparsity(A_, nodal_nnz_in_diag, nodal_nnz_off_diag);
 
