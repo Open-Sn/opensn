@@ -17,6 +17,7 @@
 #include <fstream>
 #include <functional>
 #include <memory>
+#include <numeric>
 #include <stdexcept>
 #include <string>
 #include <system_error>
@@ -61,9 +62,10 @@ MakeTwoGroupXS()
   return xs;
 }
 
-/// A 3D box of 4 x 4 x 4 hexahedra, two groups, P1 scattering (four moments), vacuum boundaries.
+/// A 3D box of 4 x 4 x 4 hexahedra, two groups, P1 scattering (four moments), vacuum boundaries,
+/// and the uncollided flux of `uncollided_file` when it is not empty.
 std::shared_ptr<DiscreteOrdinatesProblem>
-MakeProblem()
+MakeProblem(const std::string& uncollided_file = "")
 {
   auto grid = BuildBoxMesh(1.0, 4, 0.0);
   grid->SetUniformBlockID(0);
@@ -89,6 +91,8 @@ MakeProblem()
   params.AddParameter("num_groups", static_cast<int>(kNumGroups));
   params.AddParameter(groupsets);
   params.AddParameter(xs_map);
+  if (not uncollided_file.empty())
+    params.AddParameter("uncollided_flux", uncollided_file);
   return DiscreteOrdinatesProblem::Create(params);
 }
 
@@ -289,6 +293,157 @@ SharedFileName(const std::string& stem)
     .string();
 }
 
+/// The name of the file of rank `rank` among the files named after `shared` (see SharedFileName),
+/// which every rank can form for every rank.
+std::string
+RankFileName(const std::string& shared, const int rank)
+{
+  return shared.substr(0, shared.size() - 3) + "_r" + std::to_string(rank) + ".h5";
+}
+
+/// Removes a file of this rank when it goes out of scope. Not collective.
+class LocalFileRemover
+{
+public:
+  explicit LocalFileRemover(std::string file_name) : file_name_(std::move(file_name)) {}
+  LocalFileRemover(const LocalFileRemover&) = delete;
+  LocalFileRemover& operator=(const LocalFileRemover&) = delete;
+  LocalFileRemover(LocalFileRemover&&) = delete;
+  LocalFileRemover& operator=(LocalFileRemover&&) = delete;
+  ~LocalFileRemover()
+  {
+    std::error_code error;
+    std::filesystem::remove(file_name_, error);
+  }
+
+private:
+  std::string file_name_;
+};
+
+/// The message of the exception that `f` throws, or "" when it throws none. The message of an
+/// exception other than std::invalid_argument is marked as such. Not collective.
+template <typename F>
+std::string
+ErrorOf(const F& f)
+{
+  try
+  {
+    f();
+  }
+  catch (const std::invalid_argument& error)
+  {
+    return error.what();
+  }
+  catch (const std::exception& error)
+  {
+    return std::string("not an invalid argument: ") + error.what();
+  }
+  return "";
+}
+
+/// Whether `ok` holds on every rank. Collective: a fatal assertion on it is taken by every rank or
+/// by none.
+bool
+OnEveryRank(const bool ok)
+{
+  int every = ok ? 1 : 0;
+  mpi_comm.all_reduce(every, mpi::op::min<int>());
+  return every == 1;
+}
+
+/// Whether `text` is the same on every rank. Collective.
+bool
+SameOnEveryRank(const std::string& text)
+{
+  std::string first = text;
+  int length = static_cast<int>(first.size());
+  mpi_comm.broadcast(length, 0);
+  first.resize(length);
+  mpi_comm.broadcast(first.data(), length, 0);
+  return OnEveryRank(first == text);
+}
+
+/// How the uncollided flux file of a rank is made unusable.
+enum class Spoiled
+{
+  /// The file is removed.
+  Removed,
+  /// The file holds text, which HDF5 cannot open.
+  NotHDF5,
+  /// The file opens but records one group more than the problem has, which is checked before the
+  /// cell count.
+  OtherGroupCount
+};
+
+/// Makes the file unusable as `how` says. Returns whether it did. Not collective.
+bool
+Spoil(const std::string& file_name, const Spoiled how)
+{
+  switch (how)
+  {
+    case Spoiled::Removed:
+    {
+      std::error_code error;
+      return std::filesystem::remove(file_name, error);
+    }
+    case Spoiled::NotHDF5:
+    {
+      std::ofstream out(file_name, std::ios::trunc);
+      out << "not an HDF5 file\n";
+      return static_cast<bool>(out);
+    }
+    case Spoiled::OtherGroupCount:
+    {
+      const H5FileHandle file(H5Fopen(file_name.c_str(), H5F_ACC_RDWR, H5P_DEFAULT));
+      return file.Id() >= 0 and H5Adelete(file.Id(), "num groups") >= 0 and
+             H5CreateAttribute<unsigned int>(file.Id(), "num groups", kNumGroups + 1);
+    }
+  }
+  return false;
+}
+
+/// The error of a rank whose file `file_name` was made unusable as `how` says.
+std::string
+Refusal(const std::string& problem_name, const std::string& file_name, const Spoiled how)
+{
+  if (how == Spoiled::OtherGroupCount)
+    return problem_name + ": uncollided flux group count does not match the collided problem.";
+  return problem_name + ": failed to open uncollided flux file \"" + file_name + "\".";
+}
+
+/// Builds the problem with an uncollided flux file of its own on each rank, first with every file
+/// intact, which every rank accepts, and then with the files of `failing_ranks` made unusable as
+/// `how` says. Each rank reads its file on its own: a failing rank stops before it checks the cell
+/// count of the file, while the other ranks read theirs to the end, so the read can make no MPI
+/// calls. Every rank must then raise the same std::invalid_argument, the error of the lowest
+/// failing rank, and reach the collective checks that follow. Collective.
+void
+ExpectEveryRankRefuses(const std::vector<int>& failing_ranks,
+                       const Spoiled how,
+                       const std::string& stem)
+{
+  const int rank = mpi_comm.rank();
+  const bool failing =
+    std::find(failing_ranks.begin(), failing_ranks.end(), rank) != failing_ranks.end();
+  const int first_failing_rank = *std::min_element(failing_ranks.begin(), failing_ranks.end());
+  const auto problem = MakeProblem();
+  const auto cells = GatherCells(*problem);
+  const auto global_cell_count = problem->GetGrid()->GetGlobalNumberOfCells();
+  const auto shared = SharedFileName(stem);
+  const auto own_file = RankFileName(shared, rank);
+  const LocalFileRemover remover(own_file);
+  ASSERT_TRUE(OnEveryRank(WriteFileLocally(own_file, cells, global_cell_count, 0)));
+  const auto intact = ErrorOf([&] { MakeProblem(own_file); });
+  ASSERT_TRUE(OnEveryRank(intact.empty())) << "rank " << rank << ": " << intact;
+
+  ASSERT_TRUE(OnEveryRank(not failing or Spoil(own_file, how)));
+  const auto error = ErrorOf([&] { MakeProblem(own_file); });
+  EXPECT_TRUE(SameOnEveryRank(error)) << "rank " << rank << ": \"" << error << "\"";
+  EXPECT_EQ(error,
+            "Rank " + std::to_string(first_failing_rank) + ": " +
+              Refusal(problem->GetName(), RankFileName(shared, first_failing_rank), how));
+}
+
 } // namespace
 
 /// Every rank reads its own cells, at the positions of the problem's unknowns, from a file whose
@@ -391,4 +546,89 @@ TEST(UncollidedFluxReadTest, RejectsInconsistentFiles)
 
   // The last moment dataset one value short.
   expect_rejected(cells, 1);
+}
+
+/// A file missing on the first rank alone is refused on every rank with the error of that rank.
+TEST(UncollidedFluxReadTest, EveryRankRefusesAFileMissingOnTheFirstRank)
+{
+  ExpectEveryRankRefuses({0}, Spoiled::Removed, "uncollided_read_missing_first");
+}
+
+/// A file missing on the last rank alone is refused on every rank with the error of that rank.
+TEST(UncollidedFluxReadTest, EveryRankRefusesAFileMissingOnTheLastRank)
+{
+  ExpectEveryRankRefuses({mpi_comm.size() - 1}, Spoiled::Removed, "uncollided_read_missing_last");
+}
+
+/// A file missing on every rank is refused on every rank with the error of the first rank.
+TEST(UncollidedFluxReadTest, EveryRankRefusesAFileMissingOnEveryRank)
+{
+  std::vector<int> every_rank(mpi_comm.size());
+  std::iota(every_rank.begin(), every_rank.end(), 0);
+  ExpectEveryRankRefuses(every_rank, Spoiled::Removed, "uncollided_read_missing_every");
+}
+
+/// A file that is not an HDF5 file on the last rank alone is refused on every rank with the error
+/// of that rank.
+TEST(UncollidedFluxReadTest, EveryRankRefusesAFileThatIsNotHDF5OnTheLastRank)
+{
+  ExpectEveryRankRefuses({mpi_comm.size() - 1}, Spoiled::NotHDF5, "uncollided_read_text_last");
+}
+
+/// A file of another group count on the first rank alone, which that rank opens and refuses before
+/// it checks the cell count, is refused on every rank with the error of that rank.
+TEST(UncollidedFluxReadTest, EveryRankRefusesAFileOfAnotherGroupCountOnTheFirstRank)
+{
+  ExpectEveryRankRefuses({0}, Spoiled::OtherGroupCount, "uncollided_read_groups_first");
+}
+
+/// The read given the cell count of the whole mesh checks the count of the file against the given
+/// one and makes no MPI calls: each rank reads on its own, in turn, while the others wait at a
+/// barrier. With the count of the mesh it reads what the collective read reads; it refuses the
+/// file when given one cell more or one fewer, and refuses a file that records one cell more than
+/// the mesh.
+TEST(UncollidedFluxReadTest, ReadGivenTheGlobalCellCountChecksTheFileAgainstIt)
+{
+  const auto problem = MakeProblem();
+  const auto cells = GatherCells(*problem);
+  const auto global_cell_count = problem->GetGrid()->GetGlobalNumberOfCells();
+  ASSERT_EQ(global_cell_count, 64U);
+  const auto file_name = SharedFileName("uncollided_read_count");
+  const auto other_file = SharedFileName("uncollided_read_count_other");
+  const SharedFileRemover remover(file_name);
+  const SharedFileRemover other_remover(other_file);
+  ASSERT_TRUE(WriteFile(file_name, cells, global_cell_count));
+  ASSERT_TRUE(WriteFile(other_file, cells, global_cell_count + 1));
+
+  UncollidedFluxData collective;
+  const auto collective_error = ErrorOf(
+    [&] { collective = DiscreteOrdinatesProblemIO::ReadUncollidedFlux(*problem, file_name); });
+  ASSERT_TRUE(OnEveryRank(collective_error.empty())) << collective_error;
+
+  const auto read = [&](const std::string& name, const size_t count, UncollidedFluxData& data)
+  {
+    return ErrorOf(
+      [&] { data = DiscreteOrdinatesProblemIO::ReadUncollidedFlux(*problem, name, count); });
+  };
+  const auto refusal =
+    problem->GetName() + ": uncollided flux mesh cell count does not match the collided mesh.";
+  for (int r = 0; r < mpi_comm.size(); ++r)
+  {
+    if (mpi_comm.rank() == r)
+    {
+      UncollidedFluxData data;
+      EXPECT_EQ(read(file_name, global_cell_count, data), "");
+      EXPECT_EQ(data.global_cell_count, global_cell_count);
+      EXPECT_EQ(data.local_flux_moments.size(), problem->GetPhiNewLocal().Size());
+      EXPECT_TRUE(data.local_flux_moments == collective.local_flux_moments);
+      for (const size_t count : {global_cell_count + 1, global_cell_count - 1})
+      {
+        UncollidedFluxData refused;
+        EXPECT_EQ(read(file_name, count, refused), refusal) << "given " << count << " cells";
+      }
+      UncollidedFluxData other;
+      EXPECT_EQ(read(other_file, global_cell_count, other), refusal);
+    }
+    mpi_comm.barrier();
+  }
 }
