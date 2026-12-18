@@ -29,7 +29,8 @@ public:
                 std::vector<size_t>& angle_indices,
                 std::map<uint64_t, std::shared_ptr<SweepBoundary>>& boundaries,
                 int maximum_message_size,
-                const SweepCommunicator& sweep_communicator);
+                const SweepCommunicator& sweep_communicator,
+                bool use_fused_aao);
 
   crb::Stream& GetStream() { return stream_; }
 
@@ -44,6 +45,12 @@ public:
   void PrepostReceives();
 
   bool IsReady();
+
+  /**
+   * Test readiness while predecessor angle sets can finish on pool workers.
+   * Synchronizes dependency-counter reads with AngleSetAdvance's decrements.
+   */
+  bool IsReadyForThreadedSweep();
 
   void WaitForDownstreamAndDelayed();
 
@@ -124,7 +131,10 @@ public:
   static std::mutex m;
 
 protected:
-  /// Associated CUDA stream.
+  /**
+   * Stream for unfused sweeps.
+   * Fused sweeps use the scheduler's lane streams.
+   */
   crb::Stream stream_ = crb::Stream::get_null_stream();
 
   /// Asynchronous communicator.

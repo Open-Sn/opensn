@@ -8,7 +8,11 @@
 int
 main(int argc, char** argv)
 {
+#ifdef __OPENSN_WITH_GPU__
+  mpicpp_lite::Environment mpi_env(argc, argv, mpicpp_lite::ThreadSupport::MULTIPLE);
+#else
   mpicpp_lite::Environment mpi_env;
+#endif
   opensn::mpi_comm = MPI_COMM_WORLD;
 
   opensn::BindDevice(MPI_COMM_WORLD);

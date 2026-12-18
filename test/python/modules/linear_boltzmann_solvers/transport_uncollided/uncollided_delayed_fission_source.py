@@ -17,6 +17,9 @@ Checks:
   UncollidedDelayedBalance: particle balance of the use_precursors=False solve.
 """
 
+# The gold is the host AAH result with allow_cycles=True. The delayed fission source must satisfy
+# particle balance.
+
 import importlib
 import os
 import sys
@@ -65,6 +68,7 @@ def solve(grid, xs, file_name, use_precursors):
         xs_map=[{"block_ids": [0], "xs": xs}],
         uncollided_flux=file_name,
         options={"use_precursors": use_precursors},
+        use_gpus=globals().get("use_gpu", False),
     )
     solver = SteadyStateSourceSolver(problem=problem, compute_balance=True)
     solver.Initialize()

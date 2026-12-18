@@ -3,6 +3,9 @@
 
 # Standard Reed 1D 1-group problem
 
+# The integrated source is 2 * 50 + 1 * 1 = 101. The printed absorption and leakage sum to
+# 100.9999562, within the 0.00005 rounding of the printed absorption.
+
 import os
 import sys
 
@@ -82,6 +85,7 @@ if __name__ == "__main__":
             {"name": "zmin", "type": "vacuum"},
             {"name": "zmax", "type": "vacuum"}
         ],
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
     # Initialize and execute solver

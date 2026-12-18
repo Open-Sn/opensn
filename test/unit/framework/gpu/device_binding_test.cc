@@ -91,3 +91,19 @@ TEST(DeviceBindingTest, RepeatedGPUSameSet)
   const std::vector<std::vector<std::string>> visible{{"A", "B"}, {"A", "A", "B"}, {"A", "B"}};
   EXPECT_EQ(SelectAll(visible), (std::vector<int>{0, 2, 0}));
 }
+
+// One rank reads the hardware identifiers and the other only has device indices. They still take
+// different GPUs.
+TEST(DeviceBindingTest, HardwareIDsAndIndices)
+{
+  const std::vector<std::vector<std::string>> visible{{"A", "B"}, {"index/0", "index/1"}, {}};
+  EXPECT_EQ(SelectAll(visible), (std::vector<int>{0, 1, -1}));
+}
+
+// A rank that only has device indices does not change the GPUs of ranks that list the same hardware
+// identifiers in different orders.
+TEST(DeviceBindingTest, IndicesKeepReorderedHardwareIDs)
+{
+  const std::vector<std::vector<std::string>> visible{{"A", "B"}, {"B", "A"}, {"index/0"}};
+  EXPECT_EQ(SelectAll(visible), (std::vector<int>{0, 0, 0}));
+}

@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
 
+# The gold is the host AAH result with allow_cycles=True. AAH may lag at rank boundaries and CBC
+# only at face cycles, so differences within the iteration tolerance are expected. The reference
+# integral of 1.115364082 is independent of the MPI partition.
+
 import importlib
 import os
 import sys

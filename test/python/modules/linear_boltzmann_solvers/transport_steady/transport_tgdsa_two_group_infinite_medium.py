@@ -32,7 +32,11 @@ not converge the block.
 
 Check:
   TGDSA_TWO_GROUP_MAX_REL_ERR: max over all cases of |phi_g / phi_g,exact - 1|.
+The option sweep_type selects "AAH" (default) or "CBC".
 """
+
+# The two-group balance equations give the zero-error target at convergence. The 1e-07 limit
+# allows for iteration and roundoff errors.
 
 import os
 import sys
@@ -150,6 +154,7 @@ if __name__ == "__main__":
                 {"name": "zmax", "type": "reflecting"},
             ],
             options={"verbose_inner_iterations": False},
+            sweep_type=globals().get("sweep_type", "AAH"),
         )
         solver = SteadyStateSourceSolver(problem=problem)
         solver.Initialize()

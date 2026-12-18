@@ -1,0 +1,22 @@
+# SPDX-FileCopyrightText: 2026 The OpenSn Authors <https://open-sn.github.io/opensn/>
+# SPDX-License-Identifier: MIT
+# Four squares split into triangles. Extrusion makes triangular and quadrilateral interfaces.
+o CBCDArrivalStrip
+v 0 0 0
+v 1 0 0
+v 2 0 0
+v 3 0 0
+v 4 0 0
+v 0 1 0
+v 1 1 0
+v 2 1 0
+v 3 1 0
+v 4 1 0
+f 1 2 7
+f 1 7 6
+f 2 3 8
+f 2 8 7
+f 3 4 9
+f 3 9 8
+f 4 5 10
+f 4 10 9

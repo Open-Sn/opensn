@@ -11,10 +11,13 @@ namespace opensn::gpu_kernel
 {
 
 #ifdef __NVCC__
+// Use four groups of 32 lanes per sweep block.
 constexpr unsigned int threshold = 128;
 #elif defined(__HIPCC__)
+// Use one group of 64 lanes per sweep block.
 constexpr unsigned int threshold = 64;
 #elif defined(SYCL_LANGUAGE_VERSION) && defined(__INTEL_LLVM_COMPILER)
+// Use one sub-group of 32 lanes per row sweep block.
 constexpr unsigned int threshold = 32;
 #endif
 

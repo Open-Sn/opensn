@@ -5,6 +5,9 @@
 3D 2G heterogeneous qblock k-eigenvalue benchmark using aggregated CMFD acceleration.
 """
 
+# The qblock reference eigenvalue is 0.5028015. The host AAH regression allows 5e-05 absolute
+# error for iteration and rounding differences.
+
 import os
 import sys
 

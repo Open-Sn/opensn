@@ -4,6 +4,9 @@
 The neighbors of the source cell use exact_near_source_leakage.
 """
 
+# The gold is the host AAH result with allow_cycles=True. The image-source solution checks the
+# spatial error. With reflection the combined solution conserves particles.
+
 import importlib
 import itertools
 import math
@@ -154,6 +157,7 @@ if __name__ == "__main__":
         xs_map=[{"block_ids": [0], "xs": xs}],
         boundary_conditions=boundary_conditions,
         uncollided_flux=file_name,
+        use_gpus=globals().get("use_gpu", False),
     )
     solver = SteadyStateSourceSolver(problem=problem, compute_balance=True)
     solver.Initialize()

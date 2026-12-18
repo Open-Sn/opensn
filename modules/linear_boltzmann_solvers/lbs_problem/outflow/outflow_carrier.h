@@ -4,7 +4,10 @@
 #pragma once
 
 #include "caribou/main.hpp"
+#include "modules/linear_boltzmann_solvers/lbs_problem/outflow/outflow_bank.h"
 #include <cstdint>
+#include <memory>
+#include <vector>
 
 namespace crb = caribou;
 
@@ -12,7 +15,6 @@ namespace opensn
 {
 
 class LBSProblem;
-class OutflowBank;
 
 /**
  * GPU-side carrier for face outflow tally storage.
@@ -29,12 +31,22 @@ public:
    * \note The referenced outflow bank must outlive this carrier.
    */
   OutflowCarrier(LBSProblem& lbs_problem);
+  ~OutflowCarrier();
+  OutflowCarrier(const OutflowCarrier&) = delete;
+  OutflowCarrier& operator=(const OutflowCarrier&) = delete;
 
-  /// Copy host outflow values to device storage.
-  void CopyToDevice();
+  /// Make inactive groups current on the device and mark the returned active slice incomplete.
+  DeviceOutflowSlice
+  BeginSweep(unsigned int first_group, unsigned int last_group, unsigned int num_groups);
 
-  /// Copy device outflow values to host storage.
-  void CopyFromDevice();
+  /// Clear a prepared slice when there is no device source kernel to do it.
+  static void ClearOnDevice(DeviceOutflowSlice slice,
+                            unsigned int first_group,
+                            unsigned int active_groups,
+                            unsigned int num_groups);
+
+  /// Mark the active groups valid after all device writes for their sweep have completed.
+  void CompleteSweep(unsigned int first_group, unsigned int last_group);
 
   /**
    * Return the base pointer to device outflow storage.
@@ -55,11 +67,39 @@ public:
   bool HasOffset(const std::uint32_t& cell_local_idx, const std::uint32_t& face_idx);
 
 private:
+  /**
+   * Make the current outflow values available on the host.
+   * \param access How the host operation uses the outflow data.
+   */
+  void ObserveHost(OutflowHostAccess access);
+  /// Copy the host outflow values to the device.
+  void CopyToDevice();
+  /// Copy the device outflow values to the host.
+  void CopyFromDevice();
+
   /// Host-side owner of outflow values and face offsets.
   OutflowBank& bank_;
 
+  // Obtain this before installing the observer to avoid recursive access during copies.
+  std::vector<double>& host_outflows_;
+  std::shared_ptr<OutflowHostObserver> host_access_;
+
+  /// Storage location of the current outflow values.
+  enum class Authority
+  {
+    HOST,
+    BOTH,
+    DEVICE
+  };
+  /// Storage location that holds the current outflow values.
+  Authority authority_ = Authority::HOST;
+
+  // A partial clear invalidates the slice until a successful sweep refills it.
+  std::vector<bool> incomplete_groups_;
+
   /// Device mirror of the host outflow value array.
   crb::DeviceMemory<double> device_outflows_;
+  unsigned int max_grid_blocks_ = 0;
 };
 
 } // namespace opensn

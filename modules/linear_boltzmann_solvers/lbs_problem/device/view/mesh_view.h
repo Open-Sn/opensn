@@ -10,6 +10,23 @@
 namespace opensn
 {
 
+/**
+ * Header of one face.
+ * The headers of a cell are contiguous and come before the face matrices.
+ */
+struct FaceHeader
+{
+  /// Offset in bytes of the face matrices from the end of the headers of the cell.
+  std::uint64_t data_offset;
+  std::uint64_t num_nodes;
+  /// Outflow tally of the face on the device, or null.
+  double* outflow;
+  std::array<double, 3> normal;
+};
+
+static_assert(sizeof(FaceHeader) ==
+              2 * sizeof(std::uint64_t) + sizeof(double*) + 3 * sizeof(double));
+
 // NOLINTBEGIN(cppcoreguidelines-pro-type-reinterpret-cast,
 //             cppcoreguidelines-pro-type-member-init,
 //             modernize-use-auto,
@@ -19,22 +36,16 @@ namespace opensn
 struct FaceView
 {
   OPENSN_INLINE_HOST_DEV FaceView() {}
-  OPENSN_INLINE_HOST_DEV void Update(const char* face_data)
+  /**
+   * Set the face header and nodal data for this view.
+   * \param header Header that describes the face data.
+   * \param face_data Address of the face data.
+   */
+  OPENSN_INLINE_HOST_DEV void Update(const FaceHeader& header, const char* face_data)
   {
-    // number of face nodes
-    const std::uint64_t* num_face_nodes_data = reinterpret_cast<const std::uint64_t*>(face_data);
-    num_face_nodes = *(num_face_nodes_data++);
-    face_data = reinterpret_cast<const char*>(num_face_nodes_data);
-    // outflow
-    double* const* outflow_data = reinterpret_cast<double* const*>(face_data);
-    outflow = *(outflow_data++);
-    face_data = reinterpret_cast<const char*>(outflow_data);
-    // normal
-    const double* normal_vector_data = reinterpret_cast<const double*>(face_data);
-    normal[0] = *(normal_vector_data++);
-    normal[1] = *(normal_vector_data++);
-    normal[2] = *(normal_vector_data++);
-    face_data = reinterpret_cast<const char*>(normal_vector_data);
+    num_face_nodes = static_cast<std::uint32_t>(header.num_nodes);
+    outflow = header.outflow;
+    normal = header.normal;
     // M_surf matrix
     M_surf_data = reinterpret_cast<const double*>(face_data);
     face_data = reinterpret_cast<const char*>(M_surf_data + num_face_nodes * num_face_nodes);
@@ -80,13 +91,14 @@ struct CellView
     GM_data = reinterpret_cast<const double*>(cell_data);
     cell_data = reinterpret_cast<const char*>(GM_data + num_nodes * num_nodes * 4);
     // face data
-    offset_face_data = reinterpret_cast<const std::uint64_t*>(cell_data);
-    face_data = reinterpret_cast<const char*>(offset_face_data + num_faces);
+    face_headers = reinterpret_cast<const FaceHeader*>(cell_data);
+    face_data = reinterpret_cast<const char*>(face_headers + num_faces);
   }
 
   OPENSN_INLINE_HOST_DEV void GetFaceView(FaceView& face, const std::uint32_t& face_index)
   {
-    face.Update(face_data + offset_face_data[face_index]);
+    const FaceHeader& header = face_headers[face_index];
+    face.Update(header, face_data + header.data_offset);
   }
 
   std::uint32_t num_nodes;
@@ -99,7 +111,7 @@ struct CellView
   std::uint64_t phi_node_moment_offset;
   std::uint64_t save_psi_index;
   const double* GM_data;
-  const std::uint64_t* offset_face_data;
+  const FaceHeader* face_headers;
   const char* face_data;
 };
 

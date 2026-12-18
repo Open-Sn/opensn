@@ -9,6 +9,9 @@ The reference k is the dominant eigenvalue of inv(T - S) F for the XS data in
 simple_5g_upscatter_fissile.xs.
 """
 
+# The independent five-group matrix gives k = 0.647082071109. The 5e-6 check allows for the
+# printed eigenvalue precision and iteration error.
+
 import os
 import sys
 

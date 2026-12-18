@@ -5,10 +5,14 @@
 
 #include <mpi.h>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace opensn
 {
+
+/// Prefix of the identifiers that GetVisibleGPUIDs() makes from device indices.
+inline constexpr std::string_view GPU_INDEX_ID_PREFIX = "index/";
 
 /**
  * Selects the GPU that this MPI rank uses.
@@ -40,13 +44,19 @@ void BindDevice(MPI_Comm comm);
  */
 void UseBoundDevice();
 
+/// Device selected for this rank, or -1 if none was bound.
+int GetBoundDevice();
+
 /**
  * Returns the index, in the device order of node-local rank `node_rank`, of the GPU that the rank
  * uses, or -1 when it sees none. `visible_gpus[i]` lists the identifiers, as GetVisibleGPUIDs()
- * returns them, of the GPUs that node-local rank i sees, in its device order. Ranks that see the
- * same set of GPUs, in any order, share them round-robin in node-local rank order, taking them in
+ * returns them, of the GPUs that node-local rank i sees, in its device order. Ranks with matching
+ * sets of identifiers share the GPUs round-robin in node-local rank order. They take the GPUs in
  * the order the first of those ranks lists them. An identifier listed more than once counts as one
- * GPU, and a rank uses its first device with the identifier it selects.
+ * GPU, and a rank uses its first device with the identifier it selects. A rank that lists device
+ * indices takes the identifiers of the first rank that has hardware identifiers and lists as many
+ * devices. Index matching assumes that ranks with matching lists see the same GPUs in the same
+ * order.
  */
 int SelectDeviceIndex(const std::vector<std::vector<std::string>>& visible_gpus, int node_rank);
 
@@ -55,7 +65,7 @@ int SelectDeviceIndex(const std::vector<std::vector<std::string>>& visible_gpus,
  * the GPU's PCI bus ID and UUID, so it differs between the GPUs on a node and between the MIG
  * instances of one GPU, and is the same in every process that sees the GPU. SYCL lists a GPU once
  * for each of its backends that reaches it, so the same identifier can appear more than once.
- * When a SYCL device does not support these queries, the identifiers are the device indices.
+ * If any visible SYCL device lacks a PCI bus ID or UUID, the identifiers are device indices.
  * Returns an empty list without GPU support.
  */
 std::vector<std::string> GetVisibleGPUIDs();

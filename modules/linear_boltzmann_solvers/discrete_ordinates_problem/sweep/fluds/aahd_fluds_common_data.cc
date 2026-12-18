@@ -7,6 +7,7 @@
 #include "framework/math/spatial_discretization/spatial_discretization.h"
 #include "framework/mesh/mesh/mesh.h"
 #include <algorithm>
+#include <limits>
 #include <queue>
 #include <set>
 #include <unordered_map>
@@ -19,6 +20,8 @@ namespace opensn
 AAHD_FaceNodeLayout::AAHD_FaceNodeLayout(const Mesh& grid, const SpatialDiscretization& sdm)
 {
   const auto num_cells = grid.GetLocalCellCount();
+  if (num_cells > std::numeric_limits<std::size_t>::max() / 2)
+    throw std::overflow_error("AAHD cell index exceeds the supported size.");
   std::vector<std::uint32_t> num_faces(num_cells, 0);
   for (const auto& cell : grid.GetLocalCells())
     num_faces[cell->local_id] = static_cast<std::uint32_t>(cell->faces.size());
@@ -416,12 +419,14 @@ void
 AAHD_FLUDSCommonData::CopyFlattenNodeIndexToDevice()
 {
 }
+#endif
 
 void
 AAHD_FLUDSCommonData::DeallocateDeviceMemory()
 {
+  device_node_indexes_ = nullptr;
+  device_node_indexes_memory_.reset();
 }
-#endif
 
 AAHD_FLUDSCommonData::~AAHD_FLUDSCommonData()
 {

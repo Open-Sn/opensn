@@ -20,6 +20,9 @@ the response evaluator with the consistent mass matrix.
 The sweep_type option selects AAH (default) or CBC sweeps, and use_gpus=True runs them on the GPU.
 """
 
+# Forward and adjoint responses agree to the solve tolerance, so the relative difference targets
+# zero. The 1e-08 limit allows for iteration and roundoff errors.
+
 import os
 import sys
 

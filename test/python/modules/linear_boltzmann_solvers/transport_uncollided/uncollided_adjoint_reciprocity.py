@@ -20,6 +20,9 @@ The tolerances come from the angular discretization of the collided flux, which 
 and 0.4%, and with 8 x 16 they grow to 10% and 7%. Refining the mesh at fixed quadrature
 increases them, as ray effects sharpen.
 
+sweep_type selects AAH (default) or CBC. use_gpus=True accelerates only the collided solve.
+gpu_cbc_sweep_workers (default 1) sets the number of GPU CBC sweep workers.
+
 Checks:
   UncollidedReciprocityForwardError, UncollidedReciprocityAdjointError: relative errors with
     respect to the reference (below 0.03).
@@ -29,6 +32,10 @@ The optional argument ray_tracer="material_hull" traces the paths against the ma
 of walking them through the cells, and method="ray_trace" ray traces every cell without a near-
 source region, on any number of ranks with the material hull.
 """
+
+# The gold is the host AAH result with allow_cycles=True. AAH may lag at rank boundaries and CBC
+# only at face cycles, so differences within the iteration tolerance are expected. Reciprocity
+# gives a zero difference between the two responses.
 
 import importlib
 import os
@@ -71,6 +78,9 @@ if "method" not in globals():
 
 SOURCE = (3.03, 4.11, 3.93)
 DETECTOR = (5.03, 4.11, 3.93)
+SWEEP_TYPE = globals().get("sweep_type", "AAH")
+USE_GPUS = globals().get("use_gpus", False)
+GPU_CBC_SWEEP_WORKERS = globals().get("gpu_cbc_sweep_workers", 1)
 
 
 def near_source(point):
@@ -125,7 +135,9 @@ def solve(grid, xs, adjoint):
         ],
         xs_map=[{"block_ids": [0], "xs": xs}],
         uncollided_flux=file_name,
-        options={"adjoint": adjoint},
+        sweep_type=SWEEP_TYPE,
+        use_gpus=USE_GPUS,
+        options={"adjoint": adjoint, "gpu_cbc_sweep_workers": GPU_CBC_SWEEP_WORKERS},
     )
     solver = SteadyStateSourceSolver(problem=problem)
     solver.Initialize()

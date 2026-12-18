@@ -11,6 +11,7 @@
 #include "framework/utils/caliper_scopes.h"
 #include "framework/utils/hdf_utils.h"
 #include "framework/utils/error.h"
+#include "framework/utils/collective_error.h"
 #include "framework/parameters/input_parameters.h"
 #include "framework/runtime.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/discrete_ordinates_keigen_acceleration.h"
@@ -208,6 +209,7 @@ PowerIterationKEigenSolver::ExecuteSolver()
   // By default each power iteration makes one pass over the groupsets. The fission source is lagged
   // anyway, so the power iteration converges the coupling between groupsets together with the
   // fission source.
+  const auto sweep_buffers = PrepareSweepBuffers();
   const auto ags_settings = ApplyAGSSettings();
   unsigned int num_failed_verifications = 0;
   // Set when a verification fails although the tightened tolerances are already at round-off.
@@ -299,29 +301,31 @@ PowerIterationKEigenSolver::ExecuteSolver()
     // The iterate at the start of this power iteration, for the convergence-rate estimate. It and
     // the lagged angular fluxes that the sweeps read are also the state that an invalid update
     // restores.
-    const auto phi_old = std::as_const(phi_old_local_).Data();
-    phi_previous.assign(phi_old.begin(), phi_old.end());
+    RunWithCollectiveErrors(
+      [&]
+      {
+        const auto phi_old = std::as_const(phi_old_local_).Data();
+        phi_previous.assign(phi_old.begin(), phi_old.end());
+        delayed_psi_previous = GetDelayedAngularFluxes();
+        outflows_previous = do_problem_->GetOutflowBank().ReadOutflowData();
+      });
     const double production_previous = ComputeFissionProduction(*do_problem_, phi_previous);
-    delayed_psi_previous = GetDelayedAngularFluxes();
-    outflows_previous = do_problem_->GetOutflowBank().GetOutflowData();
 
-    // Set the fission source
-    {
-      CALI_CXX_MARK_SCOPE("Source");
-      SetLBSFissionSource(std::as_const(phi_old_local_).Data(), false);
-    }
-    do_problem_->ScaleQMoments(1.0 / k_eff_);
-
-    if (acceleration_)
-    {
-      CALI_CXX_MARK_SCOPE("Acceleration");
-      acceleration_->PrePowerIteration();
-    }
-
-    // This solves the inners for transport
     auto ags_solver = do_problem_->GetAGSSolver();
     OpenSnLogicalErrorIf(not ags_solver, GetName() + ": AGS solver not available.");
-    if (not TryTransportUpdate(*ags_solver))
+    const bool transport_valid = [&]
+    {
+      const auto fission_source =
+        do_problem_->BeginPIFissionSource(std::as_const(phi_old_local_).Data(), 1.0 / k_eff_);
+      if (acceleration_)
+      {
+        CALI_CXX_MARK_SCOPE("Acceleration");
+        acceleration_->PrePowerIteration();
+        do_problem_->CheckPIFissionSource();
+      }
+      return TryTransportUpdate(*ags_solver);
+    }();
+    if (not transport_valid)
       k_eff_ = std::numeric_limits<double>::quiet_NaN();
     else if (acceleration_)
     {
@@ -356,9 +360,7 @@ PowerIterationKEigenSolver::ExecuteSolver()
       phi_old_local_.Assign(phi_previous);
       phi_new_local_.Assign(phi_previous);
       SetDelayedAngularFluxes(delayed_psi_previous);
-      std::copy(outflows_previous.begin(),
-                outflows_previous.end(),
-                do_problem_->GetOutflowBank().GetOutflowData().begin());
+      do_problem_->GetOutflowBank().OverwriteOutflowData(outflows_previous);
       k_eff_ = k_eff_prev;
       F_prev_ = production_previous;
       do_problem_->ZeroPsi();
@@ -674,17 +676,25 @@ PowerIterationKEigenSolver::VerifyWithPlainPowerIteration(const bool final_check
   // fluxes, and the outflow tallies that leakage and balance read.
   phi_old_local_.Assign(std::as_const(phi_new_local_).Data());
   const auto phi_new_data = std::as_const(phi_new_local_).Data();
-  const std::vector<double> accelerated_phi(phi_new_data.begin(), phi_new_data.end());
+  std::vector<double> accelerated_phi, accelerated_outflows;
   auto& psi = do_problem_->GetPsiNewLocal();
-  std::vector<std::vector<double>> accelerated_psi(psi.GetNumGroupsets());
-  std::vector<bool> accelerated_psi_allocated(psi.GetNumGroupsets());
-  for (std::size_t gsid = 0; gsid < psi.GetNumGroupsets(); ++gsid)
-  {
-    accelerated_psi_allocated[gsid] = psi.IsAllocated(gsid);
-    accelerated_psi[gsid] = psi.GetNodalVector(gsid);
-  }
-  const auto accelerated_delayed_psi = GetDelayedAngularFluxes();
-  const auto accelerated_outflows = do_problem_->GetOutflowBank().GetOutflowData();
+  std::vector<std::vector<double>> accelerated_psi;
+  std::vector<bool> accelerated_psi_allocated;
+  DelayedAngularFluxes accelerated_delayed_psi;
+  RunWithCollectiveErrors(
+    [&]
+    {
+      accelerated_phi.assign(phi_new_data.begin(), phi_new_data.end());
+      accelerated_psi.resize(psi.GetNumGroupsets());
+      accelerated_psi_allocated.resize(psi.GetNumGroupsets());
+      for (std::size_t gsid = 0; gsid < psi.GetNumGroupsets(); ++gsid)
+      {
+        accelerated_psi_allocated[gsid] = psi.IsAllocated(gsid);
+        accelerated_psi[gsid] = psi.GetNodalVector(gsid);
+      }
+      accelerated_delayed_psi = GetDelayedAngularFluxes();
+      accelerated_outflows = do_problem_->GetOutflowBank().ReadOutflowData();
+    });
   const auto restore_accelerated_state = [&]
   {
     phi_old_local_.Assign(accelerated_phi);
@@ -695,9 +705,7 @@ PowerIterationKEigenSolver::VerifyWithPlainPowerIteration(const bool final_check
       else
         psi.Release(gsid);
     SetDelayedAngularFluxes(accelerated_delayed_psi);
-    std::copy(accelerated_outflows.begin(),
-              accelerated_outflows.end(),
-              do_problem_->GetOutflowBank().GetOutflowData().begin());
+    do_problem_->GetOutflowBank().OverwriteOutflowData(accelerated_outflows);
   };
   const double production_old =
     ComputeFissionProduction(*do_problem_, phi_old_local_.ConstBlocks());
@@ -709,20 +717,29 @@ PowerIterationKEigenSolver::VerifyWithPlainPowerIteration(const bool final_check
 
   // A sweep that throws leaves the problem with the accelerated iterate, which a caller that
   // catches the exception reads.
+  bool transport_valid;
   try
   {
     SetLBSFissionSource(std::as_const(phi_old_local_).Data(), false);
     do_problem_->ScaleQMoments(1.0 / k_eff_);
-    if (not TryTransportUpdate(*ags_solver))
-    {
-      restore_accelerated_state();
-      return std::numeric_limits<double>::quiet_NaN();
-    }
+    transport_valid = TryTransportUpdate(*ags_solver);
   }
   catch (...)
   {
-    restore_accelerated_state();
+    try
+    {
+      restore_accelerated_state();
+    }
+    catch (...) // NOLINT(bugprone-empty-catch)
+    {
+      // Preserve the transport exception if restoring another part of the state fails.
+    }
     throw;
+  }
+  if (not transport_valid)
+  {
+    restore_accelerated_state();
+    return std::numeric_limits<double>::quiet_NaN();
   }
   accelerated_settings.Restore();
 

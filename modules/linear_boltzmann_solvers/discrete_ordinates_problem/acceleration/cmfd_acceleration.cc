@@ -1906,6 +1906,7 @@ CMFDAcceleration::BuildCoarseFluxCache(const bool has_coarse_phi)
 void
 CMFDAcceleration::BuildFaceCurrentCache()
 {
+  do_problem_.PublishOutflowForHost();
   const auto& grid = *do_problem_.GetGrid();
   const auto& outflow_views = do_problem_.GetCellOutflowViews();
 
@@ -2753,6 +2754,7 @@ CMFDAcceleration::ApplyFluxCorrection(std::span<const double> transport_phi_new,
 void
 CMFDAcceleration::ScaleAngularFlux(const std::vector<double>& fine_cell_ratios)
 {
+  do_problem_.GetOutflowBank().GetOutflowData();
   for (const auto& groupset : do_problem_.GetGroupsets())
   {
     if (not groupset.angle_agg)

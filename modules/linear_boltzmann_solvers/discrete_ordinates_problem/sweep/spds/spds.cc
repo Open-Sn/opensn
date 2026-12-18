@@ -114,10 +114,8 @@ SPDS::PopulateCellRelationships(
   const SPDSFaceNeighborInfoVec& face_info,
   std::vector<int>& location_dependencies,
   std::vector<int>& location_successors,
-  std::vector<std::vector<std::pair<std::uint32_t, double>>>& cell_successors)
+  std::span<std::vector<std::pair<std::uint32_t, double>>> cell_successors)
 {
-
-  constexpr double tolerance = FACE_ORIENTATION_TOLERANCE;
 
   constexpr auto FOPARALLEL = FaceOrientation::PARALLEL;
   constexpr auto FOINCOMING = FaceOrientation::INCOMING;
@@ -130,19 +128,12 @@ SPDS::PopulateCellRelationships(
     size_t f = 0;
     for (auto& face : cell->faces)
     {
-      // Determine if the face is incident
-      FaceOrientation orientation = FOPARALLEL;
-      const double mu = omega.Dot(face.normal);
-
       const auto& finfo = face_info[cell->local_id][f];
       const bool owns_face = finfo.owns_face;
 
       if (owns_face)
       {
-        if (mu > tolerance)
-          orientation = FOOUTGOING;
-        else if (mu < -tolerance)
-          orientation = FOINCOMING;
+        const auto orientation = ClassifyFaceOrientation(omega.Dot(face.normal));
 
         cell_face_orientations_[cell->local_id][f] = orientation;
 
@@ -174,13 +165,7 @@ SPDS::PopulateCellRelationships(
 
         auto& cur_face_ori = cell_face_orientations_[cell->local_id][f];
 
-        const double adj_mu = omega.Dot(adj_face.normal);
-        if (adj_mu > tolerance)
-          orientation = FOOUTGOING;
-        else if (adj_mu < -tolerance)
-          orientation = FOINCOMING;
-
-        switch (orientation)
+        switch (ClassifyFaceOrientation(omega.Dot(adj_face.normal)))
         {
           case FOPARALLEL:
             cur_face_ori = FOPARALLEL;
@@ -204,7 +189,6 @@ SPDS::PopulateCellRelationships(
     size_t f = 0;
     for (auto& face : cell->faces)
     {
-      const double mu = omega.Dot(face.normal);
       // If outgoing determine if it is to a local cell
       if (cell_face_orientations_[cell->local_id][f] == FOOUTGOING)
       {
@@ -214,9 +198,12 @@ SPDS::PopulateCellRelationships(
           // If it is in the current location
           if (face_info[cell->local_id][f].neighbor_local)
           {
-            const auto weight = mu * face.area;
-            cell_successors[cell->local_id].emplace_back(
-              face_info[cell->local_id][f].neighbor_local_id, weight);
+            if (not cell_successors.empty())
+            {
+              const auto weight = omega.Dot(face.normal) * face.area;
+              cell_successors[cell->local_id].emplace_back(
+                face_info[cell->local_id][f].neighbor_local_id, weight);
+            }
           }
           else
             location_successors.push_back(face_info[cell->local_id][f].neighbor_partition_id);

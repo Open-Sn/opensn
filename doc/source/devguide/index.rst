@@ -10,3 +10,4 @@ Developer's Guide
    doxygen
    py_bindings
    applications
+   device_source

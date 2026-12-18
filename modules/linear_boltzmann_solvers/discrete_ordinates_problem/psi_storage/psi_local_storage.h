@@ -33,10 +33,10 @@ class LBSGroupset;
  * SetNodalVector convert to and from it.
  *
  * Elements are addressed by direction number, so every layout reads and writes the same values.
- * The host copy is authoritative outside a sweep. The bulk operations (Allocate, Zero, CopyFrom,
- * SetNodalVector) write through to a device copy, so it matches the host after any of them. A write
- * through the non-const Get changes only the host copy and marks the groupset as changed on the
- * host. CopyToDeviceIfHostChanged then uploads it.
+ * After a device sweep writes the values, the first host access refreshes the host copy if needed.
+ * Allocate, Zero, CopyFrom and SetNodalVector keep the host and device copies synchronized.
+ * A write through non-const Get changes the host copy. CopyToDeviceIfHostChanged uploads it
+ * before device code uses it.
  */
 class PsiLocalStorage
 {
@@ -117,6 +117,15 @@ public:
    */
   void CopyFrom(const PsiLocalStorage& other, std::size_t groupset_id);
 
+  /// Publishes a scratch groupset's values. The scratch values may change.
+  virtual void AdoptFrom(PsiLocalStorage& scratch, std::size_t groupset_id)
+  {
+    CopyFrom(scratch, groupset_id);
+  }
+
+  /// Marks the host copy stale after asynchronous device writes have completed.
+  virtual void MarkDeviceValuesChanged(std::size_t groupset_id) {}
+
   /// Number of values of a groupset when allocated: local nodes times directions times groups.
   std::size_t Size(std::size_t groupset_id) const
   {
@@ -195,6 +204,9 @@ protected:
   virtual double* HostData(std::size_t groupset_id) = 0;
   virtual const double* HostData(std::size_t groupset_id) const = 0;
 
+  /// Host storage for writing every value, followed by HostValuesChanged.
+  virtual double* HostDataForOverwrite(std::size_t groupset_id) { return HostData(groupset_id); }
+
   /// Called after the host values of a groupset were written in bulk, to write them through.
   virtual void HostValuesChanged(std::size_t groupset_id) {}
 
@@ -224,5 +236,16 @@ protected:
  * Throws if `use_gpus` and OpenSn was built without GPU support.
  */
 std::unique_ptr<PsiLocalStorage> MakePsiLocalStorage(bool use_gpus);
+
+#ifdef __OPENSN_WITH_GPU__
+/// Compare the allocation and layout of two GPU angular flux stores.
+bool DevicePsiHistoryMatches(const PsiLocalStorage& current, const PsiLocalStorage& history);
+
+/// Form the BDF2 starting state in the current GPU store and preserve its former values in history.
+void FormDevicePsiBDF2StartingState(PsiLocalStorage& current,
+                                    PsiLocalStorage& history,
+                                    std::size_t groupset_id,
+                                    double weight);
+#endif
 
 } // namespace opensn

@@ -7,6 +7,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/wgs_context.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/groupset/lbs_groupset.h"
+#include <chrono>
 
 namespace opensn
 {
@@ -17,6 +18,8 @@ struct SweepWGSContext : public WGSContext
   {
     double total_sweep_time = 0.0;
     size_t num_sweeps = 0;
+    /// Final sweeps that used the saved right-hand-side sources.
+    size_t num_rhs_reuses = 0;
   };
 
   SweepWGSContext(DiscreteOrdinatesProblem& do_problem,
@@ -34,6 +37,21 @@ struct SweepWGSContext : public WGSContext
   void PreSolveCallback() override;
 
   void ApplyInverseTransportOperator(SourceFlags scope) override;
+  /**
+   * Assemble the requested groupset source and apply the inverse transport operator.
+   * All ranks in the problem communicator must call this function.
+   * \param scope Source terms to assemble.
+   * \param require_host_moments Whether to make the resulting source moments current on the host.
+   * \param rhs_time_term Optional setting for including the time-discretization term on the
+   * right-hand side.
+   * \param zero_base Whether to start with a zero source base.
+   * \param fission_scale Optional multiplier for fission production.
+   */
+  void AssembleAndSweep(SourceFlags scope,
+                        bool require_host_moments = false,
+                        std::optional<bool> rhs_time_term = std::nullopt,
+                        bool zero_base = false,
+                        std::optional<double> fission_scale = std::nullopt) override;
 
   /**
    * True for the methods whose PostSolveCallback sweeps with the converged phi to recover the
@@ -67,18 +85,27 @@ struct SweepWGSContext : public WGSContext
   SweepStats sweep_stats_;
 
 private:
-  /**
-   * Sets the sources of a sweep that rebuilds the angular flux from the converged flux moments and
-   * returns their scope. Rank-local.
-   */
-  SourceFlags SetRebuildSources(bool zero_incoming_delayed_psi);
+  struct SourceAssembly
+  {
+    bool require_host_moments;
+    bool zero_base;
+    std::optional<double> fission_scale;
+  };
 
-  /// The rank-local part of ApplyInverseTransportOperator: zeroes the outflow tallies and the sweep
-  /// destinations.
-  void PrepareSweep(SourceFlags scope);
+  struct SweepRequest
+  {
+    SourceFlags scope;
+    std::optional<SourceAssembly> assembly;
+    std::optional<bool> rhs_time_term;
+  };
 
-  /// The communicating part of ApplyInverseTransportOperator: the sweep that PrepareSweep prepared.
-  void RunPreparedSweep();
+  void RunSweep(const SweepRequest& request);
+
+  /// Zero rank-local sweep destinations before the communicating sweep.
+  void PrepareScheduler(SourceFlags scope);
+
+  /// Run the sweep after all ranks prepare their destinations.
+  void RunPreparedSweep(std::chrono::high_resolution_clock::duration upload_time);
 
   bool defer_final_sweep_ = false;
 };

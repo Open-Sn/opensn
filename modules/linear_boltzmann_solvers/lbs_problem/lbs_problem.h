@@ -32,7 +32,6 @@
 
 namespace opensn
 {
-
 class SweepCommunicator;
 class GridFaceHistogram;
 class FieldFunctionGridBased;
@@ -127,8 +126,9 @@ public:
   /**
    * Supported solution-vector operations. Those on phi and the source moments act on the whole
    * owned vectors and throw std::logic_error while a block is redirected (see
-   * GroupsetBlockedVector). The SetFrom operations throw std::invalid_argument unless the input has
-   * one entry per local flux-moment unknown.
+   * GroupsetBlockedVector). The SetFrom operations throw std::invalid_argument unless the input is
+   * a whole vector in the flux-moment layout, with FluxMomentLayout::GetStorageSize() entries.
+   * They copy the block entries and preserve the existing padding.
    */
   void ZeroPhi();
   /**
@@ -240,6 +240,9 @@ public:
   TotalXSCarrier* GetTotalXSCarrier() { return total_xs_carrier_.get(); }
   const TotalXSCarrier* GetTotalXSCarrier() const { return total_xs_carrier_.get(); }
 
+  /// Whether sweep kernels should accumulate into the device outflow bank.
+  virtual bool TalliesOutflowOnDevice() const { return true; }
+
   OutflowCarrier* GetOutflowCarrier() { return outflow_carrier_.get(); }
   const OutflowCarrier* GetOutflowCarrier() const { return outflow_carrier_.get(); }
 
@@ -311,7 +314,9 @@ public:
   /**
    * Returns the index map of the local flux-moment vectors (phi, q, external-source moments, and
    * temporaries of the same size). Index these vectors only through this map or
-   * CellLBSView::MapDOF, which uses it. Valid after the problem is built.
+   * CellLBSView::MapDOF, which uses it. A whole vector has FluxMomentLayout::GetStorageSize()
+   * entries, which include zero pad entries between the groupset blocks. Valid after the problem
+   * is built.
    */
   const FluxMomentLayout& GetFluxMomentLayout() const { return flux_moment_layout_; }
 
@@ -488,6 +493,9 @@ public:
    * This flag enables fast non-copy path for AAH sweep. Data are transferred between MPI ranks
    * without copied back from the host. This acceleration significantly reduces sweep time for
    * intra-node GPU data transfers.
+   * Device CBC uses the progress thread for ordinary MPI traffic. The caller thread exchanges
+   * lagged values after ordinary traffic finishes. Both modes use the same device buffers.
+   * Without GPU-aware MPI, both exchanges copy data through pinned host buffers.
    * \note Memory error will be thrown when MPI library is not compiled with GPU support.
    */
   static constexpr bool use_gpu_aware_mpi =
@@ -601,9 +609,12 @@ protected:
                                   double power_normalization_target);
   virtual std::optional<std::vector<double>>
   ComputeDerivedFieldFunctionData(const std::string& xs_name) const;
+  /// Checks one groupset in one writer file, without MPI. No value means no stored layout.
+  virtual std::optional<bool> RestartLayoutMatches(hid_t file_id, const LBSGroupset& gs) const;
   virtual bool ReadProblemRestartData(hid_t file_id,
                                       bool allow_transient_initialization_from_steady,
-                                      bool repartitioned);
+                                      bool repartitioned,
+                                      std::optional<bool> layout);
   virtual bool WriteProblemRestartData(hid_t file_id) const;
 
   /// A rank-local solution vector that restart data hold cell by cell, like the flux moments.
@@ -684,8 +695,32 @@ protected:
   std::uint64_t global_node_count_ = 0;
 
   GroupsetBlockedVector q_moments_local_;
+  /**
+   * Values with a content token. Get gives read access. Mutable gives write access and first gives
+   * the values a new token from the counter of GroupsetBlockedVector::NewRevision, so a device copy
+   * with the old token is not used again. Code must not keep the reference from Mutable for writes
+   * after a later token read.
+   */
+  class RevisedValues
+  {
+  public:
+    const std::vector<double>& Get() const { return values_; }
+    std::vector<double>& Mutable()
+    {
+      revision_ = GroupsetBlockedVector::NewRevision();
+      return values_;
+    }
+    std::uint64_t GetRevision() const { return revision_; }
+
+  private:
+    /// Source moment values in host layout.
+    std::vector<double> values_;
+    /// Revision that changes when the source moment values change.
+    std::uint64_t revision_ = GroupsetBlockedVector::NewRevision();
+  };
+
   /// External source moments in the flux-moment layout; never redirected, so a plain vector.
-  std::vector<double> ext_src_moments_local_;
+  RevisedValues ext_src_moments_local_;
   GroupsetBlockedVector phi_new_local_, phi_old_local_;
   std::vector<double> precursor_new_local_, precursor_old_local_;
 
@@ -729,8 +764,16 @@ private:
   std::vector<double> ComputeScalarFluxFieldFunctionData(unsigned int g, unsigned int m) const;
   std::vector<double> ComputeXSFieldFunctionData(const std::string& xs_name) const;
   std::vector<double> ComputePowerFieldFunctionData(double& local_total_power) const;
-  /// Initializes data carriers to GPUs and memory pinner.
+  /**
+   * Validate the GPU mesh and initialize the carriers and flux mirrors.
+   * Collective when GPU sweeps are enabled.
+   *
+   * \throw std::runtime_error On all ranks if any rank rejects the mesh or fails to construct
+   * its device data during GPU sweep setup.
+   */
   void InitializeGPUExtras();
+  /// Construct the rank-local GPU carriers and flux mirrors.
+  void InitializeLocalGPUExtras();
   /// Reset data carriers to null and unpin memory.
   void ResetGPUCarriers();
   /**

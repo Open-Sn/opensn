@@ -67,6 +67,10 @@ Checks:
     converged with at least one applied correction.
 """
 
+# The gold is the host AAH result with allow_cycles=True. AAH may lag at rank boundaries and CBC
+# only at face cycles, so differences within the iteration tolerance are expected. The delayed
+# eigenvalue matches the infinite-medium solution within the stated tolerance.
+
 import os
 import sys
 import numpy as np
@@ -332,6 +336,8 @@ def solve(grid, materials, adjoint, groupsets=1, cmfd=False, use_precursors=True
             {"name": "zmax", "type": "reflecting"},
         ],
         options=options,
+        use_gpus=globals().get("use_gpu", False),
+        sweep_type=globals().get("sweep", "AAH"),
         **problem_settings,
     )
     if source is not None:

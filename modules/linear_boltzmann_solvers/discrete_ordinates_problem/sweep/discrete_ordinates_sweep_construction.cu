@@ -31,10 +31,17 @@ DiscreteOrdinatesProblem::CreateAAHD_AngleSet(
   std::vector<size_t>& angle_indices,
   std::map<uint64_t, std::shared_ptr<SweepBoundary>>& boundaries,
   int maximum_message_size,
-  const SweepCommunicator& sweep_communicator)
+  const SweepCommunicator& sweep_communicator) const
 {
-  return std::make_shared<AAHD_AngleSet>(
-    id, groupset, spds, fluds, angle_indices, boundaries, maximum_message_size, sweep_communicator);
+  return std::make_shared<AAHD_AngleSet>(id,
+                                         groupset,
+                                         spds,
+                                         fluds,
+                                         angle_indices,
+                                         boundaries,
+                                         maximum_message_size,
+                                         sweep_communicator,
+                                         UseFusedAAO());
 }
 
 std::shared_ptr<SweepChunk>
@@ -48,17 +55,10 @@ DiscreteOrdinatesProblem::CreateAAHD_SweepChunk(LBSGroupset& groupset, bool time
 std::shared_ptr<FLUDS>
 DiscreteOrdinatesProblem::CreateCBCD_FLUDS(std::size_t num_groups,
                                            std::size_t num_angles,
-                                           std::size_t num_local_cells,
-                                           const FLUDSCommonData& common_data,
-                                           const UnknownManager& psi_uk_man,
-                                           const SpatialDiscretization& sdm)
+                                           const FLUDSCommonData& common_data)
 {
-  return std::make_shared<CBCD_FLUDS>(num_groups,
-                                      num_angles,
-                                      num_local_cells,
-                                      dynamic_cast<const CBCD_FLUDSCommonData&>(common_data),
-                                      psi_uk_man,
-                                      sdm);
+  return std::make_shared<CBCD_FLUDS>(
+    num_groups, num_angles, dynamic_cast<const CBCD_FLUDSCommonData&>(common_data));
 }
 
 std::shared_ptr<AngleSet>
@@ -76,9 +76,9 @@ DiscreteOrdinatesProblem::CreateCBCD_AngleSet(
 }
 
 std::shared_ptr<SweepChunk>
-DiscreteOrdinatesProblem::CreateCBCDSweepChunk(LBSGroupset& groupset)
+DiscreteOrdinatesProblem::CreateCBCDSweepChunk(LBSGroupset& groupset, bool time_dependent)
 {
-  return std::make_shared<CBCDSweepChunk>(*this, groupset);
+  return std::make_shared<CBCDSweepChunk>(*this, groupset, time_dependent);
 }
 
 } // namespace opensn

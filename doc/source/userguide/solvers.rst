@@ -198,6 +198,11 @@ Problem options available in Python include:
 * ``field_function_prefix``
 * ``fused_aao_sweep`` and ``fused_aao_lanes`` for GPU ``"AAH"`` sweeps (see
   :doc:`discrete_ordinates_problems`)
+* ``sweep_setup_threads`` for sweep ordering and FLUDS setup for AAH and CBC on
+  CPUs and GPUs, including rebuilds (see
+  :doc:`discrete_ordinates_problems`)
+* ``gpu_cbc_sweep_workers`` for GPU ``"CBC"`` sweeps (see
+  :doc:`discrete_ordinates_problems`)
 
 ``use_precursors`` controls whether delayed-neutron precursor treatment is kept
 active for the problem. When it is not given, it is ``True`` if the active
@@ -246,6 +251,14 @@ Full transient restarts also contain local and delayed angular-flux state
 whose layout depends on the sweep decomposition. Read such a restart with
 the same MPI rank count and partition used to write it. Restart files in
 the legacy rank-local format have the same restriction.
+
+A steady solve can use the saved moments as an initial guess with a
+different quadrature or groupset partition. If the stored angular layout
+does not match, the reader warns and clears both local and lagged angular
+flux for all groupsets. If only some writer files with angular data for
+a groupset match its layout, the reader rejects the inconsistent restart.
+A delayed-flux dataset in a file with angular metadata must also have
+its layout fingerprint.
 
 When reusing saved angular flux, use the same groupset energy ranges,
 ordered directions and quadrature weights. Two rules with the same number
@@ -391,8 +404,9 @@ production workflows.
 
 CPU RZ and 1D spherical curvilinear solves support both ``sweep_type="AAH"`` and
 ``sweep_type="CBC"``. Use ``AAH`` as the default, particularly when cyclic sweep
-dependencies are possible. Choose ``CBC`` only for problems whose sweep graph
-satisfies CBC's acyclicity requirements.
+dependencies are possible. Both sweep types can break spatial sweep cycles with
+``allow_cycles=True``, as in Cartesian geometry. A 1D spherical mesh has no
+spatial sweep cycles. RZ meshes can have spatial sweep cycles.
 
 .. note::
 
@@ -592,13 +606,15 @@ Use it when:
 Supported problems
 ------------------
 
-Transient solves do not currently support curvilinear (RZ or 1D spherical) geometry, adjoint
-mode, or GPU acceleration with ``sweep_type="CBC"``. A problem with any of these is rejected when
-it is created with ``time_dependent=True`` or switched with ``SetTimeDependentMode()``.
+Transient solves do not currently support curvilinear (RZ or 1D spherical) geometry or adjoint
+mode. A problem with either is rejected when it is created with ``time_dependent=True``
+or switched with ``SetTimeDependentMode()``.
 
 With ``use_gpus=True`` and ``sweep_type="AAH"``, the transient sweeps run on the GPU with either
 the all-at-once scheduler or ``options.fused_aao_sweep=True``. They solve the same theta-scheme
-equations as the CPU sweeps, so the two agree to floating-point rounding and iteration tolerance.
+and BDF2 equations as the CPU sweeps, so the two agree to floating-point rounding and iteration
+tolerance.
+The same holds for ``sweep_type="CBC"``, which uses the workers and MPI settings of steady sweeps.
 
 Constructor
 -----------
@@ -685,8 +701,10 @@ The :doc:`time discretization tutorial
 three schemes on problems with exact solutions.
 
 BDF2 uses the two previous time levels, so it stores one more copy of the
-angular flux, the scalar flux, and the precursors than the theta scheme. Its
-first step after :py:meth:`Initialize` is a backward-Euler step, which keeps
+angular flux, the scalar flux, and the precursors than the theta scheme.
+On GPUs with integrated memory, the angular history stays on the device.
+Other systems store it on the host in nodal order.
+The first step after :py:meth:`Initialize` is a backward-Euler step, which keeps
 the transient second-order accurate. A solver that resumes from a checkpoint
 with compatible BDF2 history continues with BDF2 steps (see below). Each later
 step must be less than :math:`1 + \sqrt{2} \approx 2.414` times the previous

@@ -4,7 +4,6 @@
 #pragma once
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/aahd_sweep_chunk.h"
-#include <memory>
 
 namespace opensn
 {
@@ -66,11 +65,8 @@ public:
   void SetDestinationsFromAngularFlux(const AngleAggregation& angle_agg) override;
 
 private:
-  /**
-   * With deterministic sweeps, the angular flux psi^{n+1} of each sweep, from which the flux
-   * moments are rebuilt. Otherwise null.
-   */
-  std::unique_ptr<PsiLocalStorage> deterministic_psi_;
+  /// Device angular flux history used by transient sweeps.
+  DeviceTransientAngularFlux transient_angular_flux_;
 };
 
 } // namespace opensn

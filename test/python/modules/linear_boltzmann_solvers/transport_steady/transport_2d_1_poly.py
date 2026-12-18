@@ -4,7 +4,11 @@
 """
 2D PWLD transport test with vacuum and Incident-isotropic bundary conditions
 Test: Max-value=0.50758 and 2.52527e-04
+The option sweep_type selects "AAH" (default) or "CBC".
 """
+
+# The two flux maxima are 0.50758 and 2.52527e-4. The host AAH regression allows 0.0001 absolute
+# error for iteration and rounding differences.
 
 import os
 import sys
@@ -98,6 +102,7 @@ if __name__ == "__main__":
         boundary_conditions=[
             {"name": "xmin", "type": "isotropic", "group_strength": bsrc},
         ],
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
     ss_solver = SteadyStateSourceSolver(problem=phys, max_ags_iterations=1)
     ss_solver.Initialize()

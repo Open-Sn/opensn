@@ -426,6 +426,12 @@ Reasonable values:
   problems, but routinely hitting the cap usually means the method, groupset
   structure, or acceleration setup needs attention
 
+For ``AAH``, SMM and SCDSA k-eigenvalue acceleration reject ``l_max_its=1``.
+For ``CBC``, the restriction applies when the global count of delayed angular
+degrees of freedom is nonzero. This includes both local and remote cycle cuts
+and lagged reflecting boundaries. A rank with no delayed fluxes must use the
+same setting as the other ranks.
+
 What tolerance to choose
 ------------------------
 
@@ -476,6 +482,13 @@ Reasonable values:
 For most users, this is not the first iterative-method parameter to tune, but it
 is part of the groupset solve setup and can matter on meshes whose sweep
 dependencies contain cycles.
+See :doc:`groupsets` for CBC cycle checks. AAH and CBC also lag the incoming
+angular flux on one boundary of each opposing reflecting pair regardless of
+``allow_cycles``. The iterative solver updates the delayed angular unknowns
+and the flux moments together.
+SCDSA and SMM k-eigenvalue acceleration need more than one sweep per
+iteration because of these lagged angular fluxes. They reject ``l_max_its=1``
+for AAH, and for CBC when the groupset lags angular fluxes.
 
 Across-Groupset Iteration
 =========================

@@ -36,9 +36,6 @@ to_bool(SweepKind k)
   return k == SweepKind::AAH;
 }
 
-template <SweepKind k>
-using NodeIndexType = std::conditional_t<to_bool(k), AAHD_NodeIndex, CBCD_NodeIndex>;
-
 /// Arguments for AAHD and CBCD kernels
 template <SweepKind k>
 struct Arguments
@@ -67,7 +64,7 @@ struct Arguments
     // group count of the carrier, not that of the problem.
     const auto* total_xs = problem.GetTotalXSCarrier();
     OpenSnLogicalErrorIf(total_xs == nullptr, "Device sweeps require the total cross sections.");
-    xs_num_groups = total_xs->num_groups;
+    xs_num_groups = total_xs->GetNumGroups();
     // Get mesh and quadrature data
     auto* mesh = problem.GetMeshCarrier();
     mesh_data = mesh->GetDevicePtr();
@@ -78,13 +75,28 @@ struct Arguments
     src_moment = src->GetDevicePtr();
     DeviceVectorMirror<double>* scalar_flux = problem.GetPhiPinner();
     phi = scalar_flux->GetDevicePtr();
+    if (const auto flux = problem.GetDeviceWGSSweepFlux(); not flux.empty())
+    {
+      // The source still uses the full layout. The destination starts at the active block.
+      src_moment += phi_groupset_base;
+      phi_groupset_base = 0;
+      phi = flux.data();
+    }
     // Copy groupset data to GPU
     if constexpr (k == SweepKind::AAH)
       boundary_offset = angle_set.GetDeviceBoudnaryOffset();
+    else
+      boundary_offset = fluds.GetDeviceChainAddresses();
     // Copy FLUDS data to GPU and retrieve the pointer set
     flud_data = fluds.GetDevicePointerSet();
     flud_index = fluds.GetCommonData().GetDeviceIndex();
     // Copy surface source active
+  }
+
+  __CRB_DEVICE_FUNC__ double* GetChainAddresses() const
+    requires(k == SweepKind::CBC)
+  {
+    return boundary_offset;
   }
 
   // Mesh and quadrature
@@ -97,7 +109,9 @@ struct Arguments
   double* __restrict__ boundary = nullptr;
   // Angle set
   const std::uint32_t* __restrict__ directions = nullptr;
-  const std::uint64_t* __restrict__ boundary_offset = nullptr;
+  /// AAH boundary offsets or the CBC addresses of received chains.
+  std::conditional_t<to_bool(k), const std::uint64_t*, double*> __restrict__ boundary_offset =
+    nullptr;
   std::uint32_t angleset_size = 0;
   // Group set
   /// Flux-moment index of node 0, moment 0, and the groupset's first group.
@@ -107,7 +121,7 @@ struct Arguments
   std::uint32_t groupset_start = 0;
   std::uint32_t groupset_size = 0;
   /**
-   * Groups of each block in a cell's total cross sections (TotalXSCarrier::num_groups). The
+   * Groups of each block in a cell's total cross sections (TotalXSCarrier::GetNumGroups()). The
    * inverse velocity of group g is at xs_num_groups + g. Not for source or moment indexing.
    */
   std::uint64_t xs_num_groups = 0;
@@ -220,5 +234,9 @@ SetAngularFluxArguments(Arguments<k>& args,
     args.include_rhs_time_term = include_rhs_time_term;
   }
 }
+static_assert(std::is_trivially_copyable_v<Arguments<SweepKind::AAH>> and
+              std::is_trivially_copyable_v<Arguments<SweepKind::CBC>>);
+static_assert(sizeof(Arguments<SweepKind::CBC>) - sizeof(CBCD_FLUDSPointerSet) ==
+              sizeof(Arguments<SweepKind::AAH>) - sizeof(AAHD_FLUDSPointerSet));
 
 } // namespace opensn::gpu_kernel

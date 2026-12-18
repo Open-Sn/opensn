@@ -10,6 +10,9 @@
 # Backward Euler applies sigma_t=1 for ten steps through t=0.5 and sigma_t=2 for
 # the ten remaining steps. Its independent scalar recurrence gives phi(1s)=1.706130.
 
+# The backward Euler value of 1.706130 agrees with the gold to six decimal places. The 1e-06 limit
+# covers rounding and iteration error.
+
 import os
 import sys
 
@@ -76,6 +79,7 @@ if __name__ == "__main__":
             {"name": "zmax", "type": "reflecting"},
         ],
         options={"save_angular_flux": True},
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
     solver = TransientSolver(problem=phys, verbose=False, initial_state="zero")

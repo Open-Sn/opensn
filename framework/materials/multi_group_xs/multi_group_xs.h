@@ -82,10 +82,10 @@ public:
   double GetScaleFactor() const { return scaling_factor_; }
 
   /**
-   * Number of times Scale or ReplaceContents changed the cross sections of this object. A copy
-   * made from the data, such as a device copy, is out of date when this number changed.
+   * Scale, ReplaceContents and assignment advance this object's revision. Moving from an
+   * object also advances its revision. A change invalidates cached copies of the data.
    */
-  std::uint64_t GetRevision() const { return revision_; }
+  std::uint64_t GetRevision() const { return revision_.value; }
 
   /**
    * Exports the cross-section information to OpenSn format.
@@ -133,6 +133,9 @@ public:
 
   /// Returns half-open ranges of consecutive nonzero stopping powers within each species.
   std::vector<std::pair<unsigned int, unsigned int>> GetStoppingPowerGroupRanges() const;
+
+  /// Revision of this object's forward and adjoint transfer matrices.
+  std::uint64_t GetTransferRevision() const { return transfer_revision_.value; }
 
   /// Returns the transfer matrices in the mode set by SetAdjointMode.
   const std::vector<SparseMatrix>& GetTransferMatrices() const
@@ -261,6 +264,29 @@ public:
   const std::vector<double>* GetByName(const std::string& xs_name) const;
 
 private:
+  // Keep this member first to invalidate cached matrices on partial assignment.
+  struct TransferRevision
+  {
+    std::uint64_t value = 0;
+
+    TransferRevision() = default;
+    TransferRevision(const TransferRevision& /*other*/) noexcept {}
+    TransferRevision(TransferRevision&& other) noexcept { ++other.value; }
+    TransferRevision& operator=(const TransferRevision& /*other*/) noexcept
+    {
+      ++value;
+      return *this;
+    }
+    TransferRevision& operator=(TransferRevision&& other) noexcept
+    {
+      ++value;
+      ++other.value;
+      return *this;
+    }
+  };
+  /// Revision state for the scattering and production tables.
+  TransferRevision transfer_revision_;
+
   /// Total number of groups
   unsigned int num_groups_;
   /// Legendre scattering order
@@ -274,7 +300,7 @@ private:
   /// An arbitrary scaling factor
   double scaling_factor_ = 1.0;
   /// Number of in-place changes of the cross sections (see GetRevision)
-  std::uint64_t revision_ = 0;
+  TransferRevision revision_;
   /// Evaluation temperature
   double temperature_ = 294.0;
   /// Energy bin boundaries in MeV

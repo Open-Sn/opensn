@@ -14,7 +14,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <limits>
 #include <memory>
+#include <numeric>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -181,6 +183,35 @@ const std::vector<Layout> two_groupsets = {
 };
 
 } // namespace
+
+TEST(PsiLocalStorageTest, RejectsOversizedSavedAngularFlux)
+{
+  const auto grid = BuildBoxMesh(2.0, 8, 0.0);
+  const auto sdm = PieceWiseLinearDiscontinuous::New(grid);
+  const auto num_nodes = sdm->GetNumLocalNodes();
+  ASSERT_GT(num_nodes, 1U);
+
+  // Use enough directions to reach the byte limit with an unsigned int group count.
+  constexpr auto max_values = std::numeric_limits<std::size_t>::max() / sizeof(double);
+  constexpr auto max_groups = std::numeric_limits<unsigned int>::max();
+  const auto num_directions = max_values / max_groups / num_nodes + 1;
+  const auto values_per_group = num_nodes * num_directions;
+  const auto max_groups_for_layout = static_cast<unsigned int>(max_values / values_per_group);
+
+  std::vector<Layout> layouts{{max_groups_for_layout, {}}};
+  auto& directions = layouts.front().angle_sets.emplace_back(num_directions);
+  std::iota(directions.begin(), directions.end(), std::uint32_t{0});
+
+  // Configure builds the maps without allocating the angular flux.
+  CpuPsiLocalStorage psi;
+  ASSERT_NO_THROW(psi.Configure(*grid, *sdm, layouts));
+  const auto size_at_limit = values_per_group * max_groups_for_layout;
+  EXPECT_EQ(psi.Size(0), size_at_limit);
+
+  ++layouts.front().num_groups;
+  EXPECT_THROW(psi.Configure(*grid, *sdm, layouts), std::length_error);
+  EXPECT_EQ(psi.Size(0), size_at_limit);
+}
 
 // Both layouts on hexahedra, where every cell has the same number of nodes, for two groupsets of
 // different angle sets and group counts.
@@ -363,6 +394,47 @@ TEST(PsiLocalStorageTest, CopyToDeviceIfHostChangedUploadsHostWrites)
     EXPECT_EQ(psi->Get(0, 0, 1, 0, 0), -7.0);
   }
 }
+
+#ifdef __OPENSN_WITH_GPU__
+// The BDF2 starting state needs a separate, allocated history with the same layout. Two groups in
+// the current store and one in history would make the kernel write past the history values.
+TEST(PsiLocalStorageTest, BDF2StartingStateRejectsMismatchedHistory)
+{
+  if (not HasUsableGPU())
+    return;
+  const auto grid = BuildBoxMesh(2.0, 2, 0.0);
+  const auto sdm = PieceWiseLinearDiscontinuous::New(grid);
+  const std::vector<Layout> one_group = {{3, {{2, 0}, {1}, {3, 5, 4}}}, {1, {{1, 3}, {0, 2}}}};
+  auto current = MakePsiLocalStorage(true);
+  auto history = MakePsiLocalStorage(true);
+  current->Configure(*grid, *sdm, two_groupsets);
+  history->Configure(*grid, *sdm, one_group);
+  current->Allocate(1);
+  if (current->Size(1) == 0)
+    return;
+  const auto values = Ramp(current->Size(1), 0.5);
+  current->SetNodalVector(1, values);
+  current->CopyToDevice(1);
+
+  // History not allocated.
+  EXPECT_THROW(FormDevicePsiBDF2StartingState(*current, *history, 1, 0.5), std::invalid_argument);
+  // History with fewer groups.
+  history->Allocate(1);
+  const auto history_values = Ramp(history->Size(1), -1.0);
+  history->SetNodalVector(1, history_values);
+  history->CopyToDevice(1);
+  EXPECT_THROW(FormDevicePsiBDF2StartingState(*current, *history, 1, 0.5), std::invalid_argument);
+  EXPECT_THROW(FormDevicePsiBDF2StartingState(*current, *history, 1, 0.0), std::invalid_argument);
+  // The same store as its own history.
+  EXPECT_THROW(FormDevicePsiBDF2StartingState(*current, *current, 1, 0.5), std::invalid_argument);
+
+  // A rejected call changes neither store: copy the device values back to compare them.
+  current->CopyToHost(1);
+  history->CopyToHost(1);
+  EXPECT_EQ(current->GetNodalVector(1), values);
+  EXPECT_EQ(history->GetNodalVector(1), history_values);
+}
+#endif
 
 // A new angle-set partition of the same directions keeps each value by cell, node, direction,
 // and group; a new group count releases the groupset.

@@ -5,6 +5,7 @@
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/aah_fluds_common_data.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/fluds.h"
+#include "framework/simd/simd_allocator.h"
 
 namespace opensn
 {
@@ -119,22 +120,22 @@ private:
 
   size_t delayed_local_psi_Gn_block_strideG_; // Custom G
 
-  std::vector<std::vector<double>> local_psi_;
-  std::vector<std::vector<double>> local_psiE_;
-  std::vector<double> delayed_local_psi_;
-  std::vector<double> delayed_local_psi_old_;
-  std::vector<double> delayed_local_psiE_;
-  std::vector<double> delayed_local_psiE_old_;
-  std::vector<std::vector<double>> deplocI_outgoing_psi_;
-  std::vector<std::vector<double>> prelocI_outgoing_psi_;
-  std::vector<std::vector<double>> boundryI_incoming_psi_;
-  std::vector<std::vector<double>> deplocI_outgoing_psiE_;
-  std::vector<std::vector<double>> prelocI_outgoing_psiE_;
+  std::vector<SimdVector<double>> local_psi_;
+  std::vector<SimdVector<double>> local_psiE_;
+  SimdVector<double> delayed_local_psi_;
+  SimdVector<double> delayed_local_psi_old_;
+  SimdVector<double> delayed_local_psiE_;
+  SimdVector<double> delayed_local_psiE_old_;
+  std::vector<SimdVector<double>> deplocI_outgoing_psi_;
+  std::vector<SimdVector<double>> prelocI_outgoing_psi_;
+  std::vector<SimdVector<double>> boundryI_incoming_psi_;
+  std::vector<SimdVector<double>> deplocI_outgoing_psiE_;
+  std::vector<SimdVector<double>> prelocI_outgoing_psiE_;
 
-  std::vector<std::vector<double>> delayed_prelocI_outgoing_psi_;
-  std::vector<std::vector<double>> delayed_prelocI_outgoing_psi_old_;
-  std::vector<std::vector<double>> delayed_prelocI_outgoing_psiE_;
-  std::vector<std::vector<double>> delayed_prelocI_outgoing_psiE_old_;
+  std::vector<SimdVector<double>> delayed_prelocI_outgoing_psi_;
+  std::vector<SimdVector<double>> delayed_prelocI_outgoing_psi_old_;
+  std::vector<SimdVector<double>> delayed_prelocI_outgoing_psiE_;
+  std::vector<SimdVector<double>> delayed_prelocI_outgoing_psiE_old_;
 };
 
 } // namespace opensn

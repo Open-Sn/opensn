@@ -10,6 +10,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace opensn;
@@ -296,4 +297,20 @@ TEST(MultiGroupXSRevisionTest, ScaleAndReplaceContentsAdvanceTheRevision)
   xs.ReplaceContents(ReadTestXS());
   EXPECT_EQ(xs.GetRevision(), 2U);
   EXPECT_DOUBLE_EQ(xs.GetScaleFactor(), 1.0);
+}
+
+TEST(MultiGroupXSRevisionTest, AssignmentAdvancesTheDestinationRevision)
+{
+  auto xs = MultiGroupXS::CreateSimpleOneGroup(1.0, 0.25);
+  const auto other = MultiGroupXS::CreateSimpleOneGroup(1.0, 0.5);
+  const auto revision = xs.GetRevision();
+  ASSERT_EQ(other.GetRevision(), revision);
+  xs = other;
+  EXPECT_EQ(xs.GetRevision(), revision + 1);
+  EXPECT_EQ(other.GetRevision(), revision);
+
+  auto replacement = MultiGroupXS::CreateSimpleOneGroup(1.0, 0.75);
+  const auto before_move = xs.GetRevision();
+  xs = std::move(replacement);
+  EXPECT_EQ(xs.GetRevision(), before_move + 1);
 }

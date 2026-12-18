@@ -27,7 +27,13 @@ Checks:
   FSV_INF_MAX_ERR_2D_AGS: the same for the 2D case with one groupset per group.
   FSV_ARBITRARY_DIFF: max relative difference between cases C and A.
   FSV_POINT_PROD_ERR, FSV_POINT_BALANCE: |production / S - 1| and |balance| / S.
+
+Arguments: sweep_type (default "AAH"), use_gpus (default False), and gpu_cbc_sweep_workers (default
+1, the number of GPU CBC sweep workers).
 """
+
+# The slab and infinite-medium solutions set the reference currents and fluxes within the stated
+# discretization bounds.
 
 import math
 import os
@@ -88,7 +94,10 @@ def solve(grid, quad, xs_map, num_groups, bcs, vol_srcs=None, pt_srcs=None,
         volumetric_sources=vol_srcs or [],
         point_sources=pt_srcs or [],
         boundary_conditions=bcs,
-        options={"verbose_inner_iterations": False},
+        options={
+            "verbose_inner_iterations": False,
+            "gpu_cbc_sweep_workers": int(get_option("gpu_cbc_sweep_workers", 1)),
+        },
         sweep_type=get_option("sweep_type", "AAH"),
         use_gpus=get_bool(get_option("use_gpus", False)),
     )

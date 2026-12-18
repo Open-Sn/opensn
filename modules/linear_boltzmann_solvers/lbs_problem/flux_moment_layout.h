@@ -29,6 +29,12 @@ namespace opensn
  * groupset order. Local nodes are numbered cell by cell, so a block is also in [cell][node] order.
  * With one groupset this is [node][moment][group].
  *
+ * Each block starts at a multiple of the SIMD width in doubles (GetBlockAlignment()).
+ * With SIMD-aligned storage, such as GroupsetBlockedVector, each block is aligned.
+ * Up to GetBlockAlignment() - 1 zero pad entries sit between blocks. Index maps skip
+ * these entries, and the zeros contribute nothing to whole-vector norms and dot products.
+ * Each block contains only its groupset's unknowns, so a solver can alias it directly.
+ *
  * MapDOF gives the index in the whole vector. MapBlockDOF gives the index within the block of the
  * group's groupset, for code that holds one block, such as a GroupsetBlockedVector block. The
  * index in the whole vector is the block-relative index plus GetBlockOffset of that block.
@@ -55,8 +61,19 @@ public:
                    unsigned int num_groups,
                    const std::vector<GroupRange>& groupsets);
 
-  /// Number of local entries: nodes x moments x groups.
-  std::size_t GetNumLocalDOFs() const { return num_local_dofs_; }
+  /**
+   * Return the entry count for allocating a whole local vector.
+   *
+   * \return Number of block entries and intervening padding.
+   */
+  std::size_t GetStorageSize() const { return block_offset_.back(); }
+
+  /**
+   * Count the local flux-moment unknowns.
+   *
+   * \return Product of the node, moment, and group counts, excluding padding.
+   */
+  std::size_t GetNumLocalDOFs() const { return num_local_unknowns_; }
 
   std::uint64_t GetNumLocalNodes() const { return num_local_nodes_; }
 
@@ -67,19 +84,50 @@ public:
   /// Number of blocks: one per groupset, in groupset order.
   std::size_t GetNumBlocks() const { return block_offset_.size() - 1; }
 
-  /// Index in the whole vector of the first entry of block `block`.
+  /**
+   * Locate a groupset block in the whole vector.
+   *
+   * \param block Valid zero-based groupset block index.
+   * \return Starting offset, a multiple of GetBlockAlignment().
+   */
   std::size_t GetBlockOffset(std::size_t block) const
   {
     assert(block < GetNumBlocks() && "FluxMomentLayout::GetBlockOffset block out of range.");
     return block_offset_[block];
   }
 
-  /// Number of entries of block `block`: nodes x moments x (groups of its groupset).
+  /**
+   * Count the entries in a groupset block.
+   *
+   * \param block Valid zero-based groupset block index.
+   * \return Product of the node, moment, and groupset group counts, excluding padding.
+   */
   std::size_t GetBlockSize(std::size_t block) const
   {
     assert(block < GetNumBlocks() && "FluxMomentLayout::GetBlockSize block out of range.");
-    return block_offset_[block + 1] - block_offset_[block];
+    return block_size_[block];
   }
+
+  /**
+   * Return the alignment of each block offset.
+   *
+   * \return SIMD width in doubles, as used by SimdAllocator, or 1 in a build without SIMD
+   * instructions.
+   */
+  static std::size_t GetBlockAlignment();
+
+  /**
+   * Compute the aligned offsets of groupset blocks.
+   *
+   * Each block starts at the end of the previous block, rounded up to a multiple of
+   * GetBlockAlignment().
+   * FluxMomentLayout and GroupsetBlockedVector both use these offsets.
+   *
+   * \param block_sizes Entry count of each block, in order.
+   * \return Block offsets followed by the end of the last block, which is the whole-vector size.
+   * \throw std::length_error If aligned offsets exceed the index range.
+   */
+  static std::vector<std::size_t> ComputeBlockOffsets(std::span<const std::size_t> block_sizes);
 
   /// Entry count of every block, in block order.
   std::vector<std::size_t> GetBlockSizes() const;
@@ -130,15 +178,23 @@ public:
   bool IsNodeMomentGroupOrder() const { return node_moment_group_order_; }
 
   /**
-   * Returns a copy of `values`, given in this layout, in [node][moment][group] order: the order of
-   * flux-moment files and of the Python flux accessors. Throws std::invalid_argument when
-   * `values` does not have GetNumLocalDOFs() entries.
+   * Copy flux moments into node, moment, and group order.
+   *
+   * Flux-moment files and Python flux accessors use this order.
+   *
+   * \param values Input in this layout, with GetStorageSize() entries.
+   * \return Copy in node, moment, and group order with GetNumLocalDOFs() entries and no
+   * padding.
+   * \throw std::invalid_argument If values has a different size.
    */
   std::vector<double> ToNodeMomentGroupOrder(std::span<const double> values) const;
 
   /**
-   * Returns a copy of `values`, given in [node][moment][group] order, in this layout. Throws
-   * std::invalid_argument when `values` does not have GetNumLocalDOFs() entries.
+   * Copy flux moments into this layout.
+   *
+   * \param values Input in node, moment, and group order, with GetNumLocalDOFs() entries.
+   * \return Copy in this layout with GetStorageSize() entries and zero padding.
+   * \throw std::invalid_argument If values has a different size.
    */
   std::vector<double> FromNodeMomentGroupOrder(std::span<const double> values) const;
 
@@ -146,7 +202,7 @@ private:
   std::uint64_t num_local_nodes_ = 0;
   unsigned int num_moments_ = 0;
   unsigned int num_groups_ = 0;
-  std::size_t num_local_dofs_ = 0;
+  std::size_t num_local_unknowns_ = 0;
   bool node_moment_group_order_ = true;
   /// Index of node 0, moment 0 for each group.
   std::vector<std::size_t> group_base_;
@@ -156,8 +212,10 @@ private:
   std::vector<std::size_t> group_block_;
   /// Index of node 0, moment 0 for each group, within its block.
   std::vector<std::size_t> group_block_base_;
-  /// Offset of each block, followed by the total entry count.
+  /// Offset of each block, followed by the whole-vector size. See ComputeBlockOffsets.
   std::vector<std::size_t> block_offset_{0};
+  /// Entry count of each block, without pad entries.
+  std::vector<std::size_t> block_size_;
 };
 
 } // namespace opensn

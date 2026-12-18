@@ -15,6 +15,9 @@ Checks:
   AGS_INEXACT_GMRES_MAX_ERR, AGS_INEXACT_RICHARDSON_MAX_ERR: max |phi / phi_exact - 1|.
 """
 
+# The uniform group balance gives zero relative error at convergence. The 1e-10 limit allows for
+# iteration and roundoff errors.
+
 import os
 import sys
 

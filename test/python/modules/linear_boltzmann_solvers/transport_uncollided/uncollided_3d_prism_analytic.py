@@ -9,6 +9,9 @@ ray-traced cells may be negative (see the theory manual), so positivity is
 checked in the swept bulk region outside the near-source box.
 """
 
+# The gold is the host AAH result with allow_cycles=True. The point-source solution bounds the
+# spatial error. Recombining the components preserves the total flux.
+
 import importlib
 import math
 import os
@@ -155,6 +158,7 @@ if __name__ == "__main__":
         ],
         xs_map=[{"block_ids": [0], "xs": xs}],
         uncollided_flux=file_name,
+        use_gpus=globals().get("use_gpu", False),
     )
     solver = SteadyStateSourceSolver(problem=problem)
     solver.Initialize()

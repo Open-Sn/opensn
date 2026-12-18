@@ -42,7 +42,7 @@ struct AAHD_Bank
   void DownloadToHost(crb::Stream& stream);
 
   /// Check if the bank is not initialized.
-  bool IsNotInitialized() { return device_storage.get() == nullptr; }
+  bool IsNotInitialized() const { return device_storage.get() == nullptr; }
 
   /// Host storage for the bank.
   crb::HostVector<double> host_storage;
@@ -67,7 +67,7 @@ struct AAHD_DelayedLocalBank : public AAHD_Bank
   void UploadOldToDevice(crb::Stream& stream);
 
   /// Get the device storage the sweep reads the old delayed values from.
-  double* GetOldDeviceStorage();
+  double* GetOldDeviceStorage() const;
 
   /// Host storage for old delayed bank.
   crb::HostVector<double> host_old_storage;

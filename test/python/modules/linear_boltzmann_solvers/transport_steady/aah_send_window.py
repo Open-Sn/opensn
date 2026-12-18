@@ -17,13 +17,16 @@ moments and outflows do not depend on the order in which messages arrive, and th
 same doubles. Agreement alone does not show that either is correct, so the limited run must also
 conserve particles: production equals absorption plus outflow, relative to production (with the
 CSDA deposition out of the lowest group in the CSDA case). GMRES is converged to an absolute
-tolerance of 1e-12, so the balance closes to about that level. The option must also be rejected for
-CBC sweeps, which do not limit their sends. Sending the split messages from the wrong buffer offset
-breaks both the bitwise agreement and the balance.
+tolerance of 1e-12, so the balance closes to about that level. The option requires a CPU sweep.
+Sending the split messages from the wrong buffer offset breaks both the bitwise agreement
+and the balance.
 
 Cases: ``steady`` (10-group fixed source that uses every group of its cross sections, so the energy
 range is closed) and ``csda`` (3-group CSDA fixed source).
 """
+
+# The send window must preserve the deterministic moments and leakage exactly. The balance limit
+# of 1e-10 allows for the 1e-12 solve tolerance and summation error.
 
 import hashlib
 import os
@@ -42,6 +45,7 @@ def MPIAllReduce(value, op="sum"):
 
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
+from pyopensn.context import Log
 from pyopensn.aquad import GLCProductQuadrature3DXYZ
 from pyopensn.mesh import ExtruderMeshGenerator, FromFileMeshGenerator, KBAGraphPartitioner
 from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
@@ -78,7 +82,7 @@ def load_xs():
     return xs
 
 
-def make_problem(grid, xs, sweep_type="AAH", **options):
+def make_problem(grid, xs, use_gpus=False, **options):
     num_groups = 3 if CASE == "csda" else 10
     return DiscreteOrdinatesProblem(
         mesh=grid,
@@ -106,7 +110,8 @@ def make_problem(grid, xs, sweep_type="AAH", **options):
             "verbose_outer_iterations": False,
             **options,
         },
-        sweep_type=sweep_type,
+        sweep_type="AAH",
+        use_gpus=use_gpus,
     )
 
 
@@ -155,12 +160,12 @@ if __name__ == "__main__":
     rejected = 0
     if CASE == "steady":
         rejected = is_rejected(
-            lambda: make_problem(grid, xs, sweep_type="CBC", max_mpi_outstanding_sends=8)
+            lambda: make_problem(grid, xs, use_gpus=True, max_mpi_outstanding_sends=8)
         )
 
     if rank == 0:
-        print(f"SEND_WINDOW_PHI_MATCH= {phi_match}")
-        print(f"SEND_WINDOW_LEAKAGE_MATCH= {leakage_match}")
-        print(f"SEND_WINDOW_RELATIVE_BALANCE= {limited[2]:.6e}")
+        Log(f"SEND_WINDOW_PHI_MATCH= {phi_match}")
+        Log(f"SEND_WINDOW_LEAKAGE_MATCH= {leakage_match}")
+        Log(f"SEND_WINDOW_RELATIVE_BALANCE= {limited[2]:.6e}")
         if CASE == "steady":
-            print(f"SEND_WINDOW_CBC_REJECTED= {rejected}")
+            Log(f"SEND_WINDOW_GPU_REJECTED= {rejected}")

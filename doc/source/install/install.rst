@@ -317,6 +317,11 @@ then checks that the MPI library supports the backend, and on Cray MPICH it link
 the needed GPU transport library. See :doc:`../userguide/running_problems` for
 the run-time settings.
 
+CUDA CBC builds with CUDA 12.1 or newer use the larger kernel parameter
+limit when all targets have compute capability 7.0 or higher. Use a driver
+compatible with the build toolkit and with support for CUDA 12.1 or newer.
+The large-parameter feature requires driver branch R530 or newer.
+
 .. _install-module:
 
 Module

@@ -8,6 +8,13 @@ namespace opensn
 {
 
 void
+DrainDeviceSource() noexcept
+{
+  auto stream = caribou::Stream::get_null_stream();
+  static_cast<void>(stream.try_synchronize());
+}
+
+void
 CopyDeviceToHostArray(double* dst, const double* src, std::size_t n)
 {
   caribou::impl::copy_d2h(dst, src, n);

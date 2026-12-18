@@ -121,6 +121,7 @@ def build_problem(xs_path, restart_read="", restart_write="", write_interval=0):
         mesh=grid,
         num_groups=1,
         time_dependent=True,
+        use_gpus=globals().get("use_gpus", False),
         groupsets=[
             {
                 "groups_from_to": [0, 0],
