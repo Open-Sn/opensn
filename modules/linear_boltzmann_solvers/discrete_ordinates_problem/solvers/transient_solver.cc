@@ -913,7 +913,7 @@ TransientSolver::ReadRestartData()
       if (read)
       {
         const auto order = detail::ReadMomentOrder(file_id, *do_problem_, GetName(), false);
-        phi_history_local_.resize(history.size());
+        phi_history_local_.assign(layout.GetStorageSize(), 0.0);
         size_t k = 0;
         for (uint64_t node = 0; node < layout.GetNumLocalNodes(); ++node)
           for (const auto m : order)

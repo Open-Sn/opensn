@@ -20,7 +20,6 @@
 
 namespace opensn
 {
-
 class DiscreteOrdinatesProblem;
 
 struct UncollidedFluxData
@@ -64,6 +63,8 @@ public:
    * stored angular flux of every groupset is set to zero, so that it does not keep the state of an
    * earlier solve, and a transient reconstructs it from the loaded flux moments. A repartitioned
    * read also sets the lagged angular flux to zero.
+   * The problem supplies the layout agreed on across all writer files. Without it, check the local
+   * file.
    *
    * The angular flux and the lagged angular flux are set only after every rank has read and
    * checked all of them. A failure on any rank throws std::invalid_argument on every rank, and a
@@ -73,7 +74,8 @@ public:
                               hid_t file_id,
                               bool allow_transient_initialization_from_steady,
                               bool repartitioned,
-                              bool& angular_flux_replaced);
+                              bool& angular_flux_replaced,
+                              std::optional<bool> layout = std::nullopt);
 
   static bool WriteRestartData(const DiscreteOrdinatesProblem& do_problem, hid_t file_id);
 

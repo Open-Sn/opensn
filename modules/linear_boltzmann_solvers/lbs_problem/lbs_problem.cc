@@ -530,7 +530,7 @@ LBSProblem::CheckExtSrcMomentsSize(std::size_t size) const
     OpenSnLogicalErrorIf(
       size != phi_old_local_.Size(),
       "SetExtSrcMomentsFrom size mismatch. Provided size=" + std::to_string(size) +
-        ", expected local DOFs=" + std::to_string(phi_old_local_.Size()) + ".");
+        ", expected storage size=" + std::to_string(phi_old_local_.Size()) + ".");
   assert((ext_src_moments_local_.empty() or size == ext_src_moments_local_.size()) &&
          "SetExtSrcMomentsFrom size mismatch.");
 }
@@ -906,10 +906,17 @@ LBSProblem::BuildRestartPath(const std::string& path_stem)
   return path;
 }
 
+std::optional<bool>
+LBSProblem::RestartLayoutMatches(hid_t /*file_id*/, const LBSGroupset& /*gs*/) const
+{
+  return std::nullopt;
+}
+
 bool
 LBSProblem::ReadProblemRestartData(hid_t /*file_id*/,
                                    bool /*allow_transient_initialization_from_steady*/,
-                                   bool /*repartitioned*/)
+                                   bool /*repartitioned*/,
+                                   std::optional<bool> /*layout*/)
 {
   return true;
 }
@@ -1668,7 +1675,7 @@ LBSProblem::MakeSourceMomentsFromPhi()
 void
 LBSProblem::ReverseMomentDirections(std::span<double> phi) const
 {
-  OpenSnLogicalErrorIf(phi.size() != flux_moment_layout_.GetNumLocalDOFs(),
+  OpenSnLogicalErrorIf(phi.size() != flux_moment_layout_.GetStorageSize(),
                        GetName() + ": ReverseMomentDirections size mismatch.");
   for (const auto& groupset : groupsets_)
   {
@@ -1694,16 +1701,16 @@ LBSProblem::MakeSourceMomentsFromPhi(std::span<const double> phi)
 {
   CALI_CXX_MARK_SCOPE("Source/MomentsFromPhi");
 
-  auto num_local_dofs = flux_moment_layout_.GetNumLocalDOFs();
+  const auto storage_size = flux_moment_layout_.GetStorageSize();
   OpenSnLogicalErrorIf(not active_set_source_function_,
                        GetName() + ": MakeSourceMomentsFromPhi requires a source function, "
                                    "but this problem type has none.");
   OpenSnInvalidArgumentIf(
-    phi.size() != num_local_dofs,
+    phi.size() != storage_size,
     "MakeSourceMomentsFromPhi size mismatch. Provided size=" + std::to_string(phi.size()) +
-      ", expected local DOFs=" + std::to_string(num_local_dofs) + ".");
+      ", expected storage size=" + std::to_string(storage_size) + ".");
 
-  std::vector<double> source_moments(num_local_dofs, 0.0);
+  std::vector<double> source_moments(storage_size, 0.0);
   const GroupsetBlockedSpan<double> q_blocks(source_moments, flux_moment_layout_);
   const GroupsetBlockedSpan<const double> phi_blocks(phi, flux_moment_layout_);
   for (auto& groupset : groupsets_)

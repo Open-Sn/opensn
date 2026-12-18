@@ -247,6 +247,14 @@ whose layout depends on the sweep decomposition. Read such a restart with
 the same MPI rank count and partition used to write it. Restart files in
 the legacy rank-local format have the same restriction.
 
+A steady solve can use the saved moments as an initial guess with a
+different quadrature or groupset partition. If the stored angular layout
+does not match, the reader warns and clears both local and lagged angular
+flux for all groupsets. If only some writer files with angular data for
+a groupset match its layout, the reader rejects the inconsistent restart.
+A delayed-flux dataset in a file with angular metadata must also have
+its layout fingerprint.
+
 When reusing saved angular flux, use the same groupset energy ranges,
 ordered directions and quadrature weights. Two rules with the same number
 of angles can assign different directions to the stored values. This also
