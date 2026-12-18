@@ -24,6 +24,14 @@ UncollidedFluxData
 DiscreteOrdinatesProblemIO::ReadUncollidedFlux(const DiscreteOrdinatesProblem& do_problem,
                                                const std::string& file_name)
 {
+  return ReadUncollidedFlux(do_problem, file_name, do_problem.GetGrid()->GetGlobalNumberOfCells());
+}
+
+UncollidedFluxData
+DiscreteOrdinatesProblemIO::ReadUncollidedFlux(const DiscreteOrdinatesProblem& do_problem,
+                                               const std::string& file_name,
+                                               const size_t global_cell_count)
+{
   const H5FileHandle file(H5Fopen(file_name.c_str(), H5F_ACC_RDONLY, H5P_DEFAULT));
   OpenSnInvalidArgumentIf(file.Id() < 0,
                           do_problem.GetName() + ": failed to open uncollided flux file \"" +
@@ -47,7 +55,7 @@ DiscreteOrdinatesProblemIO::ReadUncollidedFlux(const DiscreteOrdinatesProblem& d
     problem_name + ": uncollided flux moment order is lower than the collided scattering order.");
   OpenSnInvalidArgumentIf(
     not H5ReadAttribute<uint64_t>(file.Id(), "global cell count", data.global_cell_count) or
-      data.global_cell_count != grid->GetGlobalNumberOfCells(),
+      data.global_cell_count != global_cell_count,
     problem_name + ": uncollided flux mesh cell count does not match the collided mesh.");
   // Files written before the mode was recorded hold forward uncollided fluxes.
   unsigned int adjoint_flag = 0;

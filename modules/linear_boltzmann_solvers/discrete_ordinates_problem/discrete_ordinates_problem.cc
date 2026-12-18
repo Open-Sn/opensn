@@ -917,12 +917,14 @@ DiscreteOrdinatesProblem::InitializeFCS()
 
   // Each rank reads and checks the file on its own. A failure on any rank is raised on every rank,
   // so that none continues into the collective setup that follows, and the data is kept only when
-  // every rank has read it.
+  // every rank has read it. The cell count of the whole mesh is taken first, since the read must
+  // make no MPI calls: a rank that fails before it would not reach the reduction of its peers.
+  const auto global_cell_count = grid_->GetGlobalNumberOfCells();
   UncollidedFluxData data;
   RunWithCollectiveErrors<std::invalid_argument>(
     [&]
     {
-      data = DiscreteOrdinatesProblemIO::ReadUncollidedFlux(*this, file_name);
+      data = DiscreteOrdinatesProblemIO::ReadUncollidedFlux(*this, file_name, global_cell_count);
       // A problem whose groups have particle types splits the uncollided rates by species, which
       // needs them per group.
       const bool typed =

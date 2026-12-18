@@ -40,8 +40,15 @@ struct UncollidedFluxData
 class DiscreteOrdinatesProblemIO
 {
 public:
+  /// Reads and checks the uncollided flux file of the problem. Collective: it counts the cells
+  /// of the whole mesh.
   static UncollidedFluxData ReadUncollidedFlux(const DiscreteOrdinatesProblem& do_problem,
                                                const std::string& file_name);
+
+  /// As above, with the cell count of the whole mesh given, so that the read makes no MPI calls.
+  static UncollidedFluxData ReadUncollidedFlux(const DiscreteOrdinatesProblem& do_problem,
+                                               const std::string& file_name,
+                                               size_t global_cell_count);
 
   /**
    * Reads the discrete-ordinates part of a restart. Sets `angular_flux_replaced` to whether the
