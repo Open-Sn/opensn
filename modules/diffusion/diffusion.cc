@@ -19,6 +19,24 @@ namespace
 {
 
 void
+LogDiffusionSetup(const std::string& name, PetscInt num_global_dofs, KSP ksp)
+{
+  KSPType ksp_type = nullptr;
+  OpenSnPETScCall(KSPGetType(ksp, &ksp_type));
+  PC pc = nullptr;
+  OpenSnPETScCall(KSPGetPC(ksp, &pc));
+  PCType pc_type = nullptr;
+  OpenSnPETScCall(PCGetType(pc, &pc_type));
+
+  std::ostringstream out;
+  out << name << " setup";
+  AppendNumericField(out, "global_dofs", static_cast<std::size_t>(num_global_dofs));
+  out << ", ksp = " << (ksp_type != nullptr ? ksp_type : "none")
+      << ", pc = " << (pc_type != nullptr ? pc_type : "none");
+  log.Log() << no_wrap << out.str();
+}
+
+void
 LogDiffusionSolveStart(const std::string& name, Vec rhs)
 {
   double rhs_norm = 0.0;
@@ -126,6 +144,23 @@ DiffusionSolver::GetNumPhiIterativeUnknowns()
 }
 
 void
+DiffusionSolver::LogMatrixAssembly() const
+{
+  if (not options.verbose)
+    return;
+
+  MatInfo info;
+  OpenSnPETScCall(MatGetInfo(A_, MAT_GLOBAL_SUM, &info));
+
+  std::ostringstream out;
+  out << name_ << " matrix assembly";
+  AppendNumericField(out, "nonzeros", static_cast<std::size_t>(info.nz_used));
+  AppendNumericField(out, "allocated_nonzeros", static_cast<std::size_t>(info.nz_allocated));
+  AppendNumericField(out, "mallocs", static_cast<std::size_t>(info.mallocs));
+  log.Log() << no_wrap << out.str();
+}
+
+void
 DiffusionSolver::AddToRHS(const std::vector<double>& values)
 {
   const auto num_local_dofs = sdm_.GetNumLocalDOFs(uk_man_);
@@ -158,22 +193,10 @@ DiffusionSolver::AddToMatrix(const std::vector<PetscInt>& rows,
 void
 DiffusionSolver::Initialize()
 {
-  if (options.verbose)
-    log.Log() << name_ << ": Initializing PETSc items";
-
-  if (options.verbose)
-    log.Log() << name_ << ": Global number of DOFs=" << num_global_dofs_;
-
-  opensn::mpi_comm.barrier();
-  log.Log() << "Sparsity pattern";
-  opensn::mpi_comm.barrier();
   // Create Matrix
   std::vector<int64_t> nodal_nnz_in_diag;
   std::vector<int64_t> nodal_nnz_off_diag;
   sdm_.BuildSparsityPattern(nodal_nnz_in_diag, nodal_nnz_off_diag, uk_man_);
-  opensn::mpi_comm.barrier();
-  log.Log() << "Done Sparsity pattern";
-  opensn::mpi_comm.barrier();
 
   const bool petsc_options_policy = options.solver_policy == "petsc_options";
   const bool direct_policy = options.solver_policy == "direct" or
@@ -184,8 +207,8 @@ DiffusionSolver::Initialize()
                           "Unsupported diffusion solver policy \"" + options.solver_policy +
                             "\". Valid values are auto, direct, iterative, and petsc_options.");
 
-  // A change of solver type through PETSc options can select a direct factorization even
-  // under the iterative policy. Check the effective prefixed options before creating the matrix.
+  // Solvers of the groupsets of a problem share a name, so each keeps its options apart and puts
+  // them in the global database only while it uses them.
   petsc_options_ = std::make_unique<PETScOptionsDatabase>();
   if (not direct_policy and not petsc_options_policy)
   {
@@ -208,6 +231,8 @@ DiffusionSolver::Initialize()
 
   petsc_options_->Insert(options.additional_options_string);
 
+  // A change of solver type through PETSc options can select a direct factorization even under the
+  // iterative policy. Check the effective prefixed options before creating the matrix.
   const PETScOptionsDatabase::Scope petsc_options_scope(*petsc_options_);
   PetscBool pc_override = PETSC_FALSE;
   PetscBool ksp_override = PETSC_FALSE;
@@ -219,9 +244,6 @@ DiffusionSolver::Initialize()
   const auto& comm = petsc_comm_.is_valid() ? petsc_comm_ : opensn::mpi_comm;
   A_ = CreateSquareMatrix(comm, num_local_dofs_, num_global_dofs_);
   InitMatrixSparsity(A_, nodal_nnz_in_diag, nodal_nnz_off_diag);
-  opensn::mpi_comm.barrier();
-  log.Log() << "Done matrix creation";
-  opensn::mpi_comm.barrier();
 
   // Create RHS
   if (not requires_ghosts_)
@@ -236,14 +258,9 @@ DiffusionSolver::Initialize()
                                   ghids);
   }
 
-  opensn::mpi_comm.barrier();
-  log.Log() << "Done vector creation";
-  opensn::mpi_comm.barrier();
-
   OpenSnPETScCall(VecDuplicate(rhs_, &x_));
 
-  // Create KSP. Solvers of the groupsets of a problem share a name, so each keeps its options apart
-  // and puts them in the global database only while it uses them.
+  // Create KSP
   OpenSnPETScCall(KSPCreate(comm, &ksp_));
   OpenSnPETScCall(KSPSetOptionsPrefix(ksp_, name_.c_str()));
 
@@ -267,6 +284,9 @@ DiffusionSolver::Initialize()
   }
   OpenSnPETScCall(PCSetFromOptions(pc));
   OpenSnPETScCall(KSPSetFromOptions(ksp_));
+
+  if (options.verbose)
+    LogDiffusionSetup(name_, num_global_dofs_, ksp_);
 }
 
 void
