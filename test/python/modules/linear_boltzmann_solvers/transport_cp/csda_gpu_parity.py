@@ -19,7 +19,8 @@ also close the CSDA particle and energy balances.
 
 Each solve converges GMRES to 1e-12. The acceptance tolerance of 1e-9 on the
 relative differences covers that and the different order of floating-point
-operations of the two sweeps.
+operations of the two sweeps. For a zero reference integral in the void,
+the same tolerance applies to the absolute difference.
 """
 
 import os
@@ -142,7 +143,10 @@ if __name__ == "__main__":
     for name, problem_options in cases.items():
         phi, integrals, balance = solve(grid, material, void, **problem_options)
         phi_error = relative_difference(phi, phi_cpu)
-        integral_error = max(abs(a / b - 1.0) for a, b in zip(integrals, integrals_cpu) if b != 0.0)
+        integral_error = max(
+            abs(a / b - 1.0) if b != 0.0 else abs(a)
+            for a, b in zip(integrals, integrals_cpu)
+        )
         if comm.rank == 0:
             print(f"CSDA_GPU_PARITY_{name}_PHI_ERROR={phi_error:.6e}")
             print(f"CSDA_GPU_PARITY_{name}_DEPOSITION_ERROR={integral_error:.6e}")
