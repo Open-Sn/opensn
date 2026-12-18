@@ -454,7 +454,8 @@ PETSc output, such as that of ``-ksp_view``, and in ``PETSC_OPTIONS`` and the
 groupset options take precedence over them.
 
 The WGDSA solvers share the OpenSn communicator. Each has its own matrix and
-preconditioner.
+preconditioner. On one MPI rank, the direct solve uses PETSc's own LU
+factorization.
 
 PETSc versions before 3.26.0 free the SuperLU_DIST process grid of a second
 factorization on a communicator twice. With such a PETSc built with

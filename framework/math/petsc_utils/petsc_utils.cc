@@ -256,6 +256,8 @@ InitMatrixSparsity(Mat& A,
   for (const auto nnz : nodal_nnz_off_diag)
     nodal_nnz_off_diag_petsc.push_back(ToPetscInt(nnz, "nodal_nnz_off_diag"));
 
+  // Only the call that matches the type of the matrix has an effect.
+  OpenSnPETScCall(MatSeqAIJSetPreallocation(A, 0, nodal_nnz_in_diag_petsc.data()));
   OpenSnPETScCall(MatMPIAIJSetPreallocation(
     A, 0, nodal_nnz_in_diag_petsc.data(), 0, nodal_nnz_off_diag_petsc.data()));
   OpenSnPETScCall(MatSetOption(A, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
@@ -266,6 +268,9 @@ InitMatrixSparsity(Mat& A,
 void
 InitMatrixSparsity(Mat& A, int64_t nodal_nnz_in_diag, int64_t nodal_nnz_off_diag)
 {
+  // Only the call that matches the type of the matrix has an effect.
+  OpenSnPETScCall(
+    MatSeqAIJSetPreallocation(A, ToPetscInt(nodal_nnz_in_diag, "nodal_nnz_in_diag"), nullptr));
   OpenSnPETScCall(MatMPIAIJSetPreallocation(A,
                                             ToPetscInt(nodal_nnz_in_diag, "nodal_nnz_in_diag"),
                                             nullptr,

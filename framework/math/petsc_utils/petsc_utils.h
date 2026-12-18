@@ -142,6 +142,7 @@ void CreateSquareMatrix(Mat& A, PetscInt local_size, PetscInt global_size);
  *
  * This is a macro for:
  * \code
+ * MatSeqAIJSetPreallocation(A,0,nodal_nnz_in_diag.data());
  * MatMPIAIJSetPreallocation(A,0,nodal_nnz_in_diag.data(),
  *                             0,nodal_nnz_off_diag.data());
  * MatSetOption(A, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE);
@@ -158,11 +159,11 @@ void InitMatrixSparsity(Mat& A,
  *
  * This is a macro for:
  * \code
- * MatMPIAIJSetPreallocation(A,0,nodal_nnz_in_diag.data(),
- *                             0,nodal_nnz_off_diag.data());
+ * MatSeqAIJSetPreallocation(A,nodal_nnz_in_diag,nullptr);
+ * MatMPIAIJSetPreallocation(A,nodal_nnz_in_diag,nullptr,
+ *                             nodal_nnz_off_diag,nullptr);
  * MatSetOption(A, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE);
  * MatSetOption(A, MAT_IGNORE_ZERO_ENTRIES, PETSC_TRUE);
- * MatSetUp(A);
  * \endcode
  */
 void InitMatrixSparsity(Mat& A, int64_t nodal_nnz_in_diag, int64_t nodal_nnz_off_diag);
