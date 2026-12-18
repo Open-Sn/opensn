@@ -13,6 +13,7 @@
 #include "framework/mesh/logical_volume/rpp_logical_volume.h"
 #include "framework/parameters/parameter_block.h"
 #include "framework/runtime.h"
+#include "framework/utils/collective_error.h"
 #include <gtest/gtest.h>
 #include <algorithm>
 #include <chrono>
@@ -25,6 +26,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <system_error>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -42,9 +44,47 @@ constexpr auto U = ParticleType::UNKNOWN;
 /// A transfer of a moment as (moment, from group, to group, value).
 using Transfer = std::tuple<unsigned int, unsigned int, unsigned int, double>;
 
+/// The cross sections that `read` loads from a new file of this rank in the temporary directory,
+/// named after `stem` and with `extension`, into which `write` wrote. The file is removed. Throws
+/// when the file cannot be written. Not collective.
+template <typename Write, typename Read>
+std::shared_ptr<MultiGroupXS>
+ThroughTemporaryFile(const std::string& stem,
+                     const std::string& extension,
+                     const Write& write,
+                     const Read& read)
+{
+  static int counter = 0;
+  const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
+  const auto path = std::filesystem::temp_directory_path() /
+                    (stem + "_r" + std::to_string(mpi_comm.rank()) + "_" + std::to_string(now) +
+                     "_" + std::to_string(counter++) + extension);
+  try
+  {
+    {
+      std::ofstream out(path, std::ios::binary);
+      write(out);
+      out.close();
+      if (out.fail())
+        throw std::runtime_error("failed to write \"" + path.string() + "\"");
+    }
+    auto xs = std::make_shared<MultiGroupXS>(read(path.string()));
+    std::filesystem::remove(path);
+    return xs;
+  }
+  catch (...)
+  {
+    std::error_code error;
+    std::filesystem::remove(path, error);
+    throw;
+  }
+}
+
 /// Loads a native file with the given total cross sections, transfers and species (none when
 /// empty), followed by the sections in `extra`. SIGMA_A is given, so no absorption is inferred.
-/// Without transfers the file has no transfer section.
+/// Without transfers the file has no transfer section. Each rank writes and reads a file of its
+/// own. Collective: a failure on any rank, such as a file that cannot be written, is raised on
+/// every rank, so that no rank goes on alone into the collective construction of a problem.
 std::shared_ptr<MultiGroupXS>
 Load(const std::vector<double>& sigma_t,
      const std::vector<Transfer>& transfers,
@@ -79,26 +119,17 @@ Load(const std::vector<double>& sigma_t,
   }
   text << extra;
 
-  static int counter = 0;
-  const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
-  const auto path = std::filesystem::temp_directory_path() /
-                    ("opensn_species_map_r" + std::to_string(mpi_comm.rank()) + "_" +
-                     std::to_string(now) + "_" + std::to_string(counter++) + ".xs");
-  {
-    std::ofstream out(path);
-    out << text.str();
-  }
-  try
-  {
-    auto xs = std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromOpenSn(path.string()));
-    std::filesystem::remove(path);
-    return xs;
-  }
-  catch (...)
-  {
-    std::filesystem::remove(path);
-    throw;
-  }
+  std::shared_ptr<MultiGroupXS> xs;
+  RunWithCollectiveErrors(
+    [&]
+    {
+      xs = ThroughTemporaryFile(
+        "opensn_species_map",
+        ".xs",
+        [&](std::ostream& out) { out << text.str(); },
+        [](const std::string& path) { return MultiGroupXS::LoadFromOpenSn(path); });
+    });
+  return xs;
 }
 
 const std::vector<double> kSigmaT2 = {1.0, 0.5};
@@ -125,46 +156,53 @@ CEPXSAsset(const std::string& name)
 
 /// The cross sections without the transfers from groups num_groups and above into groups below
 /// num_groups, which a problem of num_groups groups refuses: exported to the native format, those
-/// transfer lines removed, and reloaded. The particle types of every group are kept.
+/// transfer lines removed, and reloaded. The particle types of every group are kept. Each rank
+/// writes and reads a file of its own. Collective, as Load.
 std::shared_ptr<MultiGroupXS>
 WithoutOmittedGroupSources(const MultiGroupXS& xs, const unsigned int num_groups)
 {
-  static int counter = 0;
-  const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
-  const auto path = std::filesystem::temp_directory_path() /
-                    ("opensn_species_map_export_r" + std::to_string(mpi_comm.rank()) + "_" +
-                     std::to_string(now) + "_" + std::to_string(counter++) + ".xs");
-  xs.ExportToOpenSnXSFile(path.string());
-  std::ostringstream kept;
-  {
-    std::ifstream in(path);
-    std::string line;
-    while (std::getline(in, line))
+  std::shared_ptr<MultiGroupXS> reloaded;
+  RunWithCollectiveErrors(
+    [&]
     {
-      std::istringstream words(line);
-      std::string token;
-      unsigned int ell = 0, from = 0, to = 0;
-      if ((words >> token >> ell >> from >> to) and token == "M_GFROM_GTO_VAL" and
-          from >= num_groups and to < num_groups)
-        continue;
-      kept << line << "\n";
-    }
-  }
-  {
-    std::ofstream out(path);
-    out << kept.str();
-  }
-  try
-  {
-    auto reloaded = std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromOpenSn(path.string()));
-    std::filesystem::remove(path);
-    return reloaded;
-  }
-  catch (...)
-  {
-    std::filesystem::remove(path);
-    throw;
-  }
+      static int counter = 0;
+      const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
+      const auto path = std::filesystem::temp_directory_path() /
+                        ("opensn_species_map_export_r" + std::to_string(mpi_comm.rank()) + "_" +
+                         std::to_string(now) + "_" + std::to_string(counter++) + ".xs");
+      xs.ExportToOpenSnXSFile(path.string());
+      std::ostringstream kept;
+      {
+        std::ifstream in(path);
+        std::string line;
+        while (std::getline(in, line))
+        {
+          std::istringstream words(line);
+          std::string token;
+          unsigned int ell = 0, from = 0, to = 0;
+          if ((words >> token >> ell >> from >> to) and token == "M_GFROM_GTO_VAL" and
+              from >= num_groups and to < num_groups)
+            continue;
+          kept << line << "\n";
+        }
+      }
+      {
+        std::ofstream out(path);
+        out << kept.str();
+      }
+      try
+      {
+        reloaded = std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromOpenSn(path.string()));
+        std::filesystem::remove(path);
+      }
+      catch (...)
+      {
+        std::error_code error;
+        std::filesystem::remove(path, error);
+        throw;
+      }
+    });
+  return reloaded;
 }
 
 /// The message of the std::invalid_argument that `f` throws; fails the test when it throws none.
@@ -768,9 +806,11 @@ TEST(ParticleSpeciesMapTest, ReloadOnOneRankIsRefusedOnEveryRank)
   for (const int reloading_rank : last == 0 ? std::vector<int>{0} : std::vector<int>{0, last})
   {
     SCOPED_TRACE("reload on rank " + std::to_string(reloading_rank));
+    // Loaded on every rank, which is collective, and swapped in on the reloading rank only.
+    const auto reload = Load(kSigmaT2, {{0, 0, 0, 0.5}, {0, 0, 1, 0.25}}, {"neutron", "neutron"});
+    const auto restore = NP();
     if (rank == reloading_rank)
-      xs->ReplaceContents(
-        std::move(*Load(kSigmaT2, {{0, 0, 0, 0.5}, {0, 0, 1, 0.25}}, {"neutron", "neutron"})));
+      xs->ReplaceContents(std::move(*reload));
 
     const auto message = InvalidArgument([&] { problem->CheckParticleTypesCurrent(); });
     for (const std::string field : {"group 1", "photon", "neutron"})
@@ -785,7 +825,7 @@ TEST(ParticleSpeciesMapTest, ReloadOnOneRankIsRefusedOnEveryRank)
     EXPECT_NE(table_message.find("group 1"), std::string::npos) << table_message;
 
     if (rank == reloading_rank)
-      xs->ReplaceContents(std::move(*NP()));
+      xs->ReplaceContents(std::move(*restore));
     EXPECT_NO_THROW(problem->CheckParticleTypesCurrent());
     EXPECT_NO_THROW(ComputeBalanceTable(*problem));
   }
@@ -949,12 +989,12 @@ TEST(ParticleSpeciesMapTest, MapOfAnotherSizeOnOneRankIsRefusedOnEveryRank)
 namespace
 {
 
-/// The CSDA fixture of the regression input csda_annihilation_species.py, as a CEPXS file written
-/// on this rank: five groups, electron 0, positron 1 and 2, photon 3 and 4, with the bounds record
-/// (2.0, 0.4, 1.0, 0.4, 1.2, 0.3) MeV. sigma_t 1/cm and self-scatter 0.1/cm in every group,
-/// stopping power 0.8 MeV/cm in the charged groups, and the P0 transfers 0 -> 3 of 0.1, 3 -> 0 of
-/// 0.05, 1 -> 2 of 0.1, 2 -> 4 of 0.05 and 3 -> 4 of 0.1. The positrons leaving the cutoff group 2
-/// emit annihilation photons into photon group 4.
+/// The CSDA fixture of the regression input csda_annihilation_species.py, loaded from a CEPXS file
+/// that each rank writes. Collective, as Load. Five groups, electron 0, positron 1 and 2, photon 3
+/// and 4, with the bounds record (2.0, 0.4, 1.0, 0.4, 1.2, 0.3) MeV. sigma_t 1/cm and self-scatter
+/// 0.1/cm in every group, stopping power 0.8 MeV/cm in the charged groups, and the P0 transfers
+/// 0 -> 3 of 0.1, 3 -> 0 of 0.05, 1 -> 2 of 0.1, 2 -> 4 of 0.05 and 3 -> 4 of 0.1. The positrons
+/// leaving the cutoff group 2 emit annihilation photons into photon group 4.
 std::shared_ptr<MultiGroupXS>
 AnnihilationFixture()
 {
@@ -980,14 +1020,9 @@ AnnihilationFixture()
   for (const auto& [from, to, value] : transfers)
     table[n * to + 12 + to - from] = value; // 12 + (to - from) >= 8
 
-  static int counter = 0;
-  const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
-  const auto path = std::filesystem::temp_directory_path() /
-                    ("opensn_species_annihilation_r" + std::to_string(mpi_comm.rank()) + "_" +
-                     std::to_string(now) + "_" + std::to_string(counter++) + ".bxslib");
+  // A Fortran unformatted record: the payload between two copies of its length in bytes.
+  const auto write = [&](std::ostream& out)
   {
-    std::ofstream out(path, std::ios::binary);
-    // A Fortran unformatted record: the payload between two copies of its length in bytes.
     const auto record = [&](const void* data, const std::uint32_t size)
     {
       const void* marker = &size;
@@ -1002,19 +1037,19 @@ AnnihilationFixture()
     record(sizes, sizeof(sizes));
     record(bounds, sizeof(bounds));
     record(table.data(), static_cast<std::uint32_t>(table.size() * sizeof(double)));
-  }
-  try
-  {
-    auto xs = std::make_shared<MultiGroupXS>(
-      MultiGroupXS::LoadFromCEPXS(path.string(), 0, true, {"electron", "positron", "photon"}));
-    std::filesystem::remove(path);
-    return xs;
-  }
-  catch (...)
-  {
-    std::filesystem::remove(path);
-    throw;
-  }
+  };
+  std::shared_ptr<MultiGroupXS> xs;
+  RunWithCollectiveErrors(
+    [&]
+    {
+      xs = ThroughTemporaryFile(
+        "opensn_species_annihilation",
+        ".bxslib",
+        write,
+        [](const std::string& path)
+        { return MultiGroupXS::LoadFromCEPXS(path, 0, true, {"electron", "positron", "photon"}); });
+    });
+  return xs;
 }
 
 } // namespace
@@ -1022,10 +1057,12 @@ AnnihilationFixture()
 /// The scaling factor of the balance table multiplies the source, and with it the annihilation
 /// photons, which the total counts in production and each species as a cross-species transfer of
 /// the photons: at scale 2 the annihilation photon rate and its energy are twice those at scale 1,
-/// the absorption and the P0 cross-species transfers are unchanged, and at both scales the species
-/// particle and CSDA energy residuals add up to those of the total. The fixture of
-/// AnnihilationFixture on a reflecting 2 cm slab of 32 cells with sources (1, 2, 0, 0.5, 0) per
-/// cm, groupsets (0, 2) and (3, 4), solved to 1e-13 (the identities hold for any flux).
+/// the absorption and the P0 cross-species transfers are unchanged, and at both scales the energy
+/// of the annihilation photons is their rate times 0.75 MeV, the center of the photon group
+/// [0.3, 1.2] MeV into which they are born, and the species particle and CSDA energy residuals add
+/// up to those of the total. The fixture of AnnihilationFixture on a reflecting 2 cm slab of 32
+/// cells with sources (1, 2, 0, 0.5, 0) per cm, groupsets (0, 2) and (3, 4), solved to 1e-13 (the
+/// identities hold for any flux).
 TEST(ParticleSpeciesBalanceTest, ScalingFactorScalesTheAnnihilationPhotons)
 {
   auto grid = BuildLineMesh(2.0, 32, 0.0);
@@ -1134,6 +1171,14 @@ TEST(ParticleSpeciesBalanceTest, ScalingFactorScalesTheAnnihilationPhotons)
   for (const auto* table : {&one, &two})
   {
     SCOPED_TRACE(table == &one ? "scale 1" : "scale 2");
+    // The energy sums the rate of each node times the center, so it equals the center times the
+    // rate to within the rounding of the sums, far below 1e-12.
+    const double photons = table->species[2].annihilation_photon_rate.value_or(nan);
+    const double photon_energy =
+      table->species[2].csda_energy_annihilation_photon_rate.value_or(nan);
+    EXPECT_LE(std::abs(photon_energy - 0.75 * photons), 1.0e-12 * 0.75 * photons)
+      << photon_energy << " vs 0.75 x " << photons;
+
     const double gain = table->production_rate + table->inflow_rate;
     const double energy_gain = table->csda_energy_production_rate.value_or(nan) +
                                table->csda_energy_inflow_rate.value_or(nan);

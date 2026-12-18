@@ -12,15 +12,22 @@
 #include "framework/utils/hdf_utils.h"
 #include <gtest/gtest.h>
 #include <algorithm>
+#include <chrono>
+#include <condition_variable>
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <iostream>
 #include <memory>
+#include <mutex>
 #include <numeric>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <system_error>
+#include <thread>
 #include <unistd.h>
 #include <utility>
 #include <vector>
@@ -31,6 +38,66 @@ namespace
 {
 
 constexpr unsigned int kNumGroups = 2;
+
+/// The time within which a test that ranks run on unequal paths must end: these tests take well
+/// under a second.
+constexpr std::chrono::seconds kDeadline{60};
+
+/// Ends the process with a failure when the scope it guards has not ended within `limit`, so that
+/// a rank left waiting in an MPI call that another rank does not make fails the test run instead of
+/// hanging it until the job's own time limit. Every rank guards the same scope. Not collective.
+class Deadline
+{
+public:
+  explicit Deadline(const std::chrono::seconds limit)
+    : rank_(mpi_comm.rank()),
+      test_name_(CurrentTestName()),
+      watcher_([this, limit] { Watch(limit); })
+  {
+  }
+  Deadline(const Deadline&) = delete;
+  Deadline& operator=(const Deadline&) = delete;
+  Deadline(Deadline&&) = delete;
+  Deadline& operator=(Deadline&&) = delete;
+  ~Deadline()
+  {
+    {
+      const std::scoped_lock lock(mutex_);
+      ended_ = true;
+    }
+    ended_condition_.notify_one();
+    watcher_.join();
+  }
+
+private:
+  static std::string CurrentTestName()
+  {
+    const auto* info = testing::UnitTest::GetInstance()->current_test_info();
+    return info == nullptr ? std::string("a test")
+                           : std::string(info->test_suite_name()) + "." + info->name();
+  }
+
+  void Watch(const std::chrono::seconds limit)
+  {
+    std::unique_lock lock(mutex_);
+    if (ended_condition_.wait_for(lock, limit, [this] { return ended_; }))
+      return;
+    std::ostringstream message;
+    message << "Rank " << rank_ << ": " << test_name_ << " did not end within " << limit.count()
+            << " s; a rank may be waiting in an MPI call that another rank does not make.\n";
+    std::cout << std::flush;
+    std::cerr << message.str() << std::flush;
+    std::_Exit(EXIT_FAILURE);
+  }
+
+  const int rank_;
+  const std::string test_name_;
+  std::mutex mutex_;
+  std::condition_variable ended_condition_;
+  bool ended_ = false;
+  // Last, so that it starts after the members it reads.
+  std::thread watcher_;
+};
 
 std::string
 TempFileName(const std::string& stem, const std::string& extension)
@@ -372,7 +439,10 @@ enum class Spoiled
   NotHDF5,
   /// The file opens but records one group more than the problem has, which is checked before the
   /// cell count.
-  OtherGroupCount
+  OtherGroupCount,
+  /// The file opens but records one cell more than the mesh has, which is checked after the group
+  /// count and the moment order.
+  OtherCellCount
 };
 
 /// Makes the file unusable as `how` says. Returns whether it did. Not collective.
@@ -398,6 +468,15 @@ Spoil(const std::string& file_name, const Spoiled how)
       return file.Id() >= 0 and H5Adelete(file.Id(), "num groups") >= 0 and
              H5CreateAttribute<unsigned int>(file.Id(), "num groups", kNumGroups + 1);
     }
+    case Spoiled::OtherCellCount:
+    {
+      const H5FileHandle file(H5Fopen(file_name.c_str(), H5F_ACC_RDWR, H5P_DEFAULT));
+      std::uint64_t count = 0;
+      return file.Id() >= 0 and
+             H5ReadAttribute<std::uint64_t>(file.Id(), "global cell count", count) and
+             H5Adelete(file.Id(), "global cell count") >= 0 and
+             H5CreateAttribute<std::uint64_t>(file.Id(), "global cell count", count + 1);
+    }
   }
   return false;
 }
@@ -408,20 +487,23 @@ Refusal(const std::string& problem_name, const std::string& file_name, const Spo
 {
   if (how == Spoiled::OtherGroupCount)
     return problem_name + ": uncollided flux group count does not match the collided problem.";
+  if (how == Spoiled::OtherCellCount)
+    return problem_name + ": uncollided flux mesh cell count does not match the collided mesh.";
   return problem_name + ": failed to open uncollided flux file \"" + file_name + "\".";
 }
 
 /// Builds the problem with an uncollided flux file of its own on each rank, first with every file
 /// intact, which every rank accepts, and then with the files of `failing_ranks` made unusable as
-/// `how` says. Each rank reads its file on its own: a failing rank stops before it checks the cell
-/// count of the file, while the other ranks read theirs to the end, so the read can make no MPI
-/// calls. Every rank must then raise the same std::invalid_argument, the error of the lowest
-/// failing rank, and reach the collective checks that follow. Collective.
+/// `how` says. Each rank reads its file on its own: a failing rank stops at or before the
+/// cell-count check of the file, while the other ranks read theirs to the end, so the read can make
+/// no MPI calls. Every rank must then raise the same std::invalid_argument, the error of the lowest
+/// failing rank, and reach the collective checks that follow, within kDeadline. Collective.
 void
 ExpectEveryRankRefuses(const std::vector<int>& failing_ranks,
                        const Spoiled how,
                        const std::string& stem)
 {
+  const Deadline deadline(kDeadline);
   const int rank = mpi_comm.rank();
   const bool failing =
     std::find(failing_ranks.begin(), failing_ranks.end(), rank) != failing_ranks.end();
@@ -460,7 +542,8 @@ TEST(UncollidedFluxReadTest, ReadsLocalCellsInAnyFileOrder)
   // Every rank has the same result, so all of them stop here together if the write failed.
   ASSERT_TRUE(WriteFile(file_name, cells, global_cell_count));
 
-  // The read is not collective. A failure on one rank is recorded there, and every rank still
+  // The read takes the cell count of the whole mesh, a reduction, before it opens the file, so
+  // every rank must call it. A failure after that is recorded on its rank, and every rank still
   // reaches the barrier of the remover.
   UncollidedFluxData data;
   try
@@ -582,13 +665,27 @@ TEST(UncollidedFluxReadTest, EveryRankRefusesAFileOfAnotherGroupCountOnTheFirstR
   ExpectEveryRankRefuses({0}, Spoiled::OtherGroupCount, "uncollided_read_groups_first");
 }
 
+/// A file that records one cell more than the mesh on every odd rank, which those ranks open and
+/// refuse at the cell-count check, is refused on every rank with the error of the lowest of them:
+/// of rank 1, where ranks 1 and 3 fail on four ranks. On one rank the file of rank 0 is spoiled.
+TEST(UncollidedFluxReadTest, EveryRankRefusesAFileOfAnotherCellCountOnTheOddRanks)
+{
+  std::vector<int> odd_ranks;
+  for (int rank = 1; rank < mpi_comm.size(); rank += 2)
+    odd_ranks.push_back(rank);
+  if (odd_ranks.empty())
+    odd_ranks.push_back(0);
+  ExpectEveryRankRefuses(odd_ranks, Spoiled::OtherCellCount, "uncollided_read_cells_odd");
+}
+
 /// The read given the cell count of the whole mesh checks the count of the file against the given
 /// one and makes no MPI calls: each rank reads on its own, in turn, while the others wait at a
-/// barrier. With the count of the mesh it reads what the collective read reads; it refuses the
-/// file when given one cell more or one fewer, and refuses a file that records one cell more than
-/// the mesh.
+/// barrier, and the test must end within kDeadline. With the count of the mesh it reads what the
+/// collective read reads; it refuses the file when given one cell more or one fewer, and refuses a
+/// file that records one cell more than the mesh.
 TEST(UncollidedFluxReadTest, ReadGivenTheGlobalCellCountChecksTheFileAgainstIt)
 {
+  const Deadline deadline(kDeadline);
   const auto problem = MakeProblem();
   const auto cells = GatherCells(*problem);
   const auto global_cell_count = problem->GetGrid()->GetGlobalNumberOfCells();
