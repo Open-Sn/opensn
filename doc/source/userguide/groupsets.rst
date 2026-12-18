@@ -445,7 +445,11 @@ every policy. The options are given without the options prefix, which OpenSn
 adds: ``"-ksp_type gmres -pc_type gamg"`` selects GMRES preconditioned by GAMG.
 With ``wgdsa_energy_coupling``, or with ``csda_enabled`` and charged-particle
 groups in the groupset, WGDSA uses one solver per group, and the options apply
-to each. ``-help`` lists the options that the solver reads.
+to each. ``-help`` lists the options that the solver reads. ``-ksp_rtol`` and
+``-ksp_max_it`` replace the tolerance and iteration limit that
+``wgdsa_l_abs_tol`` and ``wgdsa_l_max_its`` set, and ``-ksp_atol`` adds an
+absolute tolerance. This holds for options given in ``wgdsa_petsc_options``, in
+``PETSC_OPTIONS`` or in a ``.petscrc`` file.
 
 The options prefix of a WGDSA solver is the problem ``name``, ``_gs``, the
 groupset index, and ``_wgdsa_``. The groupset index is the position of the

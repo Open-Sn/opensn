@@ -27,7 +27,8 @@ DiscreteOrdinatesKEigenAcceleration::GetInputParameters()
     "petsc_options",
     std::string(""),
     "PETSc options for the linear solver of the acceleration, without the options prefix, which is "
-    "the accelerator name followed by \"_\".");
+    "the accelerator name followed by \"_\". -ksp_rtol and -ksp_max_it replace l_abs_tol and "
+    "max_iters.");
 
   return params;
 }
