@@ -154,10 +154,30 @@ CEPXSAsset(const std::string& name)
   return (std::filesystem::path(OPENSN_TEST_ROOT) / "assets" / "xs" / name).string();
 }
 
+/// The CEPXS library `name` of the test assets, loaded by MultiGroupXS::LoadFromCEPXS with
+/// `csda_format` and `particle_order`. Collective: a failure on any rank, such as a library that
+/// cannot be read, is raised on every rank, so that no rank goes on alone into a collective step.
+std::shared_ptr<MultiGroupXS>
+LoadCEPXSAsset(const std::string& name,
+               const bool csda_format,
+               const std::vector<std::string>& particle_order)
+{
+  std::shared_ptr<MultiGroupXS> xs;
+  RunWithCollectiveErrors(
+    [&]
+    {
+      xs = std::make_shared<MultiGroupXS>(
+        MultiGroupXS::LoadFromCEPXS(CEPXSAsset(name), 0, csda_format, particle_order));
+    });
+  return xs;
+}
+
 /// The cross sections without the transfers from groups num_groups and above into groups below
 /// num_groups, which a problem of num_groups groups refuses: exported to the native format, those
-/// transfer lines removed, and reloaded. The particle types of every group are kept. Each rank
-/// writes and reads a file of its own. Collective, as Load.
+/// transfer lines removed, and reloaded. The particle types of every group are kept. The export
+/// must be read to its end and hold a complete transfer section that keeps at least one transfer,
+/// and the rewritten file must be written, so that a truncated file is refused instead of loading
+/// without transfers. Each rank writes and reads a file of its own. Collective, as Load.
 std::shared_ptr<MultiGroupXS>
 WithoutOmittedGroupSources(const MultiGroupXS& xs, const unsigned int num_groups)
 {
@@ -170,28 +190,46 @@ WithoutOmittedGroupSources(const MultiGroupXS& xs, const unsigned int num_groups
       const auto path = std::filesystem::temp_directory_path() /
                         ("opensn_species_map_export_r" + std::to_string(mpi_comm.rank()) + "_" +
                          std::to_string(now) + "_" + std::to_string(counter++) + ".xs");
-      xs.ExportToOpenSnXSFile(path.string());
-      std::ostringstream kept;
-      {
-        std::ifstream in(path);
-        std::string line;
-        while (std::getline(in, line))
-        {
-          std::istringstream words(line);
-          std::string token;
-          unsigned int ell = 0, from = 0, to = 0;
-          if ((words >> token >> ell >> from >> to) and token == "M_GFROM_GTO_VAL" and
-              from >= num_groups and to < num_groups)
-            continue;
-          kept << line << "\n";
-        }
-      }
-      {
-        std::ofstream out(path);
-        out << kept.str();
-      }
       try
       {
+        xs.ExportToOpenSnXSFile(path.string());
+        std::ostringstream kept;
+        {
+          std::ifstream in(path);
+          if (not in.is_open())
+            throw std::runtime_error("failed to open the export \"" + path.string() + "\"");
+          bool begun = false, ended = false;
+          size_t transfers = 0;
+          std::string line;
+          while (std::getline(in, line))
+          {
+            std::istringstream words(line);
+            std::string token;
+            words >> token;
+            begun = begun or token == "TRANSFER_MOMENTS_BEGIN";
+            ended = ended or (begun and token == "TRANSFER_MOMENTS_END");
+            unsigned int ell = 0, from = 0, to = 0;
+            if (token == "M_GFROM_GTO_VAL" and (words >> ell >> from >> to))
+            {
+              if (from >= num_groups and to < num_groups)
+                continue;
+              ++transfers;
+            }
+            kept << line << "\n";
+          }
+          if (in.bad() or not in.eof())
+            throw std::runtime_error("failed to read the export \"" + path.string() + "\"");
+          if (not ended or transfers == 0)
+            throw std::runtime_error("the export \"" + path.string() +
+                                     "\" has no complete transfer section with a kept transfer");
+        }
+        {
+          std::ofstream out(path);
+          out << kept.str();
+          out.close();
+          if (out.fail())
+            throw std::runtime_error("failed to write \"" + path.string() + "\"");
+        }
         reloaded = std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromOpenSn(path.string()));
         std::filesystem::remove(path);
       }
@@ -330,15 +368,14 @@ TEST(ParticleSpeciesMapTest, MergesTheMaterials)
 
   // A library whose species are all unknown has no species: it neither sets nor conflicts, even
   // with fewer simulated groups than it has.
-  const auto unknown = std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromCEPXS(
-    CEPXSAsset("Cu_40ge_40gp_p15_CEPXS_standard.bxslib"), 0, false, {}));
+  const auto unknown = LoadCEPXSAsset("Cu_40ge_40gp_p15_CEPXS_standard.bxslib", false, {});
   ASSERT_EQ(unknown->GetParticleTypes().size(), 80U);
   EXPECT_EQ(LBSProblem::ResolveParticleTypes({{0, unknown}}, 80),
             (std::vector<ParticleType>(80, U)));
   EXPECT_EQ(LBSProblem::ResolveParticleTypes({{0, unknown}}, 40),
             (std::vector<ParticleType>(40, U)));
-  const auto labeled = std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromCEPXS(
-    CEPXSAsset("Cu_40ge_40gp_p15_CEPXS_standard.bxslib"), 0, false, {"electron", "photon"}));
+  const auto labeled =
+    LoadCEPXSAsset("Cu_40ge_40gp_p15_CEPXS_standard.bxslib", false, {"electron", "photon"});
   std::vector<ParticleType> ep(40, E);
   ep.resize(80, P);
   EXPECT_EQ(LBSProblem::ResolveParticleTypes({{0, unknown}, {1, labeled}}, 80), ep);
@@ -425,9 +462,7 @@ TEST(ParticleSpeciesMapTest, MapUsesTheFirstNumGroupsEntries)
   // particle types stay.
   {
     const auto labeled = WithoutOmittedGroupSources(
-      MultiGroupXS::LoadFromCEPXS(
-        CEPXSAsset("Cu_40ge_40gp_p15_CEPXS_standard.bxslib"), 0, false, {"electron", "photon"}),
-      40);
+      *LoadCEPXSAsset("Cu_40ge_40gp_p15_CEPXS_standard.bxslib", false, {"electron", "photon"}), 40);
     std::vector<ParticleType> ep(40, E);
     ep.resize(80, P);
     ASSERT_EQ(labeled->GetParticleTypes(), ep);
@@ -462,8 +497,7 @@ TEST(ParticleSpeciesMapTest, CSDARefusesParticleTypesOfAnotherGroupCount)
          {"Cu_40ge_40gp_p15_CEPXS_standard.bxslib", false, {}}})
   {
     SCOPED_TRACE(name);
-    const auto xs = std::make_shared<MultiGroupXS>(
-      MultiGroupXS::LoadFromCEPXS(CEPXSAsset(name), 0, csda_format, order));
+    const auto xs = LoadCEPXSAsset(name, csda_format, order);
     ASSERT_EQ(xs->GetParticleTypes().size(), 80U);
     {
       const auto message = InvalidArgument([&] { MakeProblem(xs, xs, 40, true); });
@@ -557,10 +591,9 @@ TEST(ParticleSpeciesMapTest, RefusesUntypedMaterialsTransferringAcrossSpecies)
 
   // A library whose species are all unknown is untyped: beside the same library labeled, its
   // electron-photon transfers are refused.
-  const auto labeled = std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromCEPXS(
-    CEPXSAsset("Cu_40ge_40gp_p15_CEPXS_standard.bxslib"), 0, false, {"electron", "photon"}));
-  const auto unknown = std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromCEPXS(
-    CEPXSAsset("Cu_40ge_40gp_p15_CEPXS_standard.bxslib"), 0, false, {}));
+  const auto labeled =
+    LoadCEPXSAsset("Cu_40ge_40gp_p15_CEPXS_standard.bxslib", false, {"electron", "photon"});
+  const auto unknown = LoadCEPXSAsset("Cu_40ge_40gp_p15_CEPXS_standard.bxslib", false, {});
   const BlockID2XSMap cepxs = {{0, labeled}, {1, unknown}};
   const auto message = InvalidArgument(
     [&] { LBSProblem::CheckUntypedMaterials(cepxs, LBSProblem::ResolveParticleTypes(cepxs, 80)); });
@@ -839,10 +872,9 @@ TEST(ParticleSpeciesMapTest, ReloadOnOneRankIsRefusedOnEveryRank)
 /// values before. The flux is a fixed positive vector, so that every field has nonzero values.
 TEST(ParticleSpeciesMapTest, CSDAEnergyFieldsDoNotDependOnTheSpecies)
 {
-  const auto library = CEPXSAsset("Al_40ge_p15_CEPXS_CSDA.bxslib");
-  const auto load = [&](const std::string& species)
-  { return MultiGroupXS::LoadFromCEPXS(library, 0, true, {species}); };
-  const auto xs = std::make_shared<MultiGroupXS>(load("electron"));
+  const auto load = [](const std::string& species)
+  { return LoadCEPXSAsset("Al_40ge_p15_CEPXS_CSDA.bxslib", true, {species}); };
+  const auto xs = load("electron");
   const auto problem = MakeProblem(xs, xs, 40, true);
   ASSERT_EQ(problem->GetParticleTypes(), (std::vector<ParticleType>(40, E)));
   const auto phi = problem->GetPhiNewLocal().Data();
@@ -868,7 +900,7 @@ TEST(ParticleSpeciesMapTest, CSDAEnergyFieldsDoNotDependOnTheSpecies)
       EXPECT_EQ(nonzero, 1) << name;
     }
 
-  xs->ReplaceContents(load("positron"));
+  xs->ReplaceContents(std::move(*load("positron")));
   for (size_t f = 0; f < energy_fields.size(); ++f)
   {
     SCOPED_TRACE(energy_fields[f]);
@@ -889,7 +921,7 @@ TEST(ParticleSpeciesMapTest, CSDAEnergyFieldsDoNotDependOnTheSpecies)
         EXPECT_NE(message.find(field), std::string::npos) << field << ": " << message;
   }
 
-  xs->ReplaceContents(load("electron"));
+  xs->ReplaceContents(std::move(*load("electron")));
   for (size_t f = 0; f < created.size(); ++f)
   {
     SCOPED_TRACE(f);

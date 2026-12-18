@@ -9,6 +9,7 @@
 #include "framework/math/spatial_discretization/spatial_discretization.h"
 #include "framework/parameters/parameter_block.h"
 #include "framework/runtime.h"
+#include "framework/utils/collective_error.h"
 #include "framework/utils/hdf_utils.h"
 #include <gtest/gtest.h>
 #include <algorithm>
@@ -41,24 +42,44 @@ TempFileName(const std::string& stem, const std::string& extension)
     .string();
 }
 
+/// The two-group cross sections of the problem, loaded from a file that each rank writes and
+/// removes. Collective: a failure on any rank, such as a file that cannot be written, is raised on
+/// every rank, so that no rank goes on alone into the collective construction of the problem.
 std::shared_ptr<MultiGroupXS>
 MakeTwoGroupXS()
 {
-  const auto path = TempFileName("uncollided_read_xs", ".xs");
-  {
-    std::ofstream out(path);
-    out << "NUM_GROUPS 2\nNUM_MOMENTS 2\n"
-           "SIGMA_T_BEGIN\n0 1.0\n1 2.0\nSIGMA_T_END\n"
-           "TRANSFER_MOMENTS_BEGIN\n"
-           "M_GFROM_GTO_VAL 0 0 0 0.5\n"
-           "M_GFROM_GTO_VAL 0 0 1 0.25\n"
-           "M_GFROM_GTO_VAL 0 1 1 1.0\n"
-           "M_GFROM_GTO_VAL 1 0 0 0.375\n"
-           "M_GFROM_GTO_VAL 1 1 1 0.5\n"
-           "TRANSFER_MOMENTS_END\n";
-  }
-  auto xs = std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromOpenSn(path));
-  std::filesystem::remove(path);
+  std::shared_ptr<MultiGroupXS> xs;
+  RunWithCollectiveErrors(
+    [&]
+    {
+      const auto path = TempFileName("uncollided_read_xs", ".xs");
+      try
+      {
+        {
+          std::ofstream out(path);
+          out << "NUM_GROUPS 2\nNUM_MOMENTS 2\n"
+                 "SIGMA_T_BEGIN\n0 1.0\n1 2.0\nSIGMA_T_END\n"
+                 "TRANSFER_MOMENTS_BEGIN\n"
+                 "M_GFROM_GTO_VAL 0 0 0 0.5\n"
+                 "M_GFROM_GTO_VAL 0 0 1 0.25\n"
+                 "M_GFROM_GTO_VAL 0 1 1 1.0\n"
+                 "M_GFROM_GTO_VAL 1 0 0 0.375\n"
+                 "M_GFROM_GTO_VAL 1 1 1 0.5\n"
+                 "TRANSFER_MOMENTS_END\n";
+          out.close();
+          if (out.fail())
+            throw std::runtime_error("failed to write \"" + path + "\"");
+        }
+        xs = std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromOpenSn(path));
+        std::filesystem::remove(path);
+      }
+      catch (...)
+      {
+        std::error_code ignored;
+        std::filesystem::remove(path, ignored);
+        throw;
+      }
+    });
   return xs;
 }
 
