@@ -6,6 +6,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/acceleration.h"
 #include "framework/math/unknown_manager/unknown_manager.h"
 #include "framework/math/petsc_utils/petsc_utils.h"
+#include "modules/diffusion/superlu_dist_grid_workaround.h"
 #include "mpicpp-lite/mpicpp-lite.h"
 #include "petscksp.h"
 #include <memory>
@@ -161,16 +162,8 @@ protected:
   const PetscInt num_local_dofs_;
   const PetscInt num_global_dofs_;
 
-  /**
-   * Owned duplicate for the matrix and KSP when direct factorization is possible. The default
-   * iterative path borrows opensn::mpi_comm so energy-ordered WGDSA does not allocate a private
-   * OpenSn communicator per group. In that case this member stays null.
-   * PETSc keeps one SuperLU_DIST process grid per matrix communicator, and PETSc releases (at
-   * least through 3.24.5) the grid of a second factorization on the same communicator twice.
-   * A communicator per solver keeps coexisting direct diffusion solvers (e.g. WGDSA and TGDSA)
-   * from sharing that grid.
-   */
-  mpi::Communicator petsc_comm_ = MPI_COMM_NULL;
+  /// Communicator of A_ and ksp_. See superlu_dist_grid_workaround.h.
+  FactorizationCommunicator factorization_comm_;
   Mat A_ = nullptr;
   Vec rhs_ = nullptr;
   Vec x_ = nullptr;

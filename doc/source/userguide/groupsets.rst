@@ -453,12 +453,15 @@ PETSc output, such as that of ``-ksp_view``, and in ``PETSC_OPTIONS`` and the
 ``.petscrc`` files, whose options apply to every solver with that prefix. The
 groupset options take precedence over them.
 
-The iterative WGDSA solvers share the OpenSn communicator. Each still has its
-own matrix and preconditioner. A solver that can factor its matrix gets a
-communicator of its own, which keeps parallel factorizations apart. That is a
-solver with the ``"direct"`` or ``"petsc_options"`` policy, one for which
-``"auto"`` chooses the direct solve, and one whose options, including those of
-``PETSC_OPTIONS`` and the ``.petscrc`` files, set ``-ksp_type`` or
+The WGDSA solvers share the OpenSn communicator. Each has its own matrix and
+preconditioner.
+
+PETSc versions before 3.26.0 free the SuperLU_DIST process grid of a second
+factorization on a communicator twice. With such a PETSc built with
+SuperLU_DIST, a solver that can factor its matrix gets a communicator of its
+own. That is a solver with the ``"direct"`` or ``"petsc_options"`` policy, one
+for which ``"auto"`` chooses the direct solve, and one whose options, including
+those of ``PETSC_OPTIONS`` and the ``.petscrc`` files, set ``-ksp_type`` or
 ``-pc_type``. An MPI implementation supports a limited number of communicators,
 so with one solver per group and many groups, such solvers can exhaust them
 even on a few ranks.
