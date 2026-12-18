@@ -313,7 +313,7 @@ def build_keigen(grid, xs, adjoint, cmfd=False, group_aggregation_size=1):
             problem=problem,
             coarse_mesh={"type": "local_aggregation", "size": 2},
             coarse_groups=2 // group_aggregation_size,
-            petsc_options="-CMFDAccelerationksp_type gmres -CMFDAccelerationpc_type jacobi",
+            petsc_options="-ksp_type gmres -pc_type jacobi",
         )
         solver = PowerIterationKEigenSolver(
             problem=problem, acceleration=acceleration, max_iters=CMFD_MAX_ITERS, k_tol=1.0e-10

@@ -202,13 +202,14 @@ PETScSolverSetup CreateCommonKrylovSolverSetup(Mat matrix,
                                                int64_t maximum_iterations = 100);
 
 /**
- * PETSc options that belong to one solver.
- * Options inserted into the global database stay there and reach every later solver whose prefix
- * they carry, such as the diffusion solvers of the other groupsets of a problem, which share one
- * prefix, or the solvers of a later problem with the same name. The options held here are in the
- * global database only while a Scope of this object exists, so the solver creates one around each
- * of its PETSc calls that read options. Objects that PETSc creates inside those calls, such as the
- * blocks of a block Jacobi preconditioner and direct solver packages, read the options too.
+ * PETSc options that belong to one solver, the PETSc object with the options prefix of this
+ * database.
+ * Options inserted into the global database stay there and reach every later solver with the same
+ * prefix, such as the solvers of a later problem or accelerator with the same name. The options
+ * held here are in the global database only while a Scope of this object exists, so the solver
+ * creates one around each of its PETSc calls that read options. Objects that PETSc creates inside
+ * those calls, such as the blocks of a block Jacobi preconditioner and direct solver packages, read
+ * the options too.
  */
 class PETScOptionsDatabase
 {
@@ -242,14 +243,18 @@ public:
     std::vector<SavedOption> saved_;
   };
 
-  PETScOptionsDatabase();
+  /// Creates an empty database for the solver with the options prefix `prefix`.
+  explicit PETScOptionsDatabase(std::string prefix);
   ~PETScOptionsDatabase();
   PETScOptionsDatabase(const PETScOptionsDatabase&) = delete;
   PETScOptionsDatabase& operator=(const PETScOptionsDatabase&) = delete;
   PETScOptionsDatabase(PETScOptionsDatabase&&) = delete;
   PETScOptionsDatabase& operator=(PETScOptionsDatabase&&) = delete;
 
-  /// Inserts options given in the form of a PETSc command line. Later values replace earlier ones.
+  /**
+   * Inserts options given in the form of a PETSc command line, without the options prefix, which
+   * the database adds to each name. `-help` keeps its name. Later values replace earlier ones.
+   */
   void Insert(const std::string& options_string);
 
 private:
@@ -259,8 +264,10 @@ private:
     std::optional<std::string> value;
   };
 
+  const std::string prefix_;
   PetscOptions options_ = nullptr;
-  /// The options of options_, with each name and value exactly as PETSc parsed them.
+  /// The options of options_, with each name, after the prefix, and value exactly as PETSc parsed
+  /// them.
   std::vector<Option> parsed_options_;
 };
 

@@ -137,16 +137,10 @@ SMMAcceleration::Initialize()
 
   // Create the appropriate solver
   if (sdm_ == "pwld")
-    diffusion_solver_ = std::make_shared<DiffusionMIPSolver>(std::string(GetName() + "_SMM"),
-                                                             sdm,
-                                                             diff_uk_man,
-                                                             bcs,
-                                                             xs_map,
-                                                             do_problem_.GetUnitCellMatrices(),
-                                                             true,
-                                                             verbose_);
+    diffusion_solver_ = std::make_shared<DiffusionMIPSolver>(
+      GetName(), sdm, diff_uk_man, bcs, xs_map, do_problem_.GetUnitCellMatrices(), true, verbose_);
   else
-    diffusion_solver_ = std::make_shared<DiffusionPWLCSolver>(std::string(GetName() + "_SMM"),
+    diffusion_solver_ = std::make_shared<DiffusionPWLCSolver>(GetName(),
                                                               *pwlc_ptr_,
                                                               diff_uk_man,
                                                               bcs,

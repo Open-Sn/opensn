@@ -105,10 +105,10 @@ if __name__ == "__main__":
     iterative = get_bool_option("cmfd_iterative", False)
     cmfd = CMFDAcceleration(
         problem=phys,
-        name="cmfd_",
+        name="cmfd",
         coarse_mesh={"type": "local_aggregation", "size": 8},
         coarse_groups=int(get_option("cmfd_coarse_groups", 2)),
-        petsc_options="-cmfd_ksp_type fgmres -cmfd_pc_type asm" if iterative else "",
+        petsc_options="-ksp_type fgmres -pc_type asm" if iterative else "",
         verbose=get_bool_option("cmfd_verbose", False),
     )
     k_solver = PowerIterationKEigenSolver(

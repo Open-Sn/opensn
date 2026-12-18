@@ -23,7 +23,11 @@ DiscreteOrdinatesKEigenAcceleration::GetInputParameters()
   params.AddRequiredParameter<std::shared_ptr<Problem>>("problem",
                                                         "An existing discrete ordinates problem");
   params.AddOptionalParameter("verbose", false, "If true, enables verbose output");
-  params.AddOptionalParameter("petsc_options", std::string("ssss"), "Additional PETSc options");
+  params.AddOptionalParameter(
+    "petsc_options",
+    std::string(""),
+    "PETSc options for the linear solver of the acceleration, without the options prefix, which is "
+    "the accelerator name followed by \"_\".");
 
   return params;
 }

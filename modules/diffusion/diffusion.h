@@ -62,6 +62,10 @@ public:
   } options;
 
 public:
+  /**
+   * Creates the solver. `name` identifies the solver in messages, and `name` followed by `_` is the
+   * options prefix of its PETSc solver.
+   */
   DiffusionSolver(std::string name,
                   const SpatialDiscretization& sdm,
                   const UnknownManager& uk_man,
@@ -98,8 +102,9 @@ public:
    * sparsity pattern. Creating the RHS vector. Creating the KSP solver. Setting the very
    * specialized parameters for Hypre's BooomerAMG. Note: `PCSetFromOptions` and `KSPSetFromOptions`
    * are called at the end, with the options of PETSC_OPTIONS and the .petscrc files, then the
-   * BoomerAMG parameters, then `options.additional_options_string`. The options are in the global
-   * database only while this solver uses them, so they do not reach other solvers.
+   * BoomerAMG parameters, then `options.additional_options_string`, whose options are given without
+   * the options prefix. The options are in the global database only while this solver uses them, so
+   * they do not reach other solvers.
    */
   void Initialize();
 

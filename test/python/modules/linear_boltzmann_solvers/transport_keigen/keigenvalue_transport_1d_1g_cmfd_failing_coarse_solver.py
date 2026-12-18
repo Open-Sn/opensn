@@ -28,8 +28,8 @@ from pyopensn.solver import PowerIterationKEigenSolver
 from pyopensn.xs import MultiGroupXS
 
 ASSETS = "../../../../assets/xs/"
-NAME = "failing_coarse_"
-FAILING_COARSE_SOLVER = (f"-{NAME}ksp_type gmres -{NAME}ksp_max_it 0 -{NAME}pc_type jacobi")
+NAME = "failing_coarse"
+FAILING_COARSE_SOLVER = "-ksp_type gmres -ksp_max_it 0 -pc_type jacobi"
 
 
 def solve(cmfd):

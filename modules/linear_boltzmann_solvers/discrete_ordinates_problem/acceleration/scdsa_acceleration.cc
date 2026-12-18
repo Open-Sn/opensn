@@ -84,28 +84,16 @@ SCDSAAcceleration::Initialize()
 
   if (sdm_ == "pwld")
   {
-    diffusion_solver_ = std::make_shared<DiffusionMIPSolver>(std::string(GetName() + "_WGDSA"),
-                                                             sdm,
-                                                             uk_man,
-                                                             bcs,
-                                                             matid_2_mgxs_map,
-                                                             unit_cell_matrices,
-                                                             false,
-                                                             true);
+    diffusion_solver_ = std::make_shared<DiffusionMIPSolver>(
+      GetName(), sdm, uk_man, bcs, matid_2_mgxs_map, unit_cell_matrices, false, true);
   }
   else
   {
     const auto& sdm = do_problem_.GetSpatialDiscretization();
     pwlc_ptr_ = PieceWiseLinearContinuous::New(sdm.GetGrid());
     ghost_info_ = MakePWLDGhostInfo(sdm, do_problem_.GetUnknownManager());
-    diffusion_solver_ = std::make_shared<DiffusionPWLCSolver>(std::string(GetName() + "_WGDSA"),
-                                                              *pwlc_ptr_,
-                                                              uk_man,
-                                                              bcs,
-                                                              matid_2_mgxs_map,
-                                                              unit_cell_matrices,
-                                                              false,
-                                                              true);
+    diffusion_solver_ = std::make_shared<DiffusionPWLCSolver>(
+      GetName(), *pwlc_ptr_, uk_man, bcs, matid_2_mgxs_map, unit_cell_matrices, false, true);
   }
 
   auto& ds = *diffusion_solver_;

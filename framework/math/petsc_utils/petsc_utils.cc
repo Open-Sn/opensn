@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <sstream>
 #include <limits>
+#include <utility>
 
 namespace opensn
 {
@@ -26,7 +27,7 @@ ToPetscInt(const int64_t value, const char* name)
 }
 } // namespace
 
-PETScOptionsDatabase::PETScOptionsDatabase()
+PETScOptionsDatabase::PETScOptionsDatabase(std::string prefix) : prefix_(std::move(prefix))
 {
   OpenSnPETScCall(PetscOptionsCreate(&options_));
 }
@@ -42,7 +43,8 @@ PETScOptionsDatabase::Insert(const std::string& options_string)
   OpenSnPETScCall(PetscOptionsInsertString(options_, options_string.c_str()));
 
   // Nothing queries this database, so every option in it is unused and listed, except -help, which
-  // PETSc marks as used when it is inserted.
+  // PETSc marks as used when it is inserted. -help is not an option of the solver, so it keeps its
+  // name.
   PetscInt num_options = 0;
   char** names = nullptr;
   char** values = nullptr;
@@ -51,7 +53,7 @@ PETScOptionsDatabase::Insert(const std::string& options_string)
   parsed_options.reserve(num_options + 1);
   for (PetscInt i = 0; i < num_options; ++i)
     parsed_options.push_back(
-      {"-" + std::string(names[i]),
+      {"-" + prefix_ + names[i],
        values[i] != nullptr ? std::optional<std::string>(values[i]) : std::nullopt});
   OpenSnPETScCall(PetscOptionsLeftRestore(options_, &num_options, &names, &values));
 

@@ -59,7 +59,7 @@ TEST(DiffusionMIP, ConcurrentSolverCommunicators)
   // Check isolation without requiring a parallel LU package to factor the matrices.
   auto direct = make_solver("direct", 1.0);
   auto custom = make_solver("petsc_options", 1.0);
-  auto overridden = make_solver("iterative", 1.0, "-CommTestpc_type lu");
+  auto overridden = make_solver("iterative", 1.0, "-pc_type lu");
   EXPECT_NE(MatrixComm(*direct), MatrixComm(*first));
   EXPECT_NE(MatrixComm(*direct), MatrixComm(*custom));
   EXPECT_NE(MatrixComm(*custom), MatrixComm(*first));
@@ -67,8 +67,9 @@ TEST(DiffusionMIP, ConcurrentSolverCommunicators)
   EXPECT_NE(MatrixComm(*overridden), MatrixComm(*direct));
 
   {
-    PETScOptionsDatabase global;
-    global.Insert("-CommTestksp_type preonly");
+    // Options of PETSC_OPTIONS carry the options prefix.
+    PETScOptionsDatabase global("");
+    global.Insert("-CommTest_ksp_type preonly");
     const PETScOptionsDatabase::Scope scope(global);
     auto from_global = make_solver("iterative", 1.0);
     EXPECT_NE(MatrixComm(*from_global), MatrixComm(*first));
