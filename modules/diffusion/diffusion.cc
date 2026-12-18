@@ -174,9 +174,50 @@ DiffusionSolver::Initialize()
   opensn::mpi_comm.barrier();
   log.Log() << "Done Sparsity pattern";
   opensn::mpi_comm.barrier();
-  if (not petsc_comm_.is_valid())
+
+  const bool petsc_options_policy = options.solver_policy == "petsc_options";
+  const bool direct_policy = options.solver_policy == "direct" or
+                             (options.solver_policy == "auto" and opensn::mpi_comm.size() == 1 and
+                              num_global_dofs_ <= options.direct_solve_threshold);
+  OpenSnInvalidArgumentIf(options.solver_policy != "auto" and options.solver_policy != "direct" and
+                            options.solver_policy != "iterative" and not petsc_options_policy,
+                          "Unsupported diffusion solver policy \"" + options.solver_policy +
+                            "\". Valid values are auto, direct, iterative, and petsc_options.");
+
+  // A change of solver type through PETSc options can select a direct factorization even
+  // under the iterative policy. Check the effective prefixed options before creating the matrix.
+  petsc_options_ = std::make_unique<PETScOptionsDatabase>();
+  if (not direct_policy and not petsc_options_policy)
+  {
+    std::vector<std::string> pc_options = {"pc_hypre_boomeramg_agg_nl 1",
+                                           "pc_hypre_boomeramg_P_max 4",
+                                           "pc_hypre_boomeramg_grid_sweeps_coarse 1",
+                                           "pc_hypre_boomeramg_max_levels 25",
+                                           "pc_hypre_boomeramg_relax_type_all symmetric-SOR/Jacobi",
+                                           "pc_hypre_boomeramg_coarsen_type HMIS",
+                                           "pc_hypre_boomeramg_interp_type ext+i"};
+
+    if (grid_->GetDimension() == 2)
+      pc_options.emplace_back("pc_hypre_boomeramg_strong_threshold 0.6");
+    else if (grid_->GetDimension() == 3)
+      pc_options.emplace_back("pc_hypre_boomeramg_strong_threshold 0.8");
+
+    for (const auto& option : pc_options)
+      petsc_options_->Insert("-" + name_ + option);
+  }
+
+  petsc_options_->Insert(options.additional_options_string);
+
+  const PETScOptionsDatabase::Scope petsc_options_scope(*petsc_options_);
+  PetscBool pc_override = PETSC_FALSE;
+  PetscBool ksp_override = PETSC_FALSE;
+  OpenSnPETScCall(PetscOptionsHasName(nullptr, name_.c_str(), "-pc_type", &pc_override));
+  OpenSnPETScCall(PetscOptionsHasName(nullptr, name_.c_str(), "-ksp_type", &ksp_override));
+  if ((direct_policy or petsc_options_policy or pc_override or ksp_override) and
+      not petsc_comm_.is_valid())
     petsc_comm_ = opensn::mpi_comm.duplicate();
-  A_ = CreateSquareMatrix(petsc_comm_, num_local_dofs_, num_global_dofs_);
+  const auto& comm = petsc_comm_.is_valid() ? petsc_comm_ : opensn::mpi_comm;
+  A_ = CreateSquareMatrix(comm, num_local_dofs_, num_global_dofs_);
   InitMatrixSparsity(A_, nodal_nnz_in_diag, nodal_nnz_off_diag);
   opensn::mpi_comm.barrier();
   log.Log() << "Done matrix creation";
@@ -203,8 +244,7 @@ DiffusionSolver::Initialize()
 
   // Create KSP. Solvers of the groupsets of a problem share a name, so each keeps its options apart
   // and puts them in the global database only while it uses them.
-  petsc_options_ = std::make_unique<PETScOptionsDatabase>();
-  OpenSnPETScCall(KSPCreate(petsc_comm_, &ksp_));
+  OpenSnPETScCall(KSPCreate(comm, &ksp_));
   OpenSnPETScCall(KSPSetOptionsPrefix(ksp_, name_.c_str()));
 
   OpenSnPETScCall(
@@ -213,15 +253,6 @@ DiffusionSolver::Initialize()
   // Set Pre-conditioner
   PC pc = nullptr;
   OpenSnPETScCall(KSPGetPC(ksp_, &pc));
-  const bool petsc_options_policy = options.solver_policy == "petsc_options";
-  const bool direct_policy = options.solver_policy == "direct" or
-                             (options.solver_policy == "auto" and opensn::mpi_comm.size() == 1 and
-                              num_global_dofs_ <= options.direct_solve_threshold);
-  OpenSnInvalidArgumentIf(options.solver_policy != "auto" and options.solver_policy != "direct" and
-                            options.solver_policy != "iterative" and not petsc_options_policy,
-                          "Unsupported diffusion solver policy \"" + options.solver_policy +
-                            "\". Valid values are auto, direct, iterative, and petsc_options.");
-
   if (not petsc_options_policy and direct_policy)
   {
     OpenSnPETScCall(KSPSetType(ksp_, KSPPREONLY));
@@ -233,26 +264,7 @@ DiffusionSolver::Initialize()
     OpenSnPETScCall(PCSetType(pc, PCHYPRE));
 
     OpenSnPETScCall(PCHYPRESetType(pc, "boomeramg"));
-    std::vector<std::string> pc_options = {"pc_hypre_boomeramg_agg_nl 1",
-                                           "pc_hypre_boomeramg_P_max 4",
-                                           "pc_hypre_boomeramg_grid_sweeps_coarse 1",
-                                           "pc_hypre_boomeramg_max_levels 25",
-                                           "pc_hypre_boomeramg_relax_type_all symmetric-SOR/Jacobi",
-                                           "pc_hypre_boomeramg_coarsen_type HMIS",
-                                           "pc_hypre_boomeramg_interp_type ext+i"};
-
-    if (grid_->GetDimension() == 2)
-      pc_options.emplace_back("pc_hypre_boomeramg_strong_threshold 0.6");
-    else if (grid_->GetDimension() == 3)
-      pc_options.emplace_back("pc_hypre_boomeramg_strong_threshold 0.8");
-
-    for (const auto& option : pc_options)
-      petsc_options_->Insert("-" + name_ + option);
   }
-
-  petsc_options_->Insert(options.additional_options_string);
-
-  const PETScOptionsDatabase::Scope petsc_options_scope(*petsc_options_);
   OpenSnPETScCall(PCSetFromOptions(pc));
   OpenSnPETScCall(KSPSetFromOptions(ksp_));
 }

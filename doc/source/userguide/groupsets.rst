@@ -445,6 +445,14 @@ example, in a groupset spanning groups 2 through 4,
 ``"-DiscreteOrdinatesProblem_WGDSA_g2ksp_type gmres"`` selects GMRES for
 the first group of the groupset.
 
+For energy-coupled WGDSA, the default iterative solvers share the OpenSn
+communicator. Each group still has its own matrix and preconditioner.
+Direct solvers use separate communicators to isolate parallel factorizations.
+OpenSn also reserves separate communicators for the ``"petsc_options"`` policy
+and for solvers with a prefixed ``-ksp_type`` or ``-pc_type`` override. With
+many groups, these choices can exhaust the MPI implementation's supply of
+communicator IDs even on a small number of ranks.
+
 Each solver puts its options in the PETSc options database only while
 it sets up or solves, so the options of one groupset do not reach the solvers
 of the other groupsets, which have the same prefix, or of a later problem with
