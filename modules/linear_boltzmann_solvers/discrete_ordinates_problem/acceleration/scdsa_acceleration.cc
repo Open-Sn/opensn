@@ -114,19 +114,14 @@ SCDSAAcceleration::Initialize()
   ds.options.verbose = verbose_;
   ds.options.additional_options_string = petsc_options_;
 
-  log.Log() << "Initializing diffusion solver";
   ds.Initialize();
-  opensn::mpi_comm.barrier();
-  log.Log() << "Done Initializing diffusion solver";
 
-  log.Log() << "Assembling A and b";
   std::vector<double> dummy_rhs;
   if (sdm_ == "pwld")
     dummy_rhs.assign(sdm.GetNumLocalDOFs(uk_man), 0.0);
   else
     dummy_rhs.assign(pwlc_ptr_->GetNumLocalAndGhostDOFs(uk_man), 0.0);
   ds.AssembleAand_b(dummy_rhs);
-  log.Log() << "Done Assembling A and b";
 }
 
 namespace

@@ -136,7 +136,6 @@ SMMAcceleration::Initialize()
   const auto xs_map = PackGroupsetXS(do_problem_, front_gs_.first_group, front_gs_.last_group);
 
   // Create the appropriate solver
-  log.Log() << "Creating diffusion solver";
   if (sdm_ == "pwld")
     diffusion_solver_ = std::make_shared<DiffusionMIPSolver>(std::string(GetName() + "_SMM"),
                                                              sdm,
@@ -160,16 +159,10 @@ SMMAcceleration::Initialize()
   diffusion_solver_->options.max_iters = max_iters_;
   diffusion_solver_->options.verbose = verbose_;
   diffusion_solver_->options.additional_options_string = petsc_options_;
-  log.Log() << "Done creating diffusion solver";
 
-  // Initialize the solver
-  log.Log() << "Initializing diffusion solver";
   diffusion_solver_->Initialize();
-  mpi_comm.barrier();
-  log.Log() << "Done initializing diffusion solver";
 
   // Assemble the system
-  log.Log() << "Assembling diffusion system";
   std::vector<double> tmp;
   if (sdm_ == "pwld")
     tmp.assign(sdm.GetNumLocalDOFs(diff_uk_man), 0.0);
@@ -177,7 +170,6 @@ SMMAcceleration::Initialize()
     tmp.assign(pwlc_ptr_->GetNumLocalAndGhostDOFs(diff_uk_man), 0.0);
   AssembleDiffusionBCs();
   diffusion_solver_->AssembleAand_b(tmp);
-  log.Log() << "Done assembling diffusion system";
 }
 
 void

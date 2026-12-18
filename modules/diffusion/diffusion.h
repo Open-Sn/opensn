@@ -134,6 +134,12 @@ public:
   void Solve(Vec petsc_solution, bool use_initial_guess = false);
 
 protected:
+  /**
+   * Logs the nonzeros used and allocated and the mallocs of the assembled matrix, if the solver is
+   * verbose. Collective over the solver's communicator.
+   */
+  void LogMatrixAssembly() const;
+
   const std::string name_;
   const std::shared_ptr<Mesh> grid_;
   const class SpatialDiscretization& sdm_;
