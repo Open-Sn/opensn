@@ -70,7 +70,11 @@ LBSGroupset::GetInputParameters()
                               "LU path.");
   params.AddOptionalParameter(
     "wgdsa_verbose", false, "If true, WGDSA routines will print verbosely");
-  params.AddOptionalParameter("wgdsa_petsc_options", "", "PETSc options to pass to WGDSA solver");
+  params.AddOptionalParameter(
+    "wgdsa_petsc_options",
+    "",
+    "PETSc options for the WGDSA solver, without the options prefix. "
+    "-ksp_rtol and -ksp_max_it replace the tolerance and iteration limit.");
   params.AddOptionalParameter("wgdsa_boundary_closure",
                               "closure_r",
                               "Boundary condition of the WGDSA diffusion correction on every "
@@ -108,7 +112,11 @@ LBSGroupset::GetInputParameters()
                               "LU path.");
   params.AddOptionalParameter(
     "tgdsa_verbose", false, "If true, TGDSA routines will print verbosely");
-  params.AddOptionalParameter("tgdsa_petsc_options", "", "PETSc options to pass to TGDSA solver");
+  params.AddOptionalParameter(
+    "tgdsa_petsc_options",
+    "",
+    "PETSc options for the TGDSA solver, without the options prefix. "
+    "-ksp_rtol and -ksp_max_it replace the tolerance and iteration limit.");
   params.AddOptionalParameter("tgdsa_boundary_closure",
                               "closure_r",
                               "Boundary condition of the TGDSA diffusion correction, with the "

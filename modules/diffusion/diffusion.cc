@@ -265,8 +265,12 @@ DiffusionSolver::Initialize()
   OpenSnPETScCall(KSPCreate(comm, &ksp_));
   OpenSnPETScCall(KSPSetOptionsPrefix(ksp_, options_prefix.c_str()));
 
+  // The tolerance is relative to the right-hand side. An absolute tolerance would stop the
+  // correction solves of synthetic acceleration, whose right-hand side vanishes as the transport
+  // iteration converges, before they correct anything. KSPSetFromOptions, below, applies
+  // tolerances given in PETSc options over these.
   OpenSnPETScCall(
-    KSPSetTolerances(ksp_, 1.0e-50, options.residual_tolerance, 1.0e50, options.max_iters));
+    KSPSetTolerances(ksp_, options.residual_tolerance, 1.0e-50, 1.0e50, options.max_iters));
 
   // Set Pre-conditioner
   PC pc = nullptr;
@@ -304,12 +308,6 @@ DiffusionSolver::Solve(std::vector<double>& solution, bool use_initial_guess)
   const bool direct_solve = ksp_type != nullptr and std::string(ksp_type) == KSPPREONLY;
   OpenSnPETScCall(KSPSetInitialGuessNonzero(
     ksp_, (use_initial_guess and not direct_solve) ? PETSC_TRUE : PETSC_FALSE));
-
-  // The tolerance is relative to the right-hand side. An absolute tolerance would stop the
-  // correction solves of synthetic acceleration, whose right-hand side vanishes as the transport
-  // iteration converges, before they correct anything.
-  OpenSnPETScCall(
-    KSPSetTolerances(ksp_, options.residual_tolerance, 1.0e-50, 1.0e50, options.max_iters));
 
   if (options.perform_symmetry_check)
   {
@@ -359,12 +357,6 @@ DiffusionSolver::Solve(Vec petsc_solution, bool use_initial_guess)
   const bool direct_solve = ksp_type != nullptr and std::string(ksp_type) == KSPPREONLY;
   OpenSnPETScCall(KSPSetInitialGuessNonzero(
     ksp_, (use_initial_guess and not direct_solve) ? PETSC_TRUE : PETSC_FALSE));
-
-  // The tolerance is relative to the right-hand side. An absolute tolerance would stop the
-  // correction solves of synthetic acceleration, whose right-hand side vanishes as the transport
-  // iteration converges, before they correct anything.
-  OpenSnPETScCall(
-    KSPSetTolerances(ksp_, options.residual_tolerance, 1.0e-50, 1.0e50, options.max_iters));
 
   if (options.perform_symmetry_check)
   {

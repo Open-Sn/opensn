@@ -104,7 +104,9 @@ public:
    * are called at the end, with the options of PETSC_OPTIONS and the .petscrc files, then the
    * BoomerAMG parameters, then `options.additional_options_string`, whose options are given without
    * the options prefix. The options are in the global database only while this solver uses them, so
-   * they do not reach other solvers.
+   * they do not reach other solvers. The KSP tolerances and iteration limit are set from
+   * `options.residual_tolerance` and `options.max_iters` before `KSPSetFromOptions`, so PETSc
+   * options replace them. Changes to these two options after this call have no effect.
    */
   void Initialize();
 

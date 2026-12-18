@@ -1168,6 +1168,8 @@ WGDSA controls:
   the options prefix, for example ``"-ksp_type gmres"`` (see :doc:`groupsets`).
 
 The direct solve ignores ``wgdsa_l_abs_tol`` and ``wgdsa_l_max_its``.
+``-ksp_rtol`` and ``-ksp_max_it`` in ``wgdsa_petsc_options`` or
+``PETSC_OPTIONS`` replace them.
 
 Reasonable values:
 

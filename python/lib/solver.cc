@@ -1519,7 +1519,8 @@ WrapLBS(py::module& slv)
               solvers of this groupset. The options prefix of the solver is
               ``<problem name>_gs<groupset index>_wgdsa_``, or
               ``<problem name>_gs<groupset index>_wgdsa_g<group index>_`` with one solver per
-              group.
+              group. ``-ksp_rtol`` and ``-ksp_max_it`` replace ``wgdsa_l_abs_tol`` and
+              ``wgdsa_l_max_its``.
           - wgdsa_solver_policy: {'auto', 'direct', 'iterative', 'petsc_options'}, default='auto'
               WGDSA diffusion solver policy. ``auto`` uses a direct PETSc LU solve on one MPI
               process at or below ``wgdsa_direct_solve_threshold`` global unknowns, and
@@ -1558,7 +1559,8 @@ WrapLBS(py::module& slv)
           - tgdsa_petsc_options: str, default=''
               PETSc options for the TGDSA solver of this groupset, without the options prefix,
               for example ``'-ksp_type gmres'``. The options reach only this solver. Its
-              options prefix is ``<problem name>_gs<groupset index>_tgdsa_``.
+              options prefix is ``<problem name>_gs<groupset index>_tgdsa_``. ``-ksp_rtol``
+              and ``-ksp_max_it`` replace ``tgdsa_l_abs_tol`` and ``tgdsa_l_max_its``.
           - tgdsa_solver_policy: {'auto', 'direct', 'iterative', 'petsc_options'}, default='auto'
               TGDSA diffusion solver policy. ``auto`` uses a direct PETSc LU solve on one MPI
               process at or below ``tgdsa_direct_solve_threshold`` global unknowns, and
@@ -2253,7 +2255,8 @@ WrapLBS(py::module& slv)
               the solvers of this groupset. The options prefix of the solver is
               ``<problem name>_gs<groupset index>_wgdsa_``, or
               ``<problem name>_gs<groupset index>_wgdsa_g<group index>_`` with one solver per
-              group.
+              group. ``-ksp_rtol`` and ``-ksp_max_it`` replace ``wgdsa_l_abs_tol`` and
+              ``wgdsa_l_max_its``.
           - wgdsa_solver_policy: {'auto', 'direct', 'iterative', 'petsc_options'}, default='auto'
               WGDSA diffusion solver policy. ``auto`` uses a direct PETSc LU solve on one MPI
               process at or below ``wgdsa_direct_solve_threshold`` global unknowns, and
@@ -2291,7 +2294,8 @@ WrapLBS(py::module& slv)
           - tgdsa_petsc_options: str, default=''
               PETSc options for the TGDSA solver of this groupset, without the options prefix,
               for example ``'-ksp_type gmres'``. The options reach only this solver. Its
-              options prefix is ``<problem name>_gs<groupset index>_tgdsa_``.
+              options prefix is ``<problem name>_gs<groupset index>_tgdsa_``. ``-ksp_rtol``
+              and ``-ksp_max_it`` replace ``tgdsa_l_abs_tol`` and ``tgdsa_l_max_its``.
           - tgdsa_solver_policy: {'auto', 'direct', 'iterative', 'petsc_options'}, default='auto'
               TGDSA diffusion solver policy. ``auto`` uses a direct PETSc LU solve on one MPI
               process at or below ``tgdsa_direct_solve_threshold`` global unknowns, and
@@ -3590,7 +3594,8 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
         If true, enables verbose output.
     petsc_options: str, default=""
         PETSc options for the diffusion solver, without the options prefix, for example
-        ``"-ksp_type gmres"``.
+        ``"-ksp_type gmres"``. ``-ksp_rtol`` and ``-ksp_max_it`` replace ``l_abs_tol`` and
+        ``max_iters``.
     name: str, default="SCDSAAcceleration"
         Name of the accelerator. Followed by ``_``, it is the PETSc options prefix of its
         diffusion solver.
@@ -3656,7 +3661,8 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
         If true, enables verbose output.
     petsc_options: str, default=""
         PETSc options for the diffusion solver, without the options prefix, for example
-        ``"-ksp_type gmres"``.
+        ``"-ksp_type gmres"``. ``-ksp_rtol`` and ``-ksp_max_it`` replace ``l_abs_tol`` and
+        ``max_iters``.
     name: str, default="SMMAcceleration"
         Name of the accelerator. Followed by ``_``, it is the PETSc options prefix of its
         diffusion solver.
