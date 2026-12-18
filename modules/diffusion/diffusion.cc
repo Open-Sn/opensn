@@ -229,7 +229,13 @@ DiffusionSolver::Initialize()
   const PETScOptionsDatabase::Scope petsc_options_scope(*petsc_options_);
   factorization_comm_.Select(direct_policy or petsc_options_policy, options_prefix);
   const auto& comm = factorization_comm_.Get();
-  A_ = CreateSquareMatrix(comm, num_local_dofs_, num_global_dofs_);
+
+  // MATAIJ is sequential on one MPI rank, so a direct solve there uses PETSc's own LU and not a
+  // parallel package.
+  OpenSnPETScCall(MatCreate(comm, &A_));
+  OpenSnPETScCall(MatSetType(A_, MATAIJ));
+  OpenSnPETScCall(
+    MatSetSizes(A_, num_local_dofs_, num_local_dofs_, num_global_dofs_, num_global_dofs_));
   InitMatrixSparsity(A_, nodal_nnz_in_diag, nodal_nnz_off_diag);
 
   // Create RHS
