@@ -197,6 +197,23 @@ if __name__ == "__main__":
                 else {"boundary_surfaces": ["xmin"]},
                 "same logical-volume surface names",
             ),
+            # The same name with a volume that differs by rank: each rank's box holds only the
+            # cells on its own side of the partition at y = 5, so both ranks claim the faces on
+            # y = 5 from inside cells, and no rank claims them from outside cells.
+            (
+                {
+                    "logvol_surfaces": {
+                        "split": RPPLogicalVolume(
+                            xmin=2.0,
+                            xmax=8.0,
+                            ymin=2.0 if rank == 0 else 5.0,
+                            ymax=5.0 if rank == 0 else 8.0,
+                            infz=True,
+                        )
+                    }
+                },
+                "the ranks classify the cells at their partition boundaries differently",
+            ),
         ]
     for arguments, expected_error in invalid_logvol_cases:
         rejected = False

@@ -886,11 +886,14 @@ WrapLBS(py::module& slv)
         the volume, and under '<name>_d' from the outside cell, whose normal points into it.
         Where the volume reaches an exterior boundary, the boundary faces of inside cells are not
         written, so the surface is open there, and a warning gives the number of omitted faces. A
-        surface response along it omits the boundary part, which contributes nothing only where
-        the boundary is vacuum in both the forward and adjoint problems. Each surface must
+        surface response along it omits the boundary part, which contributes nothing where the
+        boundary is vacuum, or reflecting, in both the forward and adjoint problems, but not where
+        particles enter through it. Each surface must
         match at least one interior cell face and may not share a face with another
         logical-volume, group, or planar surface. The name follows the naming rule of planar
-        surfaces. Every rank must request the same logical-volume surface names.
+        surfaces. Every rank must request the same logical-volume surface names, with the same
+        logical volume: ranks that classify the cells at their partition boundaries differently
+        are rejected.
     group_surfaces: list[str], default=[]
         Names of physical groups of the mesh file, of dimension one less than the mesh (for
         example gmsh curve groups in a 2D mesh), whose faces inside the mesh are exported. The
@@ -992,9 +995,11 @@ WrapLBS(py::module& slv)
         File basename.
     surfaces: list[str]
         Surface names to read. Use the boundary name for an exterior boundary. An interior surface
-        named '<name>' is stored as '<name>_u', for faces whose outward normal aligns with the
-        positive axis, and '<name>_d', for faces with the opposite orientation: pass '<name>' to
-        read both, '_u' first, or one of the tags to read that side only. A name that is itself a
+        named '<name>' is stored as '<name>_u' and '<name>_d'. '<name>_u' holds the faces whose
+        outward normal is the positive axis of a planar surface, points out of the volume of a
+        logical-volume surface, or points along the reference normal of the mesh-file elements of
+        a group surface; '<name>_d' holds the opposite side. Pass '<name>' to read both, '_u'
+        first, or one of the tags to read that side only. A name that is itself a
         stored tag reads that tag; a bare name reads two tags only if both are recorded as sides
         of an interior surface.
     partition: int, optional
@@ -1115,10 +1120,13 @@ WrapLBS(py::module& slv)
     Requires ``options.save_angular_flux=True`` and the same solution state as
     :py:meth:`WriteSurfaceAngularFluxes`. Collective over all ranks. The first call for a set of
     surfaces checks them against the mesh and selects their faces. The problem keeps that
-    selection, and later calls with the same arguments (the same logical-volume objects) only copy
-    the current angular flux. :py:meth:`WriteSurfaceAngularFluxes` uses the same selections.
-    Selections are discarded when the problem rebuilds its runtime objects, such as on a change of
-    adjoint mode, and at most 16 are kept. Lists take about 32 bytes per value, four times the
+    selection, with its geometry, and later calls with the same arguments (the same logical-volume
+    objects) skip the checks and the selection. Each call still builds a new result: it copies the
+    current angular flux and the quadrature, and lists also convert the geometry to Python values
+    again, while NumPy geometry arrays view the kept buffers. :py:meth:`WriteSurfaceAngularFluxes`
+    uses the same selections. Selections are discarded when the problem rebuilds its runtime
+    objects, as setters such as ``SetXSMap`` and a change of adjoint mode do, and at most 16 are
+    kept. Lists take about 32 bytes per value, four times the
     memory of the C++ data, and are built value by value; for large surfaces or repeated calls,
     use ``as_numpy=True``, which takes 8 bytes per value.
 

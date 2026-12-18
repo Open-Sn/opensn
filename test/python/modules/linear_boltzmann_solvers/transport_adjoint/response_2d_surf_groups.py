@@ -13,6 +13,9 @@ The test writes a gmsh 2.2 mesh of 20 x 20 quadrilaterals on [0, 10]^2 with line
   the forward QoI, as in response_2d_surf.py.
 * "Shelf" (y = 3, x = 2 to 4, elements running in -x) and "ShelfRev" (y = 7, x = 2 to 4, elements
   running in +x): open segments whose _u normals must be +y and -y.
+* "WallPart": two elements of Wall listed again after Wall's, as MSH 2.2 lists an element once per
+  physical group. The mesh keeps the first group of each face, so it logs a warning and WallPart
+  has no faces.
 * "Corner": the line y = 0 from x = 0 to x = 2, on the exterior boundary only.
 * "xmin", "xmax", "ymin", "ymax": the exterior boundaries.
 
@@ -50,6 +53,9 @@ def write_mesh(file_name, n, length):
 
     line_groups = {
         "Wall": segments([(12, j) for j in range(n + 1)]),
+        # Two elements of Wall listed again, after Wall, as MSH 2.2 lists an element once per
+        # physical group. The mesh keeps the first group of each face, so WallPart has no faces.
+        "WallPart": segments([(12, j) for j in range(3)]),
         "Shelf": segments([(i, 6) for i in range(8, 3, -1)]),
         "ShelfRev": segments([(i, 14) for i in range(4, 9)]),
         "Corner": segments([(i, 0) for i in range(0, 5)]),
@@ -167,6 +173,7 @@ if __name__ == "__main__":
     invalid_cases = [
         ({"group_surfaces": ["Missing"]}, "is not a physical group"),
         ({"group_surfaces": ["Corner"]}, "has no faces inside the mesh"),
+        ({"group_surfaces": ["WallPart"]}, "has no faces inside the mesh"),
         (
             {"group_surfaces": ["Wall"], "planar_surfaces": {"x6": ("x", 6.0)}},
             "shares a face",
@@ -191,6 +198,11 @@ if __name__ == "__main__":
                 {"group_surfaces": ["Wall"] if rank == 0 else ["Wall", "Shelf"]},
                 "same group surface names",
             ),
+            # Joined with NUL separators, both lists would read Wall, NUL, Shelf, NUL.
+            (
+                {"group_surfaces": ["Wall\0Shelf"] if rank == 0 else ["Wall", "Shelf"]},
+                "same group surface names",
+            ),
         ]
     for arguments, expected_error in invalid_cases:
         rejected = False
@@ -204,6 +216,21 @@ if __name__ == "__main__":
             raise RuntimeError(f"Invalid group surface request {arguments} was not rejected")
         if os.path.exists(f"{invalid_prefix}{rank}.h5"):
             raise RuntimeError("Rejected group surface request created an output file")
+
+    # A selection cached on every rank does not show that the ranks requested the same groups.
+    # Wall and then Shelf are selected on every rank, so both selections are cached. A request of a
+    # different group on each rank must then be rejected on every rank, as on a first call.
+    problem.GetSurfaceAngularFluxes(group_surfaces=["Wall"])
+    problem.GetSurfaceAngularFluxes(group_surfaces=["Shelf"])
+    cached_mismatch_rejected = False
+    try:
+        problem.GetSurfaceAngularFluxes(group_surfaces=["Wall"] if rank == 0 else ["Shelf"])
+    except ValueError as error:
+        cached_mismatch_rejected = "same group surface names" in str(error)
+        if not cached_mismatch_rejected:
+            raise
+    if not cached_mismatch_rejected:
+        raise RuntimeError("Ranks that requested different cached groups were not rejected")
 
     groups_prefix = "Groups_Fwd_p"
     plane_prefix = "Plane_Fwd_p"

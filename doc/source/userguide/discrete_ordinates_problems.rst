@@ -1485,9 +1485,12 @@ read of this rank's file would give:
        psi = entry["data"]["psi"]  # this rank's faces of entry["surface_name"]
 
 The call is collective. The first call for a set of surfaces checks them against
-the mesh and selects their faces; the problem keeps the selection, so later calls
-with the same arguments, and writes of the same surfaces, only copy the current
-angular flux, which suits workflows that solve repeatedly. The returned values
+the mesh and selects their faces. The problem keeps the selection, so later calls
+with the same arguments, and writes of the same surfaces, skip the checks and
+extract only the current angular flux, which suits workflows that solve
+repeatedly. Setters that rebuild the problem's runtime objects, such as
+``SetXSMap``, discard the selection, so the next call selects the faces again.
+The returned values
 are Python lists by default. Pass ``as_numpy=True``, to this call or to
 :py:meth:`ReadSurfaceAngularFluxes`, to get 1-D NumPy arrays instead. They use
 about a quarter of the memory of lists, are built without copying the data,
@@ -1557,9 +1560,9 @@ Surfaces that are not planes have two more forms, written with the same
   boundary: the boundary faces of its inside cells have no outside cell and are
   not written, so the surface is open there, and a warning gives the number of
   omitted faces. The response along ``det_d`` then leaves out the boundary
-  part, which contributes nothing where the boundary is vacuum in both the
-  forward and adjoint problems; with reflecting or incoming-flux boundaries it
-  no longer equals the detector response. The ``logical_volumes`` of
+  part, which contributes nothing where the boundary is vacuum, or reflecting,
+  in both the forward and adjoint problems. Where particles enter through the
+  boundary, it no longer equals the detector response. The ``logical_volumes`` of
   :py:class:`pyopensn.post.SurfacePostprocessor` select faces differently: they
   keep the boundary faces whose centroids lie inside a volume.
 * ``group_surfaces=["DetBottom"]`` takes physical groups of the mesh file
