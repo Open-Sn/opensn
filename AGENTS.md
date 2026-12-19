@@ -211,25 +211,22 @@ third-party false positive, and scope the suppression narrowly.
   (`python/lib/run_console.cc`), which `opensn` and applications built on the
   console call from `main`:
   1. It starts the Python interpreter.
-  2. `CheckMPI4Py` imports mpi4py, with `rc.initialize`, `rc.finalize`, and
+  2. `ImportMPI4Py` imports mpi4py, with `rc.initialize`, `rc.finalize`, and
      `rc.errors` set, and the `MPI4PY_RC_*` variables that would override them
-     removed for the import, so that mpi4py leaves MPI to the console. It
-     checks that mpi4py uses OpenSn's MPI library. While MPI is not
-     initialized, importing an mpi4py built with another MPI library calls no
-     MPI function with a handle, so it cannot crash. Do not initialize MPI
-     before this check. The check fails if `mpi4py.MPI` was already imported,
+     removed for the import, so that mpi4py leaves MPI to the console. While
+     MPI is not initialized, importing an mpi4py built with another MPI library
+     calls no MPI function with a handle, so it cannot crash. Do not initialize
+     MPI before this import. It fails if `mpi4py.MPI` was already imported,
      for example by `sitecustomize`, because mpi4py then ignores these
      settings. If MPI was already initialized, the console stops without
      importing mpi4py, because it must finalize MPI itself, after PETSc.
   3. `mpi::Environment` initializes MPI with `MPI_THREAD_MULTIPLE`.
-     `CheckMPI4PyAfterInit` then checks that mpi4py reports MPI as
-     initialized. If mpi4py calls a second MPI library, for example one that
-     it loaded because it was built with a library of another file name, that
-     library reports that it is not. The ranks then agree on the result of the
-     checks, so that all of them take the same path. If any rank failed, the
-     lowest-numbered rank that failed reports its error and every rank stops.
-     If MPI does not provide `MPI_THREAD_MULTIPLE`, rank 0 reports it and the
-     job aborts.
+     `CheckMPI4PyUsesOpenSnMPI` (`python/lib/startup.h`) then checks that
+     mpi4py calls OpenSn's MPI library. The module runs the same check when it
+     is imported. The ranks then agree on the result of the checks, so that all
+     of them take the same path. If any rank failed, the lowest-numbered rank
+     that failed reports its error and every rank stops. If MPI does not
+     provide `MPI_THREAD_MULTIPLE`, rank 0 reports it and the job aborts.
   4. `BindDevice` selects each rank's GPU. It runs before PETSc, which selects
      its GPU while it initializes.
   5. PETSc initializes through `InitializePETSc` (`python/lib/startup.h`),

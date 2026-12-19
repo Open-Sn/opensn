@@ -33,7 +33,7 @@ RunConsole(int argc,
     mpi::Environment::is_initialized()
       ? std::string("MPI was initialized before the console initialized it, for example by "
                     "sitecustomize, usercustomize, or a .pth file that Python ran at startup")
-      : CheckMPI4Py();
+      : ImportMPI4Py();
 
   std::optional<mpi::Environment> env;
   try
@@ -51,9 +51,10 @@ RunConsole(int argc,
   // The console finalizes MPI itself, after the input's objects and PETSc.
   StopRunIfInputFinalizesMPI();
 
-  // A second MPI library, which mpi4py can load, is not initialized.
+  // With MPI initialized, the mpi4py that the console imported must call the library that the
+  // console initialized.
   if (startup_error.empty())
-    startup_error = CheckMPI4PyAfterInit();
+    startup_error = CheckMPI4PyUsesOpenSnMPI();
 
   // The ranks may fail the checks differently, for example if Python starts differently on some of
   // them. Every rank takes the same path, and the lowest-numbered rank that failed reports its

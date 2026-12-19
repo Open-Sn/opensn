@@ -10,42 +10,41 @@ namespace opensnpy
 {
 
 /**
- * Returns whether mpi4py uses OpenSn's MPI library. `mpi` is the mpi4py.MPI module. The check
- * compares the MPI_COMM_WORLD handle that mpi4py was compiled with to OpenSn's, which differs for a
- * library of another ABI, and the MPI_Get_library_version strings that mpi4py and OpenSn get in
- * this process, which differ if mpi4py calls a second library of another version. With one library
- * in the process, both calls reach it, so an mpi4py built with another release of the library
- * passes. It calls no MPI function with a handle through mpi4py, which could crash if the ABIs
- * differ, and works before MPI is initialized. CheckMPI4PyAfterInit finds a second library of the
- * same version.
+ * Imports mpi4py, if it is installed, in a program that embeds Python. Call it after the
+ * interpreter starts and before MPI is initialized. While MPI is not initialized, the import calls
+ * no MPI function with a handle, so an mpi4py built with another MPI library cannot crash it.
+ * mpi4py is set up to leave MPI to the program: it does not initialize or finalize MPI or set error
+ * handlers. Once the program has initialized MPI, CheckMPI4PyUsesOpenSnMPI checks mpi4py.
+ *
+ * Returns an error message if mpi4py.MPI was imported before this call or its import fails with an
+ * error other than ImportError, or an empty string if it was imported or cannot be imported.
  */
-bool MPI4PyUsesOpenSnMPI(const pybind11::module_& mpi);
+std::string ImportMPI4Py();
 
 /**
- * Imports mpi4py, if it is installed, in a program that embeds Python, and checks that it uses
- * OpenSn's MPI library. Call it after the interpreter starts and before MPI is initialized. While
- * MPI is not initialized, the import calls no MPI function with a handle, so an mpi4py built with
- * another MPI library cannot crash it. mpi4py is set up to leave MPI to the program: it does not
- * initialize or finalize MPI or set error handlers.
+ * Checks that mpi4py, if mpi4py.MPI has been imported, calls OpenSn's MPI library. The console
+ * calls it after it initializes MPI, and the module when it is imported, after mpi4py initializes
+ * MPI. It compares, in this order:
  *
- * Returns an error message if mpi4py cannot be used, or was imported before this call, or an empty
- * string if it can be used or is not installed. Every process returns the same result.
- */
-std::string CheckMPI4Py();
-
-/**
- * Checks, after the console initializes MPI, that the mpi4py that CheckMPI4Py imported calls the
- * MPI library that the console initialized. A second MPI library in the process reports that it is
- * not initialized. mpi4py loads one when it was built with a library that has another file name,
- * such as the build of the same MPI release for another compiler, which CheckMPI4Py cannot tell
- * apart. Whether mpi4py's calls then reach the second library depends on how the platform binds
- * symbols, and the check tests the library that they reach. MPI_Initialized takes no handle, so
- * the call is safe with any library.
+ * - the MPI_COMM_WORLD handle that mpi4py was compiled with to OpenSn's, which differs for a
+ *   library of another ABI,
+ * - the MPI_Get_library_version strings that mpi4py and OpenSn get, which differ if mpi4py calls a
+ *   second library of another version, and
+ * - whether mpi4py and OpenSn report MPI as initialized, which differs if mpi4py calls a second
+ *   library of the same version.
  *
- * Returns an error message if mpi4py calls another library, or an empty string if it calls the
- * console's or was not imported.
+ * With one MPI library in the process, mpi4py's calls reach it, so an mpi4py built with another
+ * release of the library passes. A second library is loaded when mpi4py was built with a library
+ * of another file name, such as the build of the same MPI release for another compiler. Whether
+ * mpi4py's calls then reach it depends on how the platform binds symbols, and the check tests the
+ * library that they reach. It calls no MPI function with a handle through mpi4py, which could crash
+ * if the ABIs differ. Call it when MPI is initialized in at least one of the libraries, so that the
+ * last comparison can find a second library.
+ *
+ * Returns an error message that names the mpi4py, the problem, and the MPI library that OpenSn
+ * uses, or an empty string if mpi4py calls OpenSn's library or was not imported.
  */
-std::string CheckMPI4PyAfterInit();
+std::string CheckMPI4PyUsesOpenSnMPI();
 
 /**
  * Initializes PETSc after MPI, in the console and in the module. PETSc installs no signal handlers,
@@ -76,12 +75,5 @@ void AllowMPIFinalize();
 
 /// The first line of OpenSn's MPI_Get_library_version, which names the library and its version.
 std::string OpenSnMPILibrary();
-
-/**
- * The error message for an mpi4py that does not use OpenSn's MPI library. `problem` describes the
- * mismatch, without a final period. The message adds the MPI library that OpenSn uses and how to
- * rebuild mpi4py.
- */
-std::string MPI4PyMismatchMessage(const std::string& problem);
 
 } // namespace opensnpy

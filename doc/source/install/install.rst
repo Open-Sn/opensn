@@ -144,15 +144,15 @@ that imports ``mpi4py`` before ``pyopensn`` loads the release that ``mpi4py``
 finds, which ``LD_LIBRARY_PATH`` can override. If that release is older than the
 one that built OpenSn, importing ``pyopensn`` can fail with an undefined symbol.
 
-The console checks ``mpi4py`` at startup, before and after it initializes MPI,
-and the module checks it when it is imported. If ``mpi4py`` was built with an
-MPI library of another binary interface, or calls a second MPI library in the
-process, both stop with an error that names the ``mpi4py`` and the MPI library
-that OpenSn uses. If ``mpi4py`` cannot be imported, for example because the MPI
-library it was built with cannot be found or lacks a function that ``mpi4py``
-uses, the console runs the input, and the input's own import of ``mpi4py``
-reports the error. The console also prints the MPI library that OpenSn uses at
-startup.
+The console checks ``mpi4py`` after it initializes MPI, and the module checks it
+when it is imported, with the same check. If ``mpi4py`` was built with an MPI
+library of another binary interface, or calls a second MPI library in the
+process, both stop with the same error, which names the ``mpi4py`` and the MPI
+library that OpenSn uses. If ``mpi4py`` cannot be imported, for example because
+the MPI library it was built with cannot be found or lacks a function that
+``mpi4py`` uses, the console runs the input, and the input's own import of
+``mpi4py`` reports the error. The console also prints the MPI library that
+OpenSn uses at startup.
 
 Clone OpenSn
 ------------
