@@ -12,7 +12,9 @@ so both require that reorientation. The central-difference truncation error is O
 eigenvalue tolerance is 1e-13, so the relative agreement is limited to about 1e-7.
 
 One selection contains two materials with different sigma_t, the reflector (1.0) and the absorber
-(2.0). The relative sensitivity multiplies the contribution of each cell by the sigma_t of that
+(2.0). The absolute sensitivity of the selection is the derivative of k with respect to the same
+value added to sigma_t of both materials, and it is compared with the central difference in that
+value. The relative sensitivity multiplies the contribution of each cell by the sigma_t of that
 cell, so it is the derivative of k with respect to a common factor applied to sigma_t of both
 materials, and it is compared with the central difference in that factor. The absolute and the
 relative results of the selection must also equal the sum, and the sigma_t-weighted sum, of the
@@ -53,12 +55,14 @@ def raises_on_all_ranks(action, error_type):
 
 PREFIX = "xs_sens_keigen_2d_"
 SIGMA_T_REFL = 1.0
-# sigma_t_factor multiplies sigma_t of the reflector and of the absorber.
+# sigma_t_shift is added to, and sigma_t_factor multiplies, sigma_t of the reflector and of the
+# absorber.
 BASE = {
     "nu_sigma_f": 0.35,
     "sigma_s0_refl": 0.9,
     "sigma_s1_refl": 0.3,
     "sigma_t_abs": 2.0,
+    "sigma_t_shift": 0.0,
     "sigma_t_factor": 1.0,
 }
 
@@ -81,12 +85,15 @@ def write_xs(path, sigma_t, sigma_s0, sigma_s1, sigma_f=0.0, nu_sigma_f=0.0):
 def load_xs(tag, params):
     files = [f"{PREFIX}{tag}_{name}.xs" for name in ("refl", "core", "abs")]
     if rank == 0:
-        factor = params["sigma_t_factor"]
+        shift, factor = params["sigma_t_shift"], params["sigma_t_factor"]
         write_xs(
-            files[0], SIGMA_T_REFL * factor, params["sigma_s0_refl"], params["sigma_s1_refl"]
+            files[0],
+            (SIGMA_T_REFL + shift) * factor,
+            params["sigma_s0_refl"],
+            params["sigma_s1_refl"],
         )
         write_xs(files[1], 1.0, 0.6, 0.1, sigma_f=0.1, nu_sigma_f=params["nu_sigma_f"])
-        write_xs(files[2], params["sigma_t_abs"] * factor, 0.5, 0.0)
+        write_xs(files[2], (params["sigma_t_abs"] + shift) * factor, 0.5, 0.0)
     barrier()
     xs = []
     for path in files:
@@ -162,7 +169,7 @@ if __name__ == "__main__":
 
     fd = {
         key: central_difference(key)
-        for key in ("sigma_t_abs", "nu_sigma_f", "sigma_s1_refl", "sigma_t_factor")
+        for key in ("sigma_t_abs", "nu_sigma_f", "sigma_s1_refl", "sigma_t_shift", "sigma_t_factor")
     }
 
     # Forward and adjoint solves at the base state.
@@ -232,11 +239,13 @@ if __name__ == "__main__":
         ),
     }
 
-    # Reflector and absorber in one selection. The relative result is the derivative of k with
-    # respect to the common factor of their sigma_t.
+    # Reflector and absorber in one selection. The absolute result is the derivative of k with
+    # respect to a value added to their sigma_t, the relative result with respect to a common
+    # factor of their sigma_t.
     two_blocks = {"sensitivity_type": "sigma_t", "block_ids": [0, 2], "group": 0}
     two_blocks_abs = sensitivity(adj_psi, adj_phi, **two_blocks)
     two_blocks_rel = sensitivity(adj_psi, adj_phi, relative=True, **two_blocks)
+    results["SIGMA_T_TWO_BLOCKS_ABS"] = (two_blocks_abs, fd["sigma_t_shift"])
     results["SIGMA_T_TWO_BLOCKS"] = (two_blocks_rel, fd["sigma_t_factor"])
 
     refl_abs = sensitivity(adj_psi, adj_phi, sensitivity_type="sigma_t", block_ids=[0], group=0)
