@@ -217,10 +217,10 @@ if __name__ == "__main__":
     counts = data["num_cell_nodes"]
     nodes = data["node_locations"]
     node_split = np.cumsum(counts)[:-1]
-    matrices = [m.reshape(n, n) for m, n in zip(
-        np.split(data["mass_matrices"], np.cumsum(counts**2)[:-1]), counts)]
+    matrices = data["mass_matrices"]
     assert nodes.shape == (counts.sum(), 3)
-    assert len(data["global_ids"]) == len(data["block_ids"]) == len(counts)
+    assert len(data["global_ids"]) == len(data["block_ids"]) == len(counts) == len(matrices)
+    assert all(m.shape == (n, n) for m, n in zip(matrices, counts))
 
     # Geometry.
     f = F0 + nodes @ F
