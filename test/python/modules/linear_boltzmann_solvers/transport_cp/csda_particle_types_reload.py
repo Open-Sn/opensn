@@ -68,27 +68,41 @@ FIELDS = {
 
 def write_fixture(stopping):
     """Writes the 5-group CEPXS CSDA fixture of csda_charge_sign.py; returns its path on every
-    rank."""
+    rank. Rank 0 writes it; a failure there, with any partial file removed, is raised on every
+    rank, so that no rank waits in the broadcast for a rank that failed."""
     path = None
+    error = None
     if comm.rank == 0:
-        with tempfile.NamedTemporaryFile(dir=os.getcwd(), suffix=".bxslib", delete=False) as f:
-            path = f.name
+        try:
+            with tempfile.NamedTemporaryFile(dir=os.getcwd(), suffix=".bxslib", delete=False) as f:
+                path = f.name
 
-            def record(payload):
-                marker = struct.pack("<I", len(payload))
-                f.write(marker + payload + marker)
+                def record(payload):
+                    marker = struct.pack("<I", len(payload))
+                    f.write(marker + payload + marker)
 
-            table = [0.0] * (11 * NUM_GROUPS)
-            for g in range(NUM_GROUPS):
-                table[11 * g + 1] = 0.01          # charge-deposition response
-                table[11 * g + 2] = 0.1           # energy-deposition response
-                table[11 * g + 4] = stopping[g]
-                table[11 * g + 7] = 0.1            # total cross section
-            record(b"CSDA CHARGE SIGN REGRESSION")
-            record(struct.pack("<8i", NUM_GROUPS, 1, 11, 8, 9, 1, 0, 1))
-            record(struct.pack(f"<{NUM_GROUPS + 1}d", 3.0, 2.0, 1.0, 1.0, 2.0, 1.0))
-            record(struct.pack(f"<{11 * NUM_GROUPS}d", *table))
-    return comm.bcast(path, root=0)
+                table = [0.0] * (11 * NUM_GROUPS)
+                for g in range(NUM_GROUPS):
+                    table[11 * g + 1] = 0.01          # charge-deposition response
+                    table[11 * g + 2] = 0.1           # energy-deposition response
+                    table[11 * g + 4] = stopping[g]
+                    table[11 * g + 7] = 0.1            # total cross section
+                record(b"CSDA CHARGE SIGN REGRESSION")
+                record(struct.pack("<8i", NUM_GROUPS, 1, 11, 8, 9, 1, 0, 1))
+                record(struct.pack(f"<{NUM_GROUPS + 1}d", 3.0, 2.0, 1.0, 1.0, 2.0, 1.0))
+                record(struct.pack(f"<{11 * NUM_GROUPS}d", *table))
+        except Exception as exc:  # broadcast below and raised on every rank
+            error = f"rank 0 failed to write the CEPXS fixture: {exc!r}"
+            if path is not None:
+                try:
+                    os.remove(path)
+                except OSError:
+                    pass
+            path = None
+    path, error = comm.bcast((path, error), root=0)
+    if error is not None:
+        raise RuntimeError(error)
+    return path
 
 
 both_path = write_fixture([0.8, 0.8, 0.0, 0.8, 0.8])

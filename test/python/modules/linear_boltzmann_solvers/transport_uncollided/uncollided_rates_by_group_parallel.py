@@ -163,18 +163,29 @@ def generate(grid, case, group=None):
     solver.Initialize()
     solver.Execute()
     MPI.COMM_WORLD.barrier()
+    # Rank 0 alone reads the file; a failure there is raised on every rank, so that no rank waits
+    # in the barrier of the next file for a rank that failed.
     rates = None
+    error = None
     if rank == 0:
-        with h5py.File(name, "r") as f:
-            rates = {
-                "production": float(f.attrs["production"]),
-                "out-flow": float(f.attrs["out-flow"]),
-                "production by group": [float(v) for v in f["production by group"][()]]
-                if "production by group" in f else [],
-                "out-flow by group": [float(v) for v in f["out-flow by group"][()]]
-                if "out-flow by group" in f else [],
-            }
-        os.remove(name)
+        try:
+            with h5py.File(name, "r") as f:
+                rates = {
+                    "production": float(f.attrs["production"]),
+                    "out-flow": float(f.attrs["out-flow"]),
+                    "production by group": [float(v) for v in f["production by group"][()]]
+                    if "production by group" in f else [],
+                    "out-flow by group": [float(v) for v in f["out-flow by group"][()]]
+                    if "out-flow by group" in f else [],
+                }
+        except Exception as exc:  # broadcast below and raised on every rank
+            error = f"rank 0 failed to read {name}: {exc!r}"
+        finally:
+            if os.path.exists(name):
+                os.remove(name)
+    error = MPI.COMM_WORLD.bcast(error, root=0)
+    if error is not None:
+        raise RuntimeError(error)
     return rates
 
 

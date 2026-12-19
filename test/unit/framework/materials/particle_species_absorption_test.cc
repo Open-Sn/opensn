@@ -588,23 +588,112 @@ TEST(ParticleSpeciesAbsorptionTest, OpenMCParticleTypesAreChecked)
   EXPECT_NO_THROW(LoadOpenMC(fissile, {"neutron", "neutron"}, nullptr));
 }
 
+/// An OpenMC set flagged as fissionable whose fission or production cross section is nonzero only
+/// outside the neutron groups while the other is uniformly zero has no fission, so without particle
+/// types it loads as nonfissionable with its fission data cleared. With particle types the data are
+/// checked as read, before they are cleared, and refused, naming the file, the set, the quantity,
+/// the group and its species. Fission in the neutron group alone with a uniformly zero production
+/// loads as nonfissionable with particle types too.
+TEST(ParticleSpeciesAbsorptionTest, OpenMCFissionDataAreCheckedBeforeTheyAreCleared)
+{
+  std::string path;
+  OpenMCSet set = kOpenMCH2;
+  set.fissionable = true;
+  set.chi = {1.0, 0.0};
+  for (const auto& [fission, nu_fission, quantity] :
+       std::vector<std::tuple<std::vector<double>, std::vector<double>, std::string>>{
+         {{0.0, 0.125}, {0.0, 0.0}, "fission"}, {{0.0, 0.0}, {0.0, 0.3}, "nu-fission"}})
+  {
+    SCOPED_TRACE(quantity);
+    set.fission = fission;
+    set.nu_fission = nu_fission;
+    const auto message = MessageOf<std::invalid_argument>([&] { LoadOpenMC(set, kNP, &path); });
+    EXPECT_TRUE(NamesFile(message, path));
+    EXPECT_TRUE(Names(message, {"\"h2\"", quantity, "group 1", "photon"}));
+    if (quantity == "fission")
+    {
+      EXPECT_FALSE(Contains(message, "nu-fission")) << message;
+    }
+
+    const auto untyped = LoadOpenMC(set, {}, nullptr);
+    EXPECT_FALSE(untyped.IsFissionable());
+    EXPECT_TRUE(untyped.GetSigmaFission().empty());
+    EXPECT_TRUE(untyped.GetNuSigmaF().empty());
+  }
+
+  set.fission = {0.1, 0.0};
+  set.nu_fission = {0.0, 0.0};
+  const auto typed = LoadOpenMC(set, kNP, nullptr);
+  EXPECT_EQ(typed.GetParticleTypes(), (std::vector<ParticleType>{N, P}));
+  EXPECT_FALSE(typed.IsFissionable());
+  EXPECT_TRUE(typed.GetSigmaFission().empty());
+}
+
+/// The fission spectrum of a native file is normalized before the particle types are checked, also
+/// when its sum overflows: CHI (1, 1e308, 1e308) in a neutron and two photon groups, with fission
+/// in the neutron group alone, is a spectrum nonzero in the photon groups and is refused, naming
+/// CHI, the first photon group and its species.
+TEST(ParticleSpeciesAbsorptionTest, OverflowingFissionSpectrumIsCheckedForParticleTypes)
+{
+  const auto text = [](const std::string& chi)
+  {
+    return NativeText({1.0, 0.5, 0.5},
+                      {0.5, 0.25, 0.25},
+                      {{0, 0, 0.5}},
+                      {"neutron", "photon", "photon"},
+                      "SIGMA_F_BEGIN\n0 0.1\n1 0.0\n2 0.0\nSIGMA_F_END\n"
+                      "NU_BEGIN\n0 2.5\n1 0.0\n2 0.0\nNU_END\nCHI_BEGIN\n" +
+                        chi + "CHI_END\n");
+  };
+  const auto message =
+    MessageOf<std::logic_error>([&] { LoadText(text("0 1.0\n1 1.0e+308\n2 1.0e+308\n")); });
+  EXPECT_TRUE(Names(message, {"CHI", "group 1", "photon"}));
+  EXPECT_FALSE(Contains(message, "group 2")) << message;
+  // In the neutron group alone the spectrum loads.
+  EXPECT_EQ(LoadText(text("0 1.0e+308\n1 0.0\n2 0.0\n")).GetChi(),
+            (std::vector<double>{1.0, 0.0, 0.0}));
+}
+
 TEST(ParticleSpeciesAbsorptionTest, CEPXSParticleOrderAppliesBeforeAbsorption)
 {
-  // (library, CSDA format, particle order). The libraries' transfers cross species, e.g.
-  // bremsstrahlung and Compton electrons.
-  const std::vector<std::tuple<std::string, bool, std::vector<std::string>>> cases = {
-    {"Cu_40ge_40gp_p15_CEPXS_CSDA.bxslib", true, {"electron", "photon"}},
-    {"Al_50ge_30gp_p7_CEPXS_CSDA.bxslib", true, {"electron", "photon"}},
-    {"W_50ge_30gp_50gpos_p15_CEPXS_standard.bxslib", false, {"electron", "photon", "positron"}},
-    {"Cu_40ge_40gp_p15_CEPXS_standard.bxslib", false, {"electron", "photon"}},
+  // The species of each group, from the group counts the library names give, block by block in
+  // the particle order: e.g. 50 electron groups, 30 photon groups and 50 positron groups.
+  const auto blocks = [](const std::vector<std::pair<ParticleType, unsigned int>>& counts)
+  {
+    std::vector<ParticleType> types;
+    for (const auto& [type, count] : counts)
+      types.insert(types.end(), count, type);
+    return types;
   };
-  for (const auto& [name, csda, order] : cases)
+  // (library, CSDA format, particle order, species). The libraries' transfers cross species, e.g.
+  // bremsstrahlung and Compton electrons.
+  const std::vector<
+    std::tuple<std::string, bool, std::vector<std::string>, std::vector<ParticleType>>>
+    cases = {
+      {"Cu_40ge_40gp_p15_CEPXS_CSDA.bxslib",
+       true,
+       {"electron", "photon"},
+       blocks({{E, 40}, {P, 40}})},
+      {"Al_50ge_30gp_p7_CEPXS_CSDA.bxslib",
+       true,
+       {"electron", "photon"},
+       blocks({{E, 50}, {P, 30}})},
+      {"W_50ge_30gp_50gpos_p15_CEPXS_standard.bxslib",
+       false,
+       {"electron", "photon", "positron"},
+       blocks({{E, 50}, {P, 30}, {ParticleType::POSITRON, 50}})},
+      {"Cu_40ge_40gp_p15_CEPXS_standard.bxslib",
+       false,
+       {"electron", "photon"},
+       blocks({{E, 40}, {P, 40}})},
+    };
+  for (const auto& [name, csda, order, species] : cases)
   {
     SCOPED_TRACE(name);
     const auto labeled = MultiGroupXS::LoadFromCEPXS(CEPXSAsset(name), 0, csda, order);
-    const auto& species = labeled.GetParticleTypes();
-    ASSERT_EQ(species.size(), labeled.GetNumGroups());
-    ASSERT_TRUE(std::none_of(species.begin(), species.end(), [](auto t) { return t == U; }));
+    // The reference uses the species of the library's names, not the loader's map, so that a
+    // group placed in another species by the loader is found here and in the absorption below.
+    ASSERT_EQ(labeled.GetParticleTypes(), species);
 
     std::vector<double> scale;
     const auto expected = ReferenceAbsorption(labeled, species, scale);
@@ -758,6 +847,72 @@ TEST(ParticleSpeciesAbsorptionTest, ExportWritesParticleTypes)
       << exported;
     EXPECT_EQ(reloaded.GetParticleTypes(), xs.GetParticleTypes());
   }
+}
+
+/// The native format accepts only a nonnegative SIGMA_A, so the exporter leaves an absorption with
+/// a negative entry out and the reader infers it again from the file, with the particle types the
+/// file holds. An absorption inferred that way exports and reloads bitwise, with and without
+/// particle types (the typed one leaves the transfer to the photon group out). A combination of
+/// two inferred absorptions exports and reloads within 1e-12 relative: its sums are rounded in
+/// another order than the reader's, by 4e-16 relative here. A combination of an inferred and a
+/// given absorption, whose inference from the combined data differs, is refused with
+/// std::logic_error before the file is written, naming the group and both values.
+TEST(ParticleSpeciesAbsorptionTest, ExportRefusesAnAbsorptionTheReaderWouldInferDifferently)
+{
+  std::string exported;
+  // (1.0 - 2.0, 0.5 - 0.25), and typed the transfer 0 -> 1 is a photon production.
+  const auto inferred = std::make_shared<MultiGroupXS>(
+    LoadText(NativeText({1.0, 0.5}, {}, {{0, 0, 2.0}, {1, 1, 0.25}}, {})));
+  const auto typed =
+    LoadText(NativeText({1.0, 0.5}, {}, {{0, 0, 2.0}, {0, 1, 0.5}, {1, 1, 0.25}}, kNP));
+  for (const auto* xs : std::vector<const MultiGroupXS*>{inferred.get(), &typed})
+  {
+    SCOPED_TRACE(xs == &typed ? "typed" : "untyped");
+    ASSERT_EQ(xs->GetSigmaAbsorption(), (std::vector<double>{-1.0, 0.25}));
+    const auto reloaded = ExportAndLoad(*xs, exported);
+    EXPECT_FALSE(Contains(exported, "SIGMA_A_BEGIN")) << exported;
+    EXPECT_EQ(reloaded.GetSigmaAbsorption(), xs->GetSigmaAbsorption());
+    EXPECT_EQ(reloaded.GetParticleTypes(), xs->GetParticleTypes());
+  }
+
+  // Two inferred absorptions, 0.7 (0.7 - 1.7) + 0.7 (0.7 - 1.3) = -1.12, while the reader takes
+  // 0.7 x 0.7 + 0.7 x 0.7 minus 0.7 x 1.7 + 0.7 x 1.3.
+  {
+    const auto first =
+      std::make_shared<MultiGroupXS>(LoadText(NativeText({0.7}, {}, {{0, 0, 1.7}}, {})));
+    const auto second =
+      std::make_shared<MultiGroupXS>(LoadText(NativeText({0.7}, {}, {{0, 0, 1.3}}, {})));
+    const auto mixture = MultiGroupXS::Combine({{first, 0.7}, {second, 0.7}});
+    ASSERT_LT(mixture.GetSigmaAbsorption()[0], 0.0);
+    std::string error;
+    try
+    {
+      const auto reloaded = ExportAndLoad(mixture, exported);
+      const double stored = mixture.GetSigmaAbsorption()[0];
+      EXPECT_LE(std::fabs(reloaded.GetSigmaAbsorption()[0] - stored), 1.0e-12 * std::fabs(stored));
+    }
+    catch (const std::exception& err)
+    {
+      error = err.what();
+    }
+    EXPECT_EQ(error, "");
+  }
+
+  // An inferred absorption (-1.0, 0.25) and a given one (0.5, 0.25) with the transfers 0.25 and
+  // 0.125, half each: the combined absorption is (-0.25, 0.25), but the reader would infer
+  // 1.0 - (1.0 + 0.125) = -0.125 in group 0.
+  const auto given = std::make_shared<MultiGroupXS>(
+    LoadText(NativeText({1.0, 0.5}, {0.5, 0.25}, {{0, 0, 0.25}, {1, 1, 0.125}}, {})));
+  const auto combined = MultiGroupXS::Combine({{inferred, 0.5}, {given, 0.5}});
+  ASSERT_EQ(combined.GetSigmaAbsorption(), (std::vector<double>{-0.25, 0.25}));
+  const auto path = FreshPath("opensn_species_export_refused", ".xs");
+  const auto message =
+    MessageOf<std::logic_error>([&] { combined.ExportToOpenSnXSFile(path.string()); });
+  EXPECT_FALSE(std::filesystem::exists(path));
+  std::error_code ignored;
+  std::filesystem::remove(path, ignored);
+  EXPECT_TRUE(Names(message, {"SIGMA_A", "group 0", "-0.125", "-0.25"})) << message;
+  EXPECT_FALSE(Contains(message, "group 1")) << message;
 }
 
 TEST(ParticleSpeciesAbsorptionTest, CombineRefusesUntypedCrossingTransfers)

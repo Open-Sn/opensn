@@ -299,6 +299,44 @@ InvalidArgument(const F& f)
   return "";
 }
 
+/// The message of the exception that `f` throws, or "" when it throws none. Not collective.
+template <typename F>
+std::string
+ErrorOf(const F& f)
+{
+  try
+  {
+    f();
+  }
+  catch (const std::exception& err)
+  {
+    return err.what();
+  }
+  return "";
+}
+
+/// Whether `ok` holds on every rank. Collective: a fatal assertion on it is taken by every rank or
+/// by none, so that no rank leaves the test while the others go on into a collective call.
+bool
+OnEveryRank(const bool ok)
+{
+  int every = ok ? 1 : 0;
+  mpi_comm.all_reduce(every, mpi::op::min<int>());
+  return every == 1;
+}
+
+/// Whether `text` is the same on every rank. Collective.
+bool
+SameOnEveryRank(const std::string& text)
+{
+  std::string first = text;
+  int length = static_cast<int>(first.size());
+  mpi_comm.broadcast(length, 0);
+  first.resize(length);
+  mpi_comm.broadcast(first.data(), length, 0);
+  return OnEveryRank(first == text);
+}
+
 /// The parameters of a two-block 2D problem of num_groups groups with the given cross sections on
 /// blocks 0 and 1, with CSDA when `csda` is true.
 ParameterBlock
@@ -408,7 +446,8 @@ TEST(ParticleSpeciesMapTest, MergesTheMaterials)
   // A library whose species are all unknown has no species: it neither sets nor conflicts, even
   // with fewer simulated groups than it has.
   const auto unknown = LoadCEPXSAsset("Cu_40ge_40gp_p15_CEPXS_standard.bxslib", false, {});
-  ASSERT_EQ(unknown->GetParticleTypes().size(), 80U);
+  ASSERT_TRUE(OnEveryRank(unknown->GetParticleTypes().size() == 80U))
+    << unknown->GetParticleTypes().size() << " entries";
   EXPECT_EQ(LBSProblem::ResolveParticleTypes({{0, unknown}}, 80),
             (std::vector<ParticleType>(80, U)));
   EXPECT_EQ(LBSProblem::ResolveParticleTypes({{0, unknown}}, 40),
@@ -504,7 +543,7 @@ TEST(ParticleSpeciesMapTest, MapUsesTheFirstNumGroupsEntries)
       *LoadCEPXSAsset("Cu_40ge_40gp_p15_CEPXS_standard.bxslib", false, {"electron", "photon"}), 40);
     std::vector<ParticleType> ep(40, E);
     ep.resize(80, P);
-    ASSERT_EQ(labeled->GetParticleTypes(), ep);
+    ASSERT_TRUE(OnEveryRank(labeled->GetParticleTypes() == ep));
     const auto problem = MakeProblem(labeled, labeled, 40);
     EXPECT_EQ(problem->GetParticleTypes(), (std::vector<ParticleType>(40, E)));
     // The rewrite refuses cross sections whose photon groups feed no electron group, on every
@@ -552,7 +591,8 @@ TEST(ParticleSpeciesMapTest, CSDARefusesParticleTypesOfAnotherGroupCount)
   {
     SCOPED_TRACE(name);
     const auto xs = LoadCEPXSAsset(name, csda_format, order);
-    ASSERT_EQ(xs->GetParticleTypes().size(), 80U);
+    ASSERT_TRUE(OnEveryRank(xs->GetParticleTypes().size() == 80U))
+      << xs->GetParticleTypes().size() << " entries";
     {
       const auto message = InvalidArgument([&] { MakeProblem(xs, xs, 40, true); });
       EXPECT_TRUE(message.find(csda_message) != std::string::npos) << message;
@@ -572,7 +612,7 @@ TEST(ParticleSpeciesMapTest, CSDARefusesParticleTypesOfAnotherGroupCount)
     if (not order.empty())
     {
       const auto fed_by_none = WithoutOmittedGroupSources(*xs, 40);
-      ASSERT_EQ(fed_by_none->GetParticleTypes(), xs->GetParticleTypes());
+      ASSERT_TRUE(OnEveryRank(fed_by_none->GetParticleTypes() == xs->GetParticleTypes()));
       EXPECT_NO_THROW(MakeProblem(fed_by_none, fed_by_none, 40, false));
     }
     // With the library's own number of groups the CSDA metadata fits: the labeled CSDA library
@@ -774,8 +814,7 @@ TEST(ParticleSpeciesMapTest, RefusesUntypedFissionOutsideNeutronGroups)
   {
     SCOPED_TRACE(fission);
     const auto bare = Load(kSigmaT2, {}, {}, fission);
-    ASSERT_TRUE(bare->IsFissionable());
-    ASSERT_TRUE(bare->GetTransferMatrices(false).empty());
+    ASSERT_TRUE(OnEveryRank(bare->IsFissionable() and bare->GetTransferMatrices(false).empty()));
     const auto scattering = Load(kSigmaT2, {{0, 0, 0, 0.5}, {0, 1, 1, 0.25}}, {}, fission);
     for (const auto& untyped : {bare, scattering})
     {
@@ -808,7 +847,7 @@ TEST(ParticleSpeciesMapTest, RefusesUntypedFissionOutsideNeutronGroups)
            "SIGMA_F_BEGIN\n0 0.125\n1 0.0\n2 0.0\nSIGMA_F_END\nPRODUCTION_MATRIX_BEGIN\n"
            "GPRIME_G_VAL 0 0 0.3125\nGPRIME_G_VAL 0 2 0.5\nGPRIME_G_VAL 1 2 -0.5\n"
            "PRODUCTION_MATRIX_END\n");
-    ASSERT_EQ(untyped->GetNuSigmaF(), (std::vector<double>{0.3125, 0.0, 0.0}));
+    ASSERT_TRUE(OnEveryRank(untyped->GetNuSigmaF() == std::vector<double>{0.3125, 0.0, 0.0}));
     EXPECT_EQ(
       InvalidArgument([&] { LBSProblem::CheckUntypedMaterials({{3, untyped}}, {N, N, P}); }),
       lead + "production matrix entry (0, 2) is nonzero outside the neutron groups. " +
@@ -886,7 +925,7 @@ TEST(ParticleSpeciesMapTest, ReloadOnOneRankIsRefusedOnEveryRank)
 {
   const auto xs = NP();
   const auto problem = MakeProblem(xs, xs);
-  ASSERT_EQ(problem->GetParticleTypes(), (std::vector<ParticleType>{N, P}));
+  ASSERT_TRUE(OnEveryRank(problem->GetParticleTypes() == std::vector<ParticleType>{N, P}));
   const int rank = mpi_comm.rank();
   const int last = mpi_comm.size() - 1;
   // On one rank, the first rank is the last.
@@ -918,6 +957,172 @@ TEST(ParticleSpeciesMapTest, ReloadOnOneRankIsRefusedOnEveryRank)
   }
 }
 
+/// The configuration check resolves the species of the materials on each rank, and the materials
+/// are rank-local objects: a reload that makes them conflict on one rank only, the first and then
+/// the last, is refused by the check on every rank with the error of that rank, which carries its
+/// rank and names the group and the species of each block, the same text on every rank. A conflict
+/// on every rank is reported with the error of rank 0. With the materials restored every rank
+/// accepts.
+TEST(ParticleSpeciesMapTest, ConfigurationCheckRefusesASpeciesConflictOfOneRankOnEveryRank)
+{
+  const auto left = NP();
+  const auto right = NP();
+  const auto problem = MakeProblem(left, right);
+  ASSERT_TRUE(OnEveryRank(problem->GetParticleTypes() == std::vector<ParticleType>{N, P}));
+  const int rank = mpi_comm.rank();
+  const int last = mpi_comm.size() - 1;
+  // The first rank and the last, which on one rank are the same, and then every rank.
+  for (const int reloading_rank : last == 0 ? std::vector<int>{0} : std::vector<int>{0, last, -1})
+  {
+    SCOPED_TRACE("reload on rank " + std::to_string(reloading_rank));
+    // Loaded on every rank, which is collective, and swapped in on the reloading ranks only.
+    const auto reload = Load(kSigmaT2, {{0, 0, 0, 0.5}}, {"neutron", "neutron"});
+    const auto restore = NP();
+    if (reloading_rank < 0 or rank == reloading_rank)
+      right->ReplaceContents(std::move(*reload));
+
+    const auto message = ErrorOf([&] { problem->ValidateConfiguration(); });
+    EXPECT_TRUE(SameOnEveryRank(message)) << "rank " << rank << ": \"" << message << "\"";
+    const auto reporting_rank = std::to_string(std::max(reloading_rank, 0));
+    EXPECT_NE(message.find("Rank " + reporting_rank +
+                           ": Materials assign conflicting particle species to group 1"),
+              std::string::npos)
+      << message;
+    for (const std::string field : {"photon on block 0", "neutron on block 1"})
+      EXPECT_NE(message.find(field), std::string::npos) << field << ": " << message;
+
+    if (reloading_rank < 0 or rank == reloading_rank)
+      right->ReplaceContents(std::move(*restore));
+    const auto accepted = ErrorOf([&] { problem->ValidateConfiguration(); });
+    EXPECT_TRUE(OnEveryRank(accepted.empty())) << "rank " << rank << ": " << accepted;
+  }
+}
+
+/// A material of fewer groups than the simulation is refused for its group count before the
+/// species are resolved. A reload that gives one rank alone, the first and then the last, such a
+/// material leaves the species check of that rank out while the other ranks make it, and every
+/// rank still makes the reduction that reports a species error, so every rank reaches the
+/// collective after the check. The reloading rank is refused for the group count, without a
+/// species error, and no rank reports a species error. With the material restored every rank
+/// accepts.
+TEST(ParticleSpeciesMapTest, ConfigurationCheckWithFewerGroupsOnOneRankStaysCollective)
+{
+  const auto left = NP();
+  const auto right = NP();
+  const auto problem = MakeProblem(left, right);
+  ASSERT_TRUE(OnEveryRank(problem->GetParticleTypes() == std::vector<ParticleType>{N, P}));
+  const int rank = mpi_comm.rank();
+  const int last = mpi_comm.size() - 1;
+  for (const int reloading_rank : last == 0 ? std::vector<int>{0} : std::vector<int>{0, last})
+  {
+    SCOPED_TRACE("reload on rank " + std::to_string(reloading_rank));
+    const auto reload = Load({1.0}, {{0, 0, 0, 0.5}}, {"neutron"});
+    const auto restore = NP();
+    if (rank == reloading_rank)
+      right->ReplaceContents(std::move(*reload));
+
+    const auto message = ErrorOf([&] { problem->ValidateConfiguration(); });
+    // Collective: it completes only when every rank left the check at the same reduction.
+    EXPECT_TRUE(OnEveryRank(true));
+    EXPECT_EQ(message.find("particle species"), std::string::npos) << message;
+    if (rank == reloading_rank)
+    {
+      EXPECT_NE(message.find("Cross-sections for block \"1\" have fewer groups (1) than the "
+                             "simulation (2)."),
+                std::string::npos)
+        << message;
+    }
+
+    if (rank == reloading_rank)
+      right->ReplaceContents(std::move(*restore));
+    const auto accepted = ErrorOf([&] { problem->ValidateConfiguration(); });
+    EXPECT_TRUE(OnEveryRank(accepted.empty())) << "rank " << rank << ": " << accepted;
+  }
+}
+
+/// A reload that keeps the species map can leave a material without particle types whose data
+/// the configuration check of a new problem refuses: a transfer between groups of different
+/// species, or fission in a photon group. CheckParticleTypesCurrent and the balance table refuse
+/// it on every rank, with the error of the reloading rank, the first and then the last, which says
+/// that the materials changed and names the block and the rule, the same text on every rank. With
+/// the material restored every rank accepts. A reload of the same untyped data on every rank is
+/// accepted, with the balance table of a fixed positive flux bitwise as before.
+TEST(ParticleSpeciesMapTest, UntypedReloadKeepingTheMapIsCheckedAgain)
+{
+  const std::vector<Transfer> same_species = {{0, 0, 0, 0.5}, {0, 1, 1, 0.25}};
+  const auto np = NP();
+  const auto untyped = Untyped(same_species);
+  const auto problem = MakeProblem(np, untyped);
+  ASSERT_TRUE(OnEveryRank(problem->GetParticleTypes() == std::vector<ParticleType>{N, P}));
+  const auto phi = problem->GetPhiNewLocal().Data();
+  for (size_t i = 0; i < phi.size(); ++i)
+    phi[i] = 1.0 + 1.0 / static_cast<double>(i % 7 + 1);
+  const auto before = ComputeBalanceTable(*problem);
+  const int rank = mpi_comm.rank();
+  const int last = mpi_comm.size() - 1;
+
+  const std::vector<std::pair<std::string, std::string>> reloads = {
+    {"crossing",
+     "has no particle types but transfers between neutron and photon groups (from "
+     "group 0 to group 1)"},
+    {"fission",
+     "has no particle types and takes the species of the problem: sigma_f is nonzero "
+     "in group 1, a photon group."}};
+  for (const auto& [name, rule] : reloads)
+    for (const int reloading_rank : last == 0 ? std::vector<int>{0} : std::vector<int>{0, last})
+    {
+      SCOPED_TRACE(name + " reload on rank " + std::to_string(reloading_rank));
+      // Loaded on every rank, which is collective, and swapped in on the reloading rank only.
+      const auto reload = name == "crossing" ? Untyped({{0, 0, 0, 0.5}, {0, 0, 1, 0.25}})
+                                             : Load(kSigmaT2, {}, {}, kFissionBothGroups);
+      const auto restore = Untyped(same_species);
+      if (rank == reloading_rank)
+        untyped->ReplaceContents(std::move(*reload));
+      // The reload keeps the map, so the check refuses it for the material's data alone.
+      ASSERT_TRUE(OnEveryRank(LBSProblem::ResolveParticleTypes(problem->GetBlockID2XSMap(), 2) ==
+                              std::vector<ParticleType>{N, P}));
+
+      const auto message = ErrorOf([&] { problem->CheckParticleTypesCurrent(); });
+      EXPECT_TRUE(SameOnEveryRank(message)) << "rank " << rank << ": \"" << message << "\"";
+      EXPECT_TRUE(message.starts_with("Rank " + std::to_string(reloading_rank) + ": ")) << message;
+      for (const auto& field :
+           std::vector<std::string>{"the materials changed after the problem was initialized",
+                                    "Material on block 1 " + rule})
+        EXPECT_NE(message.find(field), std::string::npos) << field << ": " << message;
+
+      const auto table_message = ErrorOf([&] { ComputeBalanceTable(*problem); });
+      EXPECT_TRUE(SameOnEveryRank(table_message))
+        << "rank " << rank << ": \"" << table_message << "\"";
+      EXPECT_NE(table_message.find("Material on block 1 " + rule), std::string::npos)
+        << table_message;
+
+      if (rank == reloading_rank)
+        untyped->ReplaceContents(std::move(*restore));
+      const auto accepted = ErrorOf([&] { problem->CheckParticleTypesCurrent(); });
+      EXPECT_TRUE(OnEveryRank(accepted.empty())) << "rank " << rank << ": " << accepted;
+    }
+
+  untyped->ReplaceContents(std::move(*Untyped(same_species)));
+  const auto accepted = ErrorOf([&] { problem->CheckParticleTypesCurrent(); });
+  ASSERT_TRUE(OnEveryRank(accepted.empty())) << "rank " << rank << ": " << accepted;
+  const auto after = ComputeBalanceTable(*problem);
+  EXPECT_GT(before.absorption_rate, 0.0);
+  EXPECT_EQ(after.absorption_rate, before.absorption_rate);
+  EXPECT_EQ(after.production_rate, before.production_rate);
+  EXPECT_EQ(after.inflow_rate, before.inflow_rate);
+  EXPECT_EQ(after.outflow_rate, before.outflow_rate);
+  EXPECT_EQ(after.balance, before.balance);
+  ASSERT_TRUE(OnEveryRank(after.species.size() == 2U and before.species.size() == 2U));
+  for (size_t sp = 0; sp < 2; ++sp)
+  {
+    EXPECT_EQ(after.species[sp].absorption_rate, before.species[sp].absorption_rate) << sp;
+    EXPECT_EQ(after.species[sp].cross_species_transfer_rate,
+              before.species[sp].cross_species_transfer_rate)
+      << sp;
+    EXPECT_EQ(after.species[sp].balance, before.species[sp].balance) << sp;
+  }
+}
+
 /// The CSDA energy-deposition fields do not depend on the species of the groups, so after the
 /// electron groups of a CEPXS library are relabeled positron groups in place they are accepted,
 /// created or updated, with bitwise the values before. The three charge-deposition fields take
@@ -930,7 +1135,7 @@ TEST(ParticleSpeciesMapTest, CSDAEnergyFieldsDoNotDependOnTheSpecies)
   { return LoadCEPXSAsset("Al_40ge_p15_CEPXS_CSDA.bxslib", true, {species}); };
   const auto xs = load("electron");
   const auto problem = MakeProblem(xs, xs, 40, true);
-  ASSERT_EQ(problem->GetParticleTypes(), (std::vector<ParticleType>(40, E)));
+  ASSERT_TRUE(OnEveryRank(problem->GetParticleTypes() == std::vector<ParticleType>(40, E)));
   const auto phi = problem->GetPhiNewLocal().Data();
   for (size_t i = 0; i < phi.size(); ++i)
     phi[i] = 1.0 + 1.0 / static_cast<double>(i % 7 + 1);
@@ -959,9 +1164,12 @@ TEST(ParticleSpeciesMapTest, CSDAEnergyFieldsDoNotDependOnTheSpecies)
   {
     SCOPED_TRACE(energy_fields[f]);
     std::shared_ptr<FieldFunctionGridBased> after;
-    ASSERT_NO_THROW(after = problem->CreateFieldFunction("after", energy_fields[f]));
+    const auto created_error =
+      ErrorOf([&] { after = problem->CreateFieldFunction("after", energy_fields[f]); });
+    ASSERT_TRUE(OnEveryRank(created_error.empty())) << created_error;
     EXPECT_EQ(after->GetLocalFieldVector(), before[f]);
-    ASSERT_NO_THROW(created[f]->Update());
+    const auto update_error = ErrorOf([&] { created[f]->Update(); });
+    ASSERT_TRUE(OnEveryRank(update_error.empty())) << update_error;
     EXPECT_EQ(created[f]->GetLocalFieldVector(), before[f]);
   }
   for (size_t c = 0; c < charge_fields.size(); ++c)
@@ -979,7 +1187,8 @@ TEST(ParticleSpeciesMapTest, CSDAEnergyFieldsDoNotDependOnTheSpecies)
   for (size_t f = 0; f < created.size(); ++f)
   {
     SCOPED_TRACE(f);
-    ASSERT_NO_THROW(created[f]->Update());
+    const auto update_error = ErrorOf([&] { created[f]->Update(); });
+    ASSERT_TRUE(OnEveryRank(update_error.empty())) << update_error;
     EXPECT_EQ(created[f]->GetLocalFieldVector(), before[f]);
   }
 }
@@ -996,8 +1205,7 @@ TEST(ParticleSpeciesMapTest, RefusesTheMapOfAnUnbuiltProblem)
   {
     SCOPED_TRACE(right == np ? "same species" : "conflicting species");
     const auto problem = SpeciesMapProblem::Construct(ProblemParams(np, right));
-    ASSERT_FALSE(problem->IsBuilt());
-    ASSERT_TRUE(problem->GetParticleTypes().empty());
+    ASSERT_TRUE(OnEveryRank(not problem->IsBuilt() and problem->GetParticleTypes().empty()));
     for (const auto& message : {InvalidArgument([&] { problem->CheckParticleTypesCurrent(); }),
                                 InvalidArgument([&] { ComputeBalanceTable(*problem); })})
     {
@@ -1021,7 +1229,7 @@ TEST(ParticleSpeciesMapTest, RefusesAMapOfAnotherSize)
          {2, {N, P}, {{N}, {N, P, P}}}, {1, {N}, {{}, {N, P}}}})
   {
     const auto problem = SpeciesMapProblem::Create(ProblemParams(xs, xs, num_groups));
-    ASSERT_EQ(problem->GetParticleTypes(), map);
+    ASSERT_TRUE(OnEveryRank(problem->GetParticleTypes() == map));
     for (const auto& other : other_maps)
     {
       SCOPED_TRACE(std::to_string(other.size()) + " entries for " + std::to_string(num_groups) +
@@ -1046,7 +1254,7 @@ TEST(ParticleSpeciesMapTest, MapOfAnotherSizeOnOneRankIsRefusedOnEveryRank)
 {
   const auto xs = NP();
   const auto problem = SpeciesMapProblem::Create(ProblemParams(xs, xs));
-  ASSERT_EQ(problem->GetParticleTypes(), (std::vector<ParticleType>{N, P}));
+  ASSERT_TRUE(OnEveryRank(problem->GetParticleTypes() == std::vector<ParticleType>{N, P}));
   const int rank = mpi_comm.rank();
   const int last = mpi_comm.size() - 1;
   // On one rank, the first rank is the last.

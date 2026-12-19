@@ -4,6 +4,7 @@
 #include "test/unit/common/mesh_builders.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/io/discrete_ordinates_problem_io.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/solvers/steady_state_solver.h"
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
 #include "framework/math/quadratures/angular/product_quadrature.h"
 #include "framework/math/spatial_discretization/spatial_discretization.h"
@@ -84,10 +85,10 @@ MakeTwoGroupXS()
   return xs;
 }
 
-/// A 3D box of 4 x 4 x 4 hexahedra, two groups, P1 scattering (four moments), vacuum boundaries,
-/// and the uncollided flux of `uncollided_file` when it is not empty.
-std::shared_ptr<DiscreteOrdinatesProblem>
-MakeProblem(const std::string& uncollided_file = "")
+/// The parameters of a 3D box of 4 x 4 x 4 hexahedra, two groups, P1 scattering (four moments),
+/// vacuum boundaries, and the uncollided flux of `uncollided_file` when it is not empty.
+ParameterBlock
+ProblemParams(const std::string& uncollided_file)
 {
   auto grid = BuildBoxMesh(1.0, 4, 0.0);
   grid->SetUniformBlockID(0);
@@ -115,7 +116,14 @@ MakeProblem(const std::string& uncollided_file = "")
   params.AddParameter(xs_map);
   if (not uncollided_file.empty())
     params.AddParameter("uncollided_flux", uncollided_file);
-  return DiscreteOrdinatesProblem::Create(params);
+  return params;
+}
+
+/// The problem of ProblemParams.
+std::shared_ptr<DiscreteOrdinatesProblem>
+MakeProblem(const std::string& uncollided_file = "")
+{
+  return DiscreteOrdinatesProblem::Create(ProblemParams(uncollided_file));
 }
 
 /// Exact (dyadic) uncollided flux of a cell, node, moment and group.
@@ -480,6 +488,171 @@ ExpectEveryRankRefuses(const std::vector<int>& failing_ranks,
               Refusal(problem->GetName(), RankFileName(shared, first_failing_rank), how));
 }
 
+/**
+ * A problem of ProblemParams whose source function can be wrapped, so that a test can act between
+ * the reads of the uncollided flux file that a steady-state solve makes: the source function runs
+ * only in the transport solve, after the read of the first-collision source and before the read
+ * that adds the uncollided flux to the solution.
+ */
+class SolveHookProblem : public DiscreteOrdinatesProblem
+{
+public:
+  static std::shared_ptr<SolveHookProblem> Create(const ParameterBlock& params)
+  {
+    return Build(std::shared_ptr<SolveHookProblem>(new SolveHookProblem(
+      MakeInputParameters<DiscreteOrdinatesProblem>("DiscreteOrdinatesProblem", params))));
+  }
+
+  /// Runs `before` ahead of every call of the source function. Not collective.
+  void RunBeforeEachSource(std::function<void()> before)
+  {
+    auto source = GetActiveSetSourceFunction();
+    SetActiveSetSourceFunction(
+      [source = std::move(source),
+       before = std::move(before)](const LBSGroupset& groupset,
+                                   const GroupsetBlockedSpan<double>& q,
+                                   const GroupsetBlockedSpan<const double>& phi,
+                                   const SourceFlags source_flags)
+      {
+        before();
+        source(groupset, q, phi, source_flags);
+      });
+  }
+
+private:
+  explicit SolveHookProblem(const InputParameters& params) : DiscreteOrdinatesProblem(params) {}
+};
+
+/// The steady-state solver of the problem, initialized. Collective.
+std::shared_ptr<SteadyStateSourceSolver>
+MakeSolver(const std::shared_ptr<DiscreteOrdinatesProblem>& problem)
+{
+  ParameterBlock params;
+  params.AddParameter("problem", std::shared_ptr<Problem>(problem));
+  const auto solver = SteadyStateSourceSolver::Create(params);
+  solver->Initialize();
+  return solver;
+}
+
+/// The message of the std::runtime_error that a solve throws, or "" when it throws none. The
+/// message of another exception is marked as such. Collective.
+std::string
+SolveError(SteadyStateSourceSolver& solver)
+{
+  try
+  {
+    solver.Execute();
+  }
+  catch (const std::runtime_error& error)
+  {
+    return error.what();
+  }
+  catch (const std::exception& error)
+  {
+    return std::string("not a runtime error: ") + error.what();
+  }
+  return "";
+}
+
+/// The read of a steady-state solve at which the uncollided flux file of the failing ranks is
+/// first unusable.
+enum class SolveRead
+{
+  /// The read of the first-collision source, before the transport solve. The file is spoiled
+  /// before the solve.
+  FirstCollisionSource,
+  /// The read that adds the uncollided flux to the solution after the transport solve. The file
+  /// is spoiled during the transport solve.
+  AddedUncollidedFlux,
+  /// The read of a second solve that removes the uncollided flux added by the first, before the
+  /// first-collision source is read. The file is spoiled between the solves.
+  RemovedUncollidedFlux
+};
+
+/// The file names of a test of the reads of a solve, of this rank and of the lowest failing rank.
+struct SolveFiles
+{
+  std::string own;
+  std::string first_failing;
+};
+
+/// Builds the problem with an uncollided flux file of its own on each rank, which every rank
+/// accepts, and solves it, with the files of `failing_ranks` made unusable as `how` says so that
+/// `read` is the first read that fails. Each rank reads its file on its own during the solve, and
+/// the solver reports a failure of a read on every rank: every rank must raise the same
+/// std::runtime_error, the error of the lowest failing rank, and reach the collective checks that
+/// follow. The problem and its solver are returned for further solves. Collective.
+void
+ExpectEverySolveRefuses(const std::vector<int>& failing_ranks,
+                        const Spoiled how,
+                        const SolveRead read,
+                        const std::string& stem,
+                        std::shared_ptr<SolveHookProblem>& problem,
+                        std::shared_ptr<SteadyStateSourceSolver>& solver,
+                        SolveFiles& files)
+{
+  const int rank = mpi_comm.rank();
+  const bool failing =
+    std::find(failing_ranks.begin(), failing_ranks.end(), rank) != failing_ranks.end();
+  const int first_failing_rank = *std::min_element(failing_ranks.begin(), failing_ranks.end());
+  const auto cells = GatherCells(*MakeProblem());
+  const auto shared = SharedFileName(stem);
+  files.own = RankFileName(shared, rank);
+  files.first_failing = RankFileName(shared, first_failing_rank);
+  ASSERT_TRUE(OnEveryRank(WriteFileLocally(files.own, cells, cells.ids.size(), 0)));
+  const auto built = ErrorOf([&] { problem = SolveHookProblem::Create(ProblemParams(files.own)); });
+  ASSERT_TRUE(OnEveryRank(built.empty())) << "rank " << rank << ": " << built;
+  solver = MakeSolver(problem);
+
+  // The transport solve calls the source function on every rank, so a file spoiled at its first
+  // call is intact at the read of the first-collision source and unusable at the read after it.
+  unsigned int sources = 0;
+  bool spoiled = false;
+  problem->RunBeforeEachSource(
+    [&]
+    {
+      ++sources;
+      if (failing and read == SolveRead::AddedUncollidedFlux and not spoiled)
+        spoiled = Spoil(files.own, how);
+    });
+
+  if (read == SolveRead::RemovedUncollidedFlux)
+  {
+    const auto first = SolveError(*solver);
+    ASSERT_TRUE(OnEveryRank(first.empty())) << "rank " << rank << ": " << first;
+    sources = 0;
+  }
+  if (read != SolveRead::AddedUncollidedFlux)
+  {
+    ASSERT_TRUE(OnEveryRank(not failing or Spoil(files.own, how)));
+  }
+  const auto error = SolveError(*solver);
+  EXPECT_TRUE(SameOnEveryRank(error)) << "rank " << rank << ": \"" << error << "\"";
+  EXPECT_EQ(error,
+            "Rank " + std::to_string(first_failing_rank) + ": " +
+              Refusal(problem->GetName(), files.first_failing, how));
+  // A read before the transport solve is refused before it starts; the file of a failing rank
+  // was spoiled during it otherwise.
+  if (read == SolveRead::AddedUncollidedFlux)
+    EXPECT_TRUE(OnEveryRank(sources > 0 and spoiled == failing)) << "rank " << rank;
+  else
+    EXPECT_TRUE(OnEveryRank(sources == 0)) << "rank " << rank << ": " << sources << " sources";
+}
+
+/// ExpectEverySolveRefuses with the files removed when the test ends.
+void
+ExpectEverySolveRefuses(const std::vector<int>& failing_ranks,
+                        const Spoiled how,
+                        const SolveRead read,
+                        const std::string& stem)
+{
+  std::shared_ptr<SolveHookProblem> problem;
+  std::shared_ptr<SteadyStateSourceSolver> solver;
+  SolveFiles files;
+  ExpectEverySolveRefuses(failing_ranks, how, read, stem, problem, solver, files);
+  const LocalFileRemover remover(files.own);
+}
+
 } // namespace
 
 /// Every rank reads its own cells, at the positions of the problem's unknowns, from a file whose
@@ -742,4 +915,105 @@ TEST(UncollidedFluxReadTest, ReadGivenTheGlobalCellCountChecksTheFileAgainstIt)
     }
     mpi_comm.barrier();
   }
+}
+
+/// A first-collision source file missing on the last rank alone, which that rank cannot read at the
+/// start of the solve, is refused on every rank with the error of that rank before the transport
+/// solve.
+TEST(UncollidedFluxReadTest, EverySolveRefusesAFirstCollisionSourceMissingOnTheLastRank)
+{
+  ExpectEverySolveRefuses({mpi_comm.size() - 1},
+                          Spoiled::Removed,
+                          SolveRead::FirstCollisionSource,
+                          "uncollided_solve_source_missing_last");
+}
+
+/// A first-collision source file that records one cell more than the mesh on every odd rank is
+/// refused on every rank with the error of the lowest of them, of rank 0 on one rank.
+TEST(UncollidedFluxReadTest, EverySolveRefusesAFirstCollisionSourceOfAnotherCellCountOnTheOddRanks)
+{
+  std::vector<int> odd_ranks;
+  for (int rank = 1; rank < mpi_comm.size(); rank += 2)
+    odd_ranks.push_back(rank);
+  if (odd_ranks.empty())
+    odd_ranks.push_back(0);
+  ExpectEverySolveRefuses(odd_ranks,
+                          Spoiled::OtherCellCount,
+                          SolveRead::FirstCollisionSource,
+                          "uncollided_solve_source_cells_odd");
+}
+
+/// An uncollided flux file removed on the last rank during the transport solve, which that rank
+/// then cannot read to add the uncollided flux to the solution, is refused on every rank with the
+/// error of that rank.
+TEST(UncollidedFluxReadTest, EverySolveRefusesAnUncollidedFluxMissingOnTheLastRankAfterTheSolve)
+{
+  ExpectEverySolveRefuses({mpi_comm.size() - 1},
+                          Spoiled::Removed,
+                          SolveRead::AddedUncollidedFlux,
+                          "uncollided_solve_added_missing_last");
+}
+
+/// An uncollided flux file overwritten with text on the first rank during the transport solve is
+/// refused on every rank with the error of that rank.
+TEST(UncollidedFluxReadTest,
+     EverySolveRefusesAnUncollidedFluxThatIsNotHDF5OnTheFirstRankAfterTheSolve)
+{
+  ExpectEverySolveRefuses(
+    {0}, Spoiled::NotHDF5, SolveRead::AddedUncollidedFlux, "uncollided_solve_added_text_first");
+}
+
+/// After a solve that succeeds, an uncollided flux file of another group count on the last rank,
+/// which that rank cannot read to remove the uncollided flux of the first solve from the solution,
+/// is refused on every rank with the error of that rank.
+TEST(UncollidedFluxReadTest,
+     EverySecondSolveRefusesAnUncollidedFluxOfAnotherGroupCountOnTheLastRank)
+{
+  ExpectEverySolveRefuses({mpi_comm.size() - 1},
+                          Spoiled::OtherGroupCount,
+                          SolveRead::RemovedUncollidedFlux,
+                          "uncollided_solve_removed_groups_last");
+}
+
+/// After a solve that succeeds, an uncollided flux file missing on the first rank is refused in
+/// the next solve on every rank with the error of that rank.
+TEST(UncollidedFluxReadTest, EverySecondSolveRefusesAnUncollidedFluxMissingOnTheFirstRank)
+{
+  ExpectEverySolveRefuses({0},
+                          Spoiled::Removed,
+                          SolveRead::RemovedUncollidedFlux,
+                          "uncollided_solve_removed_missing_first");
+}
+
+/// A read that fails after the transport solve on the last rank leaves the flux moments of that
+/// rank marked as not valid, while the other ranks added the uncollided flux. With the file
+/// restored, the next solve is refused on every rank with the error of that rank, which names it,
+/// before any rank goes on into the transport solve; the other ranks have removed the uncollided
+/// flux again, which reads the file, by then.
+TEST(UncollidedFluxReadTest, EverySolveAfterAFailedReadOnTheLastRankIsRefused)
+{
+  const int rank = mpi_comm.rank();
+  const int last = mpi_comm.size() - 1;
+  std::shared_ptr<SolveHookProblem> problem;
+  std::shared_ptr<SteadyStateSourceSolver> solver;
+  SolveFiles files;
+  ExpectEverySolveRefuses({last},
+                          Spoiled::Removed,
+                          SolveRead::AddedUncollidedFlux,
+                          "uncollided_solve_after_failure",
+                          problem,
+                          solver,
+                          files);
+  const LocalFileRemover remover(files.own);
+  ASSERT_TRUE(OnEveryRank(problem != nullptr and solver != nullptr));
+
+  const auto cells = GatherCells(*problem);
+  ASSERT_TRUE(OnEveryRank(rank != last or WriteFileLocally(files.own, cells, cells.ids.size(), 0)));
+  const auto error = SolveError(*solver);
+  EXPECT_TRUE(SameOnEveryRank(error)) << "rank " << rank << ": \"" << error << "\"";
+  const auto prefix = "Rank " + std::to_string(last) + ": " + problem->GetName() + ": ";
+  EXPECT_TRUE(error.starts_with(prefix)) << error;
+  EXPECT_NE(error.find("earlier read of the uncollided flux file failed"), std::string::npos)
+    << error;
+  EXPECT_NE(error.find(" on rank " + std::to_string(last) + ","), std::string::npos) << error;
 }

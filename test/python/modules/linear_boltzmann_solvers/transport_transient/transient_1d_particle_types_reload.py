@@ -98,7 +98,10 @@ def residual_max(table):
         gain = t["production_rate"] + t["inflow_rate"] + abs(t["cross_species_transfer_rate"])
         scale = max(abs(t["initial_inventory"]), abs(t["final_inventory"]), DT * gain)
         values.append(abs(t["inventory_residual"]) / scale)
-    return max(values) if len(values) == 2 else math.inf
+    # max() skips a NaN after the first value, so a value that is not finite is caught here.
+    if len(values) != 2 or not all(math.isfinite(v) for v in values):
+        return math.inf
+    return max(values)
 
 
 xs = load_into(MultiGroupXS(), ["neutron", "photon"])

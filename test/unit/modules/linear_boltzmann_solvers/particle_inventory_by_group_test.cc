@@ -159,11 +159,16 @@ CheckInventories(const DiscreteOrdinatesProblem& problem, const double volume)
   mpi_comm.all_reduce(local_cells, global_cells, mpi::op::sum<int>());
   ASSERT_EQ(global_cells, static_cast<int>(kNumCells));
   if (mpi_comm.size() > 1)
+  {
     EXPECT_LT(local_cells, global_cells) << "rank " << mpi_comm.rank() << " holds every cell";
+  }
 
   const auto phi = ConstantFlux(problem);
   const auto inventory = ComputeParticleInventoryByGroup(problem, phi);
-  ASSERT_EQ(inventory.size(), kNumGroups);
+  // ComputeParticleInventory below is collective, so every rank must stop here or none.
+  int sized = inventory.size() == kNumGroups ? 1 : 0;
+  mpi_comm.all_reduce(sized, mpi::op::min<int>());
+  ASSERT_EQ(sized, 1) << "rank " << mpi_comm.rank() << ": " << inventory.size() << " groups";
   double sum = 0.0;
   for (unsigned int g = 0; g < kNumGroups; ++g)
   {

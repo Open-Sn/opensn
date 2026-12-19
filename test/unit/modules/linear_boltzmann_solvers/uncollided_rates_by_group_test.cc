@@ -116,16 +116,40 @@ MakeTwoGroupXS(const bool typed)
   return LoadFromText(typed ? "rates_by_group_typed" : "rates_by_group_untyped", text);
 }
 
-/// A 3D box of 3 x 3 x 3 hexahedra with the cross sections above, P0, vacuum boundaries, and the
-/// uncollided flux of `uncollided_file` when it is not empty.
+/// Four groups with the transfers 0 -> 2 and 1 -> 3; with `typed`, groups 0 and 2 are neutron
+/// groups and groups 1 and 3 photon groups, so that each species has two groups that are not
+/// adjacent. Collective, as LoadFromText.
+std::shared_ptr<MultiGroupXS>
+MakeFourGroupXS(const bool typed)
+{
+  std::string text = "NUM_GROUPS 4\nNUM_MOMENTS 1\n";
+  if (typed)
+    text += "PARTICLE_TYPES_BEGIN\n0 neutron\n1 photon\n2 neutron\n3 photon\nPARTICLE_TYPES_END\n";
+  text += "SIGMA_T_BEGIN\n0 1.0\n1 2.0\n2 1.0\n3 2.0\nSIGMA_T_END\n"
+          "TRANSFER_MOMENTS_BEGIN\n"
+          "M_GFROM_GTO_VAL 0 0 0 0.5\n"
+          "M_GFROM_GTO_VAL 0 0 2 0.25\n"
+          "M_GFROM_GTO_VAL 0 1 1 1.0\n"
+          "M_GFROM_GTO_VAL 0 1 3 0.5\n"
+          "M_GFROM_GTO_VAL 0 2 2 0.5\n"
+          "M_GFROM_GTO_VAL 0 3 3 1.0\n"
+          "TRANSFER_MOMENTS_END\n";
+  return LoadFromText(typed ? "rates_by_group_typed4" : "rates_by_group_untyped4", text);
+}
+
+/// A 3D box of 3 x 3 x 3 hexahedra with the cross sections `xs` of `num_groups` groups, P0, vacuum
+/// boundaries, and the uncollided flux of `uncollided_file` when it is not empty.
 std::shared_ptr<DiscreteOrdinatesProblem>
-MakeProblem(const bool typed, const std::string& uncollided_file = "")
+MakeProblemWith(const std::shared_ptr<MultiGroupXS>& xs,
+                const unsigned int num_groups,
+                const std::string& uncollided_file)
 {
   auto grid = BuildBoxMesh(1.0, 3, 0.0);
   grid->SetUniformBlockID(0);
 
   ParameterBlock groupset("0");
-  groupset.AddParameter(ParameterBlock("groups_from_to", std::vector<int>{0, 1}));
+  groupset.AddParameter(
+    ParameterBlock("groups_from_to", std::vector<int>{0, static_cast<int>(num_groups) - 1}));
   groupset.AddParameter(
     "angular_quadrature",
     std::shared_ptr<AngularQuadrature>(std::make_shared<GLCProductQuadrature3DXYZ>(2, 4, 0)));
@@ -135,19 +159,33 @@ MakeProblem(const bool typed, const std::string& uncollided_file = "")
 
   ParameterBlock xs_entry("0");
   xs_entry.AddParameter(ParameterBlock("block_ids", std::vector<int>{0}));
-  xs_entry.AddParameter("xs", MakeTwoGroupXS(typed));
+  xs_entry.AddParameter("xs", xs);
   ParameterBlock xs_map("xs_map");
   xs_map.AddParameter(xs_entry);
   xs_map.ChangeToArray();
 
   ParameterBlock params;
   params.AddParameter("mesh", grid);
-  params.AddParameter("num_groups", static_cast<int>(kNumGroups));
+  params.AddParameter("num_groups", static_cast<int>(num_groups));
   params.AddParameter(groupsets);
   params.AddParameter(xs_map);
   if (not uncollided_file.empty())
     params.AddParameter("uncollided_flux", uncollided_file);
   return DiscreteOrdinatesProblem::Create(params);
+}
+
+/// The two-group problem of MakeTwoGroupXS.
+std::shared_ptr<DiscreteOrdinatesProblem>
+MakeProblem(const bool typed, const std::string& uncollided_file = "")
+{
+  return MakeProblemWith(MakeTwoGroupXS(typed), kNumGroups, uncollided_file);
+}
+
+/// The four-group problem of MakeFourGroupXS.
+std::shared_ptr<DiscreteOrdinatesProblem>
+MakeFourGroupProblem(const bool typed, const std::string& uncollided_file = "")
+{
+  return MakeProblemWith(MakeFourGroupXS(typed), 4, uncollided_file);
 }
 
 /// The cell datasets of an uncollided flux file of the problem, gathered on every rank in rank
@@ -202,14 +240,15 @@ struct RatesByGroup
 };
 
 /// Writes, on this rank alone, a forward uncollided flux file of the cells with a zero flux (so
-/// the first-collision source is zero), the given scalar rates, and the given rates by group.
-/// Returns whether it wrote it.
+/// the first-collision source is zero), the given scalar rates, and the given rates by group, for
+/// a problem of `num_groups` groups. Returns whether it wrote it.
 bool
 WriteLocalFile(const std::string& file_name,
                const FileCells& cells,
                const RatesByGroup& by_group,
                const double source_rate = kSourceRate,
-               const double outflow_rate = kOutflowRate)
+               const double outflow_rate = kOutflowRate,
+               const unsigned int num_groups = kNumGroups)
 {
   const H5FileHandle file(H5Fcreate(file_name.c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT));
   bool ok = file.Id() >= 0;
@@ -220,8 +259,8 @@ WriteLocalFile(const std::string& file_name,
        H5WriteDataset1D<double>(file.Id(), "nodes z", cells.z) and
        H5WriteDataset1D<double>(file.Id(), "cell sigma_t", cells.sigma_t) and
        H5WriteDataset1D<double>(
-         file.Id(), "0,0", std::vector<double>(cells.num_nodes * kNumGroups, 0.0)) and
-       H5CreateAttribute<unsigned int>(file.Id(), "num groups", kNumGroups) and
+         file.Id(), "0,0", std::vector<double>(cells.num_nodes * num_groups, 0.0)) and
+       H5CreateAttribute<unsigned int>(file.Id(), "num groups", num_groups) and
        H5CreateAttribute<unsigned int>(file.Id(), "max moment order", 0U) and
        H5CreateAttribute<std::uint64_t>(file.Id(), "global cell count", cells.ids.size()) and
        H5CreateAttribute<double>(file.Id(), "production", source_rate) and
@@ -242,12 +281,14 @@ WriteFile(const std::string& file_name,
           const FileCells& cells,
           const RatesByGroup& by_group,
           const double source_rate = kSourceRate,
-          const double outflow_rate = kOutflowRate)
+          const double outflow_rate = kOutflowRate,
+          const unsigned int num_groups = kNumGroups)
 {
   mpi_comm.barrier();
   int written = 0;
   if (mpi_comm.rank() == 0)
-    written = WriteLocalFile(file_name, cells, by_group, source_rate, outflow_rate) ? 1 : 0;
+    written =
+      WriteLocalFile(file_name, cells, by_group, source_rate, outflow_rate, num_groups) ? 1 : 0;
   mpi_comm.broadcast(written, 0);
   return written == 1;
 }
@@ -318,6 +359,26 @@ private:
   std::string file_name_;
 };
 
+/// Removes a file of this rank when it goes out of scope, also when a fatal assertion leaves the
+/// test early. Not collective.
+class LocalFileRemover
+{
+public:
+  explicit LocalFileRemover(std::string file_name) : file_name_(std::move(file_name)) {}
+  LocalFileRemover(const LocalFileRemover&) = delete;
+  LocalFileRemover& operator=(const LocalFileRemover&) = delete;
+  LocalFileRemover(LocalFileRemover&&) = delete;
+  LocalFileRemover& operator=(LocalFileRemover&&) = delete;
+  ~LocalFileRemover()
+  {
+    std::error_code error;
+    std::filesystem::remove(file_name_, error);
+  }
+
+private:
+  std::string file_name_;
+};
+
 /// The message of the std::invalid_argument that `f` throws, or "" when it throws none.
 template <typename F>
 std::string
@@ -343,6 +404,18 @@ OnEveryRank(const bool ok)
   int every = ok ? 1 : 0;
   mpi_comm.all_reduce(every, mpi::op::min<int>());
   return every == 1;
+}
+
+/// Whether `text` is the same on every rank. Collective.
+bool
+SameOnEveryRank(const std::string& text)
+{
+  std::string first = text;
+  int length = static_cast<int>(first.size());
+  mpi_comm.broadcast(length, 0);
+  first.resize(length);
+  mpi_comm.broadcast(first.data(), length, 0);
+  return OnEveryRank(first == text);
 }
 
 /// Reads the uncollided flux file on this rank into `data`. Returns on every rank whether every
@@ -664,7 +737,9 @@ TEST(UncollidedRatesByGroupTest, BalanceTableSplitsTheRatesBySpecies)
       EXPECT_TRUE(table.species.empty());
       continue;
     }
-    ASSERT_EQ(table.species.size(), 2U);
+    // The next problem is built collectively, so every rank must stop here or none.
+    ASSERT_TRUE(OnEveryRank(table.species.size() == 2U))
+      << "rank " << mpi_comm.rank() << ": " << table.species.size() << " species";
     const std::vector<ParticleType> names = {ParticleType::NEUTRON, ParticleType::PHOTON};
     for (size_t s = 0; s < 2; ++s)
     {
@@ -700,7 +775,8 @@ TEST(UncollidedRatesByGroupTest, BalanceTableScalesTheUncollidedSource)
   EXPECT_EQ(table.outflow_rate, kOutflowRate);
   EXPECT_EQ(table.uncollided_outflow_rate, std::optional<double>(kOutflowRate));
   EXPECT_EQ(table.balance, scale * kSourceRate - kOutflowRate);
-  ASSERT_EQ(table.species.size(), 2U);
+  ASSERT_TRUE(OnEveryRank(table.species.size() == 2U))
+    << "rank " << mpi_comm.rank() << ": " << table.species.size() << " species";
   for (size_t s = 0; s < 2; ++s)
   {
     const auto& species = table.species[s];
@@ -916,6 +992,7 @@ TEST(UncollidedRatesByGroupTest, EveryRankRefusesTheFileOfOneRank)
   const int rank = mpi_comm.rank();
   const int last = mpi_comm.size() - 1;
   const auto own_file = RankFileName(shared, rank);
+  const LocalFileRemover own_remover(own_file);
 
   struct Case
   {
@@ -962,8 +1039,6 @@ TEST(UncollidedRatesByGroupTest, EveryRankRefusesTheFileOfOneRank)
       EXPECT_EQ(ComputeBalanceTable(*problem).production_rate, kSourceRate);
       mpi_comm.barrier();
     }
-  std::error_code error;
-  std::filesystem::remove(own_file, error);
 }
 
 /// The rates by group are read from their datasets only: a dataset of the right size that cannot
@@ -1139,4 +1214,92 @@ TEST(UncollidedRatesByGroupTest, WriterSumsTheGroupsInGroupOrder)
   EXPECT_EQ(rates.production, 1.0);
   EXPECT_EQ(rates.production - SumInGroupOrder(rates.production_by_group), 0.0);
   EXPECT_EQ(rates.outflow - SumInGroupOrder(rates.outflow_by_group), 0.0);
+}
+
+/// A problem whose groups have particle types sums the uncollided rates of each species over its
+/// groups in group order, so it refuses a file whose rates are finite in every group, with finite
+/// totals, but whose sum over the groups of one species is not: with neutron groups 0 and 2 and
+/// photon groups 1 and 3, the rates (M, -M, M, -M) of M the largest double sum to 0 over all
+/// groups and to +inf and -inf over the neutron and the photon groups, and (M, -M, M, 0) to M over
+/// all groups and the photon groups and to +inf over the neutron groups. The error names the
+/// dataset, the file and the first species in ParticleType order (photon before neutron) whose sum
+/// is not finite, the same on every rank. A problem without particle types accepts each file, and
+/// a typed problem accepts (M, -M, 0, 0), whose species sums are M and -M.
+TEST(UncollidedRatesByGroupTest, TypedProblemRefusesSpeciesSumsThatAreNotFinite)
+{
+  constexpr unsigned int num_groups = 4;
+  const double big = std::numeric_limits<double>::max();
+  const auto cells = GatherCells(*MakeFourGroupProblem(false));
+  const auto file_name = SharedFileName("rates_by_group_species_sums");
+  const SharedFileRemover remover(file_name);
+  const std::vector<double> quarters = {0.25, 0.25, 0.25, 0.25};
+  const std::vector<double> eighths = {0.125, 0.125, 0.125, 0.125};
+
+  struct Case
+  {
+    std::string name;
+    RatesByGroup by_group;
+    double source_rate;
+    double outflow_rate;
+    std::string dataset; // the dataset a typed problem refuses, or "" when it accepts
+    std::string species;
+  };
+  const std::vector<Case> cases = {
+    {"outflow (M, -M, M, -M)",
+     {quarters, std::vector<double>{big, -big, big, -big}},
+     1.0,
+     0.0,
+     "out-flow by group",
+     "photon"},
+    {"production (M, -M, M, -M)",
+     {std::vector<double>{big, -big, big, -big}, eighths},
+     0.0,
+     0.5,
+     "production by group",
+     "photon"},
+    {"outflow (M, -M, M, 0)",
+     {quarters, std::vector<double>{big, -big, big, 0.0}},
+     1.0,
+     big,
+     "out-flow by group",
+     "neutron"},
+    {"outflow (M, -M, 0, 0)",
+     {quarters, std::vector<double>{big, -big, 0.0, 0.0}},
+     1.0,
+     0.0,
+     "",
+     ""},
+  };
+  for (const auto& c : cases)
+  {
+    SCOPED_TRACE(c.name);
+    ASSERT_TRUE(WriteFile(file_name, cells, c.by_group, c.source_rate, c.outflow_rate, num_groups));
+
+    // Without particle types the file is accepted with its rates by group as written.
+    std::shared_ptr<DiscreteOrdinatesProblem> untyped;
+    const auto untyped_error =
+      InvalidArgument([&] { untyped = MakeFourGroupProblem(false, file_name); });
+    ASSERT_TRUE(OnEveryRank(untyped_error.empty())) << untyped_error;
+    EXPECT_EQ(std::optional(untyped->GetUncollidedSourceRateByGroup()), c.by_group.source);
+    EXPECT_EQ(std::optional(untyped->GetUncollidedOutflowRateByGroup()), c.by_group.outflow);
+
+    std::shared_ptr<DiscreteOrdinatesProblem> typed;
+    const auto error = InvalidArgument([&] { typed = MakeFourGroupProblem(true, file_name); });
+    EXPECT_TRUE(SameOnEveryRank(error)) << "rank " << mpi_comm.rank() << ": \"" << error << "\"";
+    if (c.dataset.empty())
+    {
+      EXPECT_EQ(error, "");
+      continue;
+    }
+    // A failure on any rank is reported with the error of the lowest failing rank; every rank
+    // reads the same file, so that is rank 0.
+    EXPECT_TRUE(error.starts_with("Rank 0: ")) << error;
+    for (const auto& field : std::vector<std::string>{"\"" + c.dataset + "\"",
+                                                      "\"" + file_name + "\"",
+                                                      std::string("not finite"),
+                                                      " " + c.species + " groups"})
+      EXPECT_NE(error.find(field), std::string::npos) << field << ": \"" << error << "\"";
+    const std::string other = c.species == "photon" ? " neutron groups" : " photon groups";
+    EXPECT_EQ(error.find(other), std::string::npos) << error;
+  }
 }
