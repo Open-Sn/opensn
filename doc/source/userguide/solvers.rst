@@ -1035,7 +1035,9 @@ error (on every rank) when the resolved map differs from the one the problem
 fixed, or when the materials no longer resolve to a map; in the second case the
 error reports the problem found in the materials. Re-initialize the problem,
 for example by calling :py:meth:`SetXSMap` again. A reload that leaves the
-resolved map unchanged is accepted.
+resolved map unchanged is accepted, unless it leaves a material without
+particle types with fission data outside the neutron groups or a transfer
+between groups of different species, which a new problem refuses too.
 
 With ``compute_balance`` set, the log is printed at the end of :meth:`Execute`
 (and after each step of a transient). It shows the total block as before,

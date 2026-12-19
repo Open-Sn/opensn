@@ -1226,7 +1226,11 @@ first-collision source. The generating and consuming problems must have:
 * sufficient stored moment order for the collided scattering order.
 
 The mesh may be repartitioned for the collided calculation because matching is
-performed using global cell IDs. Cross sections cannot be replaced through
+performed using global cell IDs. A file that is missing, not HDF5, or
+incompatible on one rank only is refused on every rank, with the error of the
+lowest failing rank, both when the problem is constructed and when the file is
+read again during and after the solve; the solve no longer aborts with an MPI
+error in that case. Cross sections cannot be replaced through
 ``SetXSMap`` after a problem has loaded an uncollided file.
 
 Supported problem mode
@@ -1284,7 +1288,11 @@ uncollided source in a species' groups is added to that species'
 ``outflow_rate``, which is also reported on its own as the species'
 ``uncollided_outflow_rate``, in the table of
 :py:meth:`ComputeBalanceTable` and in its Python dictionary. The species'
-``uncollided_outflow_rate`` values add up to the total's. As in the total,
+``uncollided_outflow_rate`` values add up to the total's for a file that
+OpenSn generated. For a loaded file, the total is the scalar attribute and the
+species rows sum the dataset entries, which the reader accepts when they agree
+as described below, so near a cancellation the sum over the species can differ
+from the total by more than 1e-12 of the net outflow. As in the total,
 neither uncollided rate is scaled by the integral measure of the call.
 
 A file that holds neither dataset, as one written before they existed does, is
@@ -1296,11 +1304,14 @@ of groups, is refused for every problem. So is a file in which an entry of
 either dataset is not finite (a negative outflow is accepted), or in which the
 entries of a dataset do not sum to the scalar attribute (``production`` or
 ``out-flow``) within a relative difference of 1e-12 of the larger of the
-attribute and the sum of the magnitudes of the entries, or whose sum is not
-finite. Both are compared after scaling by a power of two, so rates near the
-largest finite number do not overflow. Only the datasets are read; an attribute
-of the same name is never used in their place. A refusal is raised on every
-rank, with the error of the lowest rank that failed.
+attribute and the sum of the magnitudes of the entries. The comparison is made
+on values scaled by a power of two, so a dataset whose plain sum would overflow
+is still compared. A problem whose groups have particle types also refuses a
+file in which the entries of a dataset, summed over the groups of one species
+in group order, are not finite; the error names the dataset and the species.
+Only the datasets are read; an attribute of the same name is never used in
+their place. A refusal is raised on every rank, with the error of the lowest
+rank that failed.
 
 The PWLD flux can be negative on the outgoing faces of optically thick cells at
 a vacuum boundary, far from the source where the uncollided flux is small. The

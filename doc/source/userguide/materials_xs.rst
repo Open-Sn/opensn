@@ -560,18 +560,30 @@ file then reads back untyped. The ``particle_types`` property of
 (``"neutron"``, ``"photon"``, ``"electron"``, ``"positron"``, or ``"unknown"``),
 and is empty when the cross sections have no particle types.
 
+The format takes only a nonnegative ``SIGMA_A``, so an absorption with a
+negative entry is not written, and the reader infers it again with the written
+particle types. The export raises an error when that inference does not give the
+absorption back, within 1e-12 of the largest of the total, the absorption, and
+the inferred value in each group (for example for a mixture of inferred and
+given absorption).
+
 An all-unknown list is the same as no list. The following are refused:
 
 * ``Combine`` of typed and untyped inputs when an untyped input has a nonzero
   zeroth-moment transfer between groups that the combined cross section assigns
-  to different species. The absorption of that input was inferred from all of
-  its transfers, so it would count the transfer as a loss. Label the input.
+  to different species, also when its ``SIGMA_A`` was given. An absorption
+  inferred without particle types subtracts such a transfer as scattering,
+  where the species rule makes it a loss of the sending species. In the file
+  above, a neutron-to-photon transfer of 0.3 from a neutron group with total
+  1.0 and an in-group transfer of 0.5 would infer 1.0 - (0.5 + 0.3) = 0.2,
+  where the species rule gives 0.5. Label the input.
   The absorption cross sections are combined as given, not inferred again.
   Different known species of one group in the inputs are refused as well.
 * A problem whose materials give at least one group a known species, when a
   material without particle types has such a transfer between groups of
-  different species, with the same reason. The error names the block and the
-  first crossing, and asks to label the material.
+  different species, also when its ``SIGMA_A`` was given, for the same reason.
+  The error names the block and the first crossing, and asks to label the
+  material.
 * Materials that assign different species to the same group, in one problem.
   The species of a group is the species any material gives it; materials
   without particle types, or with an unknown entry, take it from the others.
@@ -587,16 +599,18 @@ An all-unknown list is the same as no list. The following are refused:
   many entries as the problem has groups.
 
 A problem fixes the species of its groups when it is initialized. If the
-particle types of a material change afterwards, for example when its
-cross sections are reloaded in place, the balance tables and the CSDA
+particle types of a material change afterwards, for example when its cross
+sections are reloaded in place, the balance tables and the CSDA
 charge-deposition field functions of the problem raise an error when the
 species of the groups, resolved again from the materials, differ from those the
 problem fixed; the error names the first group that changed and its old and new
-species. They also raise when the materials no longer resolve to a map of
-species, for example because two materials now assign different species to a
-group; the error then reports the problem found in the materials. Every rank
-raises it when any rank fails. Re-initialize the problem, for example by
-setting its cross-section map again with
+species, and when a material without particle types has fission data outside
+the neutron groups or a transfer between groups of different species, which a
+new problem refuses too. They also raise when the materials no longer resolve
+to a map of species, for example because two materials now assign different
+species to a group; the error then reports the problem found in the materials.
+Every rank raises it when any rank fails. Re-initialize the problem, for
+example by setting its cross-section map again with
 :py:meth:`pyopensn.solver.LBSProblem.SetXSMap`. A reload that keeps the species
 of every group is accepted.
 
