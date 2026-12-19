@@ -25,7 +25,7 @@ set(ENV_SCRIPT "${OPENSN_ENV_DIR}/set_opensn_env.sh")
 
 find_package(MPI REQUIRED)
 find_package(Python3 COMPONENTS Interpreter Development REQUIRED)
-find_package(mpicpp-lite 3.1.3 QUIET)
+find_package(mpicpp-lite 3.1.4 QUIET)
 
 option(ENABLE_BOOST   "Install Boost"   ON)
 option(ENABLE_PETSC   "Install PETSc"   ON)
@@ -41,6 +41,22 @@ endif()
 set(INSTALLED_DEP_COUNT 0)
 set(ALL_DEP_TARGETS)
 
+# Caliper and VTK use MPI, so, like PETSc, they are built with the MPI compiler wrappers. Some
+# wrappers add libraries and paths that libmpi needs and that FindMPI does not report. Linking an
+# executable without them fails, for example with Cray MPICH, whose libmpi needs Cray's libpmi2.
+set(MPI_COMPILER_ARGS)
+if(MPI_C_COMPILER AND MPI_CXX_COMPILER)
+  set(MPI_COMPILER_ARGS -DCMAKE_C_COMPILER=${MPI_C_COMPILER} -DCMAKE_CXX_COMPILER=${MPI_CXX_COMPILER})
+endif()
+
+# A make that builds this project in parallel puts its jobserver file descriptors in MAKEFLAGS, but
+# it keeps the descriptors open only for commands it recognizes as sub-makes. ExternalProject runs
+# logged steps through a CMake script, which is not one. A make in a step that does not set -j
+# itself still reads MAKEFLAGS, and when the named descriptors belong to other files in that process
+# it stops with "read jobs pipe: Bad file descriptor". Install steps therefore run without
+# MAKEFLAGS.
+set(NO_JOBSERVER ${CMAKE_COMMAND} -E env --unset=MAKEFLAGS)
+
 # mpicpp-lite install
 if (TARGET mpicpp-lite::mpicpp-lite)
   message(STATUS "Found mpicpp-lite: " ${MPICPP_LITE_VERSION})
@@ -51,7 +67,7 @@ if (TARGET mpicpp-lite::mpicpp-lite)
 else()
   message(STATUS "No")
   ExternalProject_Add(mpicpp-lite
-    URL https://github.com/andrsd/mpicpp-lite/archive/refs/tags/v3.1.3.tar.gz
+    URL https://github.com/andrsd/mpicpp-lite/archive/refs/tags/v3.1.4.tar.gz
     CONFIGURE_COMMAND ${CMAKE_COMMAND}
       -S <SOURCE_DIR>
       -B <BINARY_DIR>
@@ -60,7 +76,7 @@ else()
       <SOURCE_DIR>
     BUILD_COMMAND ""
     INSTALL_COMMAND
-      ${CMAKE_COMMAND} --build <BINARY_DIR> --target install --
+      ${NO_JOBSERVER} ${CMAKE_COMMAND} --build <BINARY_DIR> --target install --
     LOG_DOWNLOAD  1
     LOG_UPDATE    1
     LOG_CONFIGURE 1
@@ -75,9 +91,9 @@ endif()
 
 # Boost install (header-only)
 if(ENABLE_BOOST)
-  find_package(Boost CONFIG QUIET)
+  find_package(Boost 1.86 CONFIG QUIET)
   if (NOT Boost_FOUND)
-    find_package(Boost QUIET)
+    find_package(Boost 1.86 QUIET)
   endif()
   if(Boost_FOUND)
     message(STATUS "Found Boost: ${Boost_DIR}")
@@ -132,7 +148,7 @@ if(ENABLE_PETSC)
                         --with-64-bit-indices=yes --CC=${MPI_C_COMPILER} --CXX=${MPI_CXX_COMPILER}
                         --CFLAGS+=-O3 --CXXFLAGS+=-O3
       BUILD_COMMAND ${CMAKE_COMMAND} -E chdir <SOURCE_DIR> make -j${JOBS}
-      INSTALL_COMMAND ${CMAKE_COMMAND} -E chdir <SOURCE_DIR> make install
+      INSTALL_COMMAND ${NO_JOBSERVER} ${CMAKE_COMMAND} -E chdir <SOURCE_DIR> make install
       LOG_DOWNLOAD  1
       LOG_UPDATE    1
       LOG_CONFIGURE 1
@@ -172,7 +188,7 @@ if(ENABLE_HDF5)
       BUILD_COMMAND
         ${CMAKE_COMMAND} --build <BINARY_DIR> -- -j${JOBS}
       INSTALL_COMMAND
-        ${CMAKE_COMMAND} --build <BINARY_DIR> --target install
+        ${NO_JOBSERVER} ${CMAKE_COMMAND} --build <BINARY_DIR> --target install
       LOG_DOWNLOAD  1
       LOG_UPDATE    1
       LOG_CONFIGURE 1
@@ -227,13 +243,14 @@ if(ENABLE_VTK)
       URL https://www.vtk.org/files/release/9.7/VTK-9.7.0.tar.gz
       SOURCE_DIR ${CMAKE_BINARY_DIR}/vtk-src
       CONFIGURE_COMMAND ${CMAKE_COMMAND} -DCMAKE_INSTALL_PREFIX=${CMAKE_INSTALL_PREFIX}
+                        ${MPI_COMPILER_ARGS}
                         -DBUILD_SHARED_LIBS=ON -DVTK_USE_MPI=ON
                         -DVTK_GROUP_ENABLE_StandAlone=WANT -DVTK_GROUP_ENABLE_Rendering=DONT_WANT
                         -DVTK_GROUP_ENABLE_Imaging=DONT_WANT -DVTK_GROUP_ENABLE_Web=DONT_WANT
                         -DVTK_GROUP_ENABLE_Qt=DONT_WANT -DVTK_MODULE_USE_EXTERNAL_VTK_hdf5=ON
                         ${VTK_HDF5_ARGS} -DCMAKE_BUILD_TYPE=Release <SOURCE_DIR>
       BUILD_COMMAND make -j${JOBS}
-      INSTALL_COMMAND make install
+      INSTALL_COMMAND ${NO_JOBSERVER} make install
       DEPENDS hdf5
       LOG_DOWNLOAD  1
       LOG_UPDATE    1
@@ -265,9 +282,10 @@ if(ENABLE_CALIPER)
         -S <SOURCE_DIR>
         -B <BINARY_DIR>
         -DCMAKE_INSTALL_PREFIX=${CMAKE_INSTALL_PREFIX}
+        ${MPI_COMPILER_ARGS}
         -DWITH_MPI=ON -DWITH_KOKKOS=OFF -DWITH_GOTCHA=OFF
       BUILD_COMMAND   ${CMAKE_COMMAND} --build <BINARY_DIR> -- -j${JOBS}
-      INSTALL_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --target install --
+      INSTALL_COMMAND ${NO_JOBSERVER} ${CMAKE_COMMAND} --build <BINARY_DIR> --target install --
       LOG_DOWNLOAD  1
       LOG_UPDATE    1
       LOG_CONFIGURE 1
