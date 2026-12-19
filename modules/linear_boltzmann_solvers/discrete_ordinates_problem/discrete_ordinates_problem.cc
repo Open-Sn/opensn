@@ -937,6 +937,24 @@ DiscreteOrdinatesProblem::InitializeFCS()
           "\" holds no source and outflow rates by group, which a problem "
           "whose groups have particle types needs to split them by species. "
           "Regenerate the file.");
+      // The rates of a species are summed over its groups in group order, as ComputeBalanceTable
+      // sums them. Each rate is finite, but the sum over the groups of one species can overflow
+      // even when the sum over all groups does not.
+      if (typed)
+        for (const auto& [rates, dataset] :
+             {std::pair{&data.source_rate_by_group, "production by group"},
+              std::pair{&data.outflow_rate_by_group, "out-flow by group"}})
+        {
+          std::map<ParticleType, double> species_sums;
+          for (unsigned int g = 0; g < num_groups_; ++g)
+            species_sums[particle_types_[g]] += (*rates)[g];
+          for (const auto& [type, sum] : species_sums)
+            OpenSnInvalidArgumentIf(not std::isfinite(sum),
+                                    GetName() + ": the uncollided \"" + dataset + "\" in \"" +
+                                      file_name +
+                                      "\" sums to a value that is not finite over the " +
+                                      ParticleTypeName(type) + " groups.");
+        }
     });
   uncollided_source_rate_ = data.source_rate;
   uncollided_outflow_rate_ = data.outflow_rate;
