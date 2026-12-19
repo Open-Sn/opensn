@@ -9,6 +9,7 @@
 #include "modules/linear_boltzmann_solvers/lbs_problem/io/lbs_problem_io.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/compute/lbs_compute.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 #include <map>
@@ -411,10 +412,12 @@ CrossSectionSensitivityPostprocessor::LoadFluxMoments(std::vector<double>& forwa
 void
 CrossSectionSensitivityPostprocessor::Execute()
 {
-  // The rows are computed into a copy and stored only when all of them have been computed, so an
-  // Execute that throws leaves the values and the scaling state of the previous call. They are
-  // copied into the existing storage, which GetValue refers to.
-  auto values = values_;
+  // The rows are computed into a separate array and stored only when all of them have been
+  // computed, so an Execute that throws leaves the values and the scaling state of the previous
+  // call. They are copied into the existing storage, which GetValue refers to. The array starts at
+  // zero, so an entry that is not computed shows as zero rather than as the previous value.
+  const auto dims = values_.dimension();
+  NDArray<double, 2> values(std::array<std::size_t, 2>{dims[0], dims[1]}, 0.0);
 
   if (sensitivity_type_ == SensitivityType::SIGMA_T)
   {
