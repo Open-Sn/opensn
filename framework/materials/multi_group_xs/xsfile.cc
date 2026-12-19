@@ -64,6 +64,21 @@ XSFile::Read()
   const auto IsFinite = [](double x) { return std::isfinite(x); };
   const auto IsFiniteVector = [&](const std::vector<double>& v)
   { return std::all_of(v.begin(), v.end(), IsFinite); };
+  // Divides a nonnegative spectrum with a nonzero entry by its sum. A spectrum whose sum overflows
+  // is first divided by its largest entry, so that its sum is finite and its largest entry stays
+  // nonzero; the arithmetic of any other spectrum is unchanged.
+  const auto normalize = [](std::vector<double>& spectrum)
+  {
+    if (not std::isfinite(std::accumulate(spectrum.begin(), spectrum.end(), 0.0)))
+    {
+      const double largest = *std::max_element(spectrum.begin(), spectrum.end());
+      for (auto& x : spectrum)
+        x /= largest;
+    }
+    const auto sum = std::accumulate(spectrum.begin(), spectrum.end(), 0.0);
+    std::transform(
+      spectrum.begin(), spectrum.end(), spectrum.begin(), [sum](double& x) { return x / sum; });
+  };
 
   while (std::getline(file_, line))
   {
@@ -377,9 +392,7 @@ XSFile::Read()
                              "Steady-state fission spectrum values must be finite.");
 
         // Normalizing
-        const auto sum = std::accumulate(chi_.begin(), chi_.end(), 0.0);
-        std::transform(
-          chi_.begin(), chi_.end(), chi_.begin(), [sum](double& x) { return x / sum; });
+        normalize(chi_);
       } // if chi
 
       if (fw == "CHI_PROMPT_BEGIN")
@@ -395,11 +408,7 @@ XSFile::Read()
                              "Prompt fission spectrum values must be finite.");
 
         // Normalizing
-        const auto sum = std::accumulate(chi_prompt_.begin(), chi_prompt_.end(), 0.0);
-        std::transform(chi_prompt_.begin(),
-                       chi_prompt_.end(),
-                       chi_prompt_.begin(),
-                       [sum](double& x) { return x / sum; });
+        normalize(chi_prompt_);
 
       } // if prompt chi
 
@@ -431,12 +440,7 @@ XSFile::Read()
                                  " must be finite.");
 
           // normalizing
-          const auto sum =
-            std::accumulate(emission_spectra_[j].begin(), emission_spectra_[j].end(), 0.0);
-          std::transform(emission_spectra_[j].begin(),
-                         emission_spectra_[j].end(),
-                         emission_spectra_[j].begin(),
-                         [sum](double& x) { return x / sum; });
+          normalize(emission_spectra_[j]);
         }
       } // if delayed chi
 

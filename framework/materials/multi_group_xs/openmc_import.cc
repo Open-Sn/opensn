@@ -124,8 +124,17 @@ ReadOpenMCFamilyData(hid_t file_id,
 void
 NormalizeOpenMCSpectrum(std::vector<double>& spectrum, const std::string& description)
 {
-  const double sum = std::accumulate(spectrum.begin(), spectrum.end(), 0.0);
+  double sum = std::accumulate(spectrum.begin(), spectrum.end(), 0.0);
   OpenSnLogicalErrorIf(not(sum > 0.0), description + " must have at least one non-zero value.");
+  // A spectrum whose sum overflows is first divided by its largest entry, so that its sum is finite
+  // and its largest entry stays nonzero; the arithmetic of any other spectrum is unchanged.
+  if (not std::isfinite(sum))
+  {
+    const double largest = *std::max_element(spectrum.begin(), spectrum.end());
+    for (auto& value : spectrum)
+      value /= largest;
+    sum = std::accumulate(spectrum.begin(), spectrum.end(), 0.0);
+  }
   for (auto& value : spectrum)
     value /= sum;
 }
