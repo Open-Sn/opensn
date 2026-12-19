@@ -362,7 +362,7 @@ linear solver: the solution is then the exact solution of a system within that r
 tolerance of the coarse one. A solve is also accepted when the norm of its true residual,
 :math:`\|b - Ax\|_2`, is within the absolute tolerance of the linear solver, as in PETSc's own
 test. The default absolute tolerance, :math:`10^{-200}`, leaves only the backward-error test. A
-larger one set with ``petsc_options``, for example ``-cmfd_ksp_atol 1e-8``, accepts a solve
+larger one set with ``petsc_options``, for example ``-ksp_atol 1e-8``, accepts a solve
 with residual norm :math:`10^{-9}` whatever its backward error, so choose it below the residual
 norms that a solve to the relative tolerance gives. The check uses the true residual, for
 iterative and direct solves alike. It does not bound the error of the solution, which can be large for an ill-conditioned
@@ -370,16 +370,17 @@ operator. The shifted operator of the coarse eigensolve is nearly singular near 
 the eigensolve uses only the direction of each solution, which a backward stable solve gives
 accurately. A correction whose coarse solve fails is skipped.
 
-``petsc_options`` passes PETSc options to the coarse solver after the automatic choice. The
-options prefix is the accelerator ``name`` with nothing in between, for example
-``name="cmfd_"`` and ``petsc_options="-cmfd_ksp_type fgmres -cmfd_pc_type asm"``.
+``petsc_options`` passes PETSc options to the coarse solver after the automatic choice. They are
+given without the options prefix, for example ``petsc_options="-ksp_type fgmres -pc_type asm"``.
+The options prefix is the accelerator ``name`` followed by ``_``, ``CMFDAcceleration_`` with the
+default name. It identifies the coarse solver in PETSc output and in ``PETSC_OPTIONS``.
 
 On several MPI ranks, a SuperLU_DIST factorization and solve can differ in the last bits from run
 to run. ``deterministic_sweeps`` makes only the sweeps reproducible, so CMFD runs with a
 SuperLU_DIST coarse solver are not bitwise identical even with that option. Their differences
 stay at the round-off level. For bitwise identical runs, set both ``deterministic_sweeps`` and an
 iterative coarse solver without a factorization, as in the example above. Setting only
-``-cmfd_ksp_type`` keeps the SuperLU_DIST factorization as the preconditioner.
+``-ksp_type`` keeps the SuperLU_DIST factorization as the preconditioner.
 
 Multi-Groupset Behavior
 =======================

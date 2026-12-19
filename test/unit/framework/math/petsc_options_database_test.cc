@@ -56,9 +56,9 @@ TEST(PETScOptionsDatabaseTest, ScopeSetsAndRestoresGlobalOptions)
 {
   OpenSnPETScCall(PetscOptionsSetValue(nullptr, "-pod_a_ksp_type", "cg"));
   {
-    PETScOptionsDatabase database;
-    database.Insert("-pod_a_ksp_type gmres -pod_a_flag -pod_a_view \"ascii:solver report.txt\"");
-    database.Insert("-pod_a_ksp_type bcgs");
+    PETScOptionsDatabase database("pod_a_");
+    database.Insert("-ksp_type gmres -flag -view \"ascii:solver report.txt\"");
+    database.Insert("-ksp_type bcgs");
 
     // The options are not in the global database before a scope exists.
     EXPECT_EQ(Value("-pod_a_ksp_type"), "cg");
@@ -72,6 +72,8 @@ TEST(PETScOptionsDatabaseTest, ScopeSetsAndRestoresGlobalOptions)
       EXPECT_EQ(Value("-pod_a_flag"), std::nullopt);
       // A quoted value keeps its space.
       EXPECT_EQ(Value("-pod_a_view"), "ascii:solver report.txt");
+      // The database adds the prefix to every option.
+      EXPECT_FALSE(IsInDatabase("-flag"));
 
       // A query of the default database with a prefix, as direct solver packages make, finds the
       // option.
@@ -101,8 +103,8 @@ TEST(PETScOptionsDatabaseTest, NumberedOptionIsRestoredExactly)
   // not leave the former behind with the value of the latter.
   OpenSnPETScCall(PetscOptionsSetValue(nullptr, "-pod_d_ksp_type", "cg"));
   {
-    PETScOptionsDatabase database;
-    database.Insert("-pod_d_1_ksp_type bcgs");
+    PETScOptionsDatabase database("pod_d_1_");
+    database.Insert("-ksp_type bcgs");
     {
       const PETScOptionsDatabase::Scope scope(database);
       EXPECT_TRUE(IsInDatabase("-pod_d_1_ksp_type"));
@@ -122,11 +124,13 @@ TEST(PETScOptionsDatabaseTest, HelpIsApplied)
   PetscBool help_before = PETSC_FALSE;
   OpenSnPETScCall(PetscOptionsHasHelp(nullptr, &help_before));
 
-  PETScOptionsDatabase database;
-  database.Insert("-help -pod_e_ksp_type cg");
+  PETScOptionsDatabase database("pod_e_");
+  database.Insert("-help -ksp_type cg");
   {
     const PETScOptionsDatabase::Scope scope(database);
+    // -help is not an option of the solver, so it keeps its name.
     EXPECT_TRUE(IsInDatabase("-help"));
+    EXPECT_FALSE(IsInDatabase("-pod_e_help"));
     EXPECT_EQ(Value("-pod_e_ksp_type"), "cg");
     PetscBool help = PETSC_FALSE;
     OpenSnPETScCall(PetscOptionsHasHelp(nullptr, &help));
@@ -141,10 +145,10 @@ TEST(PETScOptionsDatabaseTest, HelpIsApplied)
 
 TEST(PETScOptionsDatabaseTest, NestedScopesRestoreInReverseOrder)
 {
-  PETScOptionsDatabase outer;
-  outer.Insert("-pod_b_value 1 -pod_b_outer");
-  PETScOptionsDatabase inner;
-  inner.Insert("-pod_b_value 2 -pod_b_inner");
+  PETScOptionsDatabase outer("pod_b_");
+  outer.Insert("-value 1 -outer");
+  PETScOptionsDatabase inner("pod_b_");
+  inner.Insert("-value 2 -inner");
   {
     const PETScOptionsDatabase::Scope outer_scope(outer);
     EXPECT_EQ(Value("-pod_b_value"), "1");
@@ -184,8 +188,8 @@ TEST(PETScOptionsDatabaseTest, BlockJacobiSubSolverReadsOptions)
   OpenSnPETScCall(KSPSetOperators(ksp, A, A));
   OpenSnPETScCall(KSPSetOptionsPrefix(ksp, "pod_c_"));
 
-  PETScOptionsDatabase database;
-  database.Insert("-pod_c_pc_type bjacobi -pod_c_sub_pc_type lu");
+  PETScOptionsDatabase database("pod_c_");
+  database.Insert("-pc_type bjacobi -sub_pc_type lu");
   {
     // The block solver is created during setup, so the options must be present then.
     const PETScOptionsDatabase::Scope scope(database);

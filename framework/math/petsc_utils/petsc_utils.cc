@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <sstream>
 #include <limits>
+#include <utility>
 
 namespace opensn
 {
@@ -26,7 +27,7 @@ ToPetscInt(const int64_t value, const char* name)
 }
 } // namespace
 
-PETScOptionsDatabase::PETScOptionsDatabase()
+PETScOptionsDatabase::PETScOptionsDatabase(std::string prefix) : prefix_(std::move(prefix))
 {
   OpenSnPETScCall(PetscOptionsCreate(&options_));
 }
@@ -42,7 +43,8 @@ PETScOptionsDatabase::Insert(const std::string& options_string)
   OpenSnPETScCall(PetscOptionsInsertString(options_, options_string.c_str()));
 
   // Nothing queries this database, so every option in it is unused and listed, except -help, which
-  // PETSc marks as used when it is inserted.
+  // PETSc marks as used when it is inserted. -help is not an option of the solver, so it keeps its
+  // name.
   PetscInt num_options = 0;
   char** names = nullptr;
   char** values = nullptr;
@@ -51,7 +53,7 @@ PETScOptionsDatabase::Insert(const std::string& options_string)
   parsed_options.reserve(num_options + 1);
   for (PetscInt i = 0; i < num_options; ++i)
     parsed_options.push_back(
-      {"-" + std::string(names[i]),
+      {"-" + prefix_ + names[i],
        values[i] != nullptr ? std::optional<std::string>(values[i]) : std::nullopt});
   OpenSnPETScCall(PetscOptionsLeftRestore(options_, &num_options, &names, &values));
 
@@ -254,6 +256,8 @@ InitMatrixSparsity(Mat& A,
   for (const auto nnz : nodal_nnz_off_diag)
     nodal_nnz_off_diag_petsc.push_back(ToPetscInt(nnz, "nodal_nnz_off_diag"));
 
+  // Only the call that matches the type of the matrix has an effect.
+  OpenSnPETScCall(MatSeqAIJSetPreallocation(A, 0, nodal_nnz_in_diag_petsc.data()));
   OpenSnPETScCall(MatMPIAIJSetPreallocation(
     A, 0, nodal_nnz_in_diag_petsc.data(), 0, nodal_nnz_off_diag_petsc.data()));
   OpenSnPETScCall(MatSetOption(A, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
@@ -264,6 +268,9 @@ InitMatrixSparsity(Mat& A,
 void
 InitMatrixSparsity(Mat& A, int64_t nodal_nnz_in_diag, int64_t nodal_nnz_off_diag)
 {
+  // Only the call that matches the type of the matrix has an effect.
+  OpenSnPETScCall(
+    MatSeqAIJSetPreallocation(A, ToPetscInt(nodal_nnz_in_diag, "nodal_nnz_in_diag"), nullptr));
   OpenSnPETScCall(MatMPIAIJSetPreallocation(A,
                                             ToPetscInt(nodal_nnz_in_diag, "nodal_nnz_in_diag"),
                                             nullptr,

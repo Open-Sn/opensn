@@ -228,6 +228,7 @@ else()
   endif()
 endif()
 
+# With a minimum of 3.26.0, remove the workaround in modules/diffusion/superlu_dist_grid_workaround.h.
 find_package(PETSc 3.17 REQUIRED)
 # Check PETSc uses 64bit indices
 check_symbol_exists(PETSC_USE_64BIT_INDICES "${PETSC_INCLUDE_DIR}/petscconf.h" PETSC_USE_64BIT_INDICES)
