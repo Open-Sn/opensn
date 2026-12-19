@@ -16,7 +16,7 @@
 # MPI_Get_library_version may be called before MPI_Init, so neither process initializes MPI. The
 # first lines name the library and its version, for example "MPICH Version: 4.3.2" or "Open MPI
 # v5.0.8", and must match. A missing mpi4py is reported but accepted, because console inputs that
-# do not use mpi4py run without it. OPENSN_CHECK_MPI4PY=OFF skips the check.
+# do not use mpi4py run without it. The cache option -DOPENSN_CHECK_MPI4PY=OFF skips the check.
 
 function(opensn_check_mpi4py)
   set(opensn_mpi "${MPI_CXX_LIBRARY_VERSION_STRING}")
@@ -52,7 +52,8 @@ function(opensn_check_mpi4py)
                         "Build mpi4py with the MPI that builds OpenSn:\n"
                         "  MPI4PY_BUILD_MPICC=${MPI_C_COMPILER} ${Python3_EXECUTABLE} -m pip install "
                         "--no-binary=mpi4py --no-cache-dir --force-reinstall mpi4py\n"
-                        "or set OPENSN_CHECK_MPI4PY=OFF to skip this check.")
+                        "or pass -DOPENSN_CHECK_MPI4PY=OFF to cmake to skip this check. CMake "
+                        "ignores an environment variable of that name.")
   endif()
   message(STATUS "mpi4py (${mpi4py_path}) uses ${mpi4py_mpi}")
 endfunction()
