@@ -165,6 +165,28 @@ CheckMPI4Py()
   }
 }
 
+std::string
+CheckMPI4PyAfterInit()
+{
+  std::string path;
+  try
+  {
+    const py::object modules = py::module_::import("sys").attr("modules");
+    if (not modules.contains("mpi4py.MPI"))
+      return {};
+    path = py::module_::import("mpi4py").attr("__file__").cast<std::string>();
+    if (modules["mpi4py.MPI"].attr("Is_initialized")().cast<bool>())
+      return {};
+    return MPI4PyMismatchMessage("mpi4py (" + path +
+                                 ") calls a second MPI library, which OpenSn did not initialize");
+  }
+  catch (const std::exception& error)
+  {
+    return "Checking mpi4py" + (path.empty() ? std::string() : " (" + path + ")") +
+           " failed: " + error.what();
+  }
+}
+
 bool
 InitializePETSc()
 {
