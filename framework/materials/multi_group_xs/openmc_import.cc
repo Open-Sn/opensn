@@ -325,11 +325,16 @@ MultiGroupXS::LoadFromOpenMC(const std::string& file_name,
   const bool beta_form = has_delayed_data and H5Has(file.Id(), path + "beta");
   std::vector<std::vector<double>> delayed_nu_sigma_f_by_family;
   std::vector<double> nu_prompt_sigma_f;
+  // The fission and production cross sections as read, before uniformly zero data are cleared,
+  // for the check of particle types below: a dataset flagged as fissionable that has fission or
+  // production only outside the neutron groups is refused, not loaded as nonfissionable.
+  std::vector<double> read_sigma_f, read_nu_sigma_f;
 
   if (mgxs.is_fissionable_)
   {
     // Fission
     mgxs.sigma_f_ = ReadOpenMCVector(file.Id(), path, "fission", num_groups, file_name);
+    read_sigma_f = mgxs.sigma_f_;
     if (not HasNonZero(mgxs.sigma_f_))
     {
       log.Log0Warning() << "The fission cross section specified in "
@@ -374,6 +379,7 @@ MultiGroupXS::LoadFromOpenMC(const std::string& file_name,
     OpenSnLogicalErrorIf(
       not IsNonNegative(mgxs.nu_sigma_f_),
       "Only non-negative total fission multiplication cross-section values are permitted.");
+    read_nu_sigma_f = mgxs.nu_sigma_f_;
     if (not HasNonZero(mgxs.nu_sigma_f_))
     {
       log.Log0Warning() << "The production cross section specified in "
@@ -547,8 +553,8 @@ MultiGroupXS::LoadFromOpenMC(const std::string& file_name,
   if (not mgxs.particle_types_.empty())
   {
     std::vector<std::pair<std::string, const std::vector<double>*>> data = {
-      {"fission", &mgxs.sigma_f_},
-      {"nu-fission", &mgxs.nu_sigma_f_},
+      {"fission", &read_sigma_f},
+      {"nu-fission", &read_nu_sigma_f},
       {"prompt-nu-fission", &mgxs.nu_prompt_sigma_f_},
       {"delayed-nu-fission", &mgxs.nu_delayed_sigma_f_},
       {"chi", &mgxs.chi_}};
