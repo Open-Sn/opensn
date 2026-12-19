@@ -216,6 +216,11 @@ private:
                                                 unsigned int num_groups);
   void InitializeLinearSystem();
   /**
+   * Creates an empty matrix of the coarse system with room for every entry that scattering,
+   * fission and the coupling to the neighbors can give. Collective.
+   */
+  Mat CreateCoarseMatrix() const;
+  /**
    * Chooses the coarse linear solver: LU while its estimated memory is small, FGMRES with an
    * additive Schwarz preconditioner otherwise. Collective.
    */
@@ -355,6 +360,8 @@ private:
   /// Whether petsc_options configure the coarse linear solver instead of the automatic choice.
   bool coarse_solver_from_options_ = false;
   CMFDCoarseMesh coarse_mesh_;
+  /// Space for each local row of the coarse matrices.
+  CMFDCoarseRowSizes coarse_row_sizes_;
   std::vector<double> coarse_phi_old_;
   std::vector<double> coarse_phi_new_;
   std::map<std::tuple<uint64_t, unsigned int>, double> coarse_phi_cache_;

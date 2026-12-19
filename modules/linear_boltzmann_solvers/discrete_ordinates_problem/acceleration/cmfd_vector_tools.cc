@@ -9,11 +9,14 @@
 #include "framework/mpi/mpi_utils.h"
 #include "framework/runtime.h"
 #include "framework/utils/error.h"
+#include <petscvec.h>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 #include <map>
 #include <set>
+#include <utility>
 
 namespace opensn
 {
@@ -49,6 +52,58 @@ CoarseGroupEnd(const unsigned int coarse_group,
 }
 
 } // namespace
+
+CMFDCoarseRowSizes
+CMFDCountCoarseRowEntries(const CMFDCoarseMesh& coarse_mesh, const unsigned int num_groups)
+{
+  const auto num_local = coarse_mesh.NumLocalCells();
+  const auto extents = BuildLocationExtents(num_local, opensn::mpi_comm);
+  // The rank that stores the rows of a coarse cell, which is not always the owner of the cell.
+  const auto row_rank = [&extents](const uint64_t global_id)
+  { return std::upper_bound(extents.begin(), extents.end(), global_id) - extents.begin() - 1; };
+
+  // Neighbors on the rank of the rows and on other ranks. All groups of a cell have the same.
+  std::array<Vec, 2> counts{};
+  for (auto& count : counts)
+    OpenSnPETScCall(VecCreateMPI(opensn::mpi_comm,
+                                 static_cast<PetscInt>(num_local),
+                                 static_cast<PetscInt>(coarse_mesh.NumGlobalCells()),
+                                 &count));
+  for (const auto& coarse_cell : coarse_mesh.LocalCells())
+  {
+    // Faces with different normals can have the same neighbor.
+    std::set<uint64_t> neighbors;
+    for (const auto& face : coarse_cell.faces)
+      if (face.has_neighbor)
+        neighbors.insert(face.neighbor_id);
+    const auto rank = row_rank(coarse_cell.global_id);
+    const auto num_near = std::count_if(
+      neighbors.begin(), neighbors.end(), [&](const uint64_t id) { return row_rank(id) == rank; });
+    const auto num_far = static_cast<std::ptrdiff_t>(neighbors.size()) - num_near;
+    const auto cell = static_cast<PetscInt>(coarse_cell.global_id);
+    OpenSnPETScCall(
+      VecSetValue(counts[0], cell, static_cast<PetscScalar>(num_near), INSERT_VALUES));
+    OpenSnPETScCall(VecSetValue(counts[1], cell, static_cast<PetscScalar>(num_far), INSERT_VALUES));
+  }
+
+  std::array<std::vector<PetscInt>, 2> sizes;
+  for (std::size_t i = 0; i < counts.size(); ++i)
+  {
+    OpenSnPETScCall(VecAssemblyBegin(counts[i]));
+    OpenSnPETScCall(VecAssemblyEnd(counts[i]));
+    const PetscScalar* values = nullptr;
+    OpenSnPETScCall(VecGetArrayRead(counts[i], &values));
+    // The groups of the cell itself are always on the rank of its rows.
+    const auto num_own = static_cast<PetscInt>(i == 0 ? num_groups : 0);
+    sizes[i].reserve(num_local * num_groups);
+    for (std::size_t c = 0; c < num_local; ++c)
+      sizes[i].insert(
+        sizes[i].end(), num_groups, num_own + static_cast<PetscInt>(PetscRealPart(values[c])));
+    OpenSnPETScCall(VecRestoreArrayRead(counts[i], &values));
+    OpenSnPETScCall(VecDestroy(&counts[i]));
+  }
+  return {std::move(sizes[0]), std::move(sizes[1])};
+}
 
 void
 CMFDCheckExchangeSize(const std::map<int, std::size_t>& records,
