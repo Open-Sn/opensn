@@ -13,7 +13,6 @@
 #include "framework/logging/log.h"
 #include "framework/runtime.h"
 #include "framework/data_types/allowable_range.h"
-#include "framework/utils/collective_error.h"
 #include "framework/utils/error.h"
 #include "framework/utils/collective_error.h"
 #include "framework/utils/caliper_scopes.h"
@@ -1094,12 +1093,21 @@ LBSProblem::CheckConfigurationErrors(std::vector<std::string>& errors) const
     }
 
   // Every material must agree on the particle species of each simulated group. A material with
-  // fewer groups than the simulation is already refused above.
+  // fewer groups than the simulation is already refused above. The materials are rank-local
+  // objects, so a reload can make them disagree on some ranks only: the check is made on each rank
+  // without MPI calls, and a failure on any rank is reported on every rank, with the error of the
+  // lowest failing rank, so that every rank reaches the same verdict.
+  std::optional<std::string> species_error;
   if (not has_fewer_groups)
+    species_error = CaptureLocalError(
+      [&] { CheckUntypedMaterials(xs_map, ResolveParticleTypes(xs_map, num_groups_)); });
+  bool species_failed = species_error.has_value();
+  mpi_comm.all_reduce(species_failed, mpi::op::logical_or<bool>());
+  if (species_failed)
   {
     try
     {
-      CheckUntypedMaterials(xs_map, ResolveParticleTypes(xs_map, num_groups_));
+      ThrowLocalErrorOnEveryRank<std::invalid_argument>(species_error);
     }
     catch (const std::invalid_argument& error)
     {
