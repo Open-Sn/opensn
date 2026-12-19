@@ -2838,6 +2838,8 @@ WrapSteadyState(py::module& slv)
           ``csda_energy_production_rate + csda_energy_inflow_rate +
           abs(csda_energy_cross_species_transfer_rate)``; the denominators take the
           magnitude of the transfer, which negative transfer entries can make negative.
+          As for the total, a zero denominator gives zero for a zero residual and signed
+          infinity otherwise.
           The species' collision and continuous losses less their energy transfers other
           than the annihilation photons add up to the total collision and continuous
           energy loss.

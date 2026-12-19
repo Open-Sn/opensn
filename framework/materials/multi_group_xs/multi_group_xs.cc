@@ -163,9 +163,11 @@ MultiGroupXS::Combine(
       n_precs += xs->GetPrecursors().size();
   } // for cross section
 
-  // An input without particle types has an absorption inferred from all its transfers. Combined
-  // with typed inputs, such an input must not transfer between groups of different species, which
-  // its absorption would count as a loss. Unknown entries form a species of their own.
+  // Combined with typed inputs, an input without particle types must not transfer between groups
+  // of different species: an absorption inferred without particle types subtracts such a transfer
+  // as scattering, where the combined species make it a loss of the sending species. The rule
+  // applies whether or not the absorption was given, which an input does not record. Unknown
+  // entries form a species of their own.
   const auto is_unknown = [](const ParticleType type) { return type == ParticleType::UNKNOWN; };
   if (not std::all_of(mgxs.particle_types_.begin(), mgxs.particle_types_.end(), is_unknown))
     for (size_t x = 0; x < xsecs.size(); ++x)

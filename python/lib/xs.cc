@@ -164,9 +164,11 @@ WrapMultiGroupXS(py::module& xs)
     - Particle types merge per group: an input without particle types, or with
       an unknown entry, takes the species of the other inputs, and different
       known species of a group raise an error. When the result has particle
-      types, an input without them must not transfer between groups of
-      different species, since its absorption was inferred from all of its
-      transfers; such an input raises an error. The combined fission data must
+      types, an input without them that has a nonzero zeroth-moment transfer
+      between groups of different species raises an error, whether its
+      absorption was given or inferred: an absorption inferred without particle
+      types subtracts such a transfer as scattering, where the combined species
+      make it a loss of the sending species. The combined fission data must
       also vanish outside the neutron groups, as for an input with particle
       types, so an input without them may have fission data in neutron groups
       only; otherwise an error is raised. The absorption cross sections are
@@ -420,7 +422,9 @@ WrapMultiGroupXS(py::module& xs)
     Get the particle species of each group as a list of names: ``"neutron"``,
     ``"photon"``, ``"electron"``, ``"positron"``, or ``"unknown"`` for a group
     whose species could not be inferred. The list is empty when the cross
-    sections have no particle types.
+    sections have no particle types. A list whose entries are all ``"unknown"``,
+    such as that of a CEPXS library loaded without ``particle_order``, means the
+    same as an empty list: the groups have no known species.
     )"
   );
   multigroup_xs.def_property_readonly(

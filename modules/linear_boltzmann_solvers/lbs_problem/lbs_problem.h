@@ -271,8 +271,10 @@ public:
    * In a problem whose map particle_types (see ResolveParticleTypes) has a known species, a
    * material without particle types must have no fission data in a group of the map whose species
    * is known and not neutron (see MultiGroupXS::CheckFissionData), and must not transfer particles
-   * between groups of different species (an unknown entry of the map is a species of its own): its
-   * absorption, inferred from all its transfers, would count such a transfer as a loss. Throws
+   * between groups of different species (an unknown entry of the map is a species of its own): an
+   * absorption inferred without particle types subtracts such a transfer as scattering, where the
+   * species of the map make it a loss of the sending species. The rule applies whether or not the
+   * absorption was given, which a material does not record. Throws
    * std::invalid_argument for the first such material, at its first such fission value, else at
    * its first such nonzero zeroth-moment transfer.
    */
