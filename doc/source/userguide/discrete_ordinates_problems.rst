@@ -1229,9 +1229,8 @@ The mesh may be repartitioned for the collided calculation because matching is
 performed using global cell IDs. A file that is missing, not HDF5, or
 incompatible on one rank only is refused on every rank, with the error of the
 lowest failing rank, both when the problem is constructed and when the file is
-read again during and after the solve; the solve no longer aborts with an MPI
-error in that case. Cross sections cannot be replaced through
-``SetXSMap`` after a problem has loaded an uncollided file.
+read again during and after the solve. Cross sections cannot be replaced
+through ``SetXSMap`` after a problem has loaded an uncollided file.
 
 Supported problem mode
 ----------------------
