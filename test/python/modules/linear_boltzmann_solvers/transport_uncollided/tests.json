@@ -5694,5 +5694,340 @@
         "abs_tol": 1e-06
       }
     ]
+  },
+  {
+    "file": "uncollided_particle_types_generate.py",
+    "comment": "Generate the uncollided flux files of uncollided_particle_types.py: two-group files with neutron and photon groups (sources in the neutron group only, in both groups, on a vacuum boundary face, with a reflecting boundary, adjoint, and dyadic strengths) and the one-group file of each source group",
+    "num_procs": 1,
+    "env": {
+      "OPENSN_NUM_THREADS": 4
+    },
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "UPT_GENERATED=",
+        "goldvalue": 1,
+        "abs_tol": 0.0
+      }
+    ]
+  },
+  {
+    "file": "uncollided_particle_types.py",
+    "comment": "Uncollided source and outflow per particle species, forward and adjoint: each species' production is the strength of its groups, its uncollided outflow that of the one-group file of its group, the species' uncollided outflows add up to the total, outflow less in-flow is the collided leakage plus the uncollided outflow, the species' balances close, and the total production is the sum of the productions by group in group order, as the file holds it",
+    "num_procs": 1,
+    "outfileprefix": "uncollided_particle_types_1",
+    "dependency": "uncollided_particle_types_generate.py",
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "UPT_SPECIES_LAYOUT=",
+        "goldvalue": 1,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UPT_PRODUCTION_MAX_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-14
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UPT_UNCOLLIDED_OUTFLOW_MAX_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UPT_UNCOLLIDED_SUM_MAX_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UPT_NET_OUTFLOW_MAX_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UPT_INTEGRAL_MAX_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UPT_IDENTITY_MAX=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UPT_CLOSURE_RATIO_MAX=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UPT_ZERO_SPECIES_MAX_ABS=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UPT_FO_SCALAR_EXACT=",
+        "goldvalue": 1,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "FloatCompare",
+        "key": "of which uncollided",
+        "wordnum": 7,
+        "gold": 0.3270594,
+        "rel_tol": 1e-06,
+        "skip_lines_until": "Balance table, neutron:"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "of which uncollided",
+        "wordnum": 7,
+        "gold": 0.0,
+        "abs_tol": 0.0,
+        "skip_lines_until": "Balance table, photon:"
+      }
+    ]
+  },
+  {
+    "file": "uncollided_particle_types.py",
+    "comment": "Same as uncollided_particle_types_1 on two ranks",
+    "num_procs": 2,
+    "outfileprefix": "uncollided_particle_types_2",
+    "dependency": "uncollided_particle_types_generate.py",
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "UPT_SPECIES_LAYOUT=",
+        "goldvalue": 1,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UPT_PRODUCTION_MAX_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-14
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UPT_UNCOLLIDED_OUTFLOW_MAX_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UPT_UNCOLLIDED_SUM_MAX_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UPT_NET_OUTFLOW_MAX_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UPT_INTEGRAL_MAX_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UPT_IDENTITY_MAX=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UPT_CLOSURE_RATIO_MAX=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UPT_ZERO_SPECIES_MAX_ABS=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UPT_FO_SCALAR_EXACT=",
+        "goldvalue": 1,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "FloatCompare",
+        "key": "of which uncollided",
+        "wordnum": 7,
+        "gold": 0.3270594,
+        "rel_tol": 1e-06,
+        "skip_lines_until": "Balance table, neutron:"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "of which uncollided",
+        "wordnum": 7,
+        "gold": 0.0,
+        "abs_tol": 0.0,
+        "skip_lines_until": "Balance table, photon:"
+      }
+    ]
+  },
+  {
+    "file": "uncollided_rates_by_group_parallel.py",
+    "comment": "Uncollided production and outflow rates by group of a point source and of a volumetric source, every cell ray traced against the material hull, on one rank: the production of each group is the strength of its sources, the rates by group add up to the totals, each group's rates are those of the one-group file of that group, and the outflow of each group is the exact escape rate of the box within the error of the volumetric source's angular quadrature",
+    "num_procs": 1,
+    "outfileprefix": "uncollided_rates_by_group_parallel_np1",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RBG_LAYOUT=",
+        "goldvalue": 1,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RBG_PRODUCTION_MAX_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RBG_SUM_MAX_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RBG_ONE_GROUP_MAX_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RBG_EXACT_OUTFLOW_MAX_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.01
+      }
+    ]
+  },
+  {
+    "file": "uncollided_rates_by_group_parallel.py",
+    "comment": "Uncollided production and outflow rates by group of a point source and of a volumetric source, every cell ray traced against the material hull, on two ranks, where the two groups are corrected on two ranks and the rates are summed over the ranks: the production of each group is the strength of its sources, the rates by group add up to the totals, each group's rates are those of the one-group file of that group, and the outflow of each group is the exact escape rate of the box within the error of the volumetric source's angular quadrature",
+    "num_procs": 2,
+    "outfileprefix": "uncollided_rates_by_group_parallel_np2",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RBG_LAYOUT=",
+        "goldvalue": 1,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RBG_PRODUCTION_MAX_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RBG_SUM_MAX_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RBG_ONE_GROUP_MAX_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RBG_EXACT_OUTFLOW_MAX_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.01
+      }
+    ]
+  },
+  {
+    "file": "uncollided_rates_by_group_parallel.py",
+    "comment": "Uncollided production and outflow rates by group of a point source and of a volumetric source, every cell ray traced against the material hull, on four ranks, where two ranks correct one group each and two correct nothing: the production of each group is the strength of its sources, the rates by group add up to the totals, each group's rates are those of the one-group file of that group, and the outflow of each group is the exact escape rate of the box within the error of the volumetric source's angular quadrature",
+    "num_procs": 4,
+    "outfileprefix": "uncollided_rates_by_group_parallel_np4",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RBG_LAYOUT=",
+        "goldvalue": 1,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RBG_PRODUCTION_MAX_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RBG_SUM_MAX_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RBG_ONE_GROUP_MAX_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RBG_EXACT_OUTFLOW_MAX_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.01
+      }
+    ]
+  },
+  {
+    "file": "uncollided_rates_by_group_many_sources.py",
+    "comment": "Uncollided production and outflow totals of a file of 16385 point sources in one cell, (1, 0) then 16384 of (0, 2^-53): the writer writes each total as the sum of its rates by group in group order, so they agree exactly although the strengths summed over the sources would differ by 1.8e-12 relative, and a problem with particle types reads the file; long, as the sources are traced one by one",
+    "num_procs": 1,
+    "weight_class": "long",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RBGM_PRODUCTION_BY_GROUP_EXACT=",
+        "goldvalue": 1,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RBGM_PRODUCTION_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RBGM_OUTFLOW_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "RBGM_READ=",
+        "goldvalue": 1,
+        "abs_tol": 0.0
+      }
+    ]
   }
 ]

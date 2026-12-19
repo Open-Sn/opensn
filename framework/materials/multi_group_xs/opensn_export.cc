@@ -10,6 +10,7 @@
 #include <cmath>
 #include <iomanip>
 #include <limits>
+#include <sstream>
 
 namespace opensn
 {
@@ -79,6 +80,42 @@ MultiGroupXS::ExportToOpenSnXSFile(const std::string& file_name, const double fi
     }
   }
 
+  // Particle species are written only when every group has a known species. The native format
+  // has no name for an unknown species.
+  const auto& particle_types = GetParticleTypes();
+  const bool write_particle_types =
+    not particle_types.empty() and
+    std::none_of(particle_types.begin(),
+                 particle_types.end(),
+                 [](const ParticleType type) { return type == ParticleType::UNKNOWN; });
+
+  // With neutron multiplication, total minus scattering can be negative. The file format only
+  // accepts nonnegative explicit absorption, so such an absorption is omitted and the reader infers
+  // it again, with the particle types the file holds. That gives it back only if it was inferred
+  // that way; a mixture of inferred and given absorption, for example, can differ.
+  const auto& sigma_a = GetSigmaAbsorption();
+  const bool write_sigma_a = not sigma_a.empty() and IsNonNegative(sigma_a);
+  if (not sigma_a.empty() and not write_sigma_a)
+  {
+    const auto inferred =
+      InferAbsorption(write_particle_types ? particle_types : std::vector<ParticleType>{});
+    for (unsigned int g = 0; g < GetNumGroups(); ++g)
+    {
+      const double scale =
+        std::max({std::abs(GetSigmaTotal()[g]), std::abs(sigma_a[g]), std::abs(inferred[g])});
+      if (std::abs(inferred[g] - sigma_a[g]) > 1.0e-12 * scale)
+      {
+        std::ostringstream err;
+        err << std::setprecision(std::numeric_limits<double>::max_digits10)
+            << "Cannot export an absorption cross section with a negative entry that the reader "
+               "would not infer again: the native format accepts only nonnegative SIGMA_A, and "
+               "the absorption inferred from the transfers in group "
+            << g << " is " << inferred[g] << ", not " << sigma_a[g] << ".";
+        OpenSnLogicalError(err.str());
+      }
+    }
+  }
+
   // Open the output file
   std::ofstream ofile(file_name);
   ofile << std::setprecision(std::numeric_limits<double>::max_digits10);
@@ -90,6 +127,15 @@ MultiGroupXS::ExportToOpenSnXSFile(const std::string& file_name, const double fi
   ofile << "NUM_MOMENTS " << GetScatteringOrder() + 1 << "\n";
   if (write_fission and not precursors.empty())
     ofile << "NUM_PRECURSORS " << precursors.size() << "\n";
+
+  // Particle species
+  if (write_particle_types)
+  {
+    ofile << "\nPARTICLE_TYPES_BEGIN\n";
+    for (size_t g = 0; g < particle_types.size(); ++g)
+      ofile << g << " " << ParticleTypeName(particle_types[g]) << "\n";
+    ofile << "PARTICLE_TYPES_END\n";
+  }
 
   // Basic cross-section data
   // A native grid has one shared bound between adjacent groups. A multi-particle
@@ -105,10 +151,9 @@ MultiGroupXS::ExportToOpenSnXSFile(const std::string& file_name, const double fi
 
   // SIGMA_T is mandatory even in a void. Zero and signed response data also carry meaning.
   Print1DXS(ofile, "SIGMA_T", GetSigmaTotal());
-  // With neutron multiplication, total minus scattering can be negative. The file
-  // format only accepts nonnegative explicit absorption, so let the reader recover it.
-  if (not GetSigmaAbsorption().empty() and IsNonNegative(GetSigmaAbsorption()))
-    Print1DXS(ofile, "SIGMA_A", GetSigmaAbsorption());
+  // A negative absorption is omitted, and the reader infers it again (checked above).
+  if (write_sigma_a)
+    Print1DXS(ofile, "SIGMA_A", sigma_a);
   if (not GetEnergyDeposition().empty())
     Print1DXS(ofile, "ENERGY_DEPOSITION", GetEnergyDeposition());
 

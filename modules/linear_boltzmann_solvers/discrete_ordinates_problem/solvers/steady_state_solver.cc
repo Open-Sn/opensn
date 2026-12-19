@@ -98,8 +98,10 @@ SteadyStateSourceSolver::ExecuteSolver()
   converged_ = CheckTransportSolveConverged("The steady-state solve");
   do_problem_->RecordBoundaryInflow();
 
+  // The uncollided flux is read again here. A read that fails on one rank is raised on every rank,
+  // so that no rank goes on alone into the collective work below.
   if (do_problem_->HasUncollidedFlux())
-    do_problem_->ComputeFluxFromUncollided();
+    RunWithCollectiveErrors([this] { do_problem_->ComputeFluxFromUncollided(); });
 
   if (options.use_precursors)
     ComputePrecursors(*do_problem_);

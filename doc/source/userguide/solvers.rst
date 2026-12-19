@@ -894,6 +894,198 @@ Important points:
    time march is conceptually fixed and Python only needs hooks. A manual
    ``Advance`` loop is better when Python is actively steering the run.
 
+Balance Table
+-------------
+
+:py:meth:`ComputeBalanceTable` of the steady-state, transient, power-iteration,
+and nonlinear k-eigenvalue solvers summarizes where particles are produced and
+lost. The rates are integrals over the whole domain and all groups:
+
+* ``production_rate``: fixed, fission, and precursor sources (scaled by
+  :math:`1/k_\text{eff}` in a k-eigenvalue solve),
+* ``absorption_rate``: :math:`\sum_g\int\sigma_{a,g}\phi_{0,g}\,dV`,
+* ``inflow_rate`` and ``outflow_rate``: the particles entering and leaving
+  through the boundaries, and
+* ``balance``: ``production_rate + inflow_rate - absorption_rate -
+  outflow_rate``.
+
+Cross sections that give a transfer between groups of different particle
+species (neutron to photon, for example) make the absorption of a coupled
+problem easy to misread: the neutron that is removed by a capture and the
+photon that this capture produces appear in different groups. The table of a
+typed problem therefore reports each species separately, together with the
+rate at which the species gains particles from the others.
+
+Typed problems
+~~~~~~~~~~~~~~
+
+A problem is *typed* when at least one group of its materials has a known
+particle species (``neutron``, ``photon``, ``electron``, or ``positron``; see
+:doc:`materials_xs`). A problem without particle types reports its table
+exactly as before. Within a typed problem the
+absorption cross section inferred from the total and the scattering matrix
+when the cross sections are loaded subtracts only the transfers between
+groups of the same species, as given by the cross sections' own particle
+types. A transfer to another species is not subtracted as scattering: the
+receiving species gains a source (``cross_species_transfer_rate`` below), and
+the sending species keeps the loss in its absorption.
+
+For each species :math:`s` the table holds
+
+* ``absorption_rate``, ``production_rate``, ``inflow_rate``, and
+  ``outflow_rate``: the same rates, restricted to the groups of :math:`s`
+  (the absorption uses the absorption cross section of the species' own
+  groups),
+* ``cross_species_transfer_rate``:
+
+  .. math::
+
+     X_s = \sum_{\text{cells}}\;\sum_{g\in s}\;\sum_{h\notin s}
+     S_{0}[g\leftarrow h]\,\phi_{0,h}\,V,
+
+  the P0 transfers from groups of other species into the groups of :math:`s`.
+  It is a gain of :math:`s`; the loss is already in the absorption of the
+  sending species. This P0 part is not scaled by :math:`1/k_\text{eff}`, and
+* ``annihilation_photon_rate``: present when the problem has a CSDA
+  annihilation coupling into a group of the species (see :doc:`csda`); it is
+  0.0 when no positron emits. Its ``cross_species_transfer_rate`` includes
+  these photons, scaled by the balance table's scaling factor as the
+  total's production is (:math:`1/k_\text{eff}` in the eigenvalue solvers),
+  and this key holds that part. The total counts the photons once, in
+  ``production_rate``, and nets only the P0 transfers out of its absorption.
+  The sum over the species of ``cross_species_transfer_rate`` less
+  ``annihilation_photon_rate`` is therefore the total's transfer,
+* ``inactive_transfer_rate``: present when a material has more groups than the
+  problem transports (see below), and
+* ``balance``: ``production_rate + inflow_rate + cross_species_transfer_rate -
+  absorption_rate - outflow_rate``, less ``inactive_transfer_rate`` when
+  present, which vanishes for a converged steady state.
+
+The top-level rates keep their names and meaning for every problem. In a typed
+problem ``absorption_rate`` is net of the cross-species transfers: the sum of
+the species' absorption rates, less the sum of their P0 transfer rates, which
+is what the same data give when the absorption is inferred over all groups,
+and less the part of the inactive transfer that the species' absorption already
+counts (see below). The annihilation photons are not netted out, since the
+total counts them in ``production_rate``. So
+``production_rate + inflow_rate - absorption_rate - outflow_rate`` equals the
+total ``balance`` for a problem without omitted groups, and scripts that read
+only the top-level entries work unchanged. With omitted groups the total
+``balance`` is that sum less the total ``inactive_transfer_rate``. The preCICE
+recipe of :doc:`precice_coupling`, which takes the source rate from
+``production_rate + inflow_rate``, is unchanged.
+
+Omitted groups
+~~~~~~~~~~~~~~
+
+When a material has more groups than the problem transports, the total
+``inactive_transfer_rate`` (see :doc:`discrete_ordinates_problems`) is split by
+species. A transfer from a simulated group into an omitted group of the same
+species is not in the absorption, which counts transfers between groups of one
+species only, so it stays out of the species' absorption and the species
+subtracts it, as ``inactive_transfer_rate``, in its balance. A transfer into an
+omitted group of another species is already a loss in the absorption of the
+sending species, so it is not subtracted again; the total's absorption is net
+of it. The species balances then add up to the total balance. The split follows
+the absorption of the balance: the material's particle types in a forward
+solve and the problem's in an adjoint solve.
+
+A forward material without particle types has no species of its own for its
+omitted groups. All its transfers into omitted groups are then assigned to the
+sending group's species as inactive transfer, and none of them is netted out of
+the total's absorption.
+
+Adjoint mode
+~~~~~~~~~~~~
+
+In an adjoint solve the transfer matrices are transposed. A transfer from the
+neutron to the photon group in the forward problem becomes a gain of the
+*neutron* table, ``cross_species_transfer_rate`` is evaluated with the
+transposed matrices, and the absorption of a species subtracts the transposed
+entries between its own groups only. The totals are the same as for the
+all-species adjoint table of the same data.
+
+Python dictionary and log
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+For a problem without particle types the dictionary returned by
+:py:meth:`ComputeBalanceTable` is unchanged. For a typed problem it has the
+same top-level keys and one more, ``species``: a dictionary from the species
+name to a dictionary with the keys ``absorption_rate``, ``production_rate``,
+``inflow_rate``, ``outflow_rate``, ``cross_species_transfer_rate``, and
+``balance``, plus ``inactive_transfer_rate`` and ``annihilation_photon_rate``
+where they apply, in the group order of each species' first appearance.
+
+.. code-block:: python
+
+   table = solver.ComputeBalanceTable()
+   total_balance = table["balance"]
+   for name, rates in table["species"].items():
+       print(name, rates["cross_species_transfer_rate"], rates["balance"])
+
+In a CSDA problem the ``balance`` key is omitted in the total and in every
+species table, which report ``csda_particle_balance`` instead (see
+:doc:`csda`); the example then raises ``KeyError``. Read
+``table.get("balance")`` or the CSDA keys in that case.
+
+The problem resolves the species of its groups once, when it is initialized.
+If the materials change afterwards, for example by reloading cross sections in
+place, :py:meth:`ComputeBalanceTable` resolves the species again and raises an
+error (on every rank) when the resolved map differs from the one the problem
+fixed, or when the materials no longer resolve to a map; in the second case the
+error reports the problem found in the materials. Re-initialize the problem,
+for example by calling :py:meth:`SetXSMap` again. A reload that leaves the
+resolved map unchanged is accepted, unless it leaves a material without
+particle types with fission data outside the neutron groups or a transfer
+between groups of different species, which a new problem refuses too.
+
+With ``compute_balance`` set, the log is printed at the end of :meth:`Execute`
+(and after each step of a transient). It shows the total block as before,
+followed by one block for each species of a typed problem.
+
+Worked example
+~~~~~~~~~~~~~~
+
+Take two groups on a reflecting slab of 10 cm, 10 cells, with a unit source
+in the neutron group. The neutron group (``neutron``) has total cross section
+1.0, self-scatter 0.5, and absorption 0.5. The photon group (``photon``) has
+total cross section 0.1, self-scatter 0.02, and absorption 0.08. The
+neutron-to-photon transfer is 0.3. The scalar fluxes are 2.0 and 7.5. A
+forward solve gives the following rates, per unit cross-section area:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Table
+     - absorption
+     - production
+     - transfer
+     - balance
+   * - neutron
+     - 10.0
+     - 10.0
+     - 0.0
+     - 0.0
+   * - photon
+     - 6.0
+     - 0.0
+     - 6.0
+     - 0.0
+   * - total
+     - 10.0
+     - 10.0
+     - (none)
+     - 0.0
+
+The photons have no source of their own (production 0.0): their gain of 6.0
+is the transfer from the neutron group, which equals their absorption. The total
+absorption is :math:`10.0 + 6.0 - 6.0 = 10.0`, equal to the production, so
+the total balances without counting the photons twice. In the adjoint solve of
+the same data with a unit adjoint source in the photon group, the neutron table
+reads absorption 37.5, production 0.0, and transfer 37.5, the photon table
+absorption 10.0, production 10.0, and transfer 0.0, and the total absorption
+is :math:`37.5 + 10.0 - 37.5 = 10.0`.
+
 Balance Reporting
 -----------------
 
@@ -916,6 +1108,24 @@ The inventory residual is again at the level of the iterative tolerances. This i
 to check that a transient step is behaving sensibly. Pass
 ``compute_balance=True`` to print this table after every timestep, as the
 steady-state and k-eigenvalue solvers print theirs after :meth:`Execute`.
+
+In a typed problem (see `Typed problems`_ above) each species' table in the
+``species`` dictionary also holds the five inventory entries, summed over the
+species' own groups: ``initial_inventory``, ``final_inventory``,
+``predicted_inventory_change``, ``actual_inventory_change``, and
+``inventory_residual``. The predicted change of a species is, for the theta
+scheme, the timestep multiplied by its ``balance``, which includes its
+``cross_species_transfer_rate``; for BDF2 it is :math:`\theta_n \Delta t\,`
+times its ``balance`` :math:`+ w (N_s^n - N_s^{n-1})`, with :math:`N_s` the
+inventory of the species' own groups; the actual change is ``final_inventory -
+initial_inventory``, and the residual is the actual minus the predicted change.
+Under BDF2 each species table carries the history term from its own groups'
+inventory, as the total does, so the species entries sum to the total. The theta
+scheme balances each group, and the same-species absorption together with the
+cross-species transfer makes the balance of each species exact in the same way,
+so every species closes at the level of the iterative tolerances, as the total
+does. The logged species blocks list the same entries. A problem without
+particle types reports only the total.
 
 .. note::
 

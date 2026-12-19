@@ -161,6 +161,18 @@ WrapMultiGroupXS(py::module& xs)
     - CEPXS stopping power and energy-deposition responses are density-weighted
       along with the other cross sections. Particle-species energy bounds are preserved.
     - If inverse velocity is present, all inputs must have identical values.
+    - Particle types merge per group: an input without particle types, or with
+      an unknown entry, takes the species of the other inputs, and different
+      known species of a group raise an error. When the result has particle
+      types, an input without them that has a nonzero zeroth-moment transfer
+      between groups of different species raises an error, whether its
+      absorption was given or inferred: an absorption inferred without particle
+      types subtracts such a transfer as scattering, where the combined species
+      make it a loss of the sending species. The combined fission data must
+      also vanish outside the neutron groups, as for an input with particle
+      types, so an input without them may have fission data in neutron groups
+      only; otherwise an error is raised. The absorption cross sections are
+      combined as given, not inferred again.
 
     Examples
     --------
@@ -183,18 +195,43 @@ WrapMultiGroupXS(py::module& xs)
        const std::string& file_name,
        const std::string& dataset_name,
        double temperature,
-       const std::vector<std::string>& extra_xs_names)
+       const std::vector<std::string>& extra_xs_names,
+       const std::vector<std::string>& particle_types)
     {
-      self.ReplaceContents(
-        MultiGroupXS::LoadFromOpenMC(file_name, dataset_name, temperature, extra_xs_names));
+      self.ReplaceContents(MultiGroupXS::LoadFromOpenMC(
+        file_name, dataset_name, temperature, extra_xs_names, particle_types));
     },
     R"(
     Load multi-group cross sections from an OpenMC cross-section file into this
     object.
 
+    Parameters
+    ----------
+    file_name : str
+        OpenMC multi-group library (HDF5) to load.
+    dataset_name : str
+        Name of the cross-section dataset in the library.
+    temperature : float
+        Temperature of the data to load, in K.
+    extra_xs_names : List[str], default=[]
+        Names of additional one-dimensional datasets to load as custom cross
+        sections.
+    particle_types : List[str], default=[]
+        Particle species of each group, one entry per group. Valid entries are
+        ``"neutron"``, ``"photon"``, ``"electron"``, and ``"positron"``. The
+        absorption cross section is then inferred from the transfers to groups
+        of the same species only, and fission data must vanish outside the
+        neutron groups. When empty, the groups have no particle types and the
+        absorption is inferred from all transfers. A wrong number of entries,
+        an unknown name, or fission data outside the neutron groups raises
+        ``ValueError``.
+
     Notes
     -----
     This method mutates ``self`` by replacing its current contents.
+
+    OpenMC absorption data are not read; the absorption is inferred from the
+    total cross section and the zeroth-moment transfers.
 
     When the library has delayed groups, each becomes a precursor family, and the
     delayed data of a fissionable dataset is read in OpenMC's beta form (``beta``
@@ -209,7 +246,8 @@ WrapMultiGroupXS(py::module& xs)
     py::arg("file_name"),
     py::arg("dataset_name"),
     py::arg("temperature"),
-    py::arg("extra_xs_names") = std::vector<std::string>()
+    py::arg("extra_xs_names") = std::vector<std::string>(),
+    py::arg("particle_types") = std::vector<std::string>()
   );
   multigroup_xs.def(
     "LoadFromCEPXS",
@@ -369,6 +407,25 @@ WrapMultiGroupXS(py::module& xs)
     "sigma_a",
     XS_GETTER(GetSigmaAbsorption),
     "Get absorption cross section."
+  );
+  multigroup_xs.def_property_readonly(
+    "particle_types",
+    [](const MultiGroupXS& self)
+    {
+      std::vector<std::string> names;
+      names.reserve(self.GetParticleTypes().size());
+      for (const auto type : self.GetParticleTypes())
+        names.push_back(ParticleTypeName(type));
+      return names;
+    },
+    R"(
+    Get the particle species of each group as a list of names: ``"neutron"``,
+    ``"photon"``, ``"electron"``, ``"positron"``, or ``"unknown"`` for a group
+    whose species could not be inferred. The list is empty when the cross
+    sections have no particle types. A list whose entries are all ``"unknown"``,
+    such as that of a CEPXS library loaded without ``particle_order``, means the
+    same as an empty list: the groups have no known species.
+    )"
   );
   multigroup_xs.def_property_readonly(
     "energy_deposition",

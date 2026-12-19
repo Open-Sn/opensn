@@ -254,6 +254,8 @@ For most transport materials, the most important top-level sections are:
 * ``GROUP_STRUCTURE_BEGIN`` ... ``GROUP_STRUCTURE_END`` (optional)
 * ``SIGMA_T_BEGIN`` ... ``SIGMA_T_END``
 * ``SIGMA_A_BEGIN`` ... ``SIGMA_A_END`` (optional)
+* ``PARTICLE_TYPES_BEGIN`` ... ``PARTICLE_TYPES_END`` (optional; see
+  "Particle Types and Coupled Neutron-Photon Data" below)
 * ``TRANSFER_MOMENTS_BEGIN`` ... ``TRANSFER_MOMENTS_END`` (optional)
 * ``INV_VELOCITY_BEGIN`` ... ``INV_VELOCITY_END`` or
   ``VELOCITY_BEGIN`` ... ``VELOCITY_END`` (optional)
@@ -266,7 +268,10 @@ Important details:
   Legendre order. For example, ``NUM_MOMENTS 1`` means isotropic scattering
   only.
 * If ``SIGMA_A`` is omitted, OpenSn will infer absorption from the total cross
-  section and the zeroth transfer matrix when possible.
+  section and the zeroth transfer matrix when possible. With a
+  ``PARTICLE_TYPES`` section, only the transfers to groups of the same species
+  are subtracted (see "Particle Types and Coupled Neutron-Photon Data" below).
+  A given ``SIGMA_A`` is never replaced.
 * The transfer matrix entries use
   ``M_GFROM_GTO_VAL moment g_from g_to value``.
 * The sections with one value per group or per precursor family (``SIGMA_T``,
@@ -468,6 +473,157 @@ When the native ``PRODUCTION_MATRIX`` form is used, delayed-neutron precursor
 data is currently not allowed in the same material. This avoids ambiguity over
 whether the matrix already contains delayed production.
 
+Particle Types and Coupled Neutron-Photon Data
+----------------------------------------------
+
+A native file may name the particle species of its groups with an optional
+``PARTICLE_TYPES`` section. It holds one ``group name`` entry per group, and
+the names are ``neutron``, ``photon``, ``electron``, and ``positron``
+(lowercase). Every group must be listed exactly once. The section may appear
+once, after ``NUM_GROUPS``:
+
+.. code-block:: none
+
+   PARTICLE_TYPES_BEGIN
+   0 neutron
+   1 photon
+   PARTICLE_TYPES_END
+
+The group index is written with digits only, and only whitespace or a ``#``
+comment may follow the name. An unknown name, a missing or repeated group, an
+index outside the groups, and a second section are errors. ``LoadFromOpenSn``
+stores the species in the per-group particle types of the material, as
+``LoadFromCEPXS`` does for its libraries, and ``Combine`` merges them as for
+CEPXS data. A file without the section reads as before: the data have no
+particle types (``particle_types`` is an empty list), the absorption is inferred
+from all transfers, and the check on fission data below does not apply.
+
+A coupled neutron-photon material writes the neutron-to-photon yields as
+ordinary ``TRANSFER_MOMENTS`` entries. In the file below,
+``M_GFROM_GTO_VAL 0 0 1 0.3`` is the production cross section of
+photons in group 1 from group-0 neutrons, in the units of any other transfer
+(the source multiplies it by the group-0 flux). The yield per collision is
+this entry divided by the total cross section of group 0, here 1.0, so the two
+coincide:
+
+.. code-block:: none
+
+   NUM_GROUPS 2
+   NUM_MOMENTS 1
+
+   PARTICLE_TYPES_BEGIN
+   0 neutron
+   1 photon
+   PARTICLE_TYPES_END
+
+   SIGMA_T_BEGIN
+   0 1.0
+   1 0.1
+   SIGMA_T_END
+
+   SIGMA_A_BEGIN
+   0 0.5
+   1 0.08
+   SIGMA_A_END
+
+   TRANSFER_MOMENTS_BEGIN
+   M_GFROM_GTO_VAL 0 0 0 0.5
+   M_GFROM_GTO_VAL 0 0 1 0.3
+   M_GFROM_GTO_VAL 0 1 1 0.02
+   TRANSFER_MOMENTS_END
+
+Absorption follows from the species. If ``SIGMA_A`` is omitted, the absorption
+of group :math:`g` is its total cross section minus the zeroth-moment
+transfers out of :math:`g` into groups of the same species only. A transfer to
+a group of another species is not subtracted as scattering: the receiving
+species gains a source, and the loss of group :math:`g` stays in its
+absorption. Groups whose species is unknown form one species of their own
+and match only each other. A given ``SIGMA_A`` is used as it is: OpenSn does
+not replace it and does not test it against the transfers. In the file above,
+omitting ``SIGMA_A`` gives 0.5 for the neutron group (1.0 - 0.5; the 0.3
+photon yield is not subtracted as scattering, so it stays in the absorption)
+and 0.08 for the photon group (0.1 - 0.02).
+
+A file with the section is checked for one thing: fission data must vanish
+outside the neutron groups. This covers ``SIGMA_F``, ``NU_SIGMA_F``, ``NU``,
+``NU_PROMPT``, ``NU_DELAYED``, ``CHI``, ``CHI_PROMPT``, ``CHI_DELAYED``, and
+the ``PRODUCTION_MATRIX`` entries whose destination or source group is not a
+neutron group. Photofission and photons born in fission are not supported. The
+error names the section and the group or entry. ``BETA`` is not checked.
+
+The exporter writes the section as well. The native-format export
+(``ExportToOpenSnXSFile``) writes ``PARTICLE_TYPES`` after ``NUM_PRECURSORS``
+when every group has a known species. It is omitted when any group is unknown,
+since the native format has no name for an unknown species, and the exported
+file then reads back untyped. The ``particle_types`` property of
+:py:class:`pyopensn.xs.MultiGroupXS` lists the species of the groups as names
+(``"neutron"``, ``"photon"``, ``"electron"``, ``"positron"``, or ``"unknown"``),
+and is empty when the cross sections have no particle types.
+
+The format takes only a nonnegative ``SIGMA_A``, so an absorption with a
+negative entry is not written, and the reader infers it again with the written
+particle types. The export raises an error when that inference does not give the
+absorption back, within 1e-12 of the largest of the total, the absorption, and
+the inferred value in each group (for example for a mixture of inferred and
+given absorption).
+
+An all-unknown list is the same as no list. The following are refused:
+
+* ``Combine`` of typed and untyped inputs when an untyped input has a nonzero
+  zeroth-moment transfer between groups that the combined cross section assigns
+  to different species, also when its ``SIGMA_A`` was given. An absorption
+  inferred without particle types subtracts such a transfer as scattering,
+  where the species rule makes it a loss of the sending species. In the file
+  above, a neutron-to-photon transfer of 0.3 from a neutron group with total
+  1.0 and an in-group transfer of 0.5 would infer 1.0 - (0.5 + 0.3) = 0.2,
+  where the species rule gives 0.5. Label the input.
+  The absorption cross sections are combined as given, not inferred again.
+  Different known species of one group in the inputs are refused as well.
+* A problem whose materials give at least one group a known species, when a
+  material without particle types has such a transfer between groups of
+  different species, also when its ``SIGMA_A`` was given, for the same reason.
+  The error names the block and the first crossing, and asks to label the
+  material.
+* Materials that assign different species to the same group, in one problem.
+  The species of a group is the species any material gives it; materials
+  without particle types, or with an unknown entry, take it from the others.
+* Fission data of a material or an input without particle types, when it takes
+  the species of the others (in ``Combine``) or of the problem, outside the
+  neutron groups. The same rule as for a typed file applies: that data must
+  vanish outside the neutron groups of the combination or of the problem. The
+  problem error names the block.
+* A typed material with fewer groups than the problem simulates. A material
+  with more groups is read for its first groups only, as for any other
+  material, and the species of the extra groups are ignored.
+* CSDA transport with a material whose particle types do not have exactly as
+  many entries as the problem has groups.
+
+A problem fixes the species of its groups when it is initialized. If the
+particle types of a material change afterwards, for example when its cross
+sections are reloaded in place, the balance tables and the CSDA
+charge-deposition field functions of the problem raise an error when the
+species of the groups, resolved again from the materials, differ from those the
+problem fixed; the error names the first group that changed and its old and new
+species, and when a material without particle types has fission data outside
+the neutron groups or a transfer between groups of different species, which a
+new problem refuses too. They also raise when the materials no longer resolve
+to a map of species, for example because two materials now assign different
+species to a group; the error then reports the problem found in the materials.
+Every rank raises it when any rank fails. Re-initialize the problem, for
+example by setting its cross-section map again with
+:py:meth:`pyopensn.solver.LBSProblem.SetXSMap`. A reload that keeps the species
+of every group is accepted.
+
+The section changes nothing else. The treatment of a file without the section
+is unchanged. The importer for CEPXS files differs only in the absorption of
+labeled libraries (see "Loading CEPXS-BFP Files").
+
+.. note::
+
+   Transfers between species are production terms, not scattering. A given
+   ``SIGMA_A`` states the absorption directly, and OpenSn does not test it
+   against the transfers, so check that it is the absorption you intend.
+
 Loading OpenMC MGXS Files
 =========================
 
@@ -491,6 +647,10 @@ Parameters:
 * ``temperature``: the requested temperature in kelvin
 * ``extra_xs_names``: an optional list of additional named one-dimensional
   datasets to import as custom XS
+* ``particle_types``: an optional list with the particle species of the
+  groups, one name per group, from ``"neutron"``, ``"photon"``,
+  ``"electron"``, and ``"positron"`` (lowercase). The default empty list gives
+  no particle types
 
 Example:
 
@@ -510,6 +670,24 @@ Example:
    total cross section and transfer matrix rather than trusting the OpenMC
    absorption dataset directly. This makes the imported data less sensitive to
    small inconsistencies or statistical noise.
+
+   With ``particle_types``, the recomputed absorption subtracts only the
+   transfers to groups of the same species, as for a native file, so the
+   neutron-to-photon yields of a coupled library stay out of the neutron
+   absorption. Fission data must then vanish outside the neutron groups. A
+   wrong number of names, an unknown name, or fission data outside the neutron
+   groups raises ``ValueError``. OpenMC libraries carry no species of their
+   own, so label the groups when the library holds more than one species:
+
+   .. code-block:: python
+
+      xs_np = MultiGroupXS()
+      xs_np.LoadFromOpenMC(
+          file_name="coupled.h5",
+          dataset_name="set1",
+          temperature=294.0,
+          particle_types=["neutron", "neutron", "photon", "photon"],
+      )
 
    When delayed-neutron data is present, OpenSn also imports precursor-group
    information, prompt and delayed fission production, precursor decay
@@ -606,7 +784,15 @@ Parameters:
 * ``csda_format``: whether to use OpenSn's CSDA CEPXS row convention
 * ``particle_order``: optional particle names for the energy-reset blocks, in
   the order reported by CEPXS. Valid names are ``"electron"``, ``"photon"``,
-  and ``"positron"``, with at most one block of each type
+  and ``"positron"``, with at most one block of each type. With
+  ``particle_order``, or for a single-block CSDA library with nonzero stopping
+  power (labeled electron), the groups carry particle species, and the
+  absorption is inferred from the total cross section minus the zeroth-moment
+  transfers to groups of the same species only, as for a native file with a
+  ``PARTICLE_TYPES`` section. The transfers between species (for example
+  photon to electron) are productions and are not subtracted from the
+  absorption of the sending group. Without labels the absorption is
+  inferred from all transfers, as before
 
 For ordinary CEPXS transport data, leave ``csda_format`` at its default value of
 ``False``. For charged-particle CSDA transport, load the library with:
@@ -645,8 +831,11 @@ The particle names in the file set the species of each group. Each species keeps
 its own group structure, so photons and electrons may have different maximum and
 cutoff energies. The values are macroscopic at the material density used by
 Radiant. The import adds energy deposition and the named custom cross section
-``charge_deposition`` when the library contains them. Absorption is derived
-from the total and transfer cross sections. Libraries produced in Radiant's OpenSn CSDA mode store reals with 17
+``charge_deposition`` when the library contains them. Absorption is derived from
+the total cross section minus the P0 transfers out of the group into groups of
+the same species; a transfer to a group of another species is a production of
+that species and is not subtracted.
+Libraries produced in Radiant's OpenSn CSDA mode store reals with 17
 significant digits. Standard Radiant libraries store six significant digits, which can
 shift the absorption derived from large total cross sections by about 1 cm\ :sup:`-1`.
 

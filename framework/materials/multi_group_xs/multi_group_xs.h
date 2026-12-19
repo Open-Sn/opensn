@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -27,8 +28,18 @@ enum class ParticleType
   UNKNOWN = 0,
   PHOTON,
   ELECTRON,
-  POSITRON
+  POSITRON,
+  NEUTRON
 };
+
+/// Returns the lower-case name of a particle species: "unknown" for ParticleType::UNKNOWN.
+std::string ParticleTypeName(ParticleType type);
+
+/**
+ * Returns the particle species with the given lower-case name, one of "neutron", "photon",
+ * "electron", and "positron", or no value for any other name.
+ */
+std::optional<ParticleType> ParticleTypeFromName(const std::string& name);
 
 class MultiGroupXS
 {
@@ -94,6 +105,12 @@ public:
    * \param fission_scaling A factor to scale fission data to. This is generally equal to \f$
    *        1/k_{eff} \f$. Generally, this is done to create exactly critical cross sections for a
    *        transient initial condition.
+   *
+   * A PARTICLE_TYPES section is written when every group has a known particle species. The
+   * native format accepts only a nonnegative SIGMA_A, so an absorption with a negative entry is
+   * omitted and inferred again by the reader; the export then throws std::logic_error unless that
+   * inference, with the particle types written, gives the absorption back within 1e-12 of the
+   * largest magnitude of the total, the absorption and the inferred value of each group.
    */
   void ExportToOpenSnXSFile(const std::string& file_name, double fission_scaling = 1.0) const;
 
@@ -130,6 +147,26 @@ public:
   const std::vector<double>& GetEnergyDeposition() const { return energy_deposition_; }
   const std::vector<double>& GetStoppingPower() const { return stopping_power_; }
   const std::vector<ParticleType>& GetParticleTypes() const { return particle_types_; }
+
+  /**
+   * Checks that fission data vanish in every group whose species in particle_types is known and
+   * not neutron; groups of unknown species and groups beyond particle_types are not checked. Each
+   * entry of data names a per-group fission quantity, and matrix, named matrix_name, is a
+   * production matrix [to group][from group]. Throws std::invalid_argument for the first nonzero
+   * value in such a group. Photofission and photons born in fission are not supported.
+   */
+  static void CheckFissionParticleTypes(
+    const std::vector<ParticleType>& particle_types,
+    const std::vector<std::pair<std::string, const std::vector<double>*>>& data,
+    const std::string& matrix_name,
+    const std::vector<std::vector<double>>& matrix);
+
+  /**
+   * Applies CheckFissionParticleTypes with the given particle_types, which need not be this
+   * object's, to this object's fission data: sigma_f, nu_sigma_f and its prompt and delayed parts,
+   * chi, the precursors' emission spectra, and the production matrix.
+   */
+  void CheckFissionData(const std::vector<ParticleType>& particle_types) const;
 
   /// Returns half-open ranges of consecutive nonzero stopping powers within each species.
   std::vector<std::pair<unsigned int, unsigned int>> GetStoppingPowerGroupRanges() const;
@@ -281,7 +318,9 @@ private:
   std::vector<double> e_bounds_;
   /// Per-group upper bounds for CEPXS libraries; empty for an ordinary group structure.
   std::vector<double> e_upper_bounds_;
-  /// Per-group CEPXS particle species. Unknown entries represent blocks that could not be inferred.
+  /// Per-group particle species, from a CEPXS library, the PARTICLE_TYPES section of a native
+  /// file, or the particle_types argument of LoadFromOpenMC. Unknown entries represent CEPXS
+  /// blocks that could not be inferred.
   std::vector<ParticleType> particle_types_;
   /// Total cross section
   std::vector<double> sigma_t_;
@@ -347,7 +386,15 @@ private:
 
   void Reset();
 
+  /**
+   * Infers the absorption cross section: sigma_t for a pure absorber, else sigma_t minus the
+   * zeroth-moment transfers out of each group. With particle types, only the transfers to groups
+   * of the same species are subtracted; an unknown entry matches only unknown entries.
+   */
   void ComputeAbsorption();
+
+  /// The absorption that ComputeAbsorption infers with the given particle types (empty for none).
+  std::vector<double> InferAbsorption(const std::vector<ParticleType>& particle_types) const;
 
   void ComputeDiffusionParameters();
 
@@ -397,12 +444,29 @@ public:
    * \throws std::invalid_argument if material_id is out of range.
    */
   static MultiGroupXS LoadFromRadiant(const std::string& filename, int material_id = 0);
-  /// This method populates transport cross sections from an OpenMC cross-section file.
+  /**
+   * This method populates transport cross sections from an OpenMC cross-section file.
+   *
+   * \param particle_types Optional particle species of each group: "neutron", "photon",
+   *        "electron", or "positron", one entry per group. They are set before the absorption is
+   *        inferred, so that only the transfers to groups of the same species are subtracted, and
+   *        fission data must then vanish outside the neutron groups. When empty, the groups have
+   *        no particle types. Throws std::invalid_argument for a wrong number of entries, an
+   *        unknown name, or fission data outside the neutron groups.
+   */
   static MultiGroupXS LoadFromOpenMC(const std::string& file_name,
                                      const std::string& dataset_name,
                                      double temperature,
-                                     const std::vector<std::string>& extra_xs_names = {});
-  /// Populates the cross section from a combination of others.
+                                     const std::vector<std::string>& extra_xs_names = {},
+                                     const std::vector<std::string>& particle_types = {});
+  /**
+   * Populates the cross section from a combination of others. Particle types merge per group,
+   * with unknown entries and inputs without particle types taking the species of the others.
+   * When the result has particle types, an input without them that transfers between groups of
+   * different species is rejected, since its absorption counts that transfer as a loss, and the
+   * combined fission data must vanish outside the neutron groups (std::invalid_argument
+   * otherwise), as for a typed input.
+   */
   static MultiGroupXS
   Combine(const std::vector<std::pair<std::shared_ptr<MultiGroupXS>, double>>& combinations);
 };

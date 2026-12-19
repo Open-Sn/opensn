@@ -39,6 +39,13 @@ double ComputeFissionProduction(const LBSProblem& lbs_problem, std::span<const d
 double ComputeParticleInventory(const LBSProblem& lbs_problem, std::span<const double> phi);
 
 /**
+ * Global particle inventory of each group, the integral of phi_g / v_g, of a scalar flux. The sum
+ * over the groups is ComputeParticleInventory up to rounding. Collective.
+ */
+std::vector<double> ComputeParticleInventoryByGroup(const LBSProblem& lbs_problem,
+                                                    std::span<const double> phi);
+
+/**
  * Fission production of each fissionable local cell divided by the sum of these productions over
  * all ranks, in local cell order. The sources of all ranks sum to one in every coordinate system.
  * `phi` holds the flux moments by groupset block. Collective. Throws if the sum is not positive

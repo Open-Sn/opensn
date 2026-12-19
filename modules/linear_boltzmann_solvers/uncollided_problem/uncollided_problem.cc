@@ -1501,6 +1501,8 @@ UncollidedProblem::Execute(const std::string& file_name,
   physical_removal_ = 0.0;
   reflected_removal_ = 0.0;
   out_flow_ = 0.0;
+  production_by_group_.assign(num_groups_, 0.0);
+  out_flow_by_group_.assign(num_groups_, 0.0);
 
   rays_left_mesh_ = 0;
   max_direction_grid_bytes_ = 0;
@@ -2499,6 +2501,8 @@ UncollidedProblem::ProjectReflectedImageSources(const unsigned int progress_inte
   const size_t num_moments = accumulated_moments_.size();
   std::vector<double> thread_removals(num_threads, 0.0);
   std::vector<double> thread_outflows(num_threads, 0.0);
+  std::vector<std::vector<double>> thread_outflows_by_group(num_threads,
+                                                            std::vector<double>(num_groups_, 0.0));
   std::exception_ptr worker_exception;
   std::mutex exception_mutex;
   // Set by a failing thread so that the others stop at their next cell. The cells are split
@@ -2534,6 +2538,7 @@ UncollidedProblem::ProjectReflectedImageSources(const unsigned int progress_inte
     {
       double local_removal = 0.0;
       double local_outflow = 0.0;
+      std::vector<double> local_outflow_by_group(num_groups_, 0.0);
       // Pre-allocate scratch buffers once per thread to avoid heap allocation in the hot loop.
       std::vector<double> phi_qp(num_groups_, 0.0);
       std::vector<std::pair<size_t, double>> scratch_segs;
@@ -2645,7 +2650,10 @@ UncollidedProblem::ProjectReflectedImageSources(const unsigned int progress_inte
                                scratch_mfp,
                                static_cast<int>(f));
               for (size_t g = 0; g < num_groups_; ++g)
+              {
                 local_outflow += phi_qp[g] * integrand;
+                local_outflow_by_group[g] += phi_qp[g] * integrand;
+              }
             }
           }
         }
@@ -2674,6 +2682,8 @@ UncollidedProblem::ProjectReflectedImageSources(const unsigned int progress_inte
       }
       thread_removals[thread_id] += local_removal;
       thread_outflows[thread_id] += local_outflow;
+      for (size_t g = 0; g < num_groups_; ++g)
+        thread_outflows_by_group[thread_id][g] += local_outflow_by_group[g];
       FlushHullThreadStatistics();
     }
     catch (...)
@@ -2705,6 +2715,13 @@ UncollidedProblem::ProjectReflectedImageSources(const unsigned int progress_inte
 
   reflected_removal_ += std::accumulate(thread_removals.begin(), thread_removals.end(), 0.0);
   out_flow_ += std::accumulate(thread_outflows.begin(), thread_outflows.end(), 0.0);
+  for (size_t g = 0; g < num_groups_; ++g)
+  {
+    double group_outflow = 0.0;
+    for (const auto& outflows : thread_outflows_by_group)
+      group_outflow += outflows[g];
+    out_flow_by_group_[g] += group_outflow;
+  }
 }
 
 void
@@ -3083,6 +3100,8 @@ UncollidedProblem::ProjectVolumetricSources(const unsigned int progress_interval
   std::vector<double> cell_production(num_cells, 0.0);
   std::vector<double> cell_removal(num_cells, 0.0);
   std::vector<double> cell_outflow(num_cells, 0.0);
+  std::vector<double> cell_production_by_group(num_cells * num_groups_, 0.0);
+  std::vector<double> cell_outflow_by_group(num_cells * num_groups_, 0.0);
   std::atomic<size_t> next_cell = 0;
   std::exception_ptr worker_exception;
   std::mutex exception_mutex;
@@ -3156,6 +3175,8 @@ UncollidedProblem::ProjectVolumetricSources(const unsigned int progress_interval
         for (size_t g = 0; g < num_groups_; ++g)
         {
           cell_production[cell_index] += hull_source_[material][g] * volume;
+          cell_production_by_group[cell_index * num_groups_ + g] +=
+            hull_source_[material][g] * volume;
           auto mass_matrix = unit_matrices.intV_shapeI_shapeJ;
           GaussElimination(mass_matrix, cell_phi[g], static_cast<int>(cell_num_nodes));
           for (size_t i = 0; i < cell_num_nodes; ++i)
@@ -3200,7 +3221,11 @@ UncollidedProblem::ProjectVolumetricSources(const unsigned int progress_interval
               TraceVolumetricRay(
                 cell, qp_xyz, -1.0 * directions[d], lengths[d], material, at_point, psi);
               for (size_t g = 0; g < num_groups_; ++g)
+              {
                 cell_outflow[cell_index] += weights[d] * cosine * psi[g] * fe_srf_data.JxW(qp);
+                cell_outflow_by_group[cell_index * num_groups_ + g] +=
+                  weights[d] * cosine * psi[g] * fe_srf_data.JxW(qp);
+              }
             }
           }
         }
@@ -3233,6 +3258,18 @@ UncollidedProblem::ProjectVolumetricSources(const unsigned int progress_interval
   source_strength_ += production;
   physical_removal_ += std::accumulate(cell_removal.begin(), cell_removal.end(), 0.0);
   out_flow_ += std::accumulate(cell_outflow.begin(), cell_outflow.end(), 0.0);
+  for (size_t g = 0; g < num_groups_; ++g)
+  {
+    double group_production = 0.0;
+    double group_outflow = 0.0;
+    for (size_t cell_index = 0; cell_index < num_cells; ++cell_index)
+    {
+      group_production += cell_production_by_group[cell_index * num_groups_ + g];
+      group_outflow += cell_outflow_by_group[cell_index * num_groups_ + g];
+    }
+    production_by_group_[g] += group_production;
+    out_flow_by_group_[g] += group_outflow;
+  }
 }
 
 void
@@ -3247,6 +3284,7 @@ UncollidedProblem::CorrectCellBalance(const std::uint64_t cell_global_id,
                                       std::vector<char>& leakage_fallback,
                                       ConservationSummary& summary,
                                       double& out_flow,
+                                      std::vector<double>& out_flow_by_group,
                                       const size_t first_group) const
 {
   constexpr auto FOINCOMING = FaceOrientation::INCOMING;
@@ -3328,7 +3366,10 @@ UncollidedProblem::CorrectCellBalance(const std::uint64_t cell_global_id,
 
     for (size_t f = 0; f < cell_num_faces; ++f)
       if (vacuum_boundary_faces[f] and orientations[f] == FOOUTGOING)
+      {
         out_flow += leakage[f][g];
+        out_flow_by_group[first_group + g] += leakage[f][g];
+      }
 
     // What is left of the cell balance after the correction, relative to what enters the cell.
     double corrected_outflow = 0.0;
@@ -3783,6 +3824,7 @@ UncollidedProblem::CorrectRayTracedCells(const SourcePoint& source_point,
                            leakage_fallback,
                            owned_summary,
                            out_flow_,
+                           out_flow_by_group_,
                            first_group);
         if (owned_summary.largest_change != largest_change)
           largest_change_position = num_corrected;
@@ -4055,7 +4097,10 @@ UncollidedProblem::KeepRayTracedCells(const SourcePoint& source_point,
       if (cell_face_orientations_[c][f] == FaceOrientation::OUTGOING and
           not cell.faces[f].has_neighbor and not IsReflectingBoundary(cell.faces[f].neighbor_id))
         for (size_t g = 0; g < num_groups_; ++g)
+        {
           out_flow_ += raw.leakage[f][g];
+          out_flow_by_group_[g] += raw.leakage[f][g];
+        }
 
     for (size_t g = 0; g < num_groups_; ++g)
       for (size_t i = 0; i < raw.phi[g].Rows(); ++i)
@@ -4597,7 +4642,8 @@ UncollidedProblem::RaytraceNearSourceRegion(const SourcePoint& source_point)
                            alpha,
                            leakage_fallback,
                            summary,
-                           out_flow_);
+                           out_flow_,
+                           out_flow_by_group_);
         for (size_t g = 0; g < num_groups_; ++g)
         {
           phi[g].Scale(alpha[g]);
@@ -4656,7 +4702,10 @@ UncollidedProblem::RaytraceNearSourceRegion(const SourcePoint& source_point)
     std::max(0.0, source_point.domain_fraction - source_angle_fraction);
   if (opensn::mpi_comm.rank() == 0)
     for (size_t g = 0; g < num_groups_; ++g)
+    {
       out_flow_ += strength[g] * escaped_fraction;
+      out_flow_by_group_[g] += strength[g] * escaped_fraction;
+    }
 
   if (exact_near_source_leakage_)
     log.Log()
@@ -5447,6 +5496,7 @@ UncollidedProblem::UpdateBalance(const SourcePoint& source_point)
     for (size_t g = 0; g < num_groups_; ++g)
     {
       production_ += strength[g] * source_point.domain_fraction;
+      production_by_group_[g] += strength[g] * source_point.domain_fraction;
       source_strength_ += strength[g];
     }
 
@@ -5528,6 +5578,8 @@ UncollidedProblem::UpdateBalance(const SourcePoint& source_point)
           {
             const auto ir = sdm.MapDOFLocal(cell, i);
             out_flow_ +=
+              destination_phi_[ir * num_groups_ + g] * integrand * fe_srf_data.ShapeValue(i, qp);
+            out_flow_by_group_[g] +=
               destination_phi_[ir * num_groups_ + g] * integrand * fe_srf_data.ShapeValue(i, qp);
           }
       }
@@ -5715,6 +5767,33 @@ UncollidedProblem::FinalizeBalance(hid_t file)
     for (double* rate :
          {&production_, &source_strength_, &physical_removal_, &reflected_removal_, &out_flow_})
       opensn::mpi_comm.all_reduce(*rate, mpi::op::sum<double>());
+  if (opensn::mpi_comm.size() > 1)
+    for (auto* rates : {&production_by_group_, &out_flow_by_group_})
+    {
+      const std::vector<double> local_rates = *rates;
+      opensn::mpi_comm.all_reduce(local_rates.data(),
+                                  static_cast<int>(local_rates.size()),
+                                  rates->data(),
+                                  mpi::op::sum<double>());
+    }
+
+  // Whether part of a point source on reflecting planes is not emitted into the domain. Compared
+  // before the production is summed again by group below, which can change its last bits.
+  const bool sources_on_reflecting_planes = source_strength_ != production_;
+
+  // The production and outflow totals are the sums of their rates by group, in group order, as a
+  // reader of the file sums them to check them against the totals. The rates of each group and the
+  // totals were accumulated over the sources, cells and ranks in different orders, so they would
+  // otherwise differ by their rounding errors, which grow with the number of terms.
+  const auto sum_in_group_order = [](const std::vector<double>& rates)
+  {
+    double sum = 0.0;
+    for (const double rate : rates)
+      sum += rate;
+    return sum;
+  };
+  production_ = sum_in_group_order(production_by_group_);
+  out_flow_ = sum_in_group_order(out_flow_by_group_);
 
   // Without the correction, the removal of the projected flux can exceed the source.
   const double correction_scale = std::max(1.0, production_);
@@ -5748,7 +5827,7 @@ UncollidedProblem::FinalizeBalance(hid_t file)
                       << ") because the PWLD flux is negative on outgoing boundary faces. Refine "
                          "optically thick cells at vacuum boundaries to reduce it.";
 
-  if (source_strength_ != production_)
+  if (sources_on_reflecting_planes)
     log.Log() << "\nPoint sources lie on reflecting boundaries: the whole sources have strength "
               << std::setprecision(6) << std::scientific << source_strength_
               << ", of which the production rate below is emitted into the domain";
@@ -5767,6 +5846,15 @@ UncollidedProblem::FinalizeBalance(hid_t file)
     file, "removal", total_removal, GetName() + ": failed to write uncollided removal rate.");
   WriteFileAttribute<double>(
     file, "out-flow", out_flow_, GetName() + ": failed to write uncollided outflow rate.");
+  // The same rates per group. The totals above are their sums in group order.
+  WriteFileDataset<double>(file,
+                           "production by group",
+                           production_by_group_,
+                           GetName() + ": failed to write uncollided production rates by group.");
+  WriteFileDataset<double>(file,
+                           "out-flow by group",
+                           out_flow_by_group_,
+                           GetName() + ": failed to write uncollided outflow rates by group.");
   WriteFileAttribute<double>(file,
                              "source strength",
                              source_strength_,

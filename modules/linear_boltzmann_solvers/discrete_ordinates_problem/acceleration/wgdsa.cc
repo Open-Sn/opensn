@@ -93,8 +93,8 @@ UsesEnergyOrderedSolve(const DiscreteOrdinatesProblem& do_problem, const LBSGrou
     return true;
   if (not do_problem.GetOptions().csda_enabled)
     return false;
-  const auto ranges =
-    FindCSDAProblemChargedGroupRanges(do_problem.GetBlockID2XSMap(), do_problem.GetNumGroups());
+  const auto ranges = FindCSDAProblemChargedGroupRanges(
+    do_problem.GetBlockID2XSMap(), do_problem.GetNumGroups(), do_problem.GetParticleTypes());
   return std::any_of(
     ranges.begin(),
     ranges.end(),
