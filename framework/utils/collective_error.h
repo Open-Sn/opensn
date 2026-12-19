@@ -38,6 +38,17 @@ CaptureLocalError(const Function& function)
   return std::nullopt;
 }
 
+/// Return the lowest failing rank, or the communicator size if every rank succeeded. Collective.
+inline int
+FindFirstFailingRank(bool local_failed, const mpi::Communicator& comm)
+{
+  const int comm_size = comm.size();
+  const int local_failure_rank = local_failed ? comm.rank() : comm_size;
+  int failure_rank = comm_size;
+  comm.all_reduce(local_failure_rank, failure_rank, mpi::op::min<int>());
+  return failure_rank;
+}
+
 /**
  * Throws Exception, std::runtime_error by default, on every rank with the error of the lowest rank
  * whose `local_error` has a value. Call it on every rank, and only after a reduction has shown that
@@ -47,10 +58,7 @@ template <typename Exception = std::runtime_error>
 [[noreturn]] void
 ThrowLocalErrorOnEveryRank(const std::optional<std::string>& local_error)
 {
-  const int comm_size = mpi_comm.size();
-  const int local_failure_rank = local_error ? mpi_comm.rank() : comm_size;
-  int failure_rank = comm_size;
-  mpi_comm.all_reduce(local_failure_rank, failure_rank, mpi::op::min<int>());
+  const int failure_rank = FindFirstFailingRank(local_error.has_value(), mpi_comm);
   std::string message = local_error.value_or("");
   int length = static_cast<int>(message.size());
   mpi_comm.broadcast(length, failure_rank);

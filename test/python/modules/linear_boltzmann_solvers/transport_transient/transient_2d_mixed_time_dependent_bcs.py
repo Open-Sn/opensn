@@ -13,7 +13,11 @@ Uses one boundary of each type on a small orthogonal mesh:
 The pulse is active for t <= 0.1. Boundary conditions are evaluated at
 t^{n+theta}, which is t^{n+1} for backward Euler, so with dt = 0.1 only the
 first step sees the pulse and the second step is source-free.
+The option sweep_type selects "AAH" (default) or "CBC".
 """
+
+# The host AAH baseline for this boundary history is 0.07427060471192. The 1e-8 absolute limit
+# follows the inner solve tolerance.
 
 import os
 import sys
@@ -97,6 +101,7 @@ if __name__ == "__main__":
             "verbose_inner_iterations": False,
             "verbose_outer_iterations": False,
         },
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
     solver = TransientSolver(problem=problem, dt=0.1, theta=1.0, initial_state="zero")

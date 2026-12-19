@@ -119,6 +119,13 @@ public:
 
   unsigned int GetFusedAAOLanes() const { return options_.fused_aao_lanes; }
 
+  /**
+   * Return the maximum number of host threads for sweep setup on this rank.
+   *
+   * \return The OpenSn thread count (at least 1), capped by `sweep_setup_threads` when positive.
+   */
+  unsigned int GetSweepSetupThreads() const;
+
   std::pair<std::uint64_t, std::uint64_t> GetNumPhiIterativeUnknowns() override;
 
   std::shared_ptr<AGSLinearSolver> GetAGSSolver();
@@ -420,6 +427,17 @@ public:
    */
   const AAHCellSweepData& GetAAHCellSweepData();
 
+  /**
+   * Get the mass-weighted source storage shared by host sweep chunks.
+   *
+   * The problem creates the storage on the first call and sizes it for the largest groupset.
+   * Host sweeps of this problem run in sequence on the calling thread. See
+   * MassWeightedSourceStorage.
+   *
+   * \return Shared storage used by all groupsets of this problem.
+   */
+  std::shared_ptr<MassWeightedSourceStorage> GetMassWeightedSourceStorage();
+
 protected:
   /**
    * @name Construction and setup
@@ -534,9 +552,11 @@ protected:
    * @{
    */
 
+  std::optional<bool> RestartLayoutMatches(hid_t file_id, const LBSGroupset& gs) const override;
   bool ReadProblemRestartData(hid_t file_id,
                               bool allow_transient_initialization_from_steady,
-                              bool repartitioned) override;
+                              bool repartitioned,
+                              std::optional<bool> layout) override;
   bool WriteProblemRestartData(hid_t file_id) const override;
   /// The CSDA energy slope of each cell and group, and the annihilation source of each coupling.
   std::vector<RestartCellwiseVector> GetRestartCellwiseVectors() override;
@@ -636,6 +656,8 @@ protected:
 
   /// Cell data of the CPU AAH sweep kernels, see GetAAHCellSweepData().
   std::unique_ptr<AAHCellSweepData> aah_cell_sweep_data_;
+  /// Storage of the mass-weighted source, see GetMassWeightedSourceStorage().
+  std::shared_ptr<MassWeightedSourceStorage> mass_weighted_source_storage_;
 
   void InitializeFCS();
 

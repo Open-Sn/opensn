@@ -27,31 +27,45 @@ TEST(SweepCommunicatorTest, RankAndTagValidation)
   EXPECT_THROW(SweepCommunicator(mpi_comm, 0), std::invalid_argument);
 }
 
-TEST(SweepCommunicatorTest, HasPrivateMessageContext)
+TEST(SweepCommunicatorTest, UsesPrivateContextsAtTheLastGroupsetTag)
 {
+  const auto tag_upper_bound = mpi::Communicator().attr<int>(mpi::tag_ub);
+  ASSERT_TRUE(tag_upper_bound);
+  const auto num_tags = static_cast<std::size_t>(tag_upper_bound.value_or(0)) + 1;
+  const auto groupsets = num_tags / 4096;
+  SweepCommunicator communicator(mpi_comm, groupsets);
+  communicator.EnableDelayedMessages();
+  const auto last_angle_set = num_tags / groupsets - 1;
+  EXPECT_THROW(communicator.BuildMessageTag(0, last_angle_set, 2, 0), std::out_of_range);
+  const auto tag = communicator.BuildMessageTag(0, last_angle_set);
+  EXPECT_EQ(tag.value(), static_cast<int>(last_angle_set));
+
   if (mpi_comm.size() < 2)
     return;
-
-  SweepCommunicator sweep_communicator(mpi_comm, 1);
-  constexpr mpi::Tag tag{7};
-
-  mpi_comm.barrier();
+  const auto& ordinary = communicator.GetCommunicator();
+  const auto& delayed = communicator.GetDelayedCommunicator();
   if (mpi_comm.rank() == 0)
   {
     const int world_value = 11;
-    const int sweep_value = 22;
+    const int ordinary_value = 22;
+    const int delayed_value = 33;
     auto world_request = mpi_comm.isend(1, tag, &world_value, 1);
-    auto sweep_request = sweep_communicator.GetCommunicator().isend(1, tag, &sweep_value, 1);
+    auto ordinary_request = ordinary.isend(1, tag, &ordinary_value, 1);
+    auto delayed_request = delayed.isend(1, tag, &delayed_value, 1);
     mpi::wait(world_request);
-    mpi::wait(sweep_request);
+    mpi::wait(ordinary_request);
+    mpi::wait(delayed_request);
   }
   else if (mpi_comm.rank() == 1)
   {
-    int sweep_value = 0;
     int world_value = 0;
-    sweep_communicator.GetCommunicator().recv(0, tag, &sweep_value, 1);
+    int ordinary_value = 0;
+    int delayed_value = 0;
+    delayed.recv(0, tag, &delayed_value, 1);
+    ordinary.recv(0, tag, &ordinary_value, 1);
     mpi_comm.recv(0, tag, &world_value, 1);
-    EXPECT_EQ(sweep_value, 22);
+    EXPECT_EQ(delayed_value, 33);
+    EXPECT_EQ(ordinary_value, 22);
     EXPECT_EQ(world_value, 11);
   }
   mpi_comm.barrier();

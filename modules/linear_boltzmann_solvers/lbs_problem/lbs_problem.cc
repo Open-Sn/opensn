@@ -530,7 +530,7 @@ LBSProblem::CheckExtSrcMomentsSize(std::size_t size) const
     OpenSnLogicalErrorIf(
       size != phi_old_local_.Size(),
       "SetExtSrcMomentsFrom size mismatch. Provided size=" + std::to_string(size) +
-        ", expected local DOFs=" + std::to_string(phi_old_local_.Size()) + ".");
+        ", expected storage size=" + std::to_string(phi_old_local_.Size()) + ".");
   assert((ext_src_moments_local_.empty() or size == ext_src_moments_local_.size()) &&
          "SetExtSrcMomentsFrom size mismatch.");
 }
@@ -656,12 +656,13 @@ LBSProblem::GetOptionsBlock()
                               4194304,
                               "The maximum size in bytes of one sweep MPI message. Larger "
                               "angular-flux transfers are split into messages of at most this "
-                              "size.");
+                              "size. Applies to CPU and GPU AAH sweeps and CPU CBC sweeps.");
   params.AddOptionalParameter(
     "max_mpi_outstanding_sends",
     0,
     "The maximum number of sweep MPI sends that each rank may have posted and not completed in "
-    "CPU AAH sweeps. Further messages wait until earlier ones complete. With CSDA, a psi message "
+    "CPU AAH and CBC sweeps. Further messages wait until earlier ones complete. With CSDA, a psi "
+    "message "
     "and its psiE partner are posted together when no other send is outstanding, so a limit of 1 "
     "allows 2 posted sends. Set it below the network "
     "transmit queue size, such as FI_CXI_DEFAULT_TX_SIZE on Slingshot, when MPI runs out of "
@@ -763,10 +764,18 @@ LBSProblem::GetOptionsBlock()
     "stream) that may be in flight at once on each rank. More lanes let angle sets that become "
     "ready while other runs are in flight, such as those waiting on other ranks, start without "
     "waiting. Ignored unless fused_aao_sweep is true.");
+  params.AddOptionalParameter(
+    "sweep_setup_threads",
+    0,
+    "Maximum host threads per rank for sweep ordering and FLUDS setup. "
+    "GPU CBC FLUDS setup is serial. Independent work limits the thread count. "
+    "Zero uses the OpenSn thread count (OPENSN_NUM_THREADS, default 1). Larger values are capped "
+    "at that count.");
 
   params.ConstrainParameterRange("max_mpi_message_size", AllowableRangeLowLimit::New(1024));
   params.ConstrainParameterRange("max_mpi_outstanding_sends", AllowableRangeLowLimit::New(0));
   params.ConstrainParameterRange("fused_aao_lanes", AllowableRangeLowLimit::New(1));
+  params.ConstrainParameterRange("sweep_setup_threads", AllowableRangeLowLimit::New(0));
   params.ConstrainParameterRange("write_restart_time_interval", AllowableRangeLowLimit::New(0));
   params.ConstrainParameterRange(
     "power_default_kappa",
@@ -869,6 +878,9 @@ LBSProblem::ParseOptions(const InputParameters& input)
     {"fused_aao_lanes",
      [this](const ParameterBlock& spec)
      { options_.fused_aao_lanes = static_cast<unsigned int>(spec.GetValue<int>()); }},
+    {"sweep_setup_threads",
+     [this](const ParameterBlock& spec)
+     { options_.sweep_setup_threads = static_cast<unsigned int>(spec.GetValue<int>()); }},
   };
 
   for (const auto& spec : specified_params.GetParameters())
@@ -906,10 +918,17 @@ LBSProblem::BuildRestartPath(const std::string& path_stem)
   return path;
 }
 
+std::optional<bool>
+LBSProblem::RestartLayoutMatches(hid_t /*file_id*/, const LBSGroupset& /*gs*/) const
+{
+  return std::nullopt;
+}
+
 bool
 LBSProblem::ReadProblemRestartData(hid_t /*file_id*/,
                                    bool /*allow_transient_initialization_from_steady*/,
-                                   bool /*repartitioned*/)
+                                   bool /*repartitioned*/,
+                                   std::optional<bool> /*layout*/)
 {
   return true;
 }
@@ -1668,7 +1687,7 @@ LBSProblem::MakeSourceMomentsFromPhi()
 void
 LBSProblem::ReverseMomentDirections(std::span<double> phi) const
 {
-  OpenSnLogicalErrorIf(phi.size() != flux_moment_layout_.GetNumLocalDOFs(),
+  OpenSnLogicalErrorIf(phi.size() != flux_moment_layout_.GetStorageSize(),
                        GetName() + ": ReverseMomentDirections size mismatch.");
   for (const auto& groupset : groupsets_)
   {
@@ -1694,16 +1713,16 @@ LBSProblem::MakeSourceMomentsFromPhi(std::span<const double> phi)
 {
   CALI_CXX_MARK_SCOPE("Source/MomentsFromPhi");
 
-  auto num_local_dofs = flux_moment_layout_.GetNumLocalDOFs();
+  const auto storage_size = flux_moment_layout_.GetStorageSize();
   OpenSnLogicalErrorIf(not active_set_source_function_,
                        GetName() + ": MakeSourceMomentsFromPhi requires a source function, "
                                    "but this problem type has none.");
   OpenSnInvalidArgumentIf(
-    phi.size() != num_local_dofs,
+    phi.size() != storage_size,
     "MakeSourceMomentsFromPhi size mismatch. Provided size=" + std::to_string(phi.size()) +
-      ", expected local DOFs=" + std::to_string(num_local_dofs) + ".");
+      ", expected storage size=" + std::to_string(storage_size) + ".");
 
-  std::vector<double> source_moments(num_local_dofs, 0.0);
+  std::vector<double> source_moments(storage_size, 0.0);
   const GroupsetBlockedSpan<double> q_blocks(source_moments, flux_moment_layout_);
   const GroupsetBlockedSpan<const double> phi_blocks(phi, flux_moment_layout_);
   for (auto& groupset : groupsets_)

@@ -13,7 +13,10 @@ PRKE for this homogeneous case.
 
 PRKE_STK_PASS is 1 if the space-time fission-production ratio matches PRKE within 2%
 for t<=0.2.
+The option sweep_type selects "AAH" (default) or "CBC".
 """
+
+# The pass flag requires agreement with the point kinetics solution. The flag must match exactly.
 
 import math
 import os
@@ -117,6 +120,7 @@ if __name__ == "__main__":
             "verbose_inner_iterations": False,
             "verbose_outer_iterations": False,
         },
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
     keigen = PowerIterationKEigenSolver(problem=phys, max_iters=200, k_tol=1.0e-10)

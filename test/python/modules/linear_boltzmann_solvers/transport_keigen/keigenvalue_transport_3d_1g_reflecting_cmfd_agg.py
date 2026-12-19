@@ -7,6 +7,9 @@
 Test: Final k-eigenvalue: 0.995
 """
 
+# With zero leakage, neutron production divided by absorption gives the gold k = 0.6965 / 0.7 =
+# 0.995. The 0.0001 limit allows for iteration and roundoff errors.
+
 import os
 import sys
 

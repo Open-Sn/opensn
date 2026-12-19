@@ -26,7 +26,12 @@ precursor updates against the semi-analytic solution.
 
 Options: ``use_gpus`` (default False) runs the k-eigenvalue and transient sweeps on GPUs, and
 ``fused_aao_sweep`` (default False, GPU only) uses the fused all-at-once scheduler.
+
+The option sweep_type selects "AAH" (default) or "CBC".
 """
+
+# The semianalytic delayed solution gives zero error in the continuous time limit. The 5e-4 bound
+# allows for time discretization.
 
 import math
 import os
@@ -122,6 +127,7 @@ if __name__ == "__main__":
         ],
         options=options,
         use_gpus=USE_GPUS,
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
     keigen = PowerIterationKEigenSolver(problem=phys, max_iters=200, k_tol=1.0e-10)

@@ -1461,8 +1461,9 @@ WrapLBS(py::module& slv)
 
           - groups_from_to: List[int] (required)
               Two-entry list with the first and last group id for the groupset, e.g. ``[0, 3]``.
-          - angular_quadrature: pyopensn.aquad.AngularQuadrature, optional
-              Handle to an angular quadrature.
+          - angular_quadrature: pyopensn.aquad.AngularQuadrature (required)
+              Set an angular quadrature for every groupset. Its dimension must match the mesh.
+              Its scattering order and ordered spherical harmonics must match groupset 0.
           - angle_aggregation_type: str, default='single'
               Angle aggregation method to use during sweeping: ``'polar'``, ``'single'``,
               ``'azimuthal'``, ``'quadrant'``, or ``'octant'``. ``'quadrant'`` (2D) and
@@ -1483,7 +1484,9 @@ WrapLBS(py::module& slv)
           - gmres_restart_interval: int, default=30
               GMRES restart interval, if GMRES is used.
           - allow_cycles: bool, default=True
-              Whether cyclic dependencies are allowed in sweeps.
+              Whether cyclic dependencies are allowed in sweeps. AAH and host CBC break them.
+              GPU CBC requires an acyclic cell graph with either setting.
+              Groupsets that share a quadrature object must use the same value.
           - apply_wgdsa: bool, default=False
               Enable within-group DSA for this groupset. After each groupset iteration, one
               diffusion solve corrects the scalar flux of every group of the groupset. The
@@ -1616,8 +1619,13 @@ WrapLBS(py::module& slv)
     options : Dict, default={}
         A block of optional configuration parameters, including:
           - max_mpi_message_size: int, default=4194304
+              The minimum is 1024 bytes, including the OpenSn message header where present.
               Maximum size in bytes of one sweep MPI message. Larger angular-flux transfers
               are split into messages of at most this size.
+              Applies to CPU and GPU AAH sweeps and CPU CBC sweeps.
+              Communicating AAH ranks must use the same limit.
+              Ordinary host CBC messages use the limit of the sending rank.
+              Delayed host CBC chunks use the minimum limit across all ranks.
           - max_mpi_outstanding_sends: int, default=0
               Maximum number of sweep MPI sends that each rank may have posted and not yet
               completed. Further messages wait until earlier ones complete, and an angle set
@@ -1627,8 +1635,8 @@ WrapLBS(py::module& slv)
               transmit queue size when MPI runs out of transmit resources, for example below
               ``FI_CXI_DEFAULT_TX_SIZE`` on Slingshot when MPICH warns about rendezvous message
               resource exhaustion. The solution does not depend on it. 0 means no limit. Must
-              be at least 0. Requires ``sweep_type="AAH"`` and ``use_gpus=False`` when
-              positive.
+              be at least 0. Requires ``use_gpus=False`` when positive. Ordinary and delayed
+              host CBC sends share one limit per rank and groupset.
           - restart_writes_enabled: bool, default=False
               Enable restart dump writes for solvers that support restart output.
           - write_delayed_psi_to_restart: bool, default=True
@@ -1749,6 +1757,11 @@ WrapLBS(py::module& slv)
             With ``fused_aao_sweep=True``, the number of fused runs (each a batch of angle
             sets on its own GPU stream) that may be in flight at once on each rank. Must be at
             least 1. Ignored unless ``fused_aao_sweep=True``.
+          - sweep_setup_threads: int, default=0
+              Maximum host threads per rank for sweep ordering and FLUDS setup, including
+              rebuilds. Independent work limits the thread count. GPU CBC FLUDS setup is serial.
+              Zero uses the OpenSn thread count (OPENSN_NUM_THREADS, default one).
+              Positive values are capped at that count.
 
         These options are applied at problem creation.
     sweep_type : str, default="AAH"
@@ -2201,8 +2214,9 @@ WrapLBS(py::module& slv)
 
           - groups_from_to: List[int] (required)
               Two-entry list with the first and last group id for the groupset, e.g. ``[0, 3]``.
-          - angular_quadrature: pyopensn.aquad.AngularQuadrature, optional
-              Handle to an angular quadrature.
+          - angular_quadrature: pyopensn.aquad.AngularQuadrature (required)
+              Set an angular quadrature for every groupset. Its dimension must match the mesh.
+              Its scattering order and ordered spherical harmonics must match groupset 0.
           - angle_aggregation_type: {'single', 'azimuthal'}, default='single'
               Angle aggregation method to use during sweeping. Curvilinear problems do not
               support ``'polar'``.
@@ -2219,7 +2233,8 @@ WrapLBS(py::module& slv)
           - gmres_restart_interval: int, default=30
               GMRES restart interval, if GMRES is used.
           - allow_cycles: bool, default=True
-              Whether cyclic dependencies are allowed in sweeps.
+              Whether cyclic dependencies are allowed in sweeps. Groupsets that share a
+              quadrature object must use the same value.
           - apply_wgdsa: bool, default=False
               Enable within-group DSA for this groupset. After each groupset iteration, one
               diffusion solve corrects the scalar flux of every group of the groupset. The
@@ -2347,8 +2362,12 @@ WrapLBS(py::module& slv)
     options : dict, optional
         A block of optional configuration parameters applied at problem creation, including:
           - max_mpi_message_size: int, default=4194304
+              The minimum is 1024 bytes, including the OpenSn message header where present.
               Maximum size in bytes of one sweep MPI message. Larger angular-flux transfers
               are split into messages of at most this size.
+              Communicating AAH ranks must use the same limit.
+              Ordinary host CBC messages use the limit of the sending rank.
+              Delayed host CBC chunks use the minimum limit across all ranks.
           - max_mpi_outstanding_sends: int, default=0
               Maximum number of sweep MPI sends that each rank may have posted and not yet
               completed. Further messages wait until earlier ones complete, and an angle set
@@ -2358,8 +2377,8 @@ WrapLBS(py::module& slv)
               transmit queue size when MPI runs out of transmit resources, for example below
               ``FI_CXI_DEFAULT_TX_SIZE`` on Slingshot when MPICH warns about rendezvous message
               resource exhaustion. The solution does not depend on it. 0 means no limit. Must
-              be at least 0. Requires ``sweep_type="AAH"`` and ``use_gpus=False`` when
-              positive.
+              be at least 0. Requires ``use_gpus=False`` when positive. Ordinary and delayed
+              host CBC sends share one limit per rank and groupset.
           - restart_writes_enabled: bool, default=False
               Enable restart dump writes for solvers that support restart output.
           - write_delayed_psi_to_restart: bool, default=True
@@ -2455,10 +2474,15 @@ WrapLBS(py::module& slv)
           - power_default_kappa: float, default=3.20435e-11
           - field_function_prefix_option: {'prefix', 'solver_name'}, default='prefix'
           - field_function_prefix: str, default=''
+          - sweep_setup_threads: int, default=0
+              Maximum host threads per rank for sweep ordering and FLUDS setup, including
+              rebuilds. Independent work limits the thread count.
+              Zero uses the OpenSn thread count (OPENSN_NUM_THREADS, default one).
+              Positive values are capped at that count.
     sweep_type : str, optional
         The sweep type to use: ``AAH`` (the default) or ``CBC`` in RZ and 1D spherical
-        geometry on the CPU. CBC requires an acyclic spatial sweep graph. Both use the
-        same angular redistribution and boundary treatment. Time-dependent mode is not
+        geometry on the CPU. Both break spatial sweep cycles with ``allow_cycles=True``.
+        Both use the same angular redistribution and boundary treatment. Time-dependent mode is not
         supported for curvilinear problems.
     )"
   );
@@ -3555,11 +3579,13 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
 
     Wrapper of :cpp:class:`opensn::SCDSAAcceleration`.
 
-    Requires a single groupset and, with the AAH sweep, ``l_max_its`` greater than one.
+    Requires a single groupset. With AAH, this accelerator rejects ``l_max_its=1``.
+    With CBC, it rejects ``l_max_its=1`` if any rank delays angular flux
+    at a cycle cut or a reflecting boundary.
     ``sdm='pwlc'`` is not supported in 1D spherical geometry. The owning solver checks these
-    requirements in ``Initialize()``. With ``l_max_its`` greater than one, each power iteration
-    performs one sweep after the groupset solve to form the scalar-flux change, i.e. one sweep more
-    than ``l_max_its``.
+    requirements collectively in ``Initialize()`` and raises ``ValueError`` on every rank
+    if the configuration is invalid. With ``l_max_its`` greater than one, each power iteration
+    performs one additional sweep after the groupset solve to form the scalar-flux change.
     )"
   );
   scdsa_acceleration.def(
@@ -3608,8 +3634,11 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
 
     Requires a single groupset, isotropic (P0) scattering, ``options.save_angular_flux=True``,
     only vacuum and reflecting boundaries (an isotropic boundary is rejected even with zero
-    strength), and, with the AAH sweep, ``l_max_its`` greater than one. The owning solver checks
-    these requirements in ``Initialize()``.
+    strength). With AAH, this accelerator rejects ``l_max_its=1``. With CBC, it rejects
+    ``l_max_its=1`` if any rank delays angular flux
+    at a cycle cut or a reflecting boundary. The owning solver checks these
+    requirements collectively in ``Initialize()`` and raises ``ValueError`` on every rank
+    if the configuration is invalid.
 
     SMM returns the eigenvalue of its low-order problem, which differs from the transport
     eigenvalue by the error of the low-order discretization. A power iteration with SMM therefore

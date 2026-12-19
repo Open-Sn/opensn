@@ -32,7 +32,13 @@ Checks:
 
 Options: ``use_gpus`` (default False) runs the sweeps on GPUs, and ``fused_aao_sweep`` (default
 False, GPU only) uses the fused all-at-once scheduler.
+
+The option sweep_type selects "AAH" (default) or "CBC".
 """
+
+# The host AAH baseline for this boundary history is 0.08186206556045. The 1e-8 absolute limit
+# follows the inner solve tolerance. The inventory and angular moment identities hold to roundoff
+# (1e-12).
 
 import os
 import sys
@@ -128,6 +134,7 @@ if __name__ == "__main__":
         ],
         options=options,
         use_gpus=USE_GPUS,
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
     solver = TransientSolver(problem=problem, dt=0.1, theta=1.0, initial_state="zero")

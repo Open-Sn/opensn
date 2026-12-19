@@ -4,6 +4,7 @@
 #pragma once
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/psi_storage/psi_local_storage.h"
+#include "framework/simd/simd_allocator.h"
 #include <vector>
 
 namespace opensn
@@ -91,7 +92,8 @@ protected:
   bool HasSameLayoutAs(const PsiLocalStorage& other) const override;
 
 private:
-  std::vector<std::vector<double>> data_;
+  /// Buffers of the groupsets, with SIMD-aligned base addresses.
+  std::vector<SimdVector<double>> data_;
   /// Whether each groupset is allocated. An empty partition holds no values when allocated.
   std::vector<bool> allocated_;
 };

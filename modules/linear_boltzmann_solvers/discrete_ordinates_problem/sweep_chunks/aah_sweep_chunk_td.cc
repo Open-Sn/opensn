@@ -6,6 +6,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/aah_sweep_chunk_td.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/aah_sweep_kernels.h"
 #include "framework/mesh/mesh/mesh.h"
+#include "framework/runtime.h"
 #include <stdexcept>
 
 namespace opensn
@@ -45,6 +46,7 @@ AAHSweepChunkTD::AAHSweepChunkTD(DiscreteOrdinatesProblem& problem, LBSGroupset&
   }
 
   group_block_size_ = ComputeGroupBlockSize(groupset_.GetNumGroups());
+  EnableMassWeightedSource(problem.GetMassWeightedSourceStorage(), opensn_num_threads);
 }
 
 void
@@ -110,7 +112,8 @@ AAHSweepChunkTD::Sweep_Generic(AngleSet& angle_set)
                     &psi_old_,
                     group_block_size_,
                     nullptr,
-                    {}};
+                    {},
+                    GetMassWeightedSource()};
 
   AAH_Sweep_Generic<true>(data, angle_set);
 }
@@ -140,7 +143,8 @@ AAHSweepChunkTD::Sweep_FixedN(AngleSet& angle_set)
                     &psi_old_,
                     group_block_size_,
                     cell_data_,
-                    GetGroupsetMoments()};
+                    GetGroupsetMoments(),
+                    GetMassWeightedSource()};
 
   AAH_Sweep_FixedN<NumNodes, true>(data, angle_set);
 }

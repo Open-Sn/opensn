@@ -3,6 +3,7 @@
 
 #include "test/unit/common/mesh_builders.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/io/discrete_ordinates_problem_io.h"
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
 #include "framework/math/quadratures/angular/product_quadrature.h"
 #include "framework/parameters/parameter_block.h"
@@ -16,7 +17,10 @@
 #include <fstream>
 #include <memory>
 #include <span>
+#include <stdexcept>
+#include <string_view>
 #include <string>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -27,6 +31,21 @@ namespace
 
 constexpr unsigned int kGroups = 3;
 
+class ScopedFileRemoval
+{
+public:
+  explicit ScopedFileRemoval(std::filesystem::path path) : path_(std::move(path)) {}
+
+  ~ScopedFileRemoval()
+  {
+    std::error_code error;
+    std::filesystem::remove(path_, error);
+  }
+
+private:
+  std::filesystem::path path_;
+};
+
 std::shared_ptr<MultiGroupXS>
 MakeThreeGroupXS()
 {
@@ -34,19 +53,18 @@ MakeThreeGroupXS()
   const auto path = std::filesystem::temp_directory_path() /
                     ("opensn_legacy_restart_r" + std::to_string(mpi_comm.rank()) + "_" +
                      std::to_string(now) + ".xs");
+  const ScopedFileRemoval cleanup(path);
   {
     std::ofstream out(path);
     out << "NUM_GROUPS 3\nNUM_MOMENTS 1\nSIGMA_T_BEGIN\n0 1.0\n1 2.0\n2 3.0\nSIGMA_T_END\n";
   }
-  auto xs = std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromOpenSn(path.string()));
-  std::filesystem::remove(path);
-  return xs;
+  return std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromOpenSn(path.string()));
 }
 
 /// A 2D problem with P1 moments and two groupsets of unequal sizes, (0) and (1, 2), so the solver
 /// stores flux moments by groupset rather than in the [node][moment][group] order of legacy files.
 std::shared_ptr<DiscreteOrdinatesProblem>
-MakeProblem()
+MakeProblem(bool save_angular_flux = false)
 {
   auto grid = BuildSquareMesh(1.0, 4, 0.0);
   grid->SetUniformBlockID(0);
@@ -71,7 +89,11 @@ MakeProblem()
   xs_map.AddParameter(xs_entry);
   xs_map.ChangeToArray();
 
+  ParameterBlock options("options");
+  options.AddParameter("save_angular_flux", save_angular_flux);
+  options.AddParameter("write_angular_flux_to_restart", true);
   ParameterBlock params;
+  params.AddParameter(options);
   params.AddParameter("mesh", grid);
   params.AddParameter("num_groups", static_cast<int>(kGroups));
   params.AddParameter(groupsets);
@@ -122,12 +144,20 @@ ExpectLegacyOrder(const DiscreteOrdinatesProblem& problem,
                   const std::vector<double>& legacy)
 {
   const auto& layout = problem.GetFluxMomentLayout();
-  ASSERT_EQ(stored.size(), legacy.size());
+  ASSERT_EQ(legacy.size(), layout.GetNumLocalDOFs());
+  ASSERT_EQ(stored.size(), layout.GetStorageSize());
+  std::vector<bool> is_mapped(stored.size(), false);
   for (std::uint64_t node = 0; node < layout.GetNumLocalNodes(); ++node)
     for (unsigned int m = 0; m < layout.GetNumMoments(); ++m)
       for (unsigned int g = 0; g < kGroups; ++g)
+      {
         EXPECT_EQ(stored[layout.MapDOF(node, m, g)],
                   legacy[(node * layout.GetNumMoments() + m) * kGroups + g]);
+        is_mapped[layout.MapDOF(node, m, g)] = true;
+      }
+  for (std::size_t i = 0; i < stored.size(); ++i)
+    if (not is_mapped[i])
+      EXPECT_EQ(stored[i], 0.0) << "pad entry " << i;
 }
 
 } // namespace
@@ -142,30 +172,57 @@ TEST(LegacyRestartTest, RawFluxIsReorderedIntoTheGroupsetLayout)
   const auto legacy_old = MakeLegacyValues(layout.GetNumLocalDOFs(), 1.0);
   const auto legacy_new = MakeLegacyValues(layout.GetNumLocalDOFs(), -1.0e3);
   const auto path = RankPath("opensn_legacy_restart");
-  WriteLegacyRestart(path, legacy_old, &legacy_new);
-  mpi_comm.barrier();
+  const ScopedFileRemoval cleanup(path);
+  for (bool has_new_flux : {true, false})
+  {
+    SCOPED_TRACE(has_new_flux);
+    WriteLegacyRestart(path, legacy_old, has_new_flux ? &legacy_new : nullptr);
+    mpi_comm.barrier();
 
-  EXPECT_TRUE(problem->ReadRestartData({}, path));
-  ExpectLegacyOrder(*problem, std::as_const(*problem).GetPhiOldLocal().Data(), legacy_old);
-  ExpectLegacyOrder(*problem, std::as_const(*problem).GetPhiNewLocal().Data(), legacy_new);
+    EXPECT_TRUE(problem->ReadRestartData({}, path));
+    ExpectLegacyOrder(*problem, std::as_const(*problem).GetPhiOldLocal().Data(), legacy_old);
+    ExpectLegacyOrder(*problem,
+                      std::as_const(*problem).GetPhiNewLocal().Data(),
+                      has_new_flux ? legacy_new : legacy_old);
 
-  mpi_comm.barrier();
-  std::filesystem::remove(path);
+    mpi_comm.barrier();
+  }
 }
 
-TEST(LegacyRestartTest, MissingNewFluxIsTheOldFlux)
+TEST(LegacyRestartTest, CurrentDelayedFluxRequiresItsLayoutFingerprint)
 {
-  auto problem = MakeProblem();
-  const auto& layout = problem->GetFluxMomentLayout();
-  const auto legacy_old = MakeLegacyValues(layout.GetNumLocalDOFs(), 0.5);
-  const auto path = RankPath("opensn_legacy_restart_old_only");
-  WriteLegacyRestart(path, legacy_old, nullptr);
-  mpi_comm.barrier();
+  auto problem = MakeProblem(true);
+  const auto path = RankPath("opensn_restart_missing_delayed_layout");
+  const ScopedFileRemoval cleanup(path);
+  const H5FileHandle file(H5Fcreate(path.c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT));
+  const std::string dataset = "delayed_psi_old_gs0";
+  const std::string layout = "delayed_psi_layout_gs0";
+  bool ready = file.Id() >= 0 and DiscreteOrdinatesProblemIO::WriteRestartData(*problem, file.Id());
+  if (ready and mpi_comm.rank() == 0)
+  {
+    // Only rank zero has a delayed-flux dataset without a fingerprint.
+    const auto has_layout = H5Aexists(file.Id(), layout.c_str());
+    const auto has_dataset = H5Lexists(file.Id(), dataset.c_str(), H5P_DEFAULT);
+    ready =
+      has_layout >= 0 and has_dataset >= 0 and
+      (has_layout == 0 or H5Adelete(file.Id(), layout.c_str()) >= 0) and
+      (has_dataset > 0 or H5WriteDataset1D<double>(file.Id(), dataset, std::vector<double>{1.0}));
+  }
+  const int failed = ready ? 0 : 1;
+  int any_failed = 0;
+  mpi_comm.all_reduce(failed, any_failed, mpi::op::max<int>());
+  ASSERT_EQ(any_failed, 0);
 
-  EXPECT_TRUE(problem->ReadRestartData({}, path));
-  ExpectLegacyOrder(*problem, std::as_const(*problem).GetPhiOldLocal().Data(), legacy_old);
-  ExpectLegacyOrder(*problem, std::as_const(*problem).GetPhiNewLocal().Data(), legacy_old);
-
-  mpi_comm.barrier();
-  std::filesystem::remove(path);
+  bool angular_flux_replaced = false;
+  try
+  {
+    DiscreteOrdinatesProblemIO::ReadRestartData(
+      *problem, file.Id(), false, false, angular_flux_replaced);
+    ADD_FAILURE() << "The restart reader accepted delayed flux without a fingerprint.";
+  }
+  catch (const std::invalid_argument& error)
+  {
+    EXPECT_NE(std::string_view(error.what()).find(layout), std::string_view::npos);
+  }
+  EXPECT_FALSE(angular_flux_replaced);
 }

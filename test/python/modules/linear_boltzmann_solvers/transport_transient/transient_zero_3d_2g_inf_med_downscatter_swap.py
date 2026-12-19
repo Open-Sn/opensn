@@ -11,6 +11,10 @@
 # (1/v1) d(phi1)/dt + sigma_t1 * phi1 = sigma_s01 * phi0(t)
 # With backward Euler, dt=0.05: phi0(1s) ~= 1.939573, phi1(1s) ~= 0.384769
 
+# Ten steps with the original material give the values above. The accumulated tenth time is just
+# below 0.5 s, so the swap follows step 11. Backward Euler then gives (1.978814401, 0.394171071).
+# The gold (1.978816, 0.394171) differs by 1.599e-6 in group 0, above the 1e-6 check.
+
 import os
 import sys
 
@@ -88,6 +92,7 @@ if __name__ == "__main__":
             {"name": "zmax", "type": "reflecting"},
         ],
         options={"save_angular_flux": True},
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
     solver = TransientSolver(problem=phys, verbose=False, initial_state="zero")

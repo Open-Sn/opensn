@@ -49,11 +49,22 @@ public:
     if (not mpi::Environment::is_initialized() or mpi::Environment::is_finalized())
       return;
 
+    if (delayed_communicator_.is_valid())
+      delayed_communicator_.free();
     if (communicator_.is_valid())
       communicator_.free();
   }
 
   const mpi::Communicator& GetCommunicator() const { return communicator_; }
+
+  /// Give delayed messages a separate tag space. All ranks call this before creating angle sets.
+  void EnableDelayedMessages()
+  {
+    if (not delayed_communicator_.is_valid())
+      delayed_communicator_ = communicator_.duplicate();
+  }
+
+  const mpi::Communicator& GetDelayedCommunicator() const { return delayed_communicator_; }
 
   int GetPeerRank(int global_rank) const
   {
@@ -85,6 +96,7 @@ public:
 
 private:
   mpi::Communicator communicator_;
+  mpi::Communicator delayed_communicator_{MPI_COMM_NULL};
   int tag_upper_bound_ = std::numeric_limits<int>::min();
   std::size_t num_groupsets_;
 };
