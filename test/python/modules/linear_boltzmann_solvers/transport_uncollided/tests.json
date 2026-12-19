@@ -5694,5 +5694,72 @@
         "abs_tol": 1e-06
       }
     ]
+  },
+  {
+    "file": "uncollided_adjoint_point_detector_3d.py",
+    "comment": "Point detector in 3D (test case of Turcksin et al., 2010) with a ray-traced adjoint uncollided flux, 1 cm cells: the uncollided response against the analytic point-kernel integral, the collided response against its last-collision form (an identity), duality of the discrete-ordinates point value (an identity), and the response of the split against the discrete-ordinates response, which differ by the discretization near the detector.",
+    "num_procs": 4,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "PT3D_UNCOLLIDED_VS_ANALYTIC=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.0005
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PT3D_LAST_COLLISION_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PT3D_SN_DUALITY_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PT3D_SPLIT_VS_SN_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.15
+      }
+    ]
+  },
+  {
+    "file": "uncollided_adjoint_point_detector_3d.py",
+    "comment": "Point detector in 3D (test case of Turcksin et al., 2010) with a ray-traced adjoint uncollided flux, 0.5 cm cells: the uncollided response against the analytic point-kernel integral, the collided response against its last-collision form (an identity), duality of the discrete-ordinates point value (an identity), and the response of the split against the discrete-ordinates response, which differ by the discretization near the detector. The difference between the two responses is smaller than with 1 cm cells.",
+    "outfileprefix": "uncollided_adjoint_point_detector_3d_h05",
+    "args": [
+      "h=0.5"
+    ],
+    "num_procs": 8,
+    "weight_class": "intermediate",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "PT3D_UNCOLLIDED_VS_ANALYTIC=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.0005
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PT3D_LAST_COLLISION_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PT3D_SN_DUALITY_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PT3D_SPLIT_VS_SN_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.06
+      }
+    ]
   }
 ]
