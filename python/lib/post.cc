@@ -212,9 +212,9 @@ WrapPostprocessors(py::module& post)
     rank must construct the postprocessor with the same selections and call them together.
 
     The postprocessor does not check that a forward term taken from the current state has been
-    solved. A forward problem that has not been solved holds a zero flux, and :meth:`Execute`
-    then returns zero sensitivities; it raises no error about the missing solve. Solve the
-    forward problem before :meth:`Execute`.
+    solved. A forward problem that has not been solved holds a zero flux, so an :meth:`Execute`
+    that passes the other checks returns zero sensitivities; it raises no error about the
+    missing solve. Solve the forward problem before :meth:`Execute`.
 
     :meth:`ApplyKEigenvalueScaling` states which flux moments and cross sections its
     normalization must use.

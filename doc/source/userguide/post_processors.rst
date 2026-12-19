@@ -703,9 +703,9 @@ forward file as the adjoint term or the reverse.
 These checks concern the kind of solution, not whether it has been computed.
 An adjoint current state must come from a finished solve, but a forward
 current state is not checked: a forward problem that has not been solved
-holds a zero flux, and ``Execute`` then returns zero sensitivities; it raises
-no error about the missing solve. Solve the forward problem before calling
-``Execute``.
+holds a zero flux, so an ``Execute`` that passes the other checks returns zero
+sensitivities; it raises no error about the missing solve. Solve the forward
+problem before calling ``Execute``.
 
 A current-state term is read in place, not copied, so it needs no memory
 beyond what the problem already holds. A current-state ``"sigma_t"`` term
