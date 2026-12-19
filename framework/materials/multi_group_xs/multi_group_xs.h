@@ -106,7 +106,11 @@ public:
    *        1/k_{eff} \f$. Generally, this is done to create exactly critical cross sections for a
    *        transient initial condition.
    *
-   * A PARTICLE_TYPES section is written when every group has a known particle species.
+   * A PARTICLE_TYPES section is written when every group has a known particle species. The
+   * native format accepts only a nonnegative SIGMA_A, so an absorption with a negative entry is
+   * omitted and inferred again by the reader; the export then throws std::logic_error unless that
+   * inference, with the particle types written, gives the absorption back within 1e-12 of the
+   * largest magnitude of the total, the absorption and the inferred value of each group.
    */
   void ExportToOpenSnXSFile(const std::string& file_name, double fission_scaling = 1.0) const;
 
@@ -388,6 +392,9 @@ private:
    * of the same species are subtracted; an unknown entry matches only unknown entries.
    */
   void ComputeAbsorption();
+
+  /// The absorption that ComputeAbsorption infers with the given particle types (empty for none).
+  std::vector<double> InferAbsorption(const std::vector<ParticleType>& particle_types) const;
 
   void ComputeDiffusionParameters();
 

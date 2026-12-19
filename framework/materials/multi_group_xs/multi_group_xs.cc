@@ -683,58 +683,65 @@ MultiGroupXS::CheckFissionData(const std::vector<ParticleType>& particle_types) 
 void
 MultiGroupXS::ComputeAbsorption()
 {
-  sigma_a_.assign(num_groups_, 0.0);
+  if (not transfer_matrices_.empty())
+    log.Log0Warning() << "Estimating absorption from the transfer matrices";
+
+  sigma_a_ = InferAbsorption(particle_types_);
+
+  // TODO: Should negative absorption be allowed?
+  if (not transfer_matrices_.empty())
+    for (unsigned int g = 0; g < num_groups_; ++g)
+      if (sigma_a_[g] < 0.0)
+        log.Log0Warning() << "Negative absorption cross section encountered in group " << g
+                          << " when estimating from the transfer matrices";
+}
+
+std::vector<double>
+MultiGroupXS::InferAbsorption(const std::vector<ParticleType>& particle_types) const
+{
+  std::vector<double> sigma_a(num_groups_, 0.0);
 
   // Compute for a pure absorber
   if (transfer_matrices_.empty())
   {
     for (unsigned int g = 0; g < num_groups_; ++g)
-      sigma_a_[g] = sigma_t_[g];
+      sigma_a[g] = sigma_t_[g];
+    return sigma_a;
   }
 
-  // Estimate from a transfer matrix
-  else
+  // Estimate from a transfer matrix. With particle types, a transfer to a group of another species
+  // is a production of that species, not scattering, so only the transfers to groups of the same
+  // species are subtracted. Unknown entries form a species of their own.
+  const bool typed =
+    std::any_of(particle_types.begin(),
+                particle_types.end(),
+                [](const ParticleType type) { return type != ParticleType::UNKNOWN; });
+  OpenSnLogicalErrorIf(typed and particle_types.size() != num_groups_,
+                       "Particle types must have one entry per group.");
+
+  const auto& S0 = transfer_matrices_.front();
+  for (unsigned int g = 0; g < num_groups_; ++g)
   {
-    log.Log0Warning() << "Estimating absorption from the transfer matrices";
-
-    // With particle types, a transfer to a group of another species is a production of that
-    // species, not scattering, so only the transfers to groups of the same species are subtracted.
-    // Unknown entries form a species of their own.
-    const bool typed =
-      std::any_of(particle_types_.begin(),
-                  particle_types_.end(),
-                  [](const ParticleType type) { return type != ParticleType::UNKNOWN; });
-    OpenSnLogicalErrorIf(typed and particle_types_.size() != num_groups_,
-                         "Particle types must have one entry per group.");
-
-    const auto& S0 = transfer_matrices_.front();
-    for (unsigned int g = 0; g < num_groups_; ++g)
+    // Estimate the scattering cross section
+    double sigma_s = 0.0;
+    for (size_t row = 0; row < S0.GetNumRows(); ++row)
     {
-      // Estimate the scattering cross section
-      double sigma_s = 0.0;
-      for (size_t row = 0; row < S0.GetNumRows(); ++row)
+      if (typed and particle_types[row] != particle_types[g])
+        continue;
+      const auto& cols = S0.rowI_indices[row];
+      const auto& vals = S0.rowI_values[row];
+      for (size_t t = 0; t < cols.size(); ++t)
       {
-        if (typed and particle_types_[row] != particle_types_[g])
-          continue;
-        const auto& cols = S0.rowI_indices[row];
-        const auto& vals = S0.rowI_values[row];
-        for (size_t t = 0; t < cols.size(); ++t)
+        if (cols[t] == g)
         {
-          if (cols[t] == g)
-          {
-            sigma_s += vals[t];
-            break;
-          }
+          sigma_s += vals[t];
+          break;
         }
       }
-      sigma_a_[g] = sigma_t_[g] - sigma_s;
-
-      // TODO: Should negative absorption be allowed?
-      if (sigma_a_[g] < 0.0)
-        log.Log0Warning() << "Negative absorption cross section encountered in group " << g
-                          << " when estimating from the transfer matrices";
-    } // for g
-  } // if scattering present
+    }
+    sigma_a[g] = sigma_t_[g] - sigma_s;
+  } // for g
+  return sigma_a;
 }
 
 void
