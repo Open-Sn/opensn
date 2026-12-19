@@ -88,7 +88,7 @@
   },
   {
     "file": "keigen_2d_heterogeneous_fd.py",
-    "comment": "2D heterogeneous k-eigenvalue sigma_t (PI and NLKE adjoints), production, and P1 scatter sensitivities vs central differences. For a selection of two materials with different sigma_t, the relative sigma_t sensitivity matches the central difference in a common factor of sigma_t, and the absolute and relative results equal the sum and the sigma_t-weighted sum of the results of the two blocks.",
+    "comment": "2D heterogeneous k-eigenvalue sigma_t (PI and NLKE adjoints), production, and P1 scatter sensitivities vs central differences. For a selection of two materials with different sigma_t, the absolute and relative sigma_t sensitivities match the central differences in a value added to, and a common factor of, sigma_t, and the absolute and relative results equal the sum and the sigma_t-weighted sum of the results of the two blocks.",
     "num_procs": 2,
     "checks": [
       {
@@ -112,6 +112,12 @@
       {
         "type": "KeyValuePair",
         "key": "XS_SENS_KEIGEN_2D_SCATTER_P1_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "XS_SENS_KEIGEN_2D_SIGMA_T_TWO_BLOCKS_ABS_REL_ERR=",
         "goldvalue": 0.0,
         "abs_tol": 1e-06
       },
