@@ -200,7 +200,9 @@ Problem options available in Python include:
   :doc:`discrete_ordinates_problems`)
 
 ``use_precursors`` controls whether delayed-neutron precursor treatment is kept
-active for the problem. The default is ``True``. This should usually stay
+active for the problem. When it is not given, it is ``True`` if the active
+cross-section map has a fissionable material and ``False`` otherwise, and each
+:py:meth:`SetXSMap` call re-evaluates it. This should usually stay
 enabled for transient and k-eigen workflows unless you explicitly want a
 prompt-only model. With ``use_precursors=False``, delayed neutrons are omitted
 from steady-state and k-eigenvalue solves as well as from transients, which
@@ -265,7 +267,7 @@ by the normalized weight. The reader warns when an older file lacks this
 information. For such files, check the quadrature against the original
 input before continuing.
 
-The ``use_precursors`` setting is treated as user intent and persists across later
+A given ``use_precursors`` value is treated as user intent and persists across later
 :py:meth:`SetXSMap` calls, even if the current cross-section map temporarily has
 no precursor-bearing material. If cross sections are swapped, existing
 precursor concentrations are remapped by spatial node and precursor-family
@@ -274,7 +276,10 @@ apply from the next step on. New families start at zero and removed families are
 discarded. The warning reports the global sum of the absolute discarded nodal
 concentrations. If a swap assigns a cell a material without precursors, that
 cell's precursor concentrations are discarded, and precursor families
-reintroduced by a later swap start from zero.
+reintroduced by a later swap start from zero. Without a given value, a swap to a
+map with no fissionable material sets ``use_precursors`` to ``False`` and
+discards all precursor concentrations, and the warning reports their sum in the
+same way.
 
 If any fissionable material in the active map contains precursor data and
 ``use_precursors=True``, then all fissionable materials in that map must

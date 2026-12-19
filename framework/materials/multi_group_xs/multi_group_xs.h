@@ -4,6 +4,7 @@
 #pragma once
 
 #include "framework/data_types/sparse_matrix/sparse_matrix.h"
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <optional>
@@ -90,6 +91,12 @@ public:
   void ReplaceContents(MultiGroupXS&& other);
 
   double GetScaleFactor() const { return scaling_factor_; }
+
+  /**
+   * Number of times Scale or ReplaceContents changed the cross sections of this object. A copy
+   * made from the data, such as a device copy, is out of date when this number changed.
+   */
+  std::uint64_t GetRevision() const { return revision_; }
 
   /**
    * Exports the cross-section information to OpenSn format.
@@ -299,6 +306,8 @@ private:
   bool adjoint_;
   /// An arbitrary scaling factor
   double scaling_factor_ = 1.0;
+  /// Number of in-place changes of the cross sections (see GetRevision)
+  std::uint64_t revision_ = 0;
   /// Evaluation temperature
   double temperature_ = 294.0;
   /// Energy bin boundaries in MeV

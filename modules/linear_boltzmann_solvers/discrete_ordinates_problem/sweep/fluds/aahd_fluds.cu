@@ -76,12 +76,11 @@ AAHD_NonLocalBank::AAHD_NonLocalBank(const std::vector<std::size_t>& loc_sizes,
 AAHD_DelayedLocalBank::AAHD_DelayedLocalBank(std::size_t size, std::size_t stride_size)
 {
   std::size_t num_unknowns = size * stride_size;
+  // The sweep reads the old values and writes the new values in the same kernels, through
+  // restrict-qualified pointers, so the two must never share storage.
   device_storage = crb::DeviceMemory<double>(num_unknowns);
-  if (LBSProblem::HasIntegratedMemory())
-  {
-    device_old_storage = crb::DeviceMemory<double>(num_unknowns);
-  }
-  else
+  device_old_storage = crb::DeviceMemory<double>(num_unknowns);
+  if (not LBSProblem::HasIntegratedMemory())
   {
     host_storage = crb::HostVector<double>(num_unknowns);
     host_old_storage = crb::HostVector<double>(num_unknowns);
@@ -125,13 +124,13 @@ AAHD_DelayedLocalBank::SetNewToOld()
 void
 AAHD_DelayedLocalBank::UploadOldToDevice(crb::Stream& stream)
 {
-  crb::copy(device_storage, host_old_storage, host_old_storage.size(), 0, 0, stream);
+  crb::copy(device_old_storage, host_old_storage, host_old_storage.size(), 0, 0, stream);
 }
 
 double*
 AAHD_DelayedLocalBank::GetOldDeviceStorage()
 {
-  return LBSProblem::HasIntegratedMemory() ? device_old_storage.get() : device_storage.get();
+  return device_old_storage.get();
 }
 
 void

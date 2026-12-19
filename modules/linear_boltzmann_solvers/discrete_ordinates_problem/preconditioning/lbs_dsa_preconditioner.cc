@@ -4,6 +4,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/preconditioning/lbs_shell_operations.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/wgs_context.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/device_krylov.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/wgdsa.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/tgdsa.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/lbs_problem.h"
@@ -38,15 +39,32 @@ ApplyDSAPreconditioner(WGSContext& gs_context, Vec phi_input, Vec pc_output)
     do_problem.GetPhiNewLocal().GetBlockSize(do_problem.GetFluxBlock(groupset));
   // Index of the last flux entry; the delayed angular unknowns follow it.
   const auto last_flux_index = static_cast<int64_t>(block_size) - 1;
-  const bool in_place = phi_input == pc_output;
+  // Device Krylov vectors are copied to one host buffer of the context, which the preconditioner
+  // updates in place and copies back. A host checkout of a device vector would allocate a pinned
+  // host copy of every Krylov vector.
+  const bool staged = gs_context.device_krylov;
+  const bool in_place = staged or phi_input == pc_output;
 
   // Each checkout is guarded as soon as it succeeds, so an exception below restores every borrowed
   // array. In place, the input is the output array and is not checked out separately.
-  ScopedVecArray<false> output_checkout(pc_output);
+  std::optional<ScopedVecArray<false>> output_checkout;
   std::optional<ScopedVecArray<true>> input_checkout;
-  if (not in_place)
-    input_checkout.emplace(phi_input);
-  PetscScalar* output = output_checkout.Get();
+  PetscScalar* output = nullptr;
+  if (staged)
+  {
+    PetscInt local_size = 0;
+    OpenSnPETScCall(VecGetLocalSize(phi_input, &local_size));
+    gs_context.krylov_in.resize(static_cast<size_t>(local_size));
+    CopyVecToHost(phi_input, gs_context.krylov_in);
+    output = gs_context.krylov_in.data();
+  }
+  else
+  {
+    output_checkout.emplace(pc_output);
+    if (not in_place)
+      input_checkout.emplace(phi_input);
+    output = output_checkout->Get();
+  }
   const PetscScalar* input = in_place ? output : input_checkout->Get();
 
   const std::span<double> phi(output, block_size);
@@ -107,9 +125,12 @@ ApplyDSAPreconditioner(WGSContext& gs_context, Vec phi_input, Vec pc_output)
     groupset.angle_agg->AppendNewDelayedAngularDOFsToArray(index, output);
   }
 
+  if (staged)
+    CopyHostToVec(gs_context.krylov_in, {}, pc_output);
   if (input_checkout)
     input_checkout->Restore();
-  output_checkout.Restore();
+  if (output_checkout)
+    output_checkout->Restore();
 }
 
 } // namespace

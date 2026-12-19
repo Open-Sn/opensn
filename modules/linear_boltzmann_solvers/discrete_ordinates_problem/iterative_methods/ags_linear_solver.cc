@@ -206,18 +206,30 @@ AGSLinearSolver::Solve()
 
   // The iteration is tested when it is reported, or when more than one pass is allowed. The
   // residual check needs only the residuals that the groupset solves measure. The change between
-  // passes needs the scalar flux of the previous pass. The source moments need no copy, because
-  // each groupset solve leaves them as it found them.
+  // passes needs the scalar flux of the previous pass. A groupset solve changes only the
+  // groupset's own flux block, so each block is copied just before its groupset is solved and
+  // compared right after, and one buffer of the largest block serves them all. The source moments
+  // need no copy, because each groupset solve leaves them as it found them.
   const bool tests_convergence = reports_as_iteration or max_iterations_ > 1;
   const bool measures_residual =
     tests_convergence and convergence_check_ == AGSConvergenceCheck::RESIDUAL;
   const bool measures_change =
     tests_convergence and convergence_check_ != AGSConvergenceCheck::RESIDUAL;
-  std::vector<double> phi_old;
+  std::vector<const LBSGroupset*> solver_groupsets;
+  std::vector<double> block_before;
   if (measures_change)
   {
-    const auto phi = std::as_const(lbs_problem_).GetPhiOldLocal().Data();
-    phi_old.assign(phi.begin(), phi.end());
+    std::size_t max_block_size = 0;
+    for (const auto& solver : ordered_solvers)
+    {
+      const auto context = std::dynamic_pointer_cast<WGSContext>(solver->GetContext());
+      OpenSnLogicalErrorIf(not context, "AGSLinearSolver: a groupset has no within-group solver.");
+      solver_groupsets.push_back(&context->groupset);
+      max_block_size = std::max(
+        max_block_size,
+        lbs_problem_.GetPhiOldLocal().GetBlockSize(lbs_problem_.GetFluxBlock(context->groupset)));
+    }
+    block_before.reserve(max_block_size);
   }
 
   // Without coupling to earlier groupsets, a second pass would only continue the groupset solves
@@ -250,8 +262,21 @@ AGSLinearSolver::Solve()
     CALI_CXX_MARK_LOOP_ITERATION(ags_iteration, iter);
 
     num_iterations = iter + 1;
-    for (auto& solver : ordered_solvers)
+    // This rank's part of the change of the pass: the largest pointwise change, or the sum of the
+    // squared changes.
+    double local_change = 0.0;
+    for (std::size_t k = 0; k < ordered_solvers.size(); ++k)
     {
+      auto& solver = ordered_solvers[k];
+      if (measures_change)
+      {
+        // The first pass starts from phi_old. A later pass starts from the phi_new of the pass
+        // before, which no other groupset solve has changed since.
+        const auto& start = iter == 0 ? std::as_const(lbs_problem_).GetPhiOldLocal()
+                                      : std::as_const(lbs_problem_).GetPhiNewLocal();
+        const auto block = start.Block(lbs_problem_.GetFluxBlock(*solver_groupsets[k]));
+        block_before.assign(block.begin(), block.end());
+      }
       solver->Setup();
       solver->Solve();
       // Groupsets are solved one at a time, so only the groupset being solved needs its solver
@@ -261,6 +286,13 @@ AGSLinearSolver::Solve()
       if (is_multi_groupset)
         solver->ReleaseWorkspace();
       ValidateFiniteScalarFlux(lbs_problem_, solver);
+      if (measures_change and convergence_check_ == AGSConvergenceCheck::POINTWISE)
+        local_change = std::max(
+          local_change,
+          ComputeLocalPointwisePhiBlockChange(lbs_problem_, *solver_groupsets[k], block_before));
+      else if (measures_change)
+        local_change +=
+          ComputeLocalSquaredPhiBlockChange(lbs_problem_, *solver_groupsets[k], block_before);
     }
 
     std::vector<IterationSummary> wgs_summaries;
@@ -302,7 +334,8 @@ AGSLinearSolver::Solve()
     }
     else if (measures_change and convergence_check_ == AGSConvergenceCheck::POINTWISE)
     {
-      double pw_change = ComputePointwisePhiChange(lbs_problem_, phi_old);
+      double pw_change = 0.0;
+      mpi_comm.all_reduce<double>(local_change, pw_change, mpi::op::max<double>());
       last_error = pw_change;
       const double rho = rate_estimator.Update(pw_change);
 
@@ -314,7 +347,9 @@ AGSLinearSolver::Solve()
     }
     else if (measures_change)
     {
-      double norm = ComputeL2PhiChange(lbs_problem_, phi_old);
+      double squared_change = 0.0;
+      mpi_comm.all_reduce<double>(local_change, squared_change, mpi::op::sum<double>());
+      const double norm = std::sqrt(squared_change);
       last_error = norm;
       const double rho = rate_estimator.Update(norm);
 
@@ -356,11 +391,6 @@ AGSLinearSolver::Solve()
     }
     else if (converged)
       break;
-    else if (measures_change)
-    {
-      const auto phi_new = std::as_const(lbs_problem_).GetPhiNewLocal().Data();
-      phi_old.assign(phi_new.begin(), phi_new.end());
-    }
   }
   CALI_CXX_MARK_LOOP_END(ags_iteration);
 

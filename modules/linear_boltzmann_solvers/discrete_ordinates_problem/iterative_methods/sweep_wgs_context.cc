@@ -84,10 +84,23 @@ SweepWGSContext::SetRebuildSources(bool zero_incoming_delayed_psi)
   if (zero_incoming_delayed_psi)
     scope |= ZERO_INCOMING_DELAYED_PSI;
   CALI_CXX_MARK_SCOPE("Source");
+  if (device_rebuild_inputs and not DeviceSourceFlags().Empty() and
+      do_problem.SupportsDeviceSourceMoments(GetLHSSourceScope()))
+  {
+    const bool built =
+      do_problem.BuildSourceMomentsOnDevice(groupset,
+                                            do_problem.GetPhiOldLocal().ConstBlocks(),
+                                            GetLHSSourceScope(),
+                                            device_rebuild_inputs->flux,
+                                            {},
+                                            device_rebuild_inputs->rhs_sources);
+    OpenSnLogicalErrorIf(not built, "SweepWGSContext: the GPU did not build the rebuild sources.");
+    return scope;
+  }
   set_source_function(groupset,
                       do_problem.GetQMomentsLocal().Blocks(),
                       do_problem.GetPhiOldLocal().ConstBlocks(),
-                      scope);
+                      scope | DeviceSourceFlags());
   return scope;
 }
 
@@ -200,7 +213,10 @@ SweepWGSContext::PrepareSweep(SourceFlags scope)
     (scope & APPLY_FIXED_SOURCES) and (not do_problem.GetOptions().use_src_moments);
   const bool zero_incoming_delayed_psi = (scope & ZERO_INCOMING_DELAYED_PSI);
   do_problem.ZeroOutflowBalanceVars(groupset);
-  sweep_scheduler.PrepareForSweep(use_bndry_source_flag, zero_incoming_delayed_psi);
+  sweep_scheduler.PrepareForSweep(
+    use_bndry_source_flag,
+    zero_incoming_delayed_psi,
+    not do_problem.IsSweepFluxOnDevice(do_problem.GetFluxBlock(groupset)));
 }
 
 void

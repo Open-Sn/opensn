@@ -19,6 +19,7 @@
 #include <functional>
 #include <memory>
 #include <numeric>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <system_error>
@@ -497,11 +498,31 @@ TEST(UncollidedFluxReadTest, ReadsLocalCellsInAnyFileOrder)
 
   // The read takes the cell count of the whole mesh, a reduction, before it opens the file, so
   // every rank must call it. A failure after that is recorded on its rank, and every rank still
-  // reaches the barrier of the remover.
+  // reaches the barrier of the remover. The moments are passed one node at a time, and each node
+  // and moment must be visited once.
+  const auto& views = problem->GetCellTransportViews();
+  std::vector<double> moments(problem->GetPhiNewLocal().Size(), 0.0);
+  std::vector<unsigned int> visits(moments.size() / kNumGroups, 0);
+  std::size_t wrong_group_counts = 0;
+  const auto visit = [&](const unsigned int moment,
+                         const std::uint64_t cell_local_id,
+                         const unsigned int node,
+                         const std::span<const double> groups)
+  {
+    if (groups.size() != kNumGroups)
+    {
+      ++wrong_group_counts;
+      return;
+    }
+    const auto& view = views[cell_local_id];
+    ++visits[view.MapDOF(node, moment, 0) / kNumGroups];
+    for (unsigned int g = 0; g < kNumGroups; ++g)
+      moments[view.MapDOF(node, moment, g)] = groups[g];
+  };
   UncollidedFluxData data;
   try
   {
-    data = DiscreteOrdinatesProblemIO::ReadUncollidedFlux(*problem, file_name);
+    data = DiscreteOrdinatesProblemIO::ReadUncollidedFlux(*problem, file_name, visit);
   }
   catch (const std::exception& error)
   {
@@ -514,18 +535,15 @@ TEST(UncollidedFluxReadTest, ReadsLocalCellsInAnyFileOrder)
   EXPECT_EQ(data.source_rate, 1.0);
   EXPECT_EQ(data.outflow_rate, 0.5);
 
+  EXPECT_EQ(wrong_group_counts, 0U);
+  EXPECT_EQ(std::count_if(visits.begin(), visits.end(), [](unsigned int n) { return n != 1; }), 0);
   const auto& discretization = problem->GetSpatialDiscretization();
-  const auto& views = problem->GetCellTransportViews();
-  EXPECT_EQ(data.local_flux_moments.size(), problem->GetPhiNewLocal().Size());
-  if (data.local_flux_moments.size() != problem->GetPhiNewLocal().Size())
-    return;
   size_t mismatches = 0;
   for (const auto& cell : problem->GetGrid()->GetLocalCells())
     for (size_t i = 0; i < discretization.GetCellNumNodes(*cell); ++i)
       for (size_t m = 0; m < 4; ++m)
         for (size_t g = 0; g < kNumGroups; ++g)
-          if (data.local_flux_moments[views[cell->local_id].MapDOF(i, m, g)] !=
-              FluxValue(cell->global_id, i, m, g))
+          if (moments[views[cell->local_id].MapDOF(i, m, g)] != FluxValue(cell->global_id, i, m, g))
             ++mismatches;
   EXPECT_EQ(mismatches, 0U);
 }
@@ -649,10 +667,47 @@ TEST(UncollidedFluxReadTest, ReadGivenTheGlobalCellCountChecksTheFileAgainstIt)
   ASSERT_TRUE(WriteFile(file_name, cells, global_cell_count));
   ASSERT_TRUE(WriteFile(other_file, cells, global_cell_count + 1));
 
+  // The flux moments a read visits, at the positions of the problem's unknowns, and the number of
+  // visits of each node and moment.
+  struct Moments
+  {
+    std::vector<double> values;
+    std::vector<unsigned int> visits;
+  };
+  const auto& views = problem->GetCellTransportViews();
+  const auto num_unknowns = problem->GetPhiNewLocal().Size();
+  const auto collect = [&views](Moments& moments)
+  {
+    return [&views, &moments](const unsigned int moment,
+                              const std::uint64_t cell_local_id,
+                              const unsigned int node,
+                              const std::span<const double> groups)
+    {
+      const auto& view = views[cell_local_id];
+      ++moments.visits.at(view.MapDOF(node, moment, 0) / kNumGroups);
+      for (unsigned int g = 0; g < groups.size(); ++g)
+        moments.values.at(view.MapDOF(node, moment, g)) = groups[g];
+    };
+  };
+  const auto none_read = [num_unknowns]
+  {
+    return Moments{std::vector<double>(num_unknowns, 0.0),
+                   std::vector<unsigned int>(num_unknowns / kNumGroups, 0)};
+  };
+
   UncollidedFluxData collective;
+  auto collective_moments = none_read();
   const auto collective_error = ErrorOf(
-    [&] { collective = DiscreteOrdinatesProblemIO::ReadUncollidedFlux(*problem, file_name); });
+    [&]
+    {
+      collective = DiscreteOrdinatesProblemIO::ReadUncollidedFlux(
+        *problem, file_name, collect(collective_moments));
+    });
   ASSERT_TRUE(OnEveryRank(collective_error.empty())) << collective_error;
+  EXPECT_EQ(std::count_if(collective_moments.visits.begin(),
+                          collective_moments.visits.end(),
+                          [](const unsigned int n) { return n != 1; }),
+            0);
 
   const auto read = [&](const std::string& name, const size_t count, UncollidedFluxData& data)
   {
@@ -666,10 +721,17 @@ TEST(UncollidedFluxReadTest, ReadGivenTheGlobalCellCountChecksTheFileAgainstIt)
     if (mpi_comm.rank() == r)
     {
       UncollidedFluxData data;
-      EXPECT_EQ(read(file_name, global_cell_count, data), "");
+      auto moments = none_read();
+      EXPECT_EQ(ErrorOf(
+                  [&]
+                  {
+                    data = DiscreteOrdinatesProblemIO::ReadUncollidedFlux(
+                      *problem, file_name, global_cell_count, collect(moments));
+                  }),
+                "");
       EXPECT_EQ(data.global_cell_count, global_cell_count);
-      EXPECT_EQ(data.local_flux_moments.size(), problem->GetPhiNewLocal().Size());
-      EXPECT_TRUE(data.local_flux_moments == collective.local_flux_moments);
+      EXPECT_TRUE(moments.visits == collective_moments.visits);
+      EXPECT_TRUE(moments.values == collective_moments.values);
       for (const size_t count : {global_cell_count + 1, global_cell_count - 1})
       {
         UncollidedFluxData refused;

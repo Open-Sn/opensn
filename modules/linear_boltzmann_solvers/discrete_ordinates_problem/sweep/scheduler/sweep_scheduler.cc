@@ -294,13 +294,19 @@ SweepScheduler::Sweep()
 }
 
 void
-SweepScheduler::PrepareForSweep(bool use_boundary_source, bool zero_incoming_delayed_psi)
+SweepScheduler::PrepareForSweep(bool use_boundary_source,
+                                bool zero_incoming_delayed_psi,
+                                bool zero_destination_phi)
 {
   if (zero_incoming_delayed_psi)
     angle_agg_.ZeroIncomingDelayedPsi();
   angle_agg_.ZeroOutgoingDelayedPsi();
   sweep_chunk_.ZeroDestinationPsi();
-  sweep_chunk_.ZeroDestinationPhi();
+  const bool device_scheduler = scheduler_type_ == SchedulingAlgorithm::ASYNC_FIFO or
+                                scheduler_type_ == SchedulingAlgorithm::ALL_AT_ONCE or
+                                scheduler_type_ == SchedulingAlgorithm::ALL_AT_ONCE_FUSED;
+  if (zero_destination_phi and not device_scheduler)
+    sweep_chunk_.ZeroDestinationPhi();
   sweep_chunk_.SetBoundarySourceActiveFlag(use_boundary_source);
 }
 

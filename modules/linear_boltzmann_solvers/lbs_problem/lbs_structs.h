@@ -78,7 +78,11 @@ struct LBSOptions
 
   LBSRestartOptions restart;
 
+  /// Delayed-neutron precursor treatment. Unless use_precursors_given, this follows whether the
+  /// active cross sections have a fissionable material, and is updated when they change.
   bool use_precursors = true;
+  /// Whether the user gave use_precursors (or its alias delayed_neutrons).
+  bool use_precursors_given = false;
   bool use_src_moments = false;
   bool save_angular_flux = false;
   /// Flag for rebuilding flux moments and outflows from stored angular fluxes in a fixed order.

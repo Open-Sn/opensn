@@ -71,6 +71,36 @@ struct WGSContext : public LinearSystemContext
 
   int MatrixAction(Mat& matrix, Vec& action_vector, Vec& action) override;
 
+  /**
+   * Computes the transport part of the operator action, DL^-1 M S v, entirely on the GPU when the
+   * Krylov vectors live in device memory and the GPU builds the sources: the flux part of `v`
+   * feeds the source kernel directly, the sweep keeps its flux on the device, and only the delayed
+   * angular unknowns pass through the host. Returns false, changing nothing, when that path does
+   * not apply.
+   */
+  bool DeviceTransportAction(Vec action_vector, Vec action);
+
+  /**
+   * Whether a sweep may keep its destination flux on the device. With deterministic sweeps the
+   * host rebuilds the flux from the angular flux after each sweep, so the device flux, which is
+   * summed in arrival order, is not the result.
+   */
+  bool KeepsSweepFluxOnDevice() const;
+
+  /**
+   * Sweeps with the sources of `scope`, keeping the groupset's destination flux on the device at
+   * DiscreteOrdinatesProblem::GetPhiBlockDevicePtr. The host block of phi_new is left stale. Needs
+   * KeepsSweepFluxOnDevice().
+   */
+  void ApplyInverseTransportOperatorOnDevice(SourceFlags scope);
+
+  /**
+   * Copies the device flux of the last ApplyInverseTransportOperatorOnDevice into the first local
+   * entries of the device vector `out`, followed by the new delayed angular unknowns, which pass
+   * through delayed_staging.
+   */
+  void CopySweepResultToDeviceVec(Vec out);
+
   virtual std::pair<int64_t, int64_t> GetSystemSize() = 0;
 
   /**
@@ -117,6 +147,13 @@ struct WGSContext : public LinearSystemContext
   /// Frees the scratch buffer. Call only when no guard is active and no caller holds its address.
   void ReleaseSourceScratch() { source_scratch_ = std::vector<double>(); }
 
+  /**
+   * BUILD_SOURCE_MOMENTS_ON_DEVICE when GPU source moments are enabled and the source moments are
+   * redirected to scratch, so that the stale host block a GPU build leaves is discarded. Otherwise
+   * no flags. Add the result only to the flags of the source function, not to those of the sweep.
+   */
+  SourceFlags DeviceSourceFlags() const;
+
   /// Sources treated implicitly (in the operator) by the within-group solve.
   SourceFlags GetLHSSourceScope() const { return lhs_src_scope_; }
   /// Sources treated explicitly (on the right-hand side) by the within-group solve.
@@ -140,6 +177,33 @@ struct WGSContext : public LinearSystemContext
    * convergence test, or -1 when the solve has not measured it.
    */
   double initial_residual = -1.0;
+
+  /**
+   * Whether the solver's Krylov vectors live in device memory. The delayed angular unknowns, which
+   * are host data of the angle aggregation, then pass through delayed_staging, which the solver
+   * sizes to their local count. An operator applied on the host stages the whole input vector and
+   * action through krylov_in and krylov_out, which MatrixAction allocates on first use. The DSA
+   * preconditioner stages its vector through krylov_in in the same way.
+   */
+  bool device_krylov = false;
+  std::vector<double> delayed_staging;
+
+  /// Device blocks that let a rebuild after the solve skip building every source on the host.
+  struct DeviceRebuildInputs
+  {
+    /// The sources of the right-hand-side scope that the solve used, in the groupset's block.
+    const double* rhs_sources = nullptr;
+    /// The converged flux of the groupset's block.
+    const double* flux = nullptr;
+  };
+  /**
+   * Set by the solver only while it calls PostSolveCallback. The right-hand-side sources depend
+   * only on the other blocks of phi_old and on the fixed sources, which the solve does not change,
+   * so the rebuild sources are those sources plus the operator sources of the converged flux.
+   */
+  std::optional<DeviceRebuildInputs> device_rebuild_inputs;
+  std::vector<double> krylov_in;
+  std::vector<double> krylov_out;
 
 private:
   /// The scratch block of a source redirect: a copy of the owned block `block`, or zero.

@@ -1106,10 +1106,11 @@ WrapLBS(py::module& slv)
     precursor storage, GPU carriers, and derived solver state owned by the concrete
     problem are rebuilt for the new cross sections.
 
-    If ``options.use_precursors=True``, this flag remains active across XS-map
+    If ``options.use_precursors=True`` was given, this flag remains active across XS-map
     changes even when the current map has no precursor-bearing material. In that
     case delayed-neutron source terms are simply inactive until a later map provides
-    precursor data again.
+    precursor data again. If it was not given, it is re-evaluated for the new map: it is
+    true when the map has a fissionable material.
 
     Existing precursor concentrations are remapped by local cell and precursor-family
     index. When the new material for a cell has fewer precursor families, extra old
@@ -1725,17 +1726,19 @@ WrapLBS(py::module& slv)
               ``.restart.h5`` to this stem.
           - write_restart_time_interval: int, default=0
             (must be 0 or >=30)
-          - use_precursors: bool, default=True
+          - use_precursors: bool, default=True if a material is fissionable
             Enable delayed neutrons. With ``False`` every solve (steady-state, k-eigenvalue and
             transient) uses prompt neutrons only, even if the cross sections have delayed-neutron
-            data; a k-eigenvalue solve then gives the prompt eigenvalue. This is treated as user
-            intent and remains active across later ``SetXSMap`` calls, even if the current XS map
+            data; a k-eigenvalue solve then gives the prompt eigenvalue. When it is not given, it
+            is ``True`` exactly when the active cross-section map has a fissionable material, and
+            it is re-evaluated by later ``SetXSMap`` calls. A given value is treated as user intent
+            and remains active across later ``SetXSMap`` calls, even if the current XS map
             temporarily contains no precursor-bearing material. When XS maps are swapped, existing
             precursor concentrations are remapped by cell and precursor-family index; new families
             start at zero and removed families are discarded. If any fissionable material in the
             active map has precursor data and ``use_precursors=True``, all fissionable materials in
             that map must have precursor data. Non-fissionable materials may have zero precursors.
-          - delayed_neutrons: bool, default=True
+          - delayed_neutrons: bool, default=True if a material is fissionable
             Alias of ``use_precursors``. Give at most one of the two names.
           - use_source_moments: bool, default=False
             Use the problem's source moments in place of volumetric, point and prescribed
@@ -2454,14 +2457,16 @@ WrapLBS(py::module& slv)
               File stem for restart dump writes. OpenSn appends the MPI rank and
               ``.restart.h5`` to this stem.
           - write_restart_time_interval: int, default=0
-          - use_precursors: bool, default=True
+          - use_precursors: bool, default=True if a material is fissionable
             Enable delayed neutrons. With ``False`` every solve uses prompt neutrons only, even if
-            the cross sections have delayed-neutron data. This remains active across later
+            the cross sections have delayed-neutron data. When it is not given, it is ``True``
+            exactly when the active cross-section map has a fissionable material, and later
+            ``SetXSMap`` calls re-evaluate it. A given value remains active across later
             ``SetXSMap`` calls, even if the current map temporarily has no precursor-bearing
             material. When XS maps change, precursor concentrations are remapped by cell and
             precursor-family index; newly introduced families start at zero and removed families
             are discarded.
-          - delayed_neutrons: bool, default=True
+          - delayed_neutrons: bool, default=True if a material is fissionable
             Alias of ``use_precursors``. Give at most one of the two names.
           - use_source_moments: bool, default=False
             Use the problem's source moments in place of volumetric, point and prescribed
