@@ -1434,6 +1434,18 @@ LBSProblem::CheckParticleTypesCurrent() const
             GetName() + ": the particle species of group " + std::to_string(g) + " changed from " +
             ParticleTypeName(particle_types_[g]) + " to " + ParticleTypeName(current[g]) +
             " after the problem was initialized." + hint);
+      // A reload that keeps the map can still leave a material without particle types, which then
+      // takes the species of the problem. It is held to the rules of the configuration check.
+      try
+      {
+        CheckUntypedMaterials(block_id_to_xs_map_, current);
+      }
+      catch (const std::invalid_argument& error)
+      {
+        throw std::invalid_argument(
+          GetName() + ": the materials changed after the problem was initialized: " + error.what() +
+          hint);
+      }
     });
 }
 

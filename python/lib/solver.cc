@@ -360,7 +360,11 @@ WrapLBS(py::module& slv)
     raises ``ValueError`` when the resolved map differs from the fixed one, or when the
     materials no longer resolve to a map (the error then reports the problem found in the
     materials), until the problem is re-initialized, for example by setting its cross-section
-    map again. A reload that leaves the resolved map unchanged is accepted.
+    map again. A reload that leaves the resolved map unchanged is accepted, unless it leaves a
+    material without particle types that has fission data outside the neutron groups or a
+    transfer between groups of different species, which a new problem refuses as well. The
+    check is collective, so creating a charge-deposition field, and calling ``Update()`` on
+    one, must be done on every rank.
 
     If ``power_normalization_target > 0``, the returned field function is scaled using the power
     implied by the current scalar flux. This scaling affects only the returned field function;
@@ -2743,7 +2747,9 @@ WrapSteadyState(py::module& slv)
     the fixed one, or when the materials no longer resolve to a map (the error then reports
     the problem found in the materials), until the problem is re-initialized, for example by
     setting its cross-section map again. A reload that leaves the resolved map unchanged is
-    accepted.
+    accepted, unless it leaves a material without particle types that has fission data outside
+    the neutron groups or a transfer between groups of different species, which a new problem
+    refuses as well.
 
     Returns
     -------
@@ -3115,7 +3121,9 @@ WrapTransient(py::module& slv)
     the fixed one, or when the materials no longer resolve to a map (the error then reports
     the problem found in the materials), until the problem is re-initialized, for example by
     setting its cross-section map again. A reload that leaves the resolved map unchanged is
-    accepted.
+    accepted, unless it leaves a material without particle types that has fission data outside
+    the neutron groups or a transfer between groups of different species, which a new problem
+    refuses as well.
 
     Returns
     -------
@@ -3376,7 +3384,9 @@ WrapNLKEigen(py::module& slv)
     the fixed one, or when the materials no longer resolve to a map (the error then reports
     the problem found in the materials), until the problem is re-initialized, for example by
     setting its cross-section map again. A reload that leaves the resolved map unchanged is
-    accepted.
+    accepted, unless it leaves a material without particle types that has fission data outside
+    the neutron groups or a transfer between groups of different species, which a new problem
+    refuses as well.
 
     Returns
     -------
@@ -3671,7 +3681,9 @@ WrapPIteration(py::module& slv)
     the fixed one, or when the materials no longer resolve to a map (the error then reports
     the problem found in the materials), until the problem is re-initialized, for example by
     setting its cross-section map again. A reload that leaves the resolved map unchanged is
-    accepted.
+    accepted, unless it leaves a material without particle types that has fission data outside
+    the neutron groups or a transfer between groups of different species, which a new problem
+    refuses as well.
 
     Returns
     -------

@@ -258,9 +258,10 @@ public:
    * materials; a reload that keeps every species passes. Throws std::invalid_argument when the
    * resolved map differs, naming the first group whose species changed with its old and new
    * species, or when the materials no longer resolve to a map, reporting the error of the
-   * resolution. It also throws when the problem's map does not have one entry per group, which
-   * is the case before the map is built from the problem's materials. Every reader of the
-   * problem's map after initialization calls it first.
+   * resolution, or when a material without particle types breaks the rules of
+   * CheckUntypedMaterials for the map. It also throws when the problem's map does not have one
+   * entry per group, which is the case before the map is built from the problem's materials.
+   * Every reader of the problem's map after initialization calls it first.
    * Collective: a failure on any rank is raised on every rank with the error of the lowest failing
    * rank (see RunWithCollectiveErrors); it costs one reduction when no rank fails.
    */
