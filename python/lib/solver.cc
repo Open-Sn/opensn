@@ -504,24 +504,20 @@ WrapLBS(py::module& slv)
       const double measure_scale = IntegralMeasureScale(grid.GetCoordinateSystem());
 
       py::ssize_t num_nodes = 0;
-      py::ssize_t num_matrix_entries = 0;
       for (const auto& cell : cells)
-      {
-        const auto n = static_cast<py::ssize_t>(discretization.GetCellNumNodes(*cell));
-        num_nodes += n;
-        num_matrix_entries += n * n;
-      }
+        num_nodes += static_cast<py::ssize_t>(discretization.GetCellNumNodes(*cell));
 
       py::array_t<std::int64_t> global_ids(num_cells);
       py::array_t<std::int64_t> block_ids(num_cells);
       py::array_t<std::int64_t> num_cell_nodes(num_cells);
       py::array_t<double> node_locations({num_nodes, py::ssize_t{3}});
-      py::array_t<double> mass_matrices(num_matrix_entries);
+      // One matrix per cell: the cells of a mesh with mixed cell types have different numbers
+      // of nodes, so the matrices cannot share one array.
+      py::list mass_matrices(num_cells);
       auto ids = global_ids.mutable_unchecked<1>();
       auto blocks = block_ids.mutable_unchecked<1>();
       auto counts = num_cell_nodes.mutable_unchecked<1>();
       auto locations = node_locations.mutable_unchecked<2>();
-      auto* entry = mass_matrices.mutable_data();
 
       py::ssize_t node = 0;
       py::ssize_t c = 0;
@@ -544,9 +540,13 @@ WrapLBS(py::module& slv)
         OpenSnLogicalErrorIf(mass.Rows() != cell_nodes.size() or
                                mass.Columns() != cell_nodes.size(),
                              "GetLocalCellData: mass matrix size differs from the node count.");
-        for (std::size_t i = 0; i < mass.Rows(); ++i)
-          for (std::size_t j = 0; j < mass.Columns(); ++j)
-            *entry++ = measure_scale * mass(i, j);
+        const auto n = static_cast<py::ssize_t>(cell_nodes.size());
+        py::array_t<double> cell_mass({n, n});
+        auto entries = cell_mass.mutable_unchecked<2>();
+        for (py::ssize_t i = 0; i < n; ++i)
+          for (py::ssize_t j = 0; j < n; ++j)
+            entries(i, j) = measure_scale * mass(i, j);
+        mass_matrices[c] = std::move(cell_mass);
         ++c;
       }
 
@@ -571,10 +571,10 @@ WrapLBS(py::module& slv)
         - ``num_cell_nodes``: ``int64`` array, the number of nodes of each local cell.
         - ``node_locations``: ``float64`` array of shape ``(num_local_nodes, 3)``, the
           coordinates of the nodes, cell by cell.
-        - ``mass_matrices``: ``float64`` array, the mass matrix
-          :math:`M_{ij} = \int_K b_i b_j \, dV` of each cell :math:`K`, cell by cell, each
-          stored row by row. A cell with :math:`n` nodes contributes :math:`n^2` values.
-          :math:`dV` is the physical volume element (see the notes).
+        - ``mass_matrices``: list with one ``float64`` array per local cell, in local cell
+          order. Entry :math:`c` is the :math:`n_c \times n_c` mass matrix
+          :math:`M_{ij} = \int_K b_i b_j \, dV` of cell :math:`K = c`, where :math:`n_c` is
+          ``num_cell_nodes[c]``. :math:`dV` is the physical volume element (see the notes).
 
     Notes
     -----
@@ -584,11 +584,10 @@ WrapLBS(py::module& slv)
     :math:`K` of the product of two discrete functions with nodal values :math:`u` and
     :math:`v` is therefore :math:`u^T M_K v`. Ghost cells are not included.
 
-    For a mesh whose cells all have :math:`n` nodes, ``mass_matrices.reshape(-1, n, n)`` gives
-    one matrix per cell. Otherwise,
-    ``numpy.split(mass_matrices, numpy.cumsum(num_cell_nodes**2)[:-1])`` gives the flat matrix
-    of each cell, and ``numpy.split(node_locations, numpy.cumsum(num_cell_nodes)[:-1])`` its
-    nodes.
+    The matrices are in a list because cells with different numbers of nodes, as on a mesh with
+    mixed cell types, have matrices of different sizes.
+    ``numpy.split(node_locations, numpy.cumsum(num_cell_nodes)[:-1])`` gives the nodes of each
+    cell, and the same split of a nodal vector gives its values on each cell.
 
     The integrals are physical volume integrals, as in the balance, the response evaluator, and
     :py:class:`pyopensn.fieldfunc.FieldFunctionInterpolationVolume`: :math:`dV = 2\pi r\,dr\,dz`
