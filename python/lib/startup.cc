@@ -88,24 +88,30 @@ LibraryVersion()
   return version;
 }
 
-} // namespace
-
-bool
-MPI4PyUsesOpenSnMPI(const py::module_& mpi)
+/// The first line of an MPI_Get_library_version string, which names the library and its version.
+/// Some MPI libraries count the terminating null character in the version length.
+std::string
+FirstLine(const std::string& version)
 {
-  // Comm.handle is new in mpi4py 4.0. MPI._handleof, in 3.1 and later, reads the same value.
-  const py::object comm_world = mpi.attr("COMM_WORLD");
-  const py::object handle = py::hasattr(comm_world, "handle") ? comm_world.attr("handle")
-                                                              : mpi.attr("_handleof")(comm_world);
-  if (handle.cast<std::uintptr_t>() != HandleValue(MPI_COMM_WORLD))
-    return false;
-  // MPI_Get_library_version takes no handle. In a process where OpenSn's library provides the MPI
-  // functions, mpi4py's call reaches that library, and the versions are the same.
-  return mpi.attr("Get_library_version")().cast<std::string>() == LibraryVersion();
+  return version.substr(0, version.find_first_of(std::string("\n\0", 2)));
 }
 
+/// The error message for an mpi4py that does not use OpenSn's MPI library. `problem` describes the
+/// mismatch, without a final period. The message adds the MPI library that OpenSn uses and how to
+/// rebuild mpi4py.
 std::string
-CheckMPI4Py()
+MPI4PyMismatchMessage(const std::string& problem)
+{
+  return problem + ". OpenSn uses " + FirstLine(LibraryVersion()) +
+         ".\nBuild mpi4py with the MPI that built OpenSn:\n"
+         "  MPI4PY_BUILD_MPICC=/path/to/mpicc python -m pip install --no-binary=mpi4py "
+         "--no-cache-dir --force-reinstall mpi4py";
+}
+
+} // namespace
+
+std::string
+ImportMPI4Py()
 {
   // Code that Python runs while it starts can import mpi4py.MPI. mpi4py has then read its options,
   // so the settings below come too late, and by default it has initialized MPI and finalizes it
@@ -137,12 +143,9 @@ CheckMPI4Py()
     // MPI_COMM_SELF keeps MPI_ERRORS_ARE_FATAL.
     rc.attr("errors") = "default";
     path = mpi4py.attr("__file__").cast<std::string>();
-    const auto mpi = py::module_::import("mpi4py.MPI");
+    py::module_::import("mpi4py.MPI");
     restore();
-    if (MPI4PyUsesOpenSnMPI(mpi))
-      return {};
-    return MPI4PyMismatchMessage("mpi4py (" + path +
-                                 ") was built with a different MPI library than OpenSn");
+    return {};
   }
   catch (const py::error_already_set& error)
   {
@@ -157,7 +160,7 @@ CheckMPI4Py()
 }
 
 std::string
-CheckMPI4PyAfterInit()
+CheckMPI4PyUsesOpenSnMPI()
 {
   std::string path;
   try
@@ -165,11 +168,34 @@ CheckMPI4PyAfterInit()
     const py::object modules = py::module_::import("sys").attr("modules");
     if (not modules.contains("mpi4py.MPI"))
       return {};
+    const py::object mpi4py_mpi = modules["mpi4py.MPI"];
     path = py::module_::import("mpi4py").attr("__file__").cast<std::string>();
-    if (modules["mpi4py.MPI"].attr("Is_initialized")().cast<bool>())
-      return {};
-    return MPI4PyMismatchMessage("mpi4py (" + path +
-                                 ") calls a second MPI library, which OpenSn did not initialize");
+    const auto mismatch = [&path](const std::string& problem)
+    { return MPI4PyMismatchMessage("mpi4py (" + path + ") " + problem); };
+
+    // The MPI_COMM_WORLD handle is a constant that mpi4py was compiled with. It differs for a
+    // library of another ABI, and for another Open MPI library, whose handles are addresses in the
+    // library. Reading it calls no MPI function. Comm.handle is new in mpi4py 4.0. MPI._handleof,
+    // in 3.1 and later, reads the same value.
+    const py::object comm_world = mpi4py_mpi.attr("COMM_WORLD");
+    const py::object handle = py::hasattr(comm_world, "handle")
+                                ? comm_world.attr("handle")
+                                : mpi4py_mpi.attr("_handleof")(comm_world);
+    if (handle.cast<std::uintptr_t>() != HandleValue(MPI_COMM_WORLD))
+      return mismatch("was built with a different MPI library than OpenSn");
+
+    // The calls below take no handle, so they are safe with any library. With one MPI library in
+    // the process, mpi4py's calls reach it, and mpi4py and OpenSn get the same answers, whatever
+    // release of the library mpi4py was built with.
+    const auto version = mpi4py_mpi.attr("Get_library_version")().cast<std::string>();
+    if (version != LibraryVersion())
+      return mismatch("calls a second MPI library, " + FirstLine(version));
+    const bool initialized = mpi4py_mpi.attr("Is_initialized")().cast<bool>();
+    if (initialized != mpicpp_lite::Environment::is_initialized())
+      return mismatch(
+        initialized ? "calls a second MPI library, which is initialized, while OpenSn's is not"
+                    : "calls a second MPI library, which is not initialized, while OpenSn's is");
+    return {};
   }
   catch (const std::exception& error)
   {
@@ -208,18 +234,7 @@ AllowMPIFinalize()
 std::string
 OpenSnMPILibrary()
 {
-  // Some MPI libraries count the terminating null character in the version length.
-  const auto version = LibraryVersion();
-  return version.substr(0, version.find_first_of(std::string("\n\0", 2)));
-}
-
-std::string
-MPI4PyMismatchMessage(const std::string& problem)
-{
-  return problem + ". OpenSn uses " + OpenSnMPILibrary() +
-         ".\nBuild mpi4py with the MPI that built OpenSn:\n"
-         "  MPI4PY_BUILD_MPICC=/path/to/mpicc python -m pip install --no-binary=mpi4py "
-         "--no-cache-dir --force-reinstall mpi4py";
+  return FirstLine(LibraryVersion());
 }
 
 } // namespace opensnpy
