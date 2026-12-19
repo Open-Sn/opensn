@@ -1313,6 +1313,13 @@ The discrete-ordinates problem also exposes angular-flux data directly through
 ``GetPsi()`` returns a list of NumPy arrays copied from the current angular-
 flux storage. Mutating the returned arrays does not mutate the problem.
 
+The arrays hold the values on this rank only, with the local nodes numbered cell by cell.
+:py:meth:`pyopensn.solver.LBSProblem.GetLocalCellData` gives the global id, block id, node
+locations, and mass matrix of each local cell in the same order. With the mass matrix
+:math:`M_K` of cell :math:`K`, the integral over the cell of the product of two angular fluxes,
+for example a forward and an adjoint one, is :math:`\psi_K^T M_K \psi^\dagger_K` for each
+direction.
+
 This is a specialized interface and is mainly useful when:
 
 * a workflow needs direct access to angular-flux data,
