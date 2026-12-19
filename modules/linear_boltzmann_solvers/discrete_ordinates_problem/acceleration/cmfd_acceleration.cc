@@ -1698,17 +1698,9 @@ CMFDAcceleration::InitializeLinearSystem()
   const auto local_unknowns = static_cast<PetscInt>(LocalUnknownCount());
   const auto global_unknowns = static_cast<PetscInt>(GlobalUnknownCount());
 
-  OpenSnPETScCall(MatCreate(opensn::mpi_comm, &A_));
-  // MATAIJ is sequential on one rank, where PETSc's own LU factors it. That LU does not take an
-  // MPI matrix, even on one rank.
-  OpenSnPETScCall(MatSetType(A_, MATAIJ));
-  OpenSnPETScCall(
-    MatSetSizes(A_, local_unknowns, local_unknowns, global_unknowns, global_unknowns));
-  OpenSnPETScCall(MatSeqAIJSetPreallocation(A_, 16, nullptr));
-  OpenSnPETScCall(MatMPIAIJSetPreallocation(A_, 16, nullptr, 16, nullptr));
-  OpenSnPETScCall(MatSetOption(A_, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
+  coarse_row_sizes_ = CMFDCountCoarseRowEntries(coarse_mesh_, num_coarse_groups_);
+  A_ = CreateCoarseMatrix();
   OpenSnPETScCall(MatSetOption(A_, MAT_IGNORE_ZERO_ENTRIES, PETSC_TRUE));
-  OpenSnPETScCall(MatSetUp(A_));
 
   OpenSnPETScCall(VecCreate(opensn::mpi_comm, &rhs_));
   OpenSnPETScCall(VecSetType(rhs_, VECMPI));
@@ -1736,6 +1728,27 @@ CMFDAcceleration::InitializeLinearSystem()
   OpenSnPETScCall(KSPGetTolerances(ksp_, &rel_tol, &abs_tol, nullptr, nullptr));
   linear_rel_tol_ = static_cast<double>(rel_tol);
   linear_abs_tol_ = static_cast<double>(abs_tol);
+}
+
+Mat
+CMFDAcceleration::CreateCoarseMatrix() const
+{
+  const auto local_unknowns = static_cast<PetscInt>(LocalUnknownCount());
+  const auto global_unknowns = static_cast<PetscInt>(GlobalUnknownCount());
+  const auto& [diagonal, off_diagonal] = coarse_row_sizes_;
+
+  Mat matrix = nullptr;
+  OpenSnPETScCall(MatCreate(opensn::mpi_comm, &matrix));
+  // MATAIJ is sequential on one rank, where PETSc's own LU factors it. That LU does not take an
+  // MPI matrix, even on one rank.
+  OpenSnPETScCall(MatSetType(matrix, MATAIJ));
+  OpenSnPETScCall(
+    MatSetSizes(matrix, local_unknowns, local_unknowns, global_unknowns, global_unknowns));
+  OpenSnPETScCall(MatSeqAIJSetPreallocation(matrix, 0, diagonal.data()));
+  OpenSnPETScCall(MatMPIAIJSetPreallocation(matrix, 0, diagonal.data(), 0, off_diagonal.data()));
+  // Assembly drops unused space, and an entry that was zero before can appear in a later update.
+  OpenSnPETScCall(MatSetOption(matrix, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
+  return matrix;
 }
 
 void
@@ -2813,8 +2826,20 @@ CMFDAcceleration::SetShiftedOperator(const double k_shift)
   }
   if (A_shift_)
     OpenSnPETScCall(MatDestroy(&A_shift_));
-  OpenSnPETScCall(MatDuplicate(A_, MAT_COPY_VALUES, &A_shift_));
-  OpenSnPETScCall(MatSetOption(A_shift_, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
+  // The assembly of A_ released its unused space, so a duplicate has no room for the production.
+  A_shift_ = CreateCoarseMatrix();
+  PetscInt row_begin = 0;
+  PetscInt row_end = 0;
+  OpenSnPETScCall(MatGetOwnershipRange(A_, &row_begin, &row_end));
+  for (PetscInt row = row_begin; row < row_end; ++row)
+  {
+    PetscInt num_columns = 0;
+    const PetscInt* columns = nullptr;
+    const PetscScalar* values = nullptr;
+    OpenSnPETScCall(MatGetRow(A_, row, &num_columns, &columns, &values));
+    OpenSnPETScCall(MatSetValues(A_shift_, 1, &row, num_columns, columns, values, ADD_VALUES));
+    OpenSnPETScCall(MatRestoreRow(A_, row, &num_columns, &columns, &values));
+  }
 
   // The operator couples homogenized coarse cells, so the shift subtracts the homogenized
   // production of each coarse cell, the same matrix the right-hand side uses.
