@@ -221,11 +221,15 @@ third-party false positive, and scope the suppression narrowly.
      for example by `sitecustomize`, because mpi4py then ignores these
      settings. If MPI was already initialized, the console stops without
      importing mpi4py, because it must finalize MPI itself, after PETSc.
-  3. `mpi::Environment` initializes MPI with `MPI_THREAD_MULTIPLE`. The ranks
-     then agree on the result of the checks, so that all of them take the same
-     path. If any rank failed, the lowest-numbered rank that failed reports its
-     error and every rank stops. If MPI does not provide
-     `MPI_THREAD_MULTIPLE`, rank 0 reports it and the job aborts.
+  3. `mpi::Environment` initializes MPI with `MPI_THREAD_MULTIPLE`.
+     `CheckMPI4PyAfterInit` then checks that mpi4py reports MPI as
+     initialized. If mpi4py calls a second MPI library, for example one that
+     it loaded because it was built with a library of another file name, that
+     library reports that it is not. The ranks then agree on the result of the
+     checks, so that all of them take the same path. If any rank failed, the
+     lowest-numbered rank that failed reports its error and every rank stops.
+     If MPI does not provide `MPI_THREAD_MULTIPLE`, rank 0 reports it and the
+     job aborts.
   4. `BindDevice` selects each rank's GPU. It runs before PETSc, which selects
      its GPU while it initializes.
   5. PETSc initializes through `InitializePETSc` (`python/lib/startup.h`),

@@ -12,9 +12,12 @@ namespace opensnpy
 /**
  * Returns whether mpi4py uses OpenSn's MPI library. `mpi` is the mpi4py.MPI module. The check
  * compares the MPI_COMM_WORLD handle that mpi4py was compiled with to OpenSn's, which differs for a
- * library of another ABI, and the MPI_Get_library_version strings of the two, which differ for
- * another library of the same ABI. It calls no MPI function with a handle through mpi4py, which
- * could crash if the ABIs differ, and works before MPI is initialized.
+ * library of another ABI, and the MPI_Get_library_version strings that mpi4py and OpenSn get in
+ * this process, which differ if mpi4py calls a second library of another version. With one library
+ * in the process, both calls reach it, so an mpi4py built with another release of the library
+ * passes. It calls no MPI function with a handle through mpi4py, which could crash if the ABIs
+ * differ, and works before MPI is initialized. CheckMPI4PyAfterInit finds a second library of the
+ * same version.
  */
 bool MPI4PyUsesOpenSnMPI(const pybind11::module_& mpi);
 
@@ -29,6 +32,20 @@ bool MPI4PyUsesOpenSnMPI(const pybind11::module_& mpi);
  * string if it can be used or is not installed. Every process returns the same result.
  */
 std::string CheckMPI4Py();
+
+/**
+ * Checks, after the console initializes MPI, that the mpi4py that CheckMPI4Py imported calls the
+ * MPI library that the console initialized. A second MPI library in the process reports that it is
+ * not initialized. mpi4py loads one when it was built with a library that has another file name,
+ * such as the build of the same MPI release for another compiler, which CheckMPI4Py cannot tell
+ * apart. Whether mpi4py's calls then reach the second library depends on how the platform binds
+ * symbols, and the check tests the library that they reach. MPI_Initialized takes no handle, so
+ * the call is safe with any library.
+ *
+ * Returns an error message if mpi4py calls another library, or an empty string if it calls the
+ * console's or was not imported.
+ */
+std::string CheckMPI4PyAfterInit();
 
 /**
  * Initializes PETSc after MPI, in the console and in the module. PETSc installs no signal handlers,
