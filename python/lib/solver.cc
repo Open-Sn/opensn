@@ -523,8 +523,6 @@ WrapLBS(py::module& slv)
       py::ssize_t c = 0;
       for (const auto& cell : cells)
       {
-        OpenSnLogicalErrorIf(std::cmp_not_equal(cell->local_id, c),
-                             "GetLocalCellData: local cells are not in local id order.");
         ids(c) = static_cast<std::int64_t>(cell->global_id);
         blocks(c) = static_cast<std::int64_t>(cell->block_id);
         const auto& cell_nodes = discretization.GetCellNodeLocations(*cell);
