@@ -61,6 +61,10 @@ module does not treat it as an error: a rank that calls ``sys.exit()`` exits,
 and the other ranks wait for it if they are still communicating. To stop a run
 from one rank, raise an exception or call ``MPI.COMM_WORLD.Abort()``.
 
+The MPI launcher chooses the exit code that it reports for an aborted run.
+``mpiexec`` usually reports 1. Flux reports 1 for one rank and 255 for several
+ranks. A script that checks for failure should test for a nonzero exit code.
+
 .. note::
 
    If a mesh generator or imported mesh already contains partitioning
