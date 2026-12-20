@@ -276,6 +276,7 @@ HullSegmentTracer::TraceLengths(const std::vector<HullSegment>& segments,
   const std::uint32_t num_materials = hull_->GetNumMaterials() + 1;
   OpenSnInvalidArgumentIf(end_material >= num_materials,
                           "The end material is not a material of the hull.");
+  CheckExcludedTriangles(excluded_triangles);
 
   Trace(segments, excluded_triangles, scratch);
   lengths.resize(segments.size() * num_materials);
