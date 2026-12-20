@@ -763,46 +763,34 @@ UnpartitionedMesh::BuildInteriorFaceTags()
     return vertex_ids;
   };
 
-  // A face can carry one element per physical group, as MSH 2.2 files list them. The first element
-  // of a face in file order is kept, as the MSH 4.1 readers keep the first physical group of an
-  // entity, and the faces that other groups also list are counted for a warning.
-  std::map<std::vector<uint64_t>, const LightWeightCell*> boundary_cells;
-  std::set<std::vector<uint64_t>> multi_group_keys;
+  // A face can carry one element per physical group, as MSH 2.2 files list them. For each group of
+  // a face, the first element of the group in file order is kept, with its vertex order; later
+  // elements of the same group and face are repeats.
+  std::map<std::vector<uint64_t>, std::vector<InteriorFaceTag>> boundary_tags;
   for (const auto& boundary_cell : raw_boundary_cells_)
   {
-    auto key = SortedKey(boundary_cell->vertex_ids);
-    const auto [it, inserted] = boundary_cells.try_emplace(key, boundary_cell.get());
-    if (not inserted and it->second->block_id != boundary_cell->block_id)
-      multi_group_keys.insert(std::move(key));
+    auto& face_tags = boundary_tags[SortedKey(boundary_cell->vertex_ids)];
+    if (std::none_of(face_tags.begin(),
+                     face_tags.end(),
+                     [&](const InteriorFaceTag& tag)
+                     { return tag.group_id == boundary_cell->block_id; }))
+      face_tags.push_back({boundary_cell->block_id, boundary_cell->vertex_ids});
   }
 
   interior_face_tags_.clear();
-  if (boundary_cells.empty())
+  if (boundary_tags.empty())
     return;
-  size_t num_multi_group_faces = 0;
   for (const auto& cell : raw_cells_)
     for (const auto& face : cell->faces)
     {
       if (not face.has_neighbor)
         continue;
       auto key = SortedKey(face.vertex_ids);
-      const auto it = boundary_cells.find(key);
-      if (it == boundary_cells.end())
-        continue;
-      const bool multi_group = multi_group_keys.count(key) > 0;
-      // Each interior face is visited from both of its cells; count it once.
-      if (interior_face_tags_
-            .try_emplace(std::move(key),
-                         InteriorFaceTag{it->second->block_id, it->second->vertex_ids})
-            .second and
-          multi_group)
-        ++num_multi_group_faces;
+      const auto it = boundary_tags.find(key);
+      // Each interior face is visited from both of its cells; it is recorded once.
+      if (it != boundary_tags.end())
+        interior_face_tags_.try_emplace(std::move(key), it->second);
     }
-  if (num_multi_group_faces > 0)
-    log.Log0Warning() << num_multi_group_faces
-                      << " interior faces belong to more than one physical group. Only the first "
-                         "physical group of each face in the mesh file is kept, so the faces are "
-                         "missing from the other groups.";
 }
 
 void

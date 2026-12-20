@@ -901,6 +901,30 @@ TEST_F(SurfaceResponseDataTest, InteriorPartsMatchClosedForm)
   EXPECT_DOUBLE_EQ(responses.front().Total(), outgoing + incoming);
 }
 
+TEST_F(SurfaceResponseDataTest, RejectsInteriorSidesOrientedDifferently)
+{
+  // The faces match by location, but the adjoint data name the other side `_u`: pairing them would
+  // exchange the two sides and change the sign of every face's contribution.
+  const auto forward =
+    DistributeSurfaceAngularFluxes(Write("forward", ForwardSpec()), {"plane"}, mpi_comm);
+  auto swapped = AdjointSpec();
+  swapped.tags[0].normal_x = -1.0;
+  swapped.tags[1].normal_x = 1.0;
+  const auto adjoint =
+    DistributeSurfaceAngularFluxes(Write("swapped", swapped), {"plane"}, mpi_comm);
+  EXPECT_THROW(ComputeSurfaceResponses(forward, adjoint, {"plane"}, mpi_comm), std::logic_error);
+
+  // A `_d` copy that faces the same way as its `_u` copy is rejected too.
+  auto same_way = ForwardSpec();
+  same_way.tags[1].normal_x = 1.0;
+  const auto same_way_forward =
+    DistributeSurfaceAngularFluxes(Write("same_way", same_way), {"plane"}, mpi_comm);
+  const auto good_adjoint =
+    DistributeSurfaceAngularFluxes(Write("adjoint", AdjointSpec()), {"plane"}, mpi_comm);
+  EXPECT_THROW(ComputeSurfaceResponses(same_way_forward, good_adjoint, {"plane"}, mpi_comm),
+               std::logic_error);
+}
+
 TEST_F(SurfaceResponseDataTest, RejectsLoneInteriorSide)
 {
   // A surface response needs both sides of an interior surface, in either data set.

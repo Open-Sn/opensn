@@ -1067,7 +1067,11 @@ ComputeSurfaceResponses(const DistributedSurfaceData& forward,
   // partner faces without an anchor, and matched faces with different node locations.
   const auto num_surfaces = selected_surfs.size();
   std::vector<double> local_responses(2 * num_surfaces, 0.0);
-  std::vector<std::uint64_t> local_counts(3 * num_surfaces, 0);
+  // Per surface: forward faces without a partner, faces without a forward face, matched faces
+  // with different nodes, and matched interior faces whose sides the two data sets orient
+  // differently.
+  constexpr size_t num_counts = 4;
+  std::vector<std::uint64_t> local_counts(num_counts * num_surfaces, 0);
   std::vector<std::uint64_t> partner_node_map, fwd_d_node_map, adj_u_node_map, adj_d_node_map;
 
   // Moment sources enter each direction divided by the quadrature weight sum W, so angular inner
@@ -1083,9 +1087,10 @@ ComputeSurfaceResponses(const DistributedSurfaceData& forward,
     const auto kind = selected_surfs[surface_index].kind;
     double& outgoing = local_responses[2 * surface_index];
     double& incoming = local_responses[2 * surface_index + 1];
-    std::uint64_t& missing = local_counts[3 * surface_index];
-    std::uint64_t& extra = local_counts[3 * surface_index + 1];
-    std::uint64_t& mismatched = local_counts[3 * surface_index + 2];
+    std::uint64_t& missing = local_counts[num_counts * surface_index];
+    std::uint64_t& extra = local_counts[num_counts * surface_index + 1];
+    std::uint64_t& mismatched = local_counts[num_counts * surface_index + 2];
+    std::uint64_t& misoriented = local_counts[num_counts * surface_index + 3];
 
     // A boundary: the forward faces are the anchor and are summed against the adjoint faces of the
     // same tag. Both hold upwind values, so the outflow directions pair the forward cell value with
@@ -1172,6 +1177,30 @@ ComputeSurfaceResponses(const DistributedSurfaceData& forward,
         continue;
       }
 
+      // The forward and adjoint `_u` copies of a face must face the same way, and the `_d` copies
+      // the other way; otherwise the pairing below would exchange the two sides and change the
+      // sign of the face's contribution. The cosines at the direction of largest |mu| on the
+      // forward `_u` copy decide; the adjoint cosine is at the same direction.
+      {
+        const auto num_dirs = forward.groupsets[0].num_dirs;
+        const auto adj_num_dirs = adjoint.groupsets[0].num_dirs;
+        const double* mu = &fwd_u.groupsets[0].mu[fwd_u_face * num_dirs];
+        std::uint64_t dir = 0;
+        for (std::uint64_t d = 1; d < num_dirs; ++d)
+          if (std::abs(mu[d]) > std::abs(mu[dir]))
+            dir = d;
+        const auto adjoint_dir = direction_maps[0][dir];
+        const double sign = mu[dir];
+        if (sign != 0.0 and
+            (fwd_d.groupsets[0].mu[*fwd_d_face * num_dirs + dir] * sign >= 0.0 or
+             adj_u.groupsets[0].mu[*adj_u_face * adj_num_dirs + adjoint_dir] * sign <= 0.0 or
+             adj_d.groupsets[0].mu[*adj_d_face * adj_num_dirs + adjoint_dir] * sign >= 0.0))
+        {
+          ++misoriented;
+          continue;
+        }
+      }
+
       const auto num_face_nodes = fwd_u.GetNumFaceNodes(fwd_u_face);
       const double* mass = &fwd_u.mass[fwd_u.mass_offset[fwd_u_face]];
       for (size_t gs = 0; gs < num_groupsets; ++gs)
@@ -1236,16 +1265,19 @@ ComputeSurfaceResponses(const DistributedSurfaceData& forward,
   std::string message;
   for (size_t surface_index = 0; surface_index < num_surfaces; ++surface_index)
   {
-    const auto* counts = &global_counts[3 * surface_index];
-    if (counts[0] == 0 and counts[1] == 0 and counts[2] == 0)
+    const auto* counts = &global_counts[num_counts * surface_index];
+    if (counts[0] == 0 and counts[1] == 0 and counts[2] == 0 and counts[3] == 0)
       continue;
     message += " Surface " + selected_surfs[surface_index].name + ": " + std::to_string(counts[0]) +
                " forward faces without a matching face, " + std::to_string(counts[1]) +
-               " faces without a matching forward face, and " + std::to_string(counts[2]) +
-               " matched faces with different node locations.";
+               " faces without a matching forward face, " + std::to_string(counts[2]) +
+               " matched faces with different node locations, and " + std::to_string(counts[3]) +
+               " matched faces whose _u and _d sides the forward and adjoint data orient "
+               "differently.";
   }
   OpenSnLogicalErrorIf(not message.empty(),
-                       "The forward and adjoint surface data do not cover the same faces." +
+                       "The forward and adjoint surface data do not cover the same faces with the "
+                       "same orientation." +
                          message);
 
   // Along the `_d` normal every cosine changes sign, so the directions leaving the `_d` cell become

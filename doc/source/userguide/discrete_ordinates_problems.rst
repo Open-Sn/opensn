@@ -1590,7 +1590,8 @@ another code or post-process them right after a solve, call
 :py:meth:`GetSurfaceAngularFluxes` with the surfaces you would pass to
 :py:meth:`WriteSurfaceAngularFluxes`. It returns this rank's data in the layout
 of :py:meth:`ReadSurfaceAngularFluxes`, the same values that the write and a
-read of this rank's file would give:
+read of this rank's file would give, except ``file_set_id``, which is 0 because
+no file set is written:
 
 .. code-block:: python
 
@@ -1603,11 +1604,16 @@ read of this rank's file would give:
        psi = entry["data"]["psi"]  # this rank's faces of entry["surface_name"]
 
 The call is collective. The first call for a set of surfaces checks them against
-the mesh and selects their faces. The problem keeps the selection, so later calls
-with the same arguments, and writes of the same surfaces, skip the checks and
-extract only the current angular flux, which suits workflows that solve
-repeatedly. Setters that rebuild the problem's runtime objects, such as
-``SetXSMap``, discard the selection, so the next call selects the faces again.
+the mesh and selects their faces. The problem keeps the selection and its
+geometry, so later calls with the same arguments, and writes of the same
+surfaces, skip the checks and the selection, which suits workflows that solve
+repeatedly. Each call still builds a new result: it copies the current angular
+flux and the quadrature, builds the ``cell_map`` dict again, and, for list output,
+converts the geometry to Python values again. Setters that
+rebuild the problem's runtime objects, such as ``SetXSMap``, discard the
+selection, so the next call selects the faces again. The problem takes the mesh's
+boundary IDs when it is created, so after relabeling the mesh's boundaries,
+create a new problem to export them.
 The returned values
 are Python lists by default. Pass ``as_numpy=True``, to this call or to
 :py:meth:`ReadSurfaceAngularFluxes`, to get 1-D NumPy arrays instead. They use
@@ -1654,6 +1660,18 @@ The :doc:`surface-response tutorial
 <../tutorials/applications/detector_response/surface_response/surface_resp>`
 works through both cases for two detectors on opposite sides of a source.
 
+``EvaluateSurfaceResponse`` pairs each surface with the surface of the same name
+in the adjoint data, and both data sets must hold the same faces of it. Faces
+are never paired across surfaces, even where two surfaces share faces. Forward
+data written for a shell cannot be evaluated against adjoint data written for
+the cylinder inside it, although the cylinder's faces are part of the shell.
+Neither are the faces two data sets happen to have in common: those faces can
+form an open surface, where the response need not equal the detector
+response. A missing adjoint tag or a face without a partner raises an error.
+Write the same surfaces from the forward and adjoint problems. Writing more
+faces needs no extra transport solve, and a face stores the same values under any
+surface name.
+
 If the source or detector extends across the plane, split each into its
 contributions on the two sides. For ``x20_u``, the total is the response of
 the right detector to the left source minus the response of the left detector
@@ -1679,8 +1697,9 @@ Surfaces that are not planes have two more forms, written with the same
   not written, so the surface is open there, and a warning gives the number of
   omitted faces. The response along ``det_d`` then leaves out the boundary
   part, which contributes nothing where the boundary is vacuum, or reflecting,
-  in both the forward and adjoint problems. Where particles enter through the
-  boundary, it no longer equals the detector response. The ``logical_volumes`` of
+  in both the forward and adjoint problems, but can be nonzero where a boundary
+  source prescribes an incoming flux, so the response can then differ from the
+  detector response. The ``logical_volumes`` of
   :py:class:`pyopensn.post.SurfacePostprocessor` select faces differently: they
   keep the boundary faces whose centroids lie inside a volume.
 * ``group_surfaces=["DetBottom"]`` takes physical groups of the mesh file
@@ -1688,8 +1707,30 @@ Surfaces that are not planes have two more forms, written with the same
   and exports their faces inside the mesh. The group need not be closed. Its
   ``_u`` normal follows the vertex order of the mesh-file elements: in 2D the
   direction of travel rotated clockwise, so it points out of a loop traversed
-  counterclockwise. Only meshes set up by a mesh generator's ``Execute`` from a
-  file keep these groups.
+  counterclockwise. A face can belong to several groups, in MSH 2.2 and 4.1
+  files alike, and groups that share faces are written in separate calls. Only meshes set up by a mesh generator's
+  ``Execute`` from a file keep these groups.
+
+A logical volume selects cells by their centroids alone, whatever other volumes
+or blocks lie inside it. An ``RPPLogicalVolume`` around a detector cylinder
+contains the cylinder's cells, so its surface is only the outer boundary of the
+box. No faces between the box and the cylinder are written. The HDPE surfaces of
+the tutorial below are of this kind.
+
+A volume with a hole, such as a ``BooleanLogicalVolume`` that removes the
+cylinder from the box,
+``parts=[{"op": True, "lv": box}, {"op": False, "lv": cylinder}]``, leaves the
+cylinder's cells outside. Its surface then has two parts under one name: the
+outer boundary of the box and the boundary of the cylinder. On the inner part,
+the ``_u`` normal points into the cylinder. A response sums over every face of a
+surface, so the two parts are always evaluated together. Suppose the detector
+lies in the hole and the forward source outside the box, so the shell contains
+neither. Along the ``_u`` normals, the outer part carries minus the detector
+response, the inner part carries the detector response, and the total is zero
+to round-off; with the source in the hole and the detector outside the box, both
+signs change. That is the expected result, not a defect. To get the detector
+response, write the box or the cylinder as a surface of its own. A hollow volume
+shares faces with the volumes it is built from, so write it in a separate call.
 
 The :doc:`surface-response tutorial
 <../tutorials/applications/detector_response/surface_response/surface_resp>`

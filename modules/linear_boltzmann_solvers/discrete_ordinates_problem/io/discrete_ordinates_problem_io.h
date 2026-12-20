@@ -59,7 +59,9 @@ struct SurfaceRequest
   /// Planar surfaces, keyed by name, as an axis ("x", "y", or "z") and a coordinate.
   std::map<std::string, std::pair<std::string, double>> planar_surfs;
   /// Logical-volume surfaces, keyed by name, each the boundary of the cells inside a logical
-  /// volume.
+  /// volume. Requests compare the volumes by object, so a cached selection of a volume is reused
+  /// for as long as the same object is passed: a volume must not change while a selection of it is
+  /// cached, and a new geometry needs a new object.
   std::map<std::string, std::shared_ptr<LogicalVolume>> logvol_surfs;
   /// Names of physical groups of the mesh file whose interior faces are exported.
   std::vector<std::string> group_surfs;
@@ -309,25 +311,29 @@ public:
    * cells have no outside cell and are not written, so the surface is open there; a warning gives
    * the number of omitted faces. A surface response along such a surface omits the boundary part,
    * which contributes nothing where the boundary is vacuum, or reflecting, in both the forward and
-   * adjoint problems, but not where particles enter through it. A logical-volume surface must
-   * match at least one interior cell face and must not share a face with another logical-volume,
-   * group, or planar surface. Its name follows the naming rules of planar surfaces. Every rank
-   * must request the same logical-volume surface names, and the same logical volume: ranks that
-   * classify the cells at their partition boundaries differently are rejected.
+   * adjoint problems, but can be nonzero where a boundary source prescribes an incoming flux.
+   * Nested volumes count as inside, and a volume with a hole gives an outer and an inner part under
+   * one name. A logical-volume surface must match at least one interior cell face and must not
+   * share a face with another logical-volume, group, or planar surface. Its name follows the
+   * naming rules of planar surfaces.
    * \param group_surfs Names of physical groups of the mesh file, of dimension one less
    * than the mesh, whose faces inside the mesh are exported (Mesh::GetInteriorFaceTags). The
    * group need not be closed. Each face is written twice: under `<name>_u` from the cell whose
    * outward normal points along the face's reference normal, and under `<name>_d` from the other
-   * cell. The reference normal comes from the vertex order of the mesh-file element: in 2D the
-   * tangent v1 - v0 rotated clockwise, and in 3D (v1 - v0) x (v2 - v0); for a 2D loop traversed
-   * counterclockwise it points out of the loop. A group must have at least one face inside the
-   * mesh (faces on the exterior boundary are exported with boundary_surfs instead), must not
-   * share a face with another requested surface, and follows the naming rules of planar surfaces.
-   * Every rank must request the same groups.
+   * cell. The reference normal comes from the vertex order of the group's mesh-file element: in 2D
+   * the tangent v1 - v0 rotated clockwise, and in 3D (v1 - v0) x (v2 - v0); for a 2D loop
+   * traversed counterclockwise it points out of the loop. A face can belong to several groups, in
+   * MSH 2.2 and 4.1 files alike. A group must have at least one face inside the mesh (faces on the
+   * exterior boundary are exported with boundary_surfs instead), must not share a face with another
+   * requested surface, so groups that share faces are written in separate calls, and follows the
+   * naming rules of planar surfaces. Only meshes set up by a mesh generator's Execute from a file
+   * keep the groups; DistributedMeshGenerator and SplitFileMeshGenerator do not.
    *
-   * Collective over all ranks. Surface selections may differ by rank, but each file contains only
-   * its rank's tags, and DistributeSurfaceAngularFluxes requires every requested tag in every file
-   * of a set. Plane-matching tolerances are relative to the global mesh extent. Each rank writes
+   * Collective over all ranks. Boundary and planar surface requests may differ by rank, but each
+   * file contains only its rank's tags, and DistributeSurfaceAngularFluxes requires every requested
+   * tag in every file of a set. Logical-volume and group surface requests must be the same on every
+   * rank, as they are when every rank runs the same input; this is not checked. Plane-matching
+   * tolerances are relative to the global mesh extent. Each rank writes
    * `<file_base><rank>.h5`, which records the file format version (`format_version`, see
    * SURFACE_FILE_FORMAT_VERSION), whether the problem is in adjoint mode, the number of files
    * written (`num_partitions`), and an identifier shared by the files of the set (`file_set_id`).
@@ -392,9 +398,9 @@ public:
    * request (see SurfaceRequest) until the problem rebuilds its runtime objects, which setters such
    * as SetBlockID2XSMap do, so only the first call checks the surfaces against the mesh. Every call
    * extracts the current angular flux. Collective over all ranks: if any rank has no cached
-   * selection for its request, every rank selects its surfaces again, and every call checks that
-   * the ranks request the same logical-volume and group surfaces. Throws as SelectSurfaces and
-   * ExtractSurfaceAngularFluxes do.
+   * selection for its request, every rank selects its surfaces again. Logical-volume and group
+   * requests must be the same on every rank, which is not checked (see WriteSurfaceAngularFluxes).
+   * Throws as SelectSurfaces and ExtractSurfaceAngularFluxes do.
    */
   static std::vector<SurfaceAngularFlux>
   GetSurfaceAngularFluxes(DiscreteOrdinatesProblem& do_problem, const SurfaceRequest& request);

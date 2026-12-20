@@ -193,6 +193,12 @@ if __name__ == "__main__":
         # A NaN passes every comparison with the mesh and would match every face.
         ({"nan": ("x", float("nan"))}, "non-finite coordinate"),
         ({"first": ("y", 4.0), "second": ("y", 4.0)}, "defined on the same plane"),
+        # The face tolerance is 1e-10 times the mesh extent, 1e-9 here. These planes are 1.5e-9
+        # apart, but the faces on x = 6 lie within the tolerance of both, so both would claim them.
+        (
+            {"lower": ("x", 6.0 - 7.5e-10), "upper": ("x", 6.0 + 7.5e-10)},
+            "defined on the same plane",
+        ),
         # The name plane_u would also name side u of the planar surface plane.
         (
             {"plane": ("y", 4.0), "plane_u": ("y", 6.0)},
@@ -217,6 +223,23 @@ if __name__ == "__main__":
         boundary_surfaces=["xmin", "xmax", "ymin", "ymax"],
         planar_surfaces={"inter_x": ("x", 6.0)},
     )
+
+    # A file that one rank cannot open fails the write on every rank, not only on that rank.
+    failing_prefix = (
+        "SurfaceWriteFail_p" if rank == 0 else "NoSuchDirectory/SurfaceWriteFail_p"
+    )
+    write_failed = False
+    try:
+        problem.WriteSurfaceAngularFluxes(failing_prefix, planar_surfaces={"inter_x": ("x", 6.0)})
+    except RuntimeError as error:
+        write_failed = "Failed to open" in str(error)
+        if not write_failed:
+            raise
+    if not write_failed:
+        raise RuntimeError(f"Rank {rank} did not fail the write that rank 1 could not open")
+    barrier()
+    if rank == 0 and os.path.exists("SurfaceWriteFail_p0.h5"):
+        os.remove("SurfaceWriteFail_p0.h5")
 
     # Surface selections may differ by rank. In particular, all ranks must participate
     # in boundary-ID discovery even when only rank 0 requests a boundary surface.

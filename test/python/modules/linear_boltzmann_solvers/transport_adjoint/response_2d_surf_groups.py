@@ -14,8 +14,9 @@ The test writes a gmsh 2.2 mesh of 20 x 20 quadrilaterals on [0, 10]^2 with line
 * "Shelf" (y = 3, x = 2 to 4, elements running in -x) and "ShelfRev" (y = 7, x = 2 to 4, elements
   running in +x): open segments whose _u normals must be +y and -y.
 * "WallPart": two elements of Wall listed again after Wall's, as MSH 2.2 lists an element once per
-  physical group. The mesh keeps the first group of each face, so it logs a warning and WallPart
-  has no faces.
+  physical group. The mesh keeps every group of a face, so WallPart holds those 2 faces, equal to
+  Wall's with the same normals, and a request of Wall and WallPart in one call is rejected because
+  they share faces.
 * "Corner": the line y = 0 from x = 0 to x = 2, on the exterior boundary only.
 * "xmin", "xmax", "ymin", "ymax": the exterior boundaries.
 
@@ -54,7 +55,7 @@ def write_mesh(file_name, n, length):
     line_groups = {
         "Wall": segments([(12, j) for j in range(n + 1)]),
         # Two elements of Wall listed again, after Wall, as MSH 2.2 lists an element once per
-        # physical group. The mesh keeps the first group of each face, so WallPart has no faces.
+        # physical group. The mesh keeps every group of a face, so WallPart shares them with Wall.
         "WallPart": segments([(12, j) for j in range(3)]),
         "Shelf": segments([(i, 6) for i in range(8, 3, -1)]),
         "ShelfRev": segments([(i, 14) for i in range(4, 9)]),
@@ -173,7 +174,8 @@ if __name__ == "__main__":
     invalid_cases = [
         ({"group_surfaces": ["Missing"]}, "is not a physical group"),
         ({"group_surfaces": ["Corner"]}, "has no faces inside the mesh"),
-        ({"group_surfaces": ["WallPart"]}, "has no faces inside the mesh"),
+        # Each face holds one tag, so groups that share faces are written in separate calls.
+        ({"group_surfaces": ["Wall", "WallPart"]}, "shares a face"),
         (
             {"group_surfaces": ["Wall"], "planar_surfaces": {"x6": ("x", 6.0)}},
             "shares a face",
@@ -189,21 +191,12 @@ if __name__ == "__main__":
             "not found on grid",
         ),
     ]
-    if size > 1:
-        # Ranks that request different groups would reduce the face counts of different groups,
-        # or, with different numbers of groups, enter different collectives.
-        invalid_cases += [
-            ({"group_surfaces": ["Wall"] if rank == 0 else ["Shelf"]}, "same group surface names"),
-            (
-                {"group_surfaces": ["Wall"] if rank == 0 else ["Wall", "Shelf"]},
-                "same group surface names",
-            ),
-            # Joined with NUL separators, both lists would read Wall, NUL, Shelf, NUL.
-            (
-                {"group_surfaces": ["Wall\0Shelf"] if rank == 0 else ["Wall", "Shelf"]},
-                "same group surface names",
-            ),
-        ]
+    # Planar requests may differ by rank, so a group name can collide on one rank only. Every rank
+    # must report the error instead of waiting for the rank that failed.
+    one_rank_collision = {"group_surfaces": ["Wall"]}
+    if rank == 0:
+        one_rank_collision["planar_surfaces"] = {"Wall_u": ("y", 2.0)}
+    invalid_cases.append((one_rank_collision, "collides with a requested surface"))
     for arguments, expected_error in invalid_cases:
         rejected = False
         try:
@@ -217,27 +210,14 @@ if __name__ == "__main__":
         if os.path.exists(f"{invalid_prefix}{rank}.h5"):
             raise RuntimeError("Rejected group surface request created an output file")
 
-    # A selection cached on every rank does not show that the ranks requested the same groups.
-    # Wall and then Shelf are selected on every rank, so both selections are cached. A request of a
-    # different group on each rank must then be rejected on every rank, as on a first call.
-    problem.GetSurfaceAngularFluxes(group_surfaces=["Wall"])
-    problem.GetSurfaceAngularFluxes(group_surfaces=["Shelf"])
-    cached_mismatch_rejected = False
-    try:
-        problem.GetSurfaceAngularFluxes(group_surfaces=["Wall"] if rank == 0 else ["Shelf"])
-    except ValueError as error:
-        cached_mismatch_rejected = "same group surface names" in str(error)
-        if not cached_mismatch_rejected:
-            raise
-    if not cached_mismatch_rejected:
-        raise RuntimeError("Ranks that requested different cached groups were not rejected")
-
     groups_prefix = "Groups_Fwd_p"
     plane_prefix = "Plane_Fwd_p"
     problem.WriteSurfaceAngularFluxes(
         groups_prefix, group_surfaces=["Wall", "Shelf", "ShelfRev"]
     )
     problem.WriteSurfaceAngularFluxes(plane_prefix, planar_surfaces={"x6": ("x", 6.0)})
+    wall_part_prefix = "WallPart_Fwd_p"
+    problem.WriteSurfaceAngularFluxes(wall_part_prefix, group_surfaces=["WallPart"])
     # Every rank reads every file below, so all files must be complete.
     barrier()
 
@@ -264,6 +244,15 @@ if __name__ == "__main__":
     local_wall = problem.ReadSurfaceAngularFluxes(groups_prefix, ["Wall_u"])[0]
     if not local_wall["mapping"]["num_face_nodes"]:
         raise RuntimeError("The partition does not split the Wall group across ranks")
+
+    # WallPart repeats Wall's elements on x = 6, 0 <= y <= 1, which are Wall's 2 lowest faces.
+    repeated_faces = 0
+    for side in ("_u", "_d"):
+        wall_part = read_faces(wall_part_prefix, "WallPart" + side)
+        lowest_wall = [face for face in read_faces(groups_prefix, "Wall" + side) if face[1] < 1.0]
+        if wall_part != lowest_wall or len(wall_part) != 2:
+            raise RuntimeError(f"WallPart{side} has faces {wall_part}, expected {lowest_wall}")
+        repeated_faces += len(wall_part)
 
     # The element order sets the reference normal of open segments.
     expected_normals = {
@@ -310,11 +299,12 @@ if __name__ == "__main__":
     if rank == 0:
         print(f"Wall faces={wall_faces}")
         print(f"Shelf faces={shelf_faces}")
+        print(f"Repeated group faces={repeated_faces}")
         print(f"Forward QoI={forward_qoi:.8e}")
         print(f"Wall surface QoI={wall['total']:.8e}")
         print(f"Wall identity error={abs(wall['total'] / forward_qoi - 1.0):.3e}")
         print("INTERIOR_FACE_GROUP_CHECKS_PASSED=1")
 
     barrier()
-    for prefix in (groups_prefix, plane_prefix, adjoint_prefix):
+    for prefix in (groups_prefix, plane_prefix, wall_part_prefix, adjoint_prefix):
         os.remove(f"{prefix}{rank}.h5")

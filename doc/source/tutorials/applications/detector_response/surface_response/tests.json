@@ -1,7 +1,7 @@
 [
   {
     "file": "surface_resp.py",
-    "comment": "Glovebox surface responses of both detectors: the separating plane and the HDPE-block, He-3, and source-casing surfaces, as logical volumes and as gmsh physical groups, reproduce each detector's adjoint QoI; each logical-volume surface equals its physical group, both source-side planes together give the QoI, and the other plane gives zero",
+    "comment": "Glovebox surface responses of both detectors: the separating plane and the HDPE-block, He-3, and source-casing surfaces, as logical volumes and as gmsh physical groups, reproduce each detector's adjoint QoI; each logical-volume surface equals its physical group, both source-side planes together give the QoI, and the other plane gives zero. The QoI golds are a baseline of this code on glovebox.msh, which was regenerated with Gmsh for the surface options, with the planes x = 20 and x = 40 as mesh lines and the HDPE, He-3, and source-casing physical groups; the Detector-1 QoI moved by 7e-4 relative from the previous mesh, whose He-3 area is the same, so the change is the discretization of the flux on a different mesh. The surface responses are checked against those QoIs through the discrete surface identity, which is exact for this discretization",
     "num_procs": 8,
     "checks": [
       {

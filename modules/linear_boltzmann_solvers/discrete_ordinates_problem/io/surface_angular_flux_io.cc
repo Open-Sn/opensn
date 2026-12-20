@@ -8,6 +8,7 @@
 #include "framework/runtime.h"
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/mesh/logical_volume/logical_volume.h"
+#include "framework/mpi/mpi_utils.h"
 #include "framework/utils/collective_error.h"
 #include "framework/utils/hdf_utils.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/io/cellwise_file_set.h"
@@ -111,7 +112,7 @@ QuadratureArrays(const AngularQuadrature& quadrature)
 
 /**
  * Check that the stored solution of `do_problem` can be exported as surface angular fluxes. The
- * conditions are the same on every rank.
+ * conditions are normally the same on every rank. Local.
  */
 void
 CheckSurfaceExportState(const DiscreteOrdinatesProblem& do_problem)
@@ -143,14 +144,22 @@ constexpr const char* mixed_angular_flux_message =
   "angular fluxes.";
 
 /**
- * Check, on every rank, that the stored angular flux does not mix two time levels on any rank, as
- * a time step that fails after its sweeps began to overwrite it leaves it. Such a step keeps the
- * boundary record of the previous solve, so CheckSurfaceExportState does not detect it. Collective.
+ * Check the stored solution on every rank before the collective selection, and throw a failure of
+ * any rank on every rank. The angular flux must not mix two time levels, as a time step that fails
+ * after its sweeps began to overwrite it leaves it on some ranks; such a step keeps the boundary
+ * record of the previous solve, so CheckSurfaceExportState does not detect it. A state that differs
+ * by rank, such as an angular flux zeroed on one rank, is also reported on every rank. Collective:
+ * one reduction.
  */
 void
-CheckAngularFluxNotMixed(const DiscreteOrdinatesProblem& do_problem)
+CheckSurfaceExportStateOnEveryRank(const DiscreteOrdinatesProblem& do_problem)
 {
-  OpenSnInvalidArgumentIf(do_problem.IsAngularFluxMixedOnAnyRank(), mixed_angular_flux_message);
+  RunWithCollectiveErrors<std::invalid_argument>(
+    [&]()
+    {
+      OpenSnInvalidArgumentIf(do_problem.IsAngularFluxMixed(), mixed_angular_flux_message);
+      CheckSurfaceExportState(do_problem);
+    });
 }
 
 /// Index of a planar-surface axis: 0 for "x", 1 for "y", and 2 for "z". Requires a valid axis.
@@ -195,49 +204,6 @@ FindPlanarSurface(const CellMapping& cell_mapping,
       return &surface;
   }
   return nullptr;
-}
-
-/**
- * Throw std::invalid_argument on every rank unless every rank passes the same `names` in the same
- * order. The selections of logical-volume and group surfaces reduce one value per name, so ranks
- * that request different names would mix the counts of different surfaces, or, with different
- * numbers of names, enter different collectives. Collective.
- */
-void
-RequireSameNamesOnEveryRank(const std::vector<std::string>& names, const std::string& kind)
-{
-  // The count of names and the length of each name precede the names, so that different lists,
-  // including names that contain NUL characters, never serialize alike.
-  std::string local = std::to_string(names.size());
-  local.push_back(';');
-  for (const auto& name : names)
-  {
-    local.append(std::to_string(name.size())).push_back(':');
-    local.append(name);
-  }
-  bool too_long = local.size() > static_cast<size_t>(std::numeric_limits<int>::max());
-  mpi_comm.all_reduce(too_long, mpi::op::logical_or<bool>());
-  OpenSnInvalidArgumentIf(too_long,
-                          "The " + kind + " surface names are too long to compare across ranks.");
-  int length = static_cast<int>(local.size());
-  mpi_comm.broadcast(length, 0);
-  std::string root = local;
-  root.resize(length);
-  mpi_comm.broadcast(root.data(), length, 0);
-  bool differs = root != local;
-  mpi_comm.all_reduce(differs, mpi::op::logical_or<bool>());
-  OpenSnInvalidArgumentIf(differs, "Every rank must request the same " + kind + " surface names.");
-}
-
-/// The names of the requested logical-volume surfaces, in request order. Local.
-std::vector<std::string>
-LogVolNames(const SurfaceRequest& request)
-{
-  std::vector<std::string> names;
-  names.reserve(request.logvol_surfs.size());
-  for (const auto& [name, volume] : request.logvol_surfs)
-    names.push_back(name);
-  return names;
 }
 
 /// Global mesh bounds and the planar-surface tolerance derived from them.
@@ -302,17 +268,31 @@ struct SelectedTags
 };
 
 /**
+ * Throw std::invalid_argument unless `name` can be stored as one HDF5 path component: the writer
+ * creates a group mesh/<tag> for each tag, and HDF5 takes the path as a C string split at '/', so
+ * a '/' would nest groups and a NUL would end the name early, making distinct tags collide. Local.
+ */
+void
+RequirePathComponent(const std::string& kind, const std::string& name)
+{
+  OpenSnInvalidArgumentIf(name.find_first_of(std::string("/\0", 2)) != std::string::npos,
+                          kind + " name " + name.substr(0, name.find('\0')) +
+                            " must not contain '/' or NUL characters.");
+}
+
+/**
  * Register the tags `<name>_u` and `<name>_d` of the two-sided surface `name` of the given kind
  * ("Planar", "Logical-volume", or "Group"). Surfaces of every kind follow the same naming rules, so
- * that each name and tag refers to one surface: the name must be nonempty, and neither the name nor
- * its tags may equal a requested boundary or surface name or another surface's tag. Throws
- * std::invalid_argument. Local.
+ * that each name and tag refers to one surface: the name must be nonempty, must be one HDF5 path
+ * component, and neither the name nor its tags may equal a requested boundary or surface name or
+ * another surface's tag. Throws std::invalid_argument. Local.
  */
 void
 RegisterTwoSidedSurface(const std::string& kind, const std::string& name, SelectedTags& tags)
 {
   // A bare _u or _d is not a readable surface tag.
   OpenSnInvalidArgumentIf(name.empty(), kind + " surface names must not be empty.");
+  RequirePathComponent(kind + " surface", name);
   const auto Collision = [&](const std::string& what, const std::string& value)
   {
     return kind + " surface " + what + " " + value + " collides with a requested " +
@@ -330,30 +310,39 @@ RegisterTwoSidedSurface(const std::string& kind, const std::string& name, Select
 }
 
 /**
- * Assign face `face_index` of `cell` to `tag` of the logical-volume or group surface `name`. Each
- * face is written under one tag, so throws std::invalid_argument if another logical-volume or group
- * surface holds the face already or the face lies on a requested planar surface. Local.
+ * Assign face `face_index` of `cell` to `tag`. Each face is written under one tag, so returns
+ * false, without assigning it, if another logical-volume or group surface holds the face already or
+ * the face lies on a requested planar surface. Local.
  */
-void
+bool
 ClaimInteriorFace(const Cell& cell,
                   const size_t face_index,
                   const CellMapping& cell_mapping,
-                  const std::string& kind,
-                  const std::string& name,
                   const std::string& tag,
                   const SurfaceRequest& request,
                   const double surface_tolerance,
                   SelectedTags& tags)
 {
-  const bool claimed = tags.selected_faces.try_emplace({cell.local_id, face_index}, tag).second;
-  OpenSnInvalidArgumentIf(
-    not claimed or FindPlanarSurface(
-                     cell_mapping, face_index, request.planar_surfs, surface_tolerance) != nullptr,
-    kind + " surface " + name +
-      " shares a face with another logical-volume, group, or planar surface.");
+  if (FindPlanarSurface(cell_mapping, face_index, request.planar_surfs, surface_tolerance) !=
+      nullptr)
+    return false;
+  return tags.selected_faces.try_emplace({cell.local_id, face_index}, tag).second;
 }
 
-/// Check the requested boundary names and register their tags. Collective.
+/// The message for a surface whose face sides are already claimed by another requested surface.
+std::string
+SharedFaceMessage(const std::string& kind, const std::string& name, const uint64_t num_sides)
+{
+  return kind + " surface " + name +
+         " shares a face with another logical-volume, group, or planar surface (" +
+         std::to_string(num_sides) +
+         " face side(s)). Each face can belong to one requested surface.";
+}
+
+/**
+ * Check the requested boundary names and register their tags. Collective: GetUniqueBoundaryIDs
+ * reduces over the ranks, and an error on any rank is thrown on every rank.
+ */
 void
 SelectBoundarySurfaces(const DiscreteOrdinatesProblem& do_problem,
                        const SurfaceRequest& request,
@@ -362,12 +351,17 @@ SelectBoundarySurfaces(const DiscreteOrdinatesProblem& do_problem,
   // Collective, so every rank calls it, whatever boundaries it requests.
   const auto unique_bids = do_problem.GetGrid()->GetUniqueBoundaryIDs();
 
-  // Boundary surfaces are tagged with the requested name.
+  // Boundary requests may differ by rank, so the ranks agree before any of them throws.
   RunWithCollectiveErrors<std::invalid_argument>(
     [&]()
     {
       for (const auto& name : request.boundary_surfs)
       {
+        // A boundary name is its own tag. HDF5 resolves mesh/. to mesh itself.
+        OpenSnInvalidArgumentIf(name.empty() or name == ".",
+                                "Boundary name \"" + name +
+                                  "\" cannot be stored as a surface tag.");
+        RequirePathComponent("Boundary", name);
         const auto bndry_id = do_problem.FindBoundaryID(name);
         OpenSnInvalidArgumentIf(not bndry_id.has_value(),
                                 "Boundary " + name + " not found in the boundary-name map.");
@@ -382,7 +376,8 @@ SelectBoundarySurfaces(const DiscreteOrdinatesProblem& do_problem,
 
 /**
  * Check the requested planar surfaces and register their <name>_u and <name>_d tags. Requires
- * the boundary tags. Collective.
+ * the boundary tags. Collective. Planar requests may differ by rank, so the faces are counted for
+ * the planes of every rank and each rank checks its own planes against the global counts.
  */
 void
 SelectPlanarSurfaces(const DiscreteOrdinatesProblem& do_problem,
@@ -395,66 +390,28 @@ SelectPlanarSurfaces(const DiscreteOrdinatesProblem& do_problem,
   const auto& discretization = do_problem.GetSpatialDiscretization();
   const double surface_tolerance = extent.surface_tolerance;
 
-  // Planar surfaces must lie inside the mesh, on cell faces, and be distinct. A surface that cuts
-  // through a cell would have a hole there, so it would no longer separate the two sides and its
-  // response would be wrong. A surface that coincides with an exterior boundary would leave its
-  // datasets empty, because its faces are assigned the boundary tag. Surface selections may differ
-  // by rank, so each rank checks its own.
   RunWithCollectiveErrors<std::invalid_argument>(
     [&]()
     {
-      for (auto it = planar_surfs.begin(); it != planar_surfs.end(); ++it)
+      for (const auto& [name, plane] : planar_surfs)
       {
-        const auto& [name, plane] = *it;
         const auto& [axis_name, slice] = plane;
         RegisterTwoSidedSurface("Planar", name, tags);
         OpenSnInvalidArgumentIf(axis_name != "x" and axis_name != "y" and axis_name != "z",
                                 "Planar surface " + name +
                                   " has an invalid axis. Expected 'x', 'y', or 'z'.");
-        const auto axis = AxisIndex(axis_name);
         // A NaN would pass the comparisons below and match every face.
         OpenSnInvalidArgumentIf(not std::isfinite(slice),
                                 "Planar surface " + name + " has a non-finite coordinate.");
+        const auto axis = AxisIndex(axis_name);
         OpenSnInvalidArgumentIf(slice < extent.global_min[axis] - surface_tolerance or
                                   slice > extent.global_max[axis] + surface_tolerance,
                                 "Planar surface " + name + " lies outside the mesh.");
-        for (auto other = std::next(it); other != planar_surfs.end(); ++other)
-          OpenSnInvalidArgumentIf(other->second.first == axis_name and
-                                    std::abs(other->second.second - slice) <= surface_tolerance,
-                                  "Planar surfaces " + name + " and " + other->first +
-                                    " are defined on the same plane.");
-
-        for (const auto& cell : grid->GetLocalCells())
-        {
-          double cell_min = std::numeric_limits<double>::max();
-          double cell_max = std::numeric_limits<double>::lowest();
-          for (const auto vid : cell->vertex_ids)
-          {
-            const auto coordinate = grid->GlobalVertex(vid)[axis];
-            cell_min = std::min(cell_min, coordinate);
-            cell_max = std::max(cell_max, coordinate);
-          }
-          OpenSnInvalidArgumentIf(
-            cell_min < slice - surface_tolerance and cell_max > slice + surface_tolerance,
-            "Planar surface " + name +
-              " cuts through mesh cells. Planar surfaces must lie on cell faces.");
-
-          const auto& cell_mapping = discretization.GetCellMapping(*cell);
-          for (size_t f = 0; f < cell->faces.size(); ++f)
-            OpenSnInvalidArgumentIf(
-              not cell->faces[f].has_neighbor and
-                FaceOnPlane(cell_mapping, f, axis, slice, surface_tolerance),
-              "Planar surface " + name +
-                " coincides with an exterior boundary. Request the boundary by name instead.");
-        }
       }
     });
 
-  // Every requested planar surface must match at least one face somewhere in the mesh. A plane
-  // in a gap between disconnected mesh components, or one that only touches vertices, passes the
-  // checks above but would produce empty datasets. Selections may differ by rank, so faces are
-  // counted for the union of all ranks' planes. Each rank receives O(P * planes) values, the same
-  // order as GetUniqueBoundaryIDs.
+  // The planes of every rank, sorted, with exact duplicates removed, so identical on all ranks.
+  // Each rank receives O(P * planes) values, the same order as GetUniqueBoundaryIDs.
   std::vector<int> local_plane_axes;
   std::vector<double> local_plane_slices;
   for (const auto& [name, definition] : planar_surfs)
@@ -466,51 +423,126 @@ SelectPlanarSurfaces(const DiscreteOrdinatesProblem& do_problem,
   std::vector<double> all_plane_slices;
   mpi_comm.all_gather(local_plane_axes, all_plane_axes);
   mpi_comm.all_gather(local_plane_slices, all_plane_slices);
-
-  // Identical on all ranks: sort, then merge planes that coincide within the tolerance.
   std::vector<std::pair<int, double>> planes;
   planes.reserve(all_plane_axes.size());
   for (size_t i = 0; i < all_plane_axes.size(); ++i)
     planes.emplace_back(all_plane_axes[i], all_plane_slices[i]);
   std::sort(planes.begin(), planes.end());
-  const auto SamePlane =
-    [surface_tolerance](const std::pair<int, double>& a, const std::pair<int, double>& b)
-  { return a.first == b.first and std::abs(a.second - b.second) <= surface_tolerance; };
-  planes.erase(std::unique(planes.begin(), planes.end(), SamePlane), planes.end());
+  planes.erase(std::unique(planes.begin(), planes.end()), planes.end());
+  if (planes.empty())
+    return;
 
-  std::vector<uint64_t> local_plane_faces(planes.size(), 0);
+  // A face lies on a plane when its nodes are within the tolerance of it, so only planes of one
+  // axis within twice the tolerance can share a face.
+  std::vector<std::pair<size_t, size_t>> close_pairs;
+  for (size_t p = 0; p < planes.size(); ++p)
+    for (size_t q = p + 1; q < planes.size() and planes[q].first == planes[p].first and
+                           planes[q].second - planes[p].second <= 2.0 * surface_tolerance;
+         ++q)
+      close_pairs.emplace_back(p, q);
+
+  // Planar surfaces must lie on cell faces inside the mesh. A surface that cuts through a cell
+  // would have a hole there, so it would no longer separate the two sides and its response would
+  // be wrong. A surface on an exterior boundary would leave its datasets empty, because its faces
+  // are assigned the boundary tag. For each plane, count its faces, the cells it cuts, and its
+  // faces on the exterior boundary, and for each close pair, the faces on both; reduce them once.
+  // A face between two cells is counted from the cell with the lower global ID.
+  constexpr size_t num_counts = 3;
+  const auto CountFace = [](const Cell& cell, const size_t f)
+  {
+    const auto& face = cell.faces[f];
+    return not face.has_neighbor or cell.global_id < face.neighbor_id;
+  };
+  std::vector<uint64_t> local_counts(num_counts * planes.size() + close_pairs.size(), 0);
   for (const auto& cell : grid->GetLocalCells())
   {
     const auto& cell_mapping = discretization.GetCellMapping(*cell);
-    for (size_t f = 0; f < cell->faces.size(); ++f)
-      for (size_t p = 0; p < planes.size(); ++p)
-        if (FaceOnPlane(cell_mapping, f, planes[p].first, planes[p].second, surface_tolerance))
-          ++local_plane_faces[p];
+    for (size_t p = 0; p < planes.size(); ++p)
+    {
+      const auto [axis, slice] = planes[p];
+      double cell_min = std::numeric_limits<double>::max();
+      double cell_max = std::numeric_limits<double>::lowest();
+      for (const auto vid : cell->vertex_ids)
+      {
+        const auto coordinate = grid->GlobalVertex(vid)[axis];
+        cell_min = std::min(cell_min, coordinate);
+        cell_max = std::max(cell_max, coordinate);
+      }
+      if (cell_min < slice - surface_tolerance and cell_max > slice + surface_tolerance)
+        ++local_counts[num_counts * p + 1];
+      for (size_t f = 0; f < cell->faces.size(); ++f)
+        if (CountFace(*cell, f) and FaceOnPlane(cell_mapping, f, axis, slice, surface_tolerance))
+        {
+          ++local_counts[num_counts * p];
+          if (not cell->faces[f].has_neighbor)
+            ++local_counts[num_counts * p + 2];
+        }
+    }
+    for (size_t c = 0; c < close_pairs.size(); ++c)
+    {
+      const auto& first = planes[close_pairs[c].first];
+      const auto& second = planes[close_pairs[c].second];
+      for (size_t f = 0; f < cell->faces.size(); ++f)
+        if (CountFace(*cell, f) and
+            FaceOnPlane(cell_mapping, f, first.first, first.second, surface_tolerance) and
+            FaceOnPlane(cell_mapping, f, second.first, second.second, surface_tolerance))
+          ++local_counts[num_counts * planes.size() + c];
+    }
   }
-  std::vector<uint64_t> plane_faces(planes.size(), 0);
-  mpi_comm.all_reduce(local_plane_faces.data(),
-                      static_cast<int>(planes.size()),
-                      plane_faces.data(),
+  std::vector<uint64_t> counts(local_counts.size(), 0);
+  mpi_comm.all_reduce(local_counts.data(),
+                      static_cast<int>(local_counts.size()),
+                      counts.data(),
                       mpi::op::sum<uint64_t>());
 
+  const auto PlaneIndex = [&planes](const std::pair<std::string, double>& definition)
+  {
+    const std::pair<int, double> plane(static_cast<int>(AxisIndex(definition.first)),
+                                       definition.second);
+    return static_cast<size_t>(std::lower_bound(planes.begin(), planes.end(), plane) -
+                               planes.begin());
+  };
   RunWithCollectiveErrors<std::invalid_argument>(
     [&]()
     {
-      for (const auto& [name, definition] : planar_surfs)
+      for (auto it = planar_surfs.begin(); it != planar_surfs.end(); ++it)
       {
-        const std::pair<int, double> plane(static_cast<int>(AxisIndex(definition.first)),
-                                           definition.second);
-        for (size_t p = 0; p < planes.size(); ++p)
-          OpenSnInvalidArgumentIf(SamePlane(planes[p], plane) and plane_faces[p] == 0,
-                                  "Planar surface " + name + " matches no mesh faces.");
+        const auto& name = it->first;
+        const auto p = PlaneIndex(it->second);
+        const auto* count = &counts[num_counts * p];
+        OpenSnInvalidArgumentIf(count[1] > 0,
+                                "Planar surface " + name +
+                                  " cuts through mesh cells. Planar surfaces must lie on cell "
+                                  "faces.");
+        OpenSnInvalidArgumentIf(count[2] > 0,
+                                "Planar surface " + name +
+                                  " coincides with an exterior boundary. Request the boundary by "
+                                  "name instead.");
+        // A plane in a gap between disconnected mesh components, or one that only touches
+        // vertices, would produce empty datasets.
+        OpenSnInvalidArgumentIf(count[0] == 0,
+                                "Planar surface " + name + " matches no mesh faces.");
+        // Each face is written under one tag, so two surfaces of one request may not share one.
+        for (auto other = std::next(it); other != planar_surfs.end(); ++other)
+        {
+          const auto q = PlaneIndex(other->second);
+          uint64_t shared = p == q ? count[0] : 0;
+          for (size_t c = 0; c < close_pairs.size(); ++c)
+            if (close_pairs[c] == std::make_pair(std::min(p, q), std::max(p, q)))
+              shared = counts[num_counts * planes.size() + c];
+          OpenSnInvalidArgumentIf(shared > 0,
+                                  "Planar surfaces " + name + " and " + other->first + " share " +
+                                    std::to_string(shared) +
+                                    " face(s): they are defined on the same plane.");
+        }
       }
     });
 }
 
 /**
  * Check the requested logical-volume surfaces and select their faces: a face whose two cells
- * differ in whether their centroids lie inside the volume. Every rank must request the same
- * logical-volume surfaces, because the face counts are reduced in request order. Collective.
+ * differ in whether their centroids lie inside the volume. Collective: the face counts are reduced
+ * in request order, which is the same on every rank.
  */
 void
 SelectLogVolSurfaces(const DiscreteOrdinatesProblem& do_problem,
@@ -519,14 +551,16 @@ SelectLogVolSurfaces(const DiscreteOrdinatesProblem& do_problem,
                      SelectedTags& tags)
 {
   const auto& logvol_surfs = request.logvol_surfs;
-  RequireSameNamesOnEveryRank(LogVolNames(request), "logical-volume");
   if (logvol_surfs.empty())
     return;
 
   const auto& grid = do_problem.GetGrid();
   const auto& discretization = do_problem.GetSpatialDiscretization();
 
-  RunWithCollectiveErrors<std::invalid_argument>(
+  // The naming rules involve the boundary and planar names, which may differ by rank, so a name can
+  // fail on one rank only. The failure is carried in the face-count reduction below, and a rank
+  // that failed selects no faces.
+  const auto registration_error = CaptureLocalError(
     [&]()
     {
       for (const auto& [name, volume] : logvol_surfs)
@@ -540,96 +574,88 @@ SelectLogVolSurfaces(const DiscreteOrdinatesProblem& do_problem,
   // Select the faces of each logical-volume surface: a face whose two cells differ in whether their
   // centroids lie inside the volume. The inside cell's copy of the face is tagged <name>_u, so its
   // outward normal points out of the volume; the outside cell's copy is tagged <name>_d. Neighbor
-  // cells are local or ghost cells, which every rank stores for its local cells' faces. A boundary
-  // face of an inside cell has no outside cell, so it is not part of the surface: the surface is
-  // left open there, and the omitted faces are counted for a warning. The faces claimed from inside
-  // and from outside cells are counted separately: each face of the surface is claimed once from
-  // each side, so the counts differ only if ranks classify the cells at their partition boundaries
-  // differently, which logical volumes that differ by rank would do.
-  std::vector<uint64_t> local_inside_faces(logvol_surfs.size(), 0);
-  std::vector<uint64_t> local_outside_faces(logvol_surfs.size(), 0);
-  std::vector<uint64_t> local_boundary_faces(logvol_surfs.size(), 0);
-  RunWithCollectiveErrors<std::invalid_argument>(
-    [&]()
-    {
-      size_t s = 0;
-      for (const auto& [name, volume] : logvol_surfs)
-      {
-        // Each cell is tested once per volume; a surface-mesh volume test can be costly.
-        std::map<uint64_t, bool> inside;
-        const auto CellInside = [&](const Cell& cell)
-        {
-          const auto [it, inserted] = inside.try_emplace(cell.global_id, false);
-          if (inserted)
-            it->second = volume->Inside(cell.centroid);
-          return it->second;
-        };
-
-        for (const auto& cell : grid->GetLocalCells())
-        {
-          const bool cell_inside = CellInside(*cell);
-          const auto& cell_mapping = discretization.GetCellMapping(*cell);
-          for (size_t f = 0; f < cell->faces.size(); ++f)
-          {
-            const auto& face = cell->faces[f];
-            if (not face.has_neighbor)
-            {
-              if (cell_inside)
-                ++local_boundary_faces[s];
-              continue;
-            }
-            if (cell_inside == CellInside(grid->GetGlobalCell(face.neighbor_id)))
-              continue;
-
-            ++(cell_inside ? local_inside_faces : local_outside_faces)[s];
-            ClaimInteriorFace(*cell,
-                              f,
-                              cell_mapping,
-                              "Logical-volume",
-                              name,
-                              name + (cell_inside ? "_u" : "_d"),
-                              request,
-                              extent.surface_tolerance,
-                              tags);
-          }
-        }
-        ++s;
-      }
-    });
-
-  // Every rank needs the global counts to reject a surface; rank 0 also logs the warning.
-  const auto GlobalCounts = [&logvol_surfs](std::vector<uint64_t>& local)
-  {
-    std::vector<uint64_t> global(logvol_surfs.size(), 0);
-    mpi_comm.all_reduce(
-      local.data(), static_cast<int>(logvol_surfs.size()), global.data(), mpi::op::sum<uint64_t>());
-    return global;
-  };
-  const auto inside_faces = GlobalCounts(local_inside_faces);
-  const auto outside_faces = GlobalCounts(local_outside_faces);
-  const auto boundary_faces = GlobalCounts(local_boundary_faces);
+  // cells are local or ghost cells, which every rank stores for its local cells' faces, with the
+  // centroids their owners compute, so the ranks on the two sides of a face classify both cells
+  // alike. A boundary face of an inside cell has no outside cell, so it is not part of the surface:
+  // the surface is left open there, and the omitted faces are counted for a warning. Each rank
+  // counts, for each surface, its inside and outside faces, its omitted boundary faces, and the
+  // faces it could not claim because another surface holds them; the counts are reduced once. The
+  // last count is the number of ranks whose names failed.
+  constexpr size_t num_counts = 4;
+  std::vector<uint64_t> local_counts(num_counts * logvol_surfs.size() + 1, 0);
+  local_counts.back() = registration_error ? 1 : 0;
   size_t s = 0;
   for (const auto& [name, volume] : logvol_surfs)
   {
-    OpenSnInvalidArgumentIf(inside_faces[s] + outside_faces[s] == 0,
+    if (registration_error)
+      break;
+    // Each cell is tested once per volume; a surface-mesh volume test can be costly.
+    std::map<uint64_t, bool> inside;
+    const auto CellInside = [&](const Cell& cell)
+    {
+      const auto [it, inserted] = inside.try_emplace(cell.global_id, false);
+      if (inserted)
+        it->second = volume->Inside(cell.centroid);
+      return it->second;
+    };
+
+    auto* count = &local_counts[num_counts * s];
+    for (const auto& cell : grid->GetLocalCells())
+    {
+      const bool cell_inside = CellInside(*cell);
+      const auto& cell_mapping = discretization.GetCellMapping(*cell);
+      for (size_t f = 0; f < cell->faces.size(); ++f)
+      {
+        const auto& face = cell->faces[f];
+        if (not face.has_neighbor)
+        {
+          if (cell_inside)
+            ++count[2];
+          continue;
+        }
+        if (cell_inside == CellInside(grid->GetGlobalCell(face.neighbor_id)))
+          continue;
+
+        ++count[cell_inside ? 0 : 1];
+        if (not ClaimInteriorFace(*cell,
+                                  f,
+                                  cell_mapping,
+                                  name + (cell_inside ? "_u" : "_d"),
+                                  request,
+                                  extent.surface_tolerance,
+                                  tags))
+          ++count[3];
+      }
+    }
+    ++s;
+  }
+  std::vector<uint64_t> counts(local_counts.size(), 0);
+  mpi_comm.all_reduce(local_counts.data(),
+                      static_cast<int>(local_counts.size()),
+                      counts.data(),
+                      mpi::op::sum<uint64_t>());
+  if (counts.back() > 0)
+    ThrowLocalErrorOnEveryRank<std::invalid_argument>(registration_error);
+
+  // Every rank needs the global counts to reject a surface; rank 0 also logs the warning.
+  s = 0;
+  for (const auto& [name, volume] : logvol_surfs)
+  {
+    const auto* count = &counts[num_counts * s];
+    OpenSnInvalidArgumentIf(count[3] > 0, SharedFaceMessage("Logical-volume", name, count[3]));
+    OpenSnInvalidArgumentIf(count[0] + count[1] == 0,
                             "Logical-volume surface " + name + " matches no mesh faces.");
-    OpenSnInvalidArgumentIf(
-      inside_faces[s] != outside_faces[s],
-      "Logical-volume surface " + name + " selects " + std::to_string(inside_faces[s]) +
-        " faces from cells inside its volume but " + std::to_string(outside_faces[s]) +
-        " from cells outside it, so the ranks classify the cells at their "
-        "partition boundaries differently. Pass the same logical volume on "
-        "every rank.");
-    if (boundary_faces[s] > 0)
+    if (count[2] > 0)
       log.Log0Warning() << "Logical-volume surface " << name
-                        << " reaches an exterior boundary: " << boundary_faces[s]
+                        << " reaches an exterior boundary: " << count[2]
                         << " face(s) of cells inside its volume lie on the domain boundary and "
                            "are not written; "
-                        << name << "_u and " << name << "_d hold only the " << inside_faces[s]
+                        << name << "_u and " << name << "_d hold only the " << count[0]
                         << " interior face(s). A surface response along " << name
                         << " omits the boundary part, which contributes nothing where the "
                            "boundary is vacuum, or reflecting, in both the forward and adjoint "
-                           "problems, but not where particles enter through it."
+                           "problems, but can be nonzero where a boundary source prescribes an "
+                           "incoming flux."
                         << std::endl;
     ++s;
   }
@@ -637,8 +663,8 @@ SelectLogVolSurfaces(const DiscreteOrdinatesProblem& do_problem,
 
 /**
  * Check the requested group surfaces and select their faces: faces inside the mesh whose tag
- * belongs to the group. Every rank must request the same groups, because the face counts are
- * reduced in request order. Collective.
+ * belongs to the group. Collective: the face counts are reduced in request order, which is the
+ * same on every rank.
  */
 void
 SelectGroupSurfaces(const DiscreteOrdinatesProblem& do_problem,
@@ -647,96 +673,116 @@ SelectGroupSurfaces(const DiscreteOrdinatesProblem& do_problem,
                     SelectedTags& tags)
 {
   const auto& group_surfs = request.group_surfs;
-  RequireSameNamesOnEveryRank(group_surfs, "group");
   if (group_surfs.empty())
     return;
 
   const auto& grid = do_problem.GetGrid();
   const auto& discretization = do_problem.GetSpatialDiscretization();
 
-  // Group surfaces are physical groups of the mesh file, registered in the boundary-name map.
+  // Group surfaces are physical groups of the mesh file, registered in the boundary-name map. The
+  // index of each requested group in group_surfs, keyed by its group ID.
+  // The naming rules involve the boundary and planar names, which may differ by rank, so a name can
+  // fail on one rank only. The failure is carried in the face-count reduction below, and a rank
+  // that failed selects no faces.
   const auto& boundary_name_map = grid->GetBoundaryNameMap();
-  std::map<uint64_t, std::string> group_names;
-  RunWithCollectiveErrors<std::invalid_argument>(
+  std::map<uint64_t, size_t> group_index;
+  const auto registration_error = CaptureLocalError(
     [&]()
     {
-      for (const auto& name : group_surfs)
+      for (size_t g = 0; g < group_surfs.size(); ++g)
       {
+        const auto& name = group_surfs[g];
         const auto group = boundary_name_map.find(name);
         OpenSnInvalidArgumentIf(group == boundary_name_map.end(),
                                 "Group surface " + name +
                                   " is not a physical group of dimension one less than the mesh.");
         RegisterTwoSidedSurface("Group", name, tags);
-        group_names[group->second] = name;
+        group_index[group->second] = g;
       }
     });
 
-  // Select the faces of each group surface: faces inside the mesh whose tag belongs to the
-  // group. The copy of a face whose outward normal points along the reference normal of the
-  // mesh-file element is tagged <name>_u, and the other copy <name>_d.
+  // Select the faces of each group surface: faces inside the mesh with a tag of the group. A face
+  // can belong to several groups; it is claimed for each requested one, so two requested groups
+  // that share a face are rejected. The copy of a face whose outward normal points along the
+  // reference normal of the group's mesh-file element is tagged <name>_u, and the other copy
+  // <name>_d. Each rank counts, for each group, its faces, the faces it could not claim because
+  // another surface holds them, and its degenerate elements; the counts are reduced once.
   const auto& face_tags = grid->GetInteriorFaceTags();
   const bool two_d = grid->GetDimension() == 2;
-  std::map<std::string, uint64_t> local_group_faces;
-  for (const auto& name : group_surfs)
-    local_group_faces[name] = 0;
-
-  RunWithCollectiveErrors<std::invalid_argument>(
-    [&]()
+  // The last count is the number of ranks whose names failed.
+  constexpr size_t num_counts = 3;
+  std::vector<uint64_t> local_counts(num_counts * group_surfs.size() + 1, 0);
+  local_counts.back() = registration_error ? 1 : 0;
+  for (const auto& cell : grid->GetLocalCells())
+  {
+    if (registration_error)
+      break;
+    const auto& cell_mapping = discretization.GetCellMapping(*cell);
+    for (size_t f = 0; f < cell->faces.size(); ++f)
     {
-      for (const auto& cell : grid->GetLocalCells())
+      const auto& face = cell->faces[f];
+      if (not face.has_neighbor)
+        continue;
+      auto key = face.vertex_ids;
+      std::sort(key.begin(), key.end());
+      const auto face_tags_it = face_tags.find(key);
+      if (face_tags_it == face_tags.end())
+        continue;
+      for (const auto& face_tag : face_tags_it->second)
       {
-        const auto& cell_mapping = discretization.GetCellMapping(*cell);
-        for (size_t f = 0; f < cell->faces.size(); ++f)
+        const auto group = group_index.find(face_tag.group_id);
+        if (group == group_index.end())
+          continue;
+
+        const auto& element = face_tag.vertex_ids;
+        const auto& v0 = grid->GlobalVertex(element[0]);
+        const auto& v1 = grid->GlobalVertex(element[1]);
+        const Vector3 tangent = v1 - v0;
+        const Vector3 reference_normal = two_d ? Vector3(tangent.y, -tangent.x, 0.0)
+                                               : tangent.Cross(grid->GlobalVertex(element[2]) - v0);
+        auto* count = &local_counts[num_counts * group->second];
+        // A segment, triangle, or quadrilateral of positive size has a nonzero normal.
+        if (reference_normal.NormSquare() == 0.0)
         {
-          const auto& face = cell->faces[f];
-          if (not face.has_neighbor)
-            continue;
-          auto key = face.vertex_ids;
-          std::sort(key.begin(), key.end());
-          const auto face_tag = face_tags.find(key);
-          if (face_tag == face_tags.end())
-            continue;
-          const auto group = group_names.find(face_tag->second.group_id);
-          if (group == group_names.end())
-            continue;
-
-          const auto& element = face_tag->second.vertex_ids;
-          const auto& v0 = grid->GlobalVertex(element[0]);
-          const auto& v1 = grid->GlobalVertex(element[1]);
-          const Vector3 tangent = v1 - v0;
-          const Vector3 reference_normal = two_d
-                                             ? Vector3(tangent.y, -tangent.x, 0.0)
-                                             : tangent.Cross(grid->GlobalVertex(element[2]) - v0);
-          const auto& name = group->second;
-          ++local_group_faces[name];
-          ClaimInteriorFace(*cell,
-                            f,
-                            cell_mapping,
-                            "Group",
-                            name,
-                            name + (face.normal.Dot(reference_normal) > 0.0 ? "_u" : "_d"),
-                            request,
-                            extent.surface_tolerance,
-                            tags);
+          ++count[2];
+          continue;
         }
+        ++count[0];
+        const auto& name = group_surfs[group->second];
+        if (not ClaimInteriorFace(*cell,
+                                  f,
+                                  cell_mapping,
+                                  name + (face.normal.Dot(reference_normal) > 0.0 ? "_u" : "_d"),
+                                  request,
+                                  extent.surface_tolerance,
+                                  tags))
+          ++count[1];
       }
-    });
-
-  // Every rank requests the same groups in the same order.
-  std::vector<uint64_t> local_counts, counts(group_surfs.size(), 0);
-  for (const auto& name : group_surfs)
-    local_counts.push_back(local_group_faces[name]);
+    }
+  }
+  std::vector<uint64_t> counts(local_counts.size(), 0);
   mpi_comm.all_reduce(local_counts.data(),
                       static_cast<int>(local_counts.size()),
                       counts.data(),
                       mpi::op::sum<uint64_t>());
+  if (counts.back() > 0)
+    ThrowLocalErrorOnEveryRank<std::invalid_argument>(registration_error);
   for (size_t g = 0; g < group_surfs.size(); ++g)
-    OpenSnInvalidArgumentIf(counts[g] == 0,
-                            "Group surface " + group_surfs[g] +
+  {
+    const auto* count = &counts[num_counts * g];
+    const auto& name = group_surfs[g];
+    OpenSnInvalidArgumentIf(count[2] > 0,
+                            "Group surface " + name + " has " + std::to_string(count[2]) +
+                              " degenerate element(s): their first vertices do not define a "
+                              "normal.");
+    OpenSnInvalidArgumentIf(count[1] > 0, SharedFaceMessage("Group", name, count[1]));
+    OpenSnInvalidArgumentIf(count[0] == 0,
+                            "Group surface " + name +
                               " has no faces inside the mesh. Export faces on the exterior "
                               "boundary with boundary_surfaces. Group surfaces are available "
                               "only on meshes that a mesh generator's Execute sets up from a "
                               "file.");
+  }
 }
 
 } // namespace
@@ -754,6 +800,7 @@ DiscreteOrdinatesProblemIO::SelectSurfaces(const DiscreteOrdinatesProblem& do_pr
   const auto& grid = do_problem.GetGrid();
   const auto& discretization = do_problem.GetSpatialDiscretization();
 
+  // Boundary and planar requests may differ by rank, and a rank may request none.
   int surfaces_requested =
     boundary_surfs.empty() and planar_surfs.empty() and logvol_surfs.empty() and group_surfs.empty()
       ? 0
@@ -1045,27 +1092,20 @@ namespace
 
 /**
  * Return the problem's cached selection of `request`, or select the surfaces and cache them.
- * Collective: if any rank has no cached selection, every rank selects its surfaces again, so that
- * all ranks take part in the collectives of the selection. Throws std::invalid_argument on every
- * rank if the ranks request different logical-volume or group surfaces.
+ * Collective. Boundary and planar requests may differ by rank, so one rank can hit its cache while
+ * another misses; the cache is used only if every rank hits, so that every rank or none enters the
+ * collectives of the selection.
  */
 std::shared_ptr<const SurfaceSelection>
 FindOrSelectSurfaces(DiscreteOrdinatesProblem& do_problem, const SurfaceRequest& request)
 {
-  // A cached selection on every rank does not show that the ranks requested the same surfaces:
-  // each rank may hit a different selection. The names that every rank must share are therefore
-  // compared on every call, as the selection compares them.
-  RequireSameNamesOnEveryRank(LogVolNames(request), "logical-volume");
-  RequireSameNamesOnEveryRank(request.group_surfs, "group");
-
   std::shared_ptr<const SurfaceSelection> selection;
   for (const auto& cached : do_problem.GetCachedSurfaceSelections())
     if (cached->request == request)
       selection = cached;
-
-  int missing = selection == nullptr ? 1 : 0;
-  mpi_comm.all_reduce(missing, mpi::op::max<int>());
-  if (missing == 0)
+  int every_rank_hit = selection ? 1 : 0;
+  mpi_comm.all_reduce(every_rank_hit, mpi::op::min<int>());
+  if (every_rank_hit)
     return selection;
 
   selection = DiscreteOrdinatesProblemIO::SelectSurfaces(do_problem, request);
@@ -1076,7 +1116,7 @@ FindOrSelectSurfaces(DiscreteOrdinatesProblem& do_problem, const SurfaceRequest&
 /**
  * Check that the recorded boundary values of the requested boundaries are at the time of the
  * stored angular flux. Requires the boundary names to be checked, as SelectSurfaces does.
- * Collective: surface selections may differ by rank, so the ranks agree before any of them throws.
+ * Collective: boundary requests may differ by rank, so the ranks agree before any of them throws.
  */
 void
 CheckBoundaryInflowTime(const DiscreteOrdinatesProblem& do_problem, const SurfaceRequest& request)
@@ -1113,8 +1153,7 @@ DiscreteOrdinatesProblemIO::GetSurfaceAngularFluxes(DiscreteOrdinatesProblem& do
                                                     const SurfaceRequest& request)
 {
   // Check the solution before the collective selection.
-  CheckAngularFluxNotMixed(do_problem);
-  CheckSurfaceExportState(do_problem);
+  CheckSurfaceExportStateOnEveryRank(do_problem);
   const auto selection = FindOrSelectSurfaces(do_problem, request);
   CheckBoundaryInflowTime(do_problem, request);
   return ExtractSurfaceAngularFluxes(do_problem, *selection);
@@ -1130,8 +1169,7 @@ DiscreteOrdinatesProblemIO::WriteSurfaceAngularFluxes(
   const std::vector<std::string>& group_surfs)
 {
   // Check the solution before the collective selection and before the file is truncated.
-  CheckAngularFluxNotMixed(do_problem);
-  CheckSurfaceExportState(do_problem);
+  CheckSurfaceExportStateOnEveryRank(do_problem);
   const SurfaceRequest request{boundary_surfs, planar_surfs, logvol_surfs, group_surfs};
   const auto selection = FindOrSelectSurfaces(do_problem, request);
   CheckBoundaryInflowTime(do_problem, request);
@@ -1143,126 +1181,144 @@ DiscreteOrdinatesProblemIO::WriteSurfaceAngularFluxes(
   // A random identifier shared by every file of this set. Collective.
   const auto file_set_id = MakeFileSetId(opensn::mpi_comm);
 
-  // Open the HDF5 file
+  // Everything from opening the file to closing it is local, so a rank whose file cannot be
+  // opened, written, or closed would otherwise fail alone while the other ranks return success.
+  // The wrapper makes every rank throw the error of the lowest failing rank. The handle belongs to
+  // the wrapped function, so the file is closed before the error is raised. Collective.
   const auto file_name = PartitionFileName(file_base, opensn::mpi_comm.rank());
-  const H5FileHandle file(H5Fcreate(file_name.c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT));
-  OpenSnLogicalErrorIf(file.Id() < 0,
-                       "WriteSurfaceAngularFluxes: Failed to open " + file_name + ".");
-
-  const auto CreateGroupError = [&file_name](const std::string& group)
-  {
-    std::string message = "Failed to create ";
-    message.append(group).append(" in ").append(file_name).append(".");
-    return message;
-  };
-
-  log.Log() << "Writing surface angular flux data to " << file_base;
-
-  OpenSnLogicalErrorIf(
-    not H5CreateAttribute(file.Id(), "format_version", SURFACE_FILE_FORMAT_VERSION),
-    "Failed to write the file format version to " + file_name + ".");
-  OpenSnLogicalErrorIf(not H5CreateAttribute(file.Id(), "num_groupsets", num_groupsets),
-                       "Failed to write the number of groupsets to " + file_name + ".");
-  // Identifies the files written by this call, so that readers reject a file left over from
-  // another set written to the same prefix.
-  OpenSnLogicalErrorIf(not H5CreateAttribute(file.Id(), "file_set_id", file_set_id),
-                       "Failed to write the file-set identifier to " + file_name + ".");
-  OpenSnLogicalErrorIf(not H5CreateAttribute<bool>(file.Id(), "adjoint", do_problem.IsAdjoint()),
-                       "Failed to write the adjoint flag to " + file_name + ".");
-  // The checks above admit only physically oriented adjoint data.
-  const auto orientation =
-    do_problem.IsAdjoint() ? AdjointFluxOrientation::PHYSICAL : AdjointFluxOrientation::UNSPECIFIED;
-  OpenSnLogicalErrorIf(
-    not H5CreateAttribute(file.Id(), "adjoint_orientation", static_cast<unsigned int>(orientation)),
-    "Failed to write the adjoint orientation to " + file_name + ".");
-  // Readers that redistribute the surface data use this to discover all files of the set.
-  OpenSnLogicalErrorIf(not H5CreateAttribute(file.Id(),
-                                             "num_partitions",
-                                             static_cast<uint64_t>(opensn::mpi_comm.size())),
-                       "Failed to write the number of partitions to " + file_name + ".");
-  // Origin and spacing used by readers to key surface faces by centroid.
-  for (size_t d = 0; d < 3; ++d)
-    OpenSnLogicalErrorIf(not H5CreateAttribute(file.Id(),
-                                               "centroid_origin_" + std::to_string(d),
-                                               selection->centroid_origin[d]),
-                         "Failed to write the centroid origin to " + file_name + ".");
-  OpenSnLogicalErrorIf(
-    not H5CreateAttribute(file.Id(), "centroid_spacing", selection->centroid_spacing),
-    "Failed to write the centroid spacing to " + file_name + ".");
-  OpenSnLogicalErrorIf(not H5CreateGroup(file.Id(), "mesh"),
-                       "Failed to create the mesh group in " + file_name + ".");
-
-  for (size_t t = 0; t < num_tags; ++t)
-  {
-    const auto& surface_id = selection->tags[t];
-    const auto& tag_map = *selection->maps[t];
-    const std::string surface_mesh = "mesh/" + surface_id;
-    OpenSnLogicalErrorIf(not H5CreateGroup(file.Id(), surface_mesh),
-                         CreateGroupError(surface_mesh));
-    // Whether the tag is one side of an interior surface or a boundary, which may have any name.
-    OpenSnLogicalErrorIf(
-      not H5CreateAttribute<bool>(file.Id(), surface_mesh + "/interior", selection->interior[t]),
-      "Failed to write the surface kind for " + surface_id + ".");
-    const auto WriteMesh = [&](const std::string& dataset, const auto& values)
+  RunWithCollectiveErrors<std::logic_error>(
+    [&]()
     {
-      const auto path = std::string(surface_mesh).append("/").append(dataset);
+      H5FileHandle file(H5Fcreate(file_name.c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT));
+      OpenSnLogicalErrorIf(file.Id() < 0,
+                           "WriteSurfaceAngularFluxes: Failed to open " + file_name + ".");
+
+      const auto CreateGroupError = [&file_name](const std::string& group)
+      {
+        std::string message = "Failed to create ";
+        message.append(group).append(" in ").append(file_name).append(".");
+        return message;
+      };
+
+      log.Log() << "Writing surface angular flux data to " << file_base;
+
       OpenSnLogicalErrorIf(
-        not H5WriteDataset1D(file.Id(), path, values),
-        std::string("Failed to write ").append(path).append(" to ").append(file_name).append("."));
-    };
-    WriteMesh("cell_ids", tag_map.cell_ids);
-    WriteMesh("num_face_nodes", tag_map.num_face_nodes);
-    WriteMesh("nodes_x", tag_map.nodes_x);
-    WriteMesh("nodes_y", tag_map.nodes_y);
-    WriteMesh("nodes_z", tag_map.nodes_z);
-    WriteMesh("normals", tag_map.normals);
-    WriteMesh("fe_shape", tag_map.fe_shape);
-    WriteMesh("M_ij", tag_map.mass_matrix);
-  }
+        not H5CreateAttribute(file.Id(), "format_version", SURFACE_FILE_FORMAT_VERSION),
+        "Failed to write the file format version to " + file_name + ".");
+      OpenSnLogicalErrorIf(not H5CreateAttribute(file.Id(), "num_groupsets", num_groupsets),
+                           "Failed to write the number of groupsets to " + file_name + ".");
+      // Identifies the files written by this call, so that readers reject a file left over from
+      // another set written to the same prefix.
+      OpenSnLogicalErrorIf(not H5CreateAttribute(file.Id(), "file_set_id", file_set_id),
+                           "Failed to write the file-set identifier to " + file_name + ".");
+      OpenSnLogicalErrorIf(
+        not H5CreateAttribute<bool>(file.Id(), "adjoint", do_problem.IsAdjoint()),
+        "Failed to write the adjoint flag to " + file_name + ".");
+      // The checks above admit only physically oriented adjoint data.
+      const auto orientation = do_problem.IsAdjoint() ? AdjointFluxOrientation::PHYSICAL
+                                                      : AdjointFluxOrientation::UNSPECIFIED;
+      OpenSnLogicalErrorIf(not H5CreateAttribute(file.Id(),
+                                                 "adjoint_orientation",
+                                                 static_cast<unsigned int>(orientation)),
+                           "Failed to write the adjoint orientation to " + file_name + ".");
+      // Readers that redistribute the surface data use this to discover all files of the set.
+      OpenSnLogicalErrorIf(not H5CreateAttribute(file.Id(),
+                                                 "num_partitions",
+                                                 static_cast<uint64_t>(opensn::mpi_comm.size())),
+                           "Failed to write the number of partitions to " + file_name + ".");
+      // Origin and spacing used by readers to key surface faces by centroid.
+      for (size_t d = 0; d < 3; ++d)
+        OpenSnLogicalErrorIf(not H5CreateAttribute(file.Id(),
+                                                   "centroid_origin_" + std::to_string(d),
+                                                   selection->centroid_origin[d]),
+                             "Failed to write the centroid origin to " + file_name + ".");
+      OpenSnLogicalErrorIf(
+        not H5CreateAttribute(file.Id(), "centroid_spacing", selection->centroid_spacing),
+        "Failed to write the centroid spacing to " + file_name + ".");
+      OpenSnLogicalErrorIf(not H5CreateGroup(file.Id(), "mesh"),
+                           "Failed to create the mesh group in " + file_name + ".");
 
-  for (size_t gs = 0; gs < groupsets.size(); ++gs)
-  {
-    const auto& groupset = groupsets[gs];
-    const auto& quadrature = groupset.quadrature;
-    const auto num_gs_dirs = quadrature->GetNumAngles();
-    const auto num_gs_groups = groupset.GetNumGroups();
+      for (size_t t = 0; t < num_tags; ++t)
+      {
+        const auto& surface_id = selection->tags[t];
+        const auto& tag_map = *selection->maps[t];
+        const std::string surface_mesh = "mesh/" + surface_id;
+        OpenSnLogicalErrorIf(not H5CreateGroup(file.Id(), surface_mesh),
+                             CreateGroupError(surface_mesh));
+        // Whether the tag is one side of an interior surface or a boundary, which may have any
+        // name.
+        OpenSnLogicalErrorIf(not H5CreateAttribute<bool>(
+                               file.Id(), surface_mesh + "/interior", selection->interior[t]),
+                             "Failed to write the surface kind for " + surface_id + ".");
+        const auto WriteMesh = [&](const std::string& dataset, const auto& values)
+        {
+          const auto path = std::string(surface_mesh).append("/").append(dataset);
+          OpenSnLogicalErrorIf(not H5WriteDataset1D(file.Id(), path, values),
+                               std::string("Failed to write ")
+                                 .append(path)
+                                 .append(" to ")
+                                 .append(file_name)
+                                 .append("."));
+        };
+        WriteMesh("cell_ids", tag_map.cell_ids);
+        WriteMesh("num_face_nodes", tag_map.num_face_nodes);
+        WriteMesh("nodes_x", tag_map.nodes_x);
+        WriteMesh("nodes_y", tag_map.nodes_y);
+        WriteMesh("nodes_z", tag_map.nodes_z);
+        WriteMesh("normals", tag_map.normals);
+        WriteMesh("fe_shape", tag_map.fe_shape);
+        WriteMesh("M_ij", tag_map.mass_matrix);
+      }
 
-    // The quadrature is stored once per groupset.
-    const std::string group_name = "groupset_" + std::to_string(groupset.id);
-    OpenSnLogicalErrorIf(not H5CreateGroup(file.Id(), group_name), CreateGroupError(group_name));
-    OpenSnLogicalErrorIf(
-      not H5CreateAttribute(file.Id(), group_name + "/num_directions", num_gs_dirs),
-      "Failed to write the direction count for " + group_name + ".");
-    OpenSnLogicalErrorIf(
-      not H5CreateAttribute(file.Id(), group_name + "/num_groups", num_gs_groups),
-      "Failed to write the group count for " + group_name + ".");
-    OpenSnLogicalErrorIf(not H5CreateAttribute(file.Id(),
-                                               group_name + "/first_group",
-                                               static_cast<uint64_t>(groupset.first_group)),
-                         "Failed to write the first group for " + group_name + ".");
-    const auto [omegas, weights] = QuadratureArrays(*quadrature);
-    OpenSnLogicalErrorIf(not H5WriteDataset1D(file.Id(), group_name + "/omega", omegas),
-                         "Failed to write the directions of " + group_name + ".");
-    OpenSnLogicalErrorIf(not H5WriteDataset1D(file.Id(), group_name + "/weights", weights),
-                         "Failed to write the quadrature weights of " + group_name + ".");
+      for (size_t gs = 0; gs < groupsets.size(); ++gs)
+      {
+        const auto& groupset = groupsets[gs];
+        const auto& quadrature = groupset.quadrature;
+        const auto num_gs_dirs = quadrature->GetNumAngles();
+        const auto num_gs_groups = groupset.GetNumGroups();
 
-    // One groupset at a time, so that only its surface angular flux is held.
-    const auto surf_fluxes = ExtractGroupsetSurfaceAngularFluxes(do_problem, *selection, gs);
-    for (size_t t = 0; t < num_tags; ++t)
-    {
-      std::string surf_group = group_name;
-      surf_group.append("/").append(selection->tags[t]);
-      OpenSnLogicalErrorIf(not H5CreateGroup(file.Id(), surf_group), CreateGroupError(surf_group));
-
-      const auto& data = surf_fluxes[t].data;
-      OpenSnLogicalErrorIf(not H5WriteDataset1D(file.Id(), surf_group + "/surf_flux", data.psi),
-                           "Failed to write surface angular flux for " + surf_group + ".");
-      if (not selection->interior[t])
+        // The quadrature is stored once per groupset.
+        const std::string group_name = "groupset_" + std::to_string(groupset.id);
+        OpenSnLogicalErrorIf(not H5CreateGroup(file.Id(), group_name),
+                             CreateGroupError(group_name));
         OpenSnLogicalErrorIf(
-          not H5WriteDataset1D(file.Id(), surf_group + "/upwind_flux", data.upwind_psi),
-          "Failed to write the upwind surface angular flux for " + surf_group + ".");
-    }
-  }
+          not H5CreateAttribute(file.Id(), group_name + "/num_directions", num_gs_dirs),
+          "Failed to write the direction count for " + group_name + ".");
+        OpenSnLogicalErrorIf(
+          not H5CreateAttribute(file.Id(), group_name + "/num_groups", num_gs_groups),
+          "Failed to write the group count for " + group_name + ".");
+        OpenSnLogicalErrorIf(not H5CreateAttribute(file.Id(),
+                                                   group_name + "/first_group",
+                                                   static_cast<uint64_t>(groupset.first_group)),
+                             "Failed to write the first group for " + group_name + ".");
+        const auto [omegas, weights] = QuadratureArrays(*quadrature);
+        OpenSnLogicalErrorIf(not H5WriteDataset1D(file.Id(), group_name + "/omega", omegas),
+                             "Failed to write the directions of " + group_name + ".");
+        OpenSnLogicalErrorIf(not H5WriteDataset1D(file.Id(), group_name + "/weights", weights),
+                             "Failed to write the quadrature weights of " + group_name + ".");
+
+        // One groupset at a time, so that only its surface angular flux is held.
+        const auto surf_fluxes = ExtractGroupsetSurfaceAngularFluxes(do_problem, *selection, gs);
+        for (size_t t = 0; t < num_tags; ++t)
+        {
+          std::string surf_group = group_name;
+          surf_group.append("/").append(selection->tags[t]);
+          OpenSnLogicalErrorIf(not H5CreateGroup(file.Id(), surf_group),
+                               CreateGroupError(surf_group));
+
+          const auto& data = surf_fluxes[t].data;
+          OpenSnLogicalErrorIf(not H5WriteDataset1D(file.Id(), surf_group + "/surf_flux", data.psi),
+                               "Failed to write surface angular flux for " + surf_group + ".");
+          if (not selection->interior[t])
+            OpenSnLogicalErrorIf(
+              not H5WriteDataset1D(file.Id(), surf_group + "/upwind_flux", data.upwind_psi),
+              "Failed to write the upwind surface angular flux for " + surf_group + ".");
+        }
+      }
+
+      // Closing the file writes what HDF5 still holds, so a failed close fails the write.
+      OpenSnLogicalErrorIf(not file.Close(), "Failed to close " + file_name + ".");
+    });
 }
 
 namespace

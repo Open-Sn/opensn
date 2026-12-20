@@ -18,8 +18,9 @@ class MeshGenerator;
 class LogicalVolume;
 
 /**
- * A cell face inside the mesh that belongs to a physical group of dimension one less than the
- * mesh in the mesh file, such as a gmsh curve group in a 2D mesh.
+ * The membership of a cell face inside the mesh in a physical group of dimension one less than
+ * the mesh in the mesh file, such as a gmsh curve group in a 2D mesh. A face can belong to
+ * several groups.
  */
 struct InteriorFaceTag
 {
@@ -31,8 +32,9 @@ struct InteriorFaceTag
   std::vector<uint64_t> vertex_ids;
 };
 
-/// Interior face tags keyed by the sorted global vertex IDs of the face.
-using InteriorFaceTagMap = std::map<std::vector<uint64_t>, InteriorFaceTag>;
+/// Interior face tags keyed by the sorted global vertex IDs of the face: one tag per physical group
+/// of the face, in the order of the groups' first elements of the face in the mesh file.
+using InteriorFaceTagMap = std::map<std::vector<uint64_t>, std::vector<InteriorFaceTag>>;
 
 constexpr std::string_view
 ToString(CoordinateSystemType type) noexcept

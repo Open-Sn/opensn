@@ -1090,16 +1090,17 @@ WrapLBS(py::module& slv)
         cuts through cells therefore selects the cell faces enclosing the selected cells. Each
         face is written twice: under '<name>_u' from the inside cell, whose normal points out of
         the volume, and under '<name>_d' from the outside cell, whose normal points into it.
-        Where the volume reaches an exterior boundary, the boundary faces of inside cells are not
-        written, so the surface is open there, and a warning gives the number of omitted faces. A
-        surface response along it omits the boundary part, which contributes nothing where the
-        boundary is vacuum, or reflecting, in both the forward and adjoint problems, but not where
-        particles enter through it. Each surface must
-        match at least one interior cell face and may not share a face with another
+        The test depends only on the volume, so the cells of a volume nested inside it count as
+        inside. A volume with a hole, such as a ``BooleanLogicalVolume`` that removes an inner
+        volume, gives a surface with an outer and an inner part under one name, evaluated
+        together. Where the volume reaches an exterior boundary, the boundary faces of inside
+        cells are not written, so the surface is open there, and a warning gives the number of
+        omitted faces. A surface response along it omits the boundary part, which contributes
+        nothing where the boundary is vacuum, or reflecting, in both the forward and adjoint
+        problems, but can be nonzero where a boundary source prescribes an incoming flux. Each
+        surface must match at least one interior cell face and may not share a face with another
         logical-volume, group, or planar surface. The name follows the naming rule of planar
-        surfaces. Every rank must request the same logical-volume surface names, with the same
-        logical volume: ranks that classify the cells at their partition boundaries differently
-        are rejected.
+        surfaces.
     group_surfaces: list[str], default=[]
         Names of physical groups of the mesh file, of dimension one less than the mesh (for
         example gmsh curve groups in a 2D mesh), whose faces inside the mesh are exported. The
@@ -1111,22 +1112,24 @@ WrapLBS(py::module& slv)
         in the mesh generator, such as with ``gmsh.model.mesh.reverse``, to choose it. A group must
         have at least one face inside the mesh (export faces on the exterior boundary with
         boundary_surfaces), may not share a face with another requested surface, and follows the
-        naming rule of planar surfaces. Only meshes set up by a mesh generator's
-        ``Execute`` from a file keep these groups; ``DistributedMeshGenerator`` and
-        ``SplitFileMeshGenerator`` do not. Every rank must request the same groups.
+        naming rule of planar surfaces. A face can belong to several groups, in MSH 2.2 and 4.1
+        files alike, and groups that share faces are written in separate calls. Only meshes set up
+        by a mesh generator's ``Execute`` from a file keep these groups, but
+        ``DistributedMeshGenerator`` and ``SplitFileMeshGenerator`` do not.
 
     Notes
     -----
-    Requires ``options.save_angular_flux=True``. Collective over all ranks; surface selections may
-    differ by rank, but each file contains only its rank's tags, and
+    Requires ``options.save_angular_flux=True``. Collective over all ranks. Boundary and planar
+    surface requests may differ by rank, but each file contains only its rank's tags, and
     :py:class:`pyopensn.response.ResponseEvaluator` requires every requested tag in every file of a
-    set. Request the same surfaces on every rank for data that a ResponseEvaluator will read. Each
-    rank writes ``<file_base><rank>.h5``. The file records whether the problem
-    is in adjoint mode, and for each tag whether it is one side of an interior surface or a
-    boundary, so boundary names may end in ``_u`` or ``_d``. An adjoint problem must have completed
-    an adjoint steady-state or k-eigenvalue solve, which leaves the stored angular flux as the
-    adjoint flux for the listed direction, so forward and adjoint data with the same indices refer
-    to the same direction.
+    set, so request the same surfaces on every rank for data that a ResponseEvaluator will read.
+    Logical-volume and group surface requests must be the same on every rank, as they are when every
+    rank runs the same input; this is not checked. Each rank writes ``<file_base><rank>.h5``. The
+    file records whether the problem is in adjoint mode, and for each tag whether it is one side of
+    an interior surface or a boundary, so boundary names may end in ``_u`` or ``_d``. An adjoint
+    problem must have completed an adjoint steady-state or k-eigenvalue solve, which leaves the
+    stored angular flux as the adjoint flux for the listed direction, so forward and adjoint data
+    with the same indices refer to the same direction.
     Restart data are loaded in the internal sweep orientation, so execute an adjoint solver after
     a restart read before writing. For boundary tags the file also holds the boundary-condition
     values of the directions entering the domain. They are those the solve that produced the
@@ -1149,18 +1152,17 @@ WrapLBS(py::module& slv)
         If ``options.save_angular_flux`` is false; if the stored angular flux has not come from a
         completed solve or, on any rank, mixes two time levels after a failed time step; if the
         problem is in adjoint mode and its solution is not in the physical orientation left by an
-        adjoint solve; if a boundary name is unknown or not on the mesh; if the angular flux comes
-        from a time step with ``theta < 1`` and a requested boundary was not a vacuum boundary in
-        that step. A planar surface is also rejected if it has an empty name or an invalid axis,
-        lies outside the mesh, cuts through a cell, shares a plane with another planar surface,
-        coincides with an exterior boundary, matches no mesh faces, or has a name or generated tag
-        equal to another requested surface's name or tag. Also raised if logical-volume surfaces or
-        group surfaces differ between ranks; if a logical-volume surface has an empty name or no
-        logical volume, matches no interior mesh faces, shares a face with another surface, or has a
-        name or generated tag equal to another requested surface's name or tag; or if a group
-        surface is not a physical group of the mesh, has no faces inside the mesh, shares a face
-        with another surface, or has a name or generated tag equal to another requested surface's
-        name or tag.
+        adjoint solve; if a boundary name is empty or ``.``, is unknown, or is not on the mesh; if
+        the angular flux comes from a time step with ``theta < 1`` and a requested boundary was not
+        a vacuum boundary in that step. A planar surface is also rejected if it has an empty name
+        or an invalid axis, lies outside the mesh, cuts through a cell, shares a plane with another
+        planar surface, coincides with an exterior boundary, matches no mesh faces, or has a name or
+        generated tag equal to another requested surface's name or tag. Also raised if a
+        logical-volume surface has an empty name or no logical volume, matches no interior mesh
+        faces, shares a face with another surface, or has a name or generated tag equal to another
+        requested surface's name or tag, or if a group surface is not a physical group of the mesh,
+        has no faces inside the mesh, shares a face with another surface, or has a name or generated
+        tag equal to another requested surface's name or tag.
         A problem with an uncollided flux is also rejected, because its stored angular flux holds
         only the collided part.
     RuntimeError
@@ -1328,11 +1330,14 @@ WrapLBS(py::module& slv)
     surfaces checks them against the mesh and selects their faces. The problem keeps that
     selection, with its geometry, and later calls with the same arguments (the same logical-volume
     objects) skip the checks and the selection. Each call still builds a new result: it copies the
-    current angular flux and the quadrature, and lists also convert the geometry to Python values
-    again, while NumPy geometry arrays view the kept buffers. :py:meth:`WriteSurfaceAngularFluxes`
+    current angular flux and the quadrature, builds the 'cell_map' dict again, and lists also
+    convert the geometry to Python values again, while NumPy geometry arrays view the kept
+    buffers. :py:meth:`WriteSurfaceAngularFluxes`
     uses the same selections. Selections are discarded when the problem rebuilds its runtime
     objects, as setters such as ``SetXSMap`` and a change of adjoint mode do, and at most 16 are
-    kept. Lists take about 32 bytes per value, four times the
+    kept. The problem takes the mesh's boundary IDs when it is created, so after relabeling the
+    mesh's boundaries, for example with ``SetUniformBoundaryID``, create a new problem to export
+    them. Lists take about 32 bytes per value, four times the
     memory of the C++ data, and are built value by value; for large surfaces or repeated calls,
     use ``as_numpy=True``, which takes 8 bytes per value.
 

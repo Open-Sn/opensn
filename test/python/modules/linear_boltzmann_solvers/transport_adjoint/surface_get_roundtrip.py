@@ -350,13 +350,28 @@ if __name__ == "__main__":
     set_source(2.0)
     solver.Execute()
     doubled = problem.GetSurfaceAngularFluxes(**surfaces)
+    # zip drops unmatched entries and max ignores a NaN, so the second result must first have the
+    # same entries, with the same fields and lengths, and finite values; otherwise the error is inf.
+    linearity_mismatches = abs(len(forward) - len(doubled))
     local_error, local_scale = 0.0, 0.0
     for before, after in zip(forward, doubled):
+        if {key: value for key, value in before.items() if key != "data"} != {
+            key: value for key, value in after.items() if key != "data"
+        } or set(before["data"]) != set(after["data"]):
+            linearity_mismatches += 1
+            continue
         for key in ("psi", "upwind_psi"):
+            if len(before["data"][key]) != len(after["data"][key]) or not all(
+                np.isfinite(after["data"][key])
+            ):
+                linearity_mismatches += 1
+                continue
             for old, new in zip(before["data"][key], after["data"][key]):
                 local_error = max(local_error, abs(new - 2.0 * old))
                 local_scale = max(local_scale, abs(2.0 * old))
     linearity_error = global_max(local_error) / global_max(local_scale)
+    if global_sum(linearity_mismatches) > 0:
+        linearity_error = float("inf")
 
     # A mode change rebuilds the problem and discards the cached selection.
     problem.SetAdjoint(True)

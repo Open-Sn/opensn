@@ -145,7 +145,9 @@ WrapResEval(py::module& response)
     Both data sets must have been added with ``SetOptions(data=...)`` using the
     ``surface_angular_fluxes`` prefix. Faces are matched by location, so the two data sets may have
     been written by different numbers of ranks and partitions, and neither needs to match the
-    partitioning of the current run.
+    partitioning of the current run. Each surface is paired with the tags of the same name in the
+    adjoint data, and both data sets must hold the same faces. Faces are not matched across
+    surfaces, and the common faces of two different surfaces are not evaluated on their own.
 
     For a surface :math:`S` with faces :math:`f`, the response carried across it is
 
@@ -178,23 +180,32 @@ WrapResEval(py::module& response)
     or ``_d``.
 
     An interior surface is stored under tags ``<name>_u`` and ``<name>_d``, one per side. Its faces
-    are those of the ``_u`` side, each matched to the ``_d`` face at the same location, and
-    :math:`n_f` is the outward normal of the side the surface is requested by: the ``_u`` normal
-    (the positive axis) for ``<name>`` or ``<name>_u``, and the ``_d`` normal (the negative axis)
-    for ``<name>_d``, which gives the same response with the opposite sign. :math:`D_f` holds
-    every direction. The forward flux is taken from the side of the face upwind of
-    :math:`\Omega_d`, the side it leaves. The adjoint flux is taken from the downwind side, which
-    is upwind for the adjoint because it travels along :math:`-\Omega_d`.
+    are those of the ``_u`` side, each matched to the ``_d`` face at the same location; the forward
+    and adjoint data must orient the two sides of every face alike, or the surface is rejected.
+    :math:`n_f` is the outward normal of the side the surface is requested by: the ``_u`` normal for
+    ``<name>`` or ``<name>_u`` (for a planar surface, the positive axis), and the ``_d`` normal for
+    ``<name>_d``, which gives the same response with the opposite sign. :math:`D_f` holds every
+    direction. The forward flux is taken from the side of the face upwind of :math:`\Omega_d`, the
+    side it leaves. The adjoint flux is taken from the downwind side, which is upwind for the
+    adjoint because it travels along :math:`-\Omega_d`.
 
     When an interior surface separates the forward source from the detector (the region the adjoint
     source scores), its response equals the detector response if :math:`n_f` points from the source
     side to the detector side, and the negative of it otherwise. Request the surface by the tag of
     the side the source is on to get the positive value: ``<name>_u`` when the source is on the
-    negative side of the surface, ``<name>_d`` when it is on the positive side. If the source and
-    detector both lie entirely on the same side, the total is zero. For extended sources and
-    detectors, split each into its parts on the two sides. Along the positive normal, the total
-    is the response of the positive-side detector to the negative-side source minus the response
-    of the negative-side detector to the positive-side source.
+    ``_u`` side, the side of the cells that write ``_u`` (the negative side of a planar surface),
+    and ``<name>_d`` when it is on the ``_d`` side. If the source and detector both lie entirely on
+    the same side, the total is zero. For extended sources and detectors, split each into its parts
+    on the two sides. Along the ``_u`` normal, the total is the response of the ``_d``-side detector
+    to the ``_u``-side source minus the response of the ``_u``-side detector to the ``_d``-side
+    source.
+
+    These identities need the surface to separate the source from the detector by itself. A
+    logical-volume surface that reaches the exterior boundary omits the boundary faces of its inside
+    cells, so they hold only where that omitted part contributes nothing: on a boundary that is
+    vacuum, or reflecting, in both the forward and the adjoint problem. A prescribed incoming flux
+    there, forward or adjoint, can make the omitted part nonzero, and the response along the
+    written faces can then differ from the detector response by it.
 
     Each response is split by the sign of :math:`\mu_{f,d}`: ``outgoing`` sums the directions
     with :math:`\mu_{f,d} > 0`, which cross along :math:`n_f`, and ``incoming`` those with

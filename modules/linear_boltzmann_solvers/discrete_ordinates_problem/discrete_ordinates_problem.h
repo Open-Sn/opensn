@@ -375,8 +375,13 @@ public:
                            unsigned int gsg) const;
 
   /**
-   * Surface selections cached by DiscreteOrdinatesProblemIO::GetSurfaceAngularFluxes, oldest
-   * first. They depend on the spatial discretization, so RebuildRuntimeObjects() clears them.
+   * Surface selections cached by DiscreteOrdinatesProblemIO::GetSurfaceAngularFluxes and
+   * WriteSurfaceAngularFluxes, oldest first. A selection holds cell-node indices of the spatial
+   * discretization and the boundary IDs and face tags of the mesh when it was made, so
+   * RebuildRuntimeObjects(), which setters such as SetBlockID2XSMap and SetAdjoint call, clears
+   * them. The problem takes the mesh's boundary IDs when it is created, and nothing clears the
+   * selections when they change, for example through Mesh::SetUniformBoundaryID: create a new
+   * problem on the relabeled mesh to export its boundaries.
    */
   const std::vector<std::shared_ptr<const SurfaceSelection>>& GetCachedSurfaceSelections() const
   {
