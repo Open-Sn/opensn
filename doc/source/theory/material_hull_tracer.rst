@@ -579,7 +579,11 @@ angular quadrature, and are projected on the cell as the flux of the image
 sources is. Near the sources (within 1.25 radii of the centre of the sphere
 that bounds the emitting cells and their images) the quadrature covers the
 sphere of directions; farther away it covers the cone that holds the bounding
-sphere, which is all a ray can see of the sources. Each direction costs one
+sphere, which is all a ray can see of the sources. The sphere is only a bound
+of the box that holds the emitting cells and their images: a direction whose
+ray misses this box is left out, since its flux is zero, and the other rays
+are traced from the point to a hundredth of the radius past where they leave
+the box, beyond which they meet no source. Each remaining direction costs one
 traced path, so the cost is that of a point source per direction. The outflow
 through the vacuum boundary is integrated in the same way at the face
 quadrature points. A ray from such a point ignores the boundary triangles at the
