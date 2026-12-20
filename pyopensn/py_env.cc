@@ -120,6 +120,6 @@ PyEnv::~PyEnv()
   log.Log() << no_prefix << summary.str();
 }
 
-std::unique_ptr<PyEnv> PyEnv::p_default_env{};
+PyEnv* PyEnv::p_default_env = nullptr;
 
 } // namespace opensn
