@@ -5,6 +5,7 @@
 
 #include "framework/runtime.h"
 #include "framework/logging/log.h"
+#include <cstdlib>
 #include <exception>
 #include <string_view>
 
@@ -40,19 +41,17 @@ RunSweepSetupStep(const Function& function, const OnFailure& on_failure)
  * \tparam Function Setup callable type.
  * \param function Setup step to run.
  * \param phase Phase name used in the error message.
- * \param comm Communicator to abort after a failure.
  * \param activity Additional text identifying the failing activity.
  */
 template <typename Function>
 void
 RunSweepStepOrAbort(const Function& function,
                     std::string_view phase,
-                    const mpi::Communicator& comm = mpi_comm,
                     std::string_view activity = {})
 {
-  const auto abort = [&comm]
+  const auto abort = []
   {
-    comm.abort(1);
+    AbortRun(EXIT_FAILURE);
     std::terminate();
   };
   RunSweepSetupStep(function,
@@ -76,15 +75,12 @@ RunSweepStepOrAbort(const Function& function,
  * \tparam Function Collective callable type.
  * \param function Collective sequence to run.
  * \param phase Phase name used in the error message.
- * \param comm Communicator to abort after a failure.
  */
 template <typename Function>
 void
-RunSweepCollectiveSequence(const Function& function,
-                           std::string_view phase,
-                           const mpi::Communicator& comm = mpi_comm)
+RunSweepCollectiveSequence(const Function& function, std::string_view phase)
 {
-  RunSweepStepOrAbort(function, phase, comm, " during MPI exchange");
+  RunSweepStepOrAbort(function, phase, " during MPI exchange");
 }
 
 } // namespace opensn::detail

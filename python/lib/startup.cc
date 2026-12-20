@@ -3,6 +3,7 @@
 
 #include "python/lib/startup.h"
 #include "framework/logging/log.h"
+#include "framework/runtime.h"
 #include "framework/utils/error.h"
 #include "mpicpp-lite/mpicpp-lite.h"
 #include "petscsys.h"
@@ -60,7 +61,7 @@ StopRunOnMPIFinalize(MPI_Comm /*comm*/, int /*keyval*/, void* /*value*/, void* /
                             << "The input finalized MPI, for example with MPI.Finalize(). OpenSn "
                                "finalizes MPI itself, after it destroys the input's objects and "
                                "finalizes PETSc, which need MPI. Remove the call from the input.";
-  mpicpp_lite::Communicator().abort(EXIT_FAILURE);
+  AbortRun();
   return MPI_SUCCESS;
 }
 
@@ -89,6 +90,14 @@ LibraryVersion()
 }
 
 } // namespace
+
+void
+AbortRun() noexcept
+{
+  if (const auto error = FlushPythonStreams(); not error.empty())
+    opensn::log.LogAllError() << "Flushing Python's output failed: " << error;
+  opensn::AbortRun(EXIT_FAILURE);
+}
 
 bool
 MPI4PyUsesOpenSnMPI(const py::module_& mpi)

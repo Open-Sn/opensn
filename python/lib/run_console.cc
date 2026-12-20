@@ -45,7 +45,7 @@ RunConsole(int argc,
     // MPI is initialized, without MPI_THREAD_MULTIPLE.
     opensn::log.Log0Error() << "The MPI library does not provide thread level MPI_THREAD_MULTIPLE, "
                                "which OpenSn requires";
-    mpi::Communicator().abort(EXIT_FAILURE);
+    AbortRun();
   }
 
   // The console finalizes MPI itself, after the input's objects and PETSc.
@@ -82,12 +82,12 @@ RunConsole(int argc,
   catch (const std::exception& error)
   {
     opensn::log.LogAllError() << opensn::no_prefix << error.what();
-    world.abort(EXIT_FAILURE);
+    AbortRun();
   }
   catch (...)
   {
     opensn::log.LogAllError() << opensn::no_prefix << "Unknown fatal error";
-    world.abort(EXIT_FAILURE);
+    AbortRun();
   }
 
   py::finalize_interpreter();

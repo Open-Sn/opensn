@@ -9,10 +9,13 @@
 #include "caliper/cali.h"
 #include "hdf5.h"
 #include <charconv>
+#include <chrono>
+#include <cstdio>
 #include <cstdlib>
 #include <iostream>
 #include <string_view>
 #include <system_error>
+#include <thread>
 
 namespace opensn
 {
@@ -125,6 +128,17 @@ Finalize()
     if (const auto peak_bytes = GetPeakMemoryUsageBytes())
       cali_set_global_uint_byname("opensn.memory.highwatermark_bytes", *peak_bytes);
   }
+}
+
+void
+AbortRun(int exit_code) noexcept
+{
+  std::cout.flush();
+  std::cerr.flush();
+  std::clog.flush();
+  std::fflush(nullptr);
+  std::this_thread::sleep_for(std::chrono::seconds(1));
+  mpi::Communicator().abort(exit_code);
 }
 
 } // namespace opensn
