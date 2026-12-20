@@ -41,7 +41,13 @@
       },
       {
         "type": "KeyValuePair",
-        "key": "CONTRIBUTON_BARRIER_CHANNEL_CONFIRMED=",
+        "key": "CONTRIBUTON_BARRIER_SHARE_ABOVE_HALF=",
+        "goldvalue": 1.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "CONTRIBUTON_BLACK_BARRIER_LOSS_ABOVE_HALF=",
         "goldvalue": 1.0,
         "abs_tol": 0.0
       },

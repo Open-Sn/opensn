@@ -21,17 +21,21 @@ moments are not reoriented. The reference does not use the adjoint: it is the ce
 of forward solves with the moment of the background material (which also fills A and B)
 perturbed. A denser block between A and B keeps its cross sections.
 
-The central difference D(h) has a truncation error of order h^2 and a round-off error of order
-tol / h, with tol = 1e-13 the solver tolerance. It is evaluated with h = 2e-3 and h = 1e-3, and
-the reference is the Richardson extrapolation (4 D(h/2) - D(h)) / 3, whose truncation error is of
-order h^4:
-  XS_SENS_FD_L<ell>_REL_ERR, ell = 0..3: |S_adj / S_ref - 1|. The measured errors are below 1e-10,
-    and the check allows 1e-8, for round-off of about 1e-10 / |dR/d sigma| in the differences.
+The central difference D(h) has a truncation error of order h^2. It is evaluated with h = 2e-3 and
+h = 1e-3, and the reference is the Richardson extrapolation (4 D(h/2) - D(h)) / 3, whose
+truncation error is of order h^4. The solves stop at a residual of 1e-13, not at round-off. The
+perturbed solves differ only in one moment, so their iteration errors are strongly correlated and
+largely cancel in the differences. The check relies on this correlation, not on a bound for each
+difference. On 2 ranks, with the residual tolerance raised to 1e-10 the largest error below is 1e-8
+(ell = 3 in 1D, the smallest relative sensitivity), and with 1e-8 it is 3e-7.
+  XS_SENS_FD_L<ell>_REL_ERR, ell = 0..3: |S_adj / S_ref - 1|. The measured errors are below 1e-10
+    in 1D, 2D, and 3D on 1, 2, and 4 ranks, and the check allows 1e-8.
   XS_SENS_FD_CONVERGENCE_RATIO: max_ell |S_adj / D(2e-3) - 1| / max_ell |S_adj / D(1e-3) - 1|,
     which is 4 when the adjoint-based value is the limit of the differences (checked to 1%).
-  XS_SENS_FD_L1_RELATIVE: sigma_s,1 / R * dR / d sigma_s,1 (not checked), which shows that the
-    ell = 1 sensitivity is not small. With the wrong sign of the odd adjoint moments the ell = 1
-    and ell = 3 errors are 2.
+  XS_SENS_FD_L<ell>_RELATIVE, ell = 0..3: sigma_s,ell / R * dR / d sigma_s,ell (not checked), the
+    size of each sensitivity relative to the response. The smallest is about 4e-4 (ell = 3, 1D).
+    The ell = 1 value is not small; with the wrong sign of the odd adjoint moments the ell = 1 and
+    ell = 3 errors are 2.
 """
 
 import os
@@ -195,7 +199,9 @@ if __name__ == "__main__":
         coarse_error = max(abs(s / d - 1.0) for s, d in zip(adjoint_based, coarse))
         fine_error = max(abs(s / d - 1.0) for s, d in zip(adjoint_based, fine))
         print(f"XS_SENS_FD_CONVERGENCE_RATIO={coarse_error / fine_error:.6e}")
-        print(f"XS_SENS_FD_L1_RELATIVE={BACKGROUND[1][1] * adjoint_based[1] / r_ref:.6e}")
+        for ell in range(SCATTERING_ORDER + 1):
+            relative = BACKGROUND[1][ell] * adjoint_based[ell] / r_ref
+            print(f"XS_SENS_FD_L{ell}_RELATIVE={relative:.6e}")
 
     comm.Barrier()
     if rank == 0:
