@@ -34,7 +34,15 @@ RunSweepSetupStep(const Function& function, const OnFailure& on_failure)
   }
 }
 
-/// Abort if a rank fails after its peers can enter an MPI operation.
+/**
+ * Run a setup step and abort if a rank fails after its peers can enter an MPI operation.
+ *
+ * \tparam Function Setup callable type.
+ * \param function Setup step to run.
+ * \param phase Phase name used in the error message.
+ * \param comm Communicator to abort after a failure.
+ * \param activity Additional text identifying the failing activity.
+ */
 template <typename Function>
 void
 RunSweepStepOrAbort(const Function& function,
@@ -62,7 +70,14 @@ RunSweepStepOrAbort(const Function& function,
                     });
 }
 
-/// Abort if collective work fails, because peers may still be in an MPI call.
+/**
+ * Run collective work and abort on failure because peers may be in an MPI call.
+ *
+ * \tparam Function Collective callable type.
+ * \param function Collective sequence to run.
+ * \param phase Phase name used in the error message.
+ * \param comm Communicator to abort after a failure.
+ */
 template <typename Function>
 void
 RunSweepCollectiveSequence(const Function& function,

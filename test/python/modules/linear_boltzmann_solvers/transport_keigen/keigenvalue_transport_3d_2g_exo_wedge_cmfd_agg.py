@@ -5,6 +5,9 @@
 3D 2G EXODUS wedge k-eigenvalue test using rank-local aggregated CMFD acceleration.
 """
 
+# The wedge mesh gives a reference k of 0.9293377 before aggregation. The host AAH regression
+# allows 5e-06 absolute error for iteration and rounding differences.
+
 import os
 import sys
 

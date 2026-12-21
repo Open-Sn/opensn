@@ -13,6 +13,7 @@
 #include <gtest/gtest.h>
 #include <cstddef>
 #include <memory>
+#include <stdexcept>
 #include <vector>
 
 using namespace opensn;
@@ -119,4 +120,14 @@ TEST(AAHCellSweepDataTest, CopiesTheCellAndFaceDataExactly)
       }
     }
   }
+}
+
+// The FLUDS size face storage by face vertices, but the kernels loop over face nodes.
+TEST(AAHCellSweepDataTest, RejectsDifferentFaceNodeAndVertexCounts)
+{
+  Fixture fixture;
+  auto& vertex_ids = fixture.grid->GetLocalCell(0).faces[0].vertex_ids;
+  vertex_ids.push_back(vertex_ids.front());
+  EXPECT_THROW(AAHCellSweepData(*fixture.grid, *fixture.sdm, fixture.matrices, fixture.views),
+               std::logic_error);
 }

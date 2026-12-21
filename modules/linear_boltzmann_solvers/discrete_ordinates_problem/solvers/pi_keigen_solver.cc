@@ -208,6 +208,7 @@ PowerIterationKEigenSolver::ExecuteSolver()
   // By default each power iteration makes one pass over the groupsets. The fission source is lagged
   // anyway, so the power iteration converges the coupling between groupsets together with the
   // fission source.
+  const auto sweep_buffers = PrepareSweepBuffers();
   const auto ags_settings = ApplyAGSSettings();
   unsigned int num_failed_verifications = 0;
   // Set when a verification fails although the tightened tolerances are already at round-off.

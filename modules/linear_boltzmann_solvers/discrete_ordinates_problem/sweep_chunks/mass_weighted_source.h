@@ -105,7 +105,7 @@ public:
   void Release(const void* holder);
 
   /**
-   * Free the memory of the values. The next Acquire allocates it again.
+   * Free the memory of the values and keep the workers. The next Acquire allocates it again.
    *
    * \throw std::logic_error If a sweep holds the storage.
    */
@@ -119,6 +119,22 @@ public:
 
   /// Return the workers that compute the source. The holder of the storage uses them.
   SPMD_ThreadPool& GetWorkers() noexcept { return workers_; }
+
+  /**
+   * Free the values and stop the workers when a solver has finished. Do nothing if a sweep holds
+   * the storage, as it does after the sweep fails.
+   *
+   * \return Number of values that the storage had room for, or zero if a sweep holds it.
+   */
+  std::size_t FreeUnused()
+  {
+    if (holder_)
+      return 0;
+    workers_.Stop();
+    const auto capacity = values_.capacity();
+    Free();
+    return capacity;
+  }
 
 private:
   SimdVector<double> values_;

@@ -169,7 +169,10 @@ TEST(MassWeightedSource, StorageHasOneHolderAtATime)
   EXPECT_THROW(storage.Acquire(&second, 4), std::logic_error);
   storage.Release(&second);
   EXPECT_THROW(storage.Acquire(&second, 4), std::logic_error);
+  EXPECT_EQ(storage.FreeUnused(), 0U);
   storage.Release(&first);
+  EXPECT_GE(storage.FreeUnused(), 10U);
+  EXPECT_EQ(storage.FreeUnused(), 0U);
   EXPECT_EQ(storage.Acquire(&second, 20).size(), 20U);
   storage.Release(&second);
   EXPECT_THROW(storage.Acquire(nullptr, 1), std::logic_error);
@@ -190,7 +193,7 @@ TEST(MassWeightedSource, StorageFreesItsMemoryBetweenSweeps)
   storage.Release(&holder);
 }
 
-TEST(MassWeightedSource, StorageWorkersGiveTheSameResult)
+TEST(MassWeightedSource, StorageWorkersGiveTheSameResultUntilFreed)
 {
   const Fixture fixture(two_groupsets, 4096);
   const std::size_t size = fixture.layout.GetNumLocalNodes() * Fixture::num_moments * 3;
@@ -221,4 +224,6 @@ TEST(MassWeightedSource, StorageWorkersGiveTheSameResult)
     storage.Release(&holder);
   }
   EXPECT_GE(storage.GetWorkers().GetSize(), 1U);
+  EXPECT_GE(storage.FreeUnused(), size);
+  EXPECT_EQ(storage.GetWorkers().GetSize(), 0U);
 }

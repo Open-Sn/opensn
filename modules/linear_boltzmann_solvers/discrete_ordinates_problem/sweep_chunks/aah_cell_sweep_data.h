@@ -63,7 +63,7 @@ public:
     std::uint32_t num_faces = 0;
   };
 
-  /// Builds the data of every local cell.
+  /// Builds the data of every local cell. Throws if a face has different node and vertex counts.
   AAHCellSweepData(const Mesh& grid,
                    const SpatialDiscretization& discretization,
                    const std::vector<UnitCellMatrices>& unit_cell_matrices,

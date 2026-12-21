@@ -5,7 +5,9 @@
 #include "framework/math/spatial_discretization/finite_element/unit_cell_matrices.h"
 #include "framework/math/spatial_discretization/spatial_discretization.h"
 #include "framework/mesh/mesh/mesh.h"
+#include "framework/utils/error.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/lbs_view.h"
+#include <string>
 
 namespace opensn
 {
@@ -68,6 +70,12 @@ AAHCellSweepData::AAHCellSweepData(const Mesh& grid,
     {
       const auto& cell_face = cell.faces[f];
       const std::size_t nf = mapping.GetNumFaceNodes(f);
+      // The FLUDS size face storage by face vertices, and the kernels loop over face nodes.
+      OpenSnLogicalErrorIf(nf != cell_face.vertex_ids.size(),
+                           "Cell sweep data: face " + std::to_string(f) + " of cell " +
+                             std::to_string(cell.global_id) + " has " + std::to_string(nf) +
+                             " nodes but " + std::to_string(cell_face.vertex_ids.size()) +
+                             " vertices.");
 
       Face face;
       face.normal = cell_face.normal;

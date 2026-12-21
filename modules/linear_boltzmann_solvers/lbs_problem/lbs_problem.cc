@@ -656,12 +656,13 @@ LBSProblem::GetOptionsBlock()
                               4194304,
                               "The maximum size in bytes of one sweep MPI message. Larger "
                               "angular-flux transfers are split into messages of at most this "
-                              "size.");
+                              "size. Applies to CPU and GPU AAH sweeps and CPU CBC sweeps.");
   params.AddOptionalParameter(
     "max_mpi_outstanding_sends",
     0,
     "The maximum number of sweep MPI sends that each rank may have posted and not completed in "
-    "CPU AAH sweeps. Further messages wait until earlier ones complete. With CSDA, a psi message "
+    "CPU AAH and CBC sweeps. Further messages wait until earlier ones complete. With CSDA, a psi "
+    "message "
     "and its psiE partner are posted together when no other send is outstanding, so a limit of 1 "
     "allows 2 posted sends. Set it below the network "
     "transmit queue size, such as FI_CXI_DEFAULT_TX_SIZE on Slingshot, when MPI runs out of "
@@ -763,10 +764,18 @@ LBSProblem::GetOptionsBlock()
     "stream) that may be in flight at once on each rank. More lanes let angle sets that become "
     "ready while other runs are in flight, such as those waiting on other ranks, start without "
     "waiting. Ignored unless fused_aao_sweep is true.");
+  params.AddOptionalParameter(
+    "sweep_setup_threads",
+    0,
+    "Maximum host threads per rank for sweep ordering and FLUDS setup. "
+    "GPU CBC FLUDS setup is serial. Independent work limits the thread count. "
+    "Zero uses the OpenSn thread count (OPENSN_NUM_THREADS, default 1). Larger values are capped "
+    "at that count.");
 
   params.ConstrainParameterRange("max_mpi_message_size", AllowableRangeLowLimit::New(1024));
   params.ConstrainParameterRange("max_mpi_outstanding_sends", AllowableRangeLowLimit::New(0));
   params.ConstrainParameterRange("fused_aao_lanes", AllowableRangeLowLimit::New(1));
+  params.ConstrainParameterRange("sweep_setup_threads", AllowableRangeLowLimit::New(0));
   params.ConstrainParameterRange("write_restart_time_interval", AllowableRangeLowLimit::New(0));
   params.ConstrainParameterRange(
     "power_default_kappa",
@@ -869,6 +878,9 @@ LBSProblem::ParseOptions(const InputParameters& input)
     {"fused_aao_lanes",
      [this](const ParameterBlock& spec)
      { options_.fused_aao_lanes = static_cast<unsigned int>(spec.GetValue<int>()); }},
+    {"sweep_setup_threads",
+     [this](const ParameterBlock& spec)
+     { options_.sweep_setup_threads = static_cast<unsigned int>(spec.GetValue<int>()); }},
   };
 
   for (const auto& spec : specified_params.GetParameters())

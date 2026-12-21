@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 
+# The pass flag compares the resumed and uninterrupted solutions.
+
 import os
 import shutil
 import sys
@@ -109,6 +111,7 @@ def make_problem(xs_path, restart_read="", restart_write=""):
             {"name": "zmax", "type": "reflecting"},
         ],
         options=options,
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
 

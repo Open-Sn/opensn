@@ -2929,6 +2929,30 @@
     ]
   },
   {
+    "file": "uncollided_collided_3d_prism.py",
+    "outfileprefix": "uncollided_collided_3d_prism_cbc",
+    "args": [
+      "sweep_type=\"CBC\""
+    ],
+    "comment": "First-collision source and total flux on a 3D prism mesh (CBC)",
+    "num_procs": 1,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "UnstructuredCombinedBalance=",
+        "goldvalue": 0.0,
+        "abs_tol": 2e-05
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UnstructuredCollidedFraction=",
+        "goldvalue": 0.2988837,
+        "abs_tol": 0.01
+      }
+    ]
+  },
+  {
     "file": "uncollided_file_rejections.py",
     "comment": "Uncollided file compatibility rejects insufficient moments and cross-section mismatches; a diagnostics file that is the flux file, under the same or another spelling of the path, is rejected before either file is written",
     "num_procs": 1,

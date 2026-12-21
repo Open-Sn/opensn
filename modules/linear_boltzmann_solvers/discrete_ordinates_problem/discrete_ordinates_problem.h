@@ -119,6 +119,13 @@ public:
 
   unsigned int GetFusedAAOLanes() const { return options_.fused_aao_lanes; }
 
+  /**
+   * Return the maximum number of host threads for sweep setup on this rank.
+   *
+   * \return The OpenSn thread count (at least 1), capped by `sweep_setup_threads` when positive.
+   */
+  unsigned int GetSweepSetupThreads() const;
+
   std::pair<std::uint64_t, std::uint64_t> GetNumPhiIterativeUnknowns() override;
 
   std::shared_ptr<AGSLinearSolver> GetAGSSolver();

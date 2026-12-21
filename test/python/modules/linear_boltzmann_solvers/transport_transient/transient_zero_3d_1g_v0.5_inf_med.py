@@ -6,10 +6,13 @@
 # and a total Q_tot = 122.58 particles/s on for t=[0, 1] s, then 0 for t>1 s.
 # V = 3.2^3 cm^3, so volumetric Q = Q_tot / V ~= 3.7408 cm^-3 s^-1.
 #
-#   For 0 <= t <= 1: phi(t) = Q * (1 - e^{-t})
-#   For t >= 1:      phi(t) = phi(1) * e^{-(t - 1)}
+#   For 0 <= t <= 1: phi(t) = Q * (1 - e^{-0.5t})
+#   For t >= 1:      phi(t) = phi(1) * e^{-0.5(t - 1)}
 #   phi(1s) ~= 1.472
 #   phi(2s) ~= 0.893
+
+# For backward Euler let a = (1 + 0.05 * 0.5)^(-20). After 20 steps on and 20 off, Q * (1 - a) * a
+# = 0.889723704, within 1e-6 of 0.889724.
 
 import os
 import sys
@@ -75,6 +78,7 @@ if __name__ == "__main__":
             {"name": "zmax", "type": "reflecting"},
         ],
         options={"save_angular_flux": True},
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
     solver = TransientSolver(

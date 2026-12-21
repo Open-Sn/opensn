@@ -20,6 +20,9 @@ Checks:
   CMFD_IRREG_K_ERR: |k_cmfd / k_reference - 1|.
 """
 
+# The comparison uses the unaccelerated eigenvalue on this mesh. The 2e-08 limit allows for
+# iteration and roundoff errors.
+
 import os
 import sys
 

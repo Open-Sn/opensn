@@ -63,11 +63,9 @@ TEST(SweepPreparationTest, ChunkConstructionErrorKeepsItsType)
   }
 }
 
-// A parallel run aborts if a rank cannot prepare a sweep, so only a serial run can recover.
-TEST(SweepPreparationTest, SerialSweepRecoversFromPreparationFailure)
+// After a failed preparation, the same scheduler can prepare and sweep.
+TEST(SweepPreparationTest, RecoversFromPreparationFailure)
 {
-  if (mpi_comm.size() > 1)
-    GTEST_SKIP() << "A preparation failure aborts a parallel run.";
   auto mesh = BuildLineMesh(1.0, static_cast<unsigned int>(mpi_comm.size()), 0.0);
   const auto discretization = PieceWiseLinearDiscontinuous::New(mesh);
   LBSGroupset groupset(0);
@@ -105,8 +103,12 @@ TEST(SweepPreparationTest, SerialSweepRecoversFromPreparationFailure)
     const std::array<double, 1> read_only{0.0};
     std::optional<GroupsetBlockedVector::ScopedBlockOverride> redirect;
     redirect.emplace(destination_phi, 0, std::span<const double>(read_only));
-    EXPECT_THROW(scheduler.Sweep(), std::logic_error);
+    EXPECT_THROW(scheduler.PrepareForSolve(), std::logic_error);
+    // With several ranks, a failed preparation in Sweep() aborts the job instead of throwing.
+    if (mpi_comm.size() == 1)
+      EXPECT_THROW(scheduler.Sweep(), std::logic_error);
     redirect.reset();
+    EXPECT_NO_THROW(scheduler.PrepareForSolve());
     EXPECT_NO_THROW(scheduler.Sweep());
   }
 }

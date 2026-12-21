@@ -66,6 +66,9 @@ public:
    */
   std::span<const FaceOrientation> GetAll() const noexcept { return orientations_; }
 
+  /// Prefix offsets into the flat face array, by local cell ID.
+  const std::vector<std::uint32_t>& GetOffsets() const noexcept { return offsets_; }
+
   /// Returns the number of cells.
   std::size_t size() const { return offsets_.empty() ? 0 : offsets_.size() - 1; }
 
@@ -150,14 +153,14 @@ protected:
    * returned by BuildSPDSFaceNeighborInfo().
    * \param location_dependencies Location dependencies.
    * \param location_successors Location successors.
-   * \param cell_successors Cell successors.
+   * \param cell_successors Cell successors, or an empty span to omit weighted local edges.
    */
   void PopulateCellRelationships(
     const Vector3& omega,
     const SPDSFaceNeighborInfoVec& face_info,
     std::vector<int>& location_dependencies,
     std::vector<int>& location_successors,
-    std::vector<std::vector<std::pair<std::uint32_t, double>>>& cell_successors);
+    std::span<std::vector<std::pair<std::uint32_t, double>>> cell_successors);
 
 protected:
   /// Angular direction vector.

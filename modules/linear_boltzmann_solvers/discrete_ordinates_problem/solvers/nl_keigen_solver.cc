@@ -147,6 +147,7 @@ NonLinearKEigenSolver::ExecuteSolver()
   if (reset_phi0_ and not from_restart)
     LBSVecOps::SetPhiVectorScalarValues(*do_problem_, PhiSTLOption::PHI_OLD, 1.0);
 
+  const auto sweep_buffers = PrepareSweepBuffers();
   double initial_k_eff = from_restart ? restart_k_eff_ : 1.0;
   if (num_initial_power_its_ > 0)
   {
