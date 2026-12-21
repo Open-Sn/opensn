@@ -26,12 +26,127 @@ namespace opensn
 namespace
 {
 
+// N. J. Higham, Accuracy and Stability of Numerical Algorithms, 2nd ed.,
+// SIAM, Philadelphia, 2002, Sec. 3.1, Lemma 3.1 (gamma), and Sec. 4.2,
+// Algorithm 4.1 and the backward error argument from (4.1) after (4.4)
+// (any summation order).
+// Assume round to nearest without range errors. Each path through k
+// rounded operations has a product of factors
+// 1 + delta, |delta| <= u. Its deviation from one is at most gamma(k) =
+// ku/(1-ku). Any binary sum of n terms has at most n-1 additions per path.
+// Thus an m-vertex mean (including division) has 1-norm error bounded by
+// gamma(m) times the mean vertex 1-norm. A single vertex is copied exactly.
+//
+// Take the fine mesh weights w (areas or volumes) as given. Let A be the
+// sum of w times the computed fine centroid 1-norm, F the sum of w times
+// its vertex error bound. For n fine terms and L weighted averages, the
+// computed weight W' differs from W by at most gamma(n-1) W. In W' times
+// the computed centroid each path has at most n-1 additions, plus one
+// product and one division per level. The rounded fragment weight used
+// as divisor cancels the identical multiplier at the next level, leaving
+// both rounding factors. Thus the moment error is <= gamma(n-1+2L) A + F.
+// The exact centroid has norm <= (A+F)/W. Allowing for W'-W and dividing
+// by W' gives the bound below. Round positive bounds up and distances down.
+double
+Up(double value)
+{
+  return std::nextafter(value, std::numeric_limits<double>::infinity());
+}
+
+double
+Gamma(std::size_t operations)
+{
+  constexpr double u = std::numeric_limits<double>::epsilon() / 2;
+  const double ku = static_cast<double>(operations) * u;
+  if (ku >= 1.0)
+    return std::numeric_limits<double>::infinity();
+  return operations == 0 ? 0.0 : Up(ku / (1.0 - ku));
+}
+
+double
+OneNorm(const Vector3& point)
+{
+  return Up(Up(std::abs(point.x) + std::abs(point.y)) + std::abs(point.z));
+}
+
+double
+VertexError(const Mesh& grid, const std::vector<uint64_t>& ids)
+{
+  if (ids.size() == 1)
+    return 0.0;
+  double sum = 0.0;
+  for (const auto id : ids)
+    sum = Up(sum + OneNorm(grid.GlobalVertex(id)));
+  return Up(Gamma(ids.size()) * Up(sum / static_cast<double>(ids.size())));
+}
+
+void
+AddMoments(CMFDCentroidMoments& total, const CMFDCentroidMoments& term)
+{
+  total.absolute.x = Up(total.absolute.x + term.absolute.x);
+  total.absolute.y = Up(total.absolute.y + term.absolute.y);
+  total.absolute.z = Up(total.absolute.z + term.absolute.z);
+  total.vertex_error = Up(total.vertex_error + term.vertex_error);
+}
+
+void
+AddFineMoments(CMFDCentroidMoments& total,
+               const Mesh& grid,
+               const std::vector<uint64_t>& ids,
+               const Vector3& centroid,
+               double weight)
+{
+  AddMoments(total,
+             {{Up(weight * std::abs(centroid.x)),
+               Up(weight * std::abs(centroid.y)),
+               Up(weight * std::abs(centroid.z))},
+              Up(weight * VertexError(grid, ids))});
+}
+
+double
+CentroidError(const CMFDCentroidMoments& moments,
+              double weight,
+              std::size_t terms,
+              std::size_t levels)
+{
+  if (levels == 0)
+    return moments.vertex_error;
+  const double absolute = OneNorm(moments.absolute);
+  const double numerator = Up(Up(Gamma(terms - 1 + 2 * levels) * absolute) + moments.vertex_error);
+  const double denominator = Up(Gamma(terms - 1) * Up(absolute + moments.vertex_error));
+  return Up(Up(numerator + denominator) / weight);
+}
+
+double
+DistanceLowerBound(const Vector3& a, const Vector3& b)
+{
+  const auto down = [](double value) { return std::nextafter(value, 0.0); };
+  const auto delta = a - b;
+  return down(down(down(std::abs(delta.x)) + down(std::abs(delta.y))) + down(std::abs(delta.z)));
+}
+
+void
+PackMoments(std::vector<double>& values, const CMFDCentroidMoments& moments)
+{
+  values.insert(values.end(),
+                {moments.absolute.x, moments.absolute.y, moments.absolute.z, moments.vertex_error});
+}
+
+CMFDCentroidMoments
+UnpackMoments(const std::vector<double>& values, std::size_t& index)
+{
+  const auto start = index;
+  index += 4;
+  return {{values.at(start), values.at(start + 1), values.at(start + 2)}, values.at(start + 3)};
+}
+
 struct CoarseCellMetadata
 {
   uint64_t global_id = 0;
   int partition_id = 0;
   unsigned int block_id = 0;
   Vector3 centroid;
+  double centroid_error = 0.0;
 };
 
 using CoarseFaceKey = std::tuple<bool, uint64_t, int64_t, int64_t, int64_t>;
@@ -105,7 +220,11 @@ BuildRemoteCoarseCellMetadataMap(const Mesh& grid,
   std::map<uint64_t, CoarseCellMetadata> metadata;
   for (const auto& coarse_cell : coarse_mesh.LocalCells())
     metadata[coarse_cell.global_id] = {
-      coarse_cell.global_id, coarse_cell.partition_id, coarse_cell.block_id, coarse_cell.centroid};
+      coarse_cell.global_id,
+      coarse_cell.partition_id,
+      coarse_cell.block_id,
+      coarse_cell.centroid,
+      CentroidError(coarse_cell.moments, coarse_cell.volume, coarse_cell.fine_cell_ids.size(), 1)};
 
   std::map<int, std::set<uint64_t>> pid_request_sets;
   for (const auto& [fine_cell_id, coarse_cell_id] : ghost_fine_to_coarse)
@@ -124,7 +243,7 @@ BuildRemoteCoarseCellMetadataMap(const Mesh& grid,
   for (const auto& [pid, requests] : received_requests)
   {
     auto& response = pid_responses[pid];
-    response.reserve(6 * requests.size());
+    response.reserve(7 * requests.size());
     for (const auto coarse_cell_id : requests)
     {
       const auto& coarse_cell = coarse_mesh.LocalCellFromGlobalID(coarse_cell_id);
@@ -134,20 +253,22 @@ BuildRemoteCoarseCellMetadataMap(const Mesh& grid,
       response.push_back(coarse_cell.centroid.x);
       response.push_back(coarse_cell.centroid.y);
       response.push_back(coarse_cell.centroid.z);
+      response.push_back(metadata.at(coarse_cell_id).centroid_error);
     }
   }
 
   const auto received_responses = MapAllToAll(pid_responses);
   for (const auto& [_, response] : received_responses)
   {
-    OpenSnLogicalErrorIf(response.size() % 6 != 0, "Invalid CMFD coarse-cell metadata response.");
-    for (std::size_t i = 0; i < response.size(); i += 6)
+    OpenSnLogicalErrorIf(response.size() % 7 != 0, "Invalid CMFD coarse-cell metadata response.");
+    for (std::size_t i = 0; i < response.size(); i += 7)
     {
       CoarseCellMetadata coarse_cell_metadata;
       coarse_cell_metadata.global_id = static_cast<uint64_t>(response[i]);
       coarse_cell_metadata.partition_id = static_cast<int>(response[i + 1]);
       coarse_cell_metadata.block_id = static_cast<unsigned int>(response[i + 2]);
       coarse_cell_metadata.centroid = Vector3(response[i + 3], response[i + 4], response[i + 5]);
+      coarse_cell_metadata.centroid_error = response[i + 6];
       metadata[coarse_cell_metadata.global_id] = coarse_cell_metadata;
     }
   }
@@ -201,6 +322,7 @@ struct CoarseTopologyNode
   std::size_t fine_cell_count = 0;
   double volume = 0.0;
   Vector3 centroid;
+  CMFDCentroidMoments moments;
   std::vector<uint64_t> same_block_neighbor_ids;
 };
 
@@ -229,6 +351,7 @@ GatherCoarseTopology(const CMFDCoarseMesh& provisional)
     local_values.push_back(coarse_cell.centroid.x);
     local_values.push_back(coarse_cell.centroid.y);
     local_values.push_back(coarse_cell.centroid.z);
+    PackMoments(local_values, coarse_cell.moments);
   }
 
   const auto key_counts = GatherCounts(local_keys.size(), "coarse-mesh topology");
@@ -248,7 +371,7 @@ GatherCoarseTopology(const CMFDCoarseMesh& provisional)
   while (key_index < global_keys.size())
   {
     OpenSnLogicalErrorIf(key_index + 5 > global_keys.size() or
-                           value_index + 4 > global_values.size(),
+                           value_index + 8 > global_values.size(),
                          "Invalid CMFD coarse-topology buffer.");
     CoarseTopologyNode node;
     node.global_id = global_keys[key_index++];
@@ -268,6 +391,7 @@ GatherCoarseTopology(const CMFDCoarseMesh& provisional)
       global_values[value_index], global_values[value_index + 1], global_values[value_index + 2]);
     value_index += 3;
 
+    node.moments = UnpackMoments(global_values, value_index);
     topology.push_back(std::move(node));
   }
 
@@ -369,6 +493,7 @@ SerializeCoarseCell(const CMFDCoarseCell& cell,
     values.push_back(face.centroid.y);
     values.push_back(face.centroid.z);
     values.push_back(face.area);
+    PackMoments(values, face.moments);
 
     for (const auto& fine_face : face.fine_faces)
     {
@@ -420,6 +545,7 @@ DeserializeCoarseCell(const std::vector<uint64_t>& keys,
     face.centroid = Vector3(values[value_index], values[value_index + 1], values[value_index + 2]);
     value_index += 3;
     face.area = values[value_index++];
+    face.moments = UnpackMoments(values, value_index);
 
     face.fine_faces.reserve(num_fine_faces);
     for (std::size_t ff = 0; ff < num_fine_faces; ++ff)
@@ -534,6 +660,8 @@ struct FinalNodeSummary
   unsigned int block_id = 0;
   double volume = 0.0;
   Vector3 centroid;
+  CMFDCentroidMoments moments;
+  double centroid_error = 0.0;
 };
 
 using OverlayKey = uint64_t;
@@ -545,8 +673,10 @@ struct OverlayFragmentNode
   int partition_id = 0;
   OverlayKey key = 0;
   uint64_t minimum_fine_cell_id = 0;
+  std::size_t fine_cell_count = 0;
   double volume = 0.0;
   Vector3 centroid;
+  CMFDCentroidMoments moments;
   std::vector<uint64_t> neighbor_ids;
 };
 
@@ -571,6 +701,7 @@ GatherOverlayFragmentTopology(const CMFDCoarseMesh& provisional,
     local_keys.push_back(local_region_ids.at(coarse_cell.local_id));
     local_keys.push_back(
       *std::min_element(coarse_cell.fine_cell_ids.begin(), coarse_cell.fine_cell_ids.end()));
+    local_keys.push_back(coarse_cell.fine_cell_ids.size());
     local_keys.push_back(static_cast<uint64_t>(neighbor_ids.size()));
     local_keys.insert(local_keys.end(), neighbor_ids.begin(), neighbor_ids.end());
 
@@ -578,6 +709,7 @@ GatherOverlayFragmentTopology(const CMFDCoarseMesh& provisional,
     local_values.push_back(coarse_cell.centroid.x);
     local_values.push_back(coarse_cell.centroid.y);
     local_values.push_back(coarse_cell.centroid.z);
+    PackMoments(local_values, coarse_cell.moments);
   }
 
   const auto key_counts = GatherCounts(local_keys.size(), "overlay topology");
@@ -594,14 +726,15 @@ GatherOverlayFragmentTopology(const CMFDCoarseMesh& provisional,
   std::size_t value_index = 0;
   while (key_index < global_keys.size())
   {
-    OpenSnLogicalErrorIf(key_index + 5 > global_keys.size() or
-                           value_index + 4 > global_values.size(),
+    OpenSnLogicalErrorIf(key_index + 6 > global_keys.size() or
+                           value_index + 8 > global_values.size(),
                          "Invalid CMFD overlay-topology buffer.");
     OverlayFragmentNode node;
     node.global_id = global_keys[key_index++];
     node.partition_id = static_cast<int>(global_keys[key_index++]);
     node.key = global_keys[key_index++];
     node.minimum_fine_cell_id = global_keys[key_index++];
+    node.fine_cell_count = global_keys[key_index++];
     const auto num_neighbors = static_cast<std::size_t>(global_keys[key_index++]);
     OpenSnLogicalErrorIf(key_index + num_neighbors > global_keys.size(),
                          "Invalid CMFD overlay neighbor buffer.");
@@ -614,6 +747,7 @@ GatherOverlayFragmentTopology(const CMFDCoarseMesh& provisional,
     node.centroid = Vector3(
       global_values[value_index], global_values[value_index + 1], global_values[value_index + 2]);
     value_index += 3;
+    node.moments = UnpackMoments(global_values, value_index);
     topology.push_back(std::move(node));
   }
   OpenSnLogicalErrorIf(value_index != global_values.size(), "Unused CMFD overlay-topology values.");
@@ -844,6 +978,8 @@ CMFDCoarseMesh::BuildExteriorFaces(const Mesh& grid)
         coarse_face.normal += fine_face.normal * fine_face.area;
         coarse_face.centroid += fine_face.centroid * fine_face.area;
         coarse_face.area += fine_face.area;
+        AddFineMoments(
+          coarse_face.moments, grid, fine_face.vertex_ids, fine_face.centroid, fine_face.area);
         coarse_face.fine_faces.push_back(
           {fine_cell.global_id,
            fine_cell.partition_id,
@@ -860,6 +996,7 @@ CMFDCoarseMesh::BuildExteriorFaces(const Mesh& grid)
           coarse_face.neighbor_partition_id = metadata_it->second.partition_id;
           coarse_face.neighbor_block_id = metadata_it->second.block_id;
           coarse_face.neighbor_centroid = metadata_it->second.centroid;
+          coarse_face.neighbor_centroid_error = metadata_it->second.centroid_error;
         }
         else
         {
@@ -892,6 +1029,7 @@ CMFDCoarseMesh
 CMFDCoarseMesh::BuildIdentity(const Mesh& grid)
 {
   CMFDCoarseMesh coarse_mesh;
+  coarse_mesh.centroid_levels_ = 0;
   coarse_mesh.local_cells_.reserve(grid.GetLocalCellCount());
 
   for (const auto& fine_cell : grid.GetLocalCells())
@@ -902,6 +1040,7 @@ CMFDCoarseMesh::BuildIdentity(const Mesh& grid)
     coarse_cell.block_id = fine_cell->block_id;
     coarse_cell.centroid = fine_cell->centroid;
     coarse_cell.volume = fine_cell->volume;
+    coarse_cell.moments.vertex_error = VertexError(grid, fine_cell->vertex_ids);
     coarse_cell.fine_cell_ids = {fine_cell->global_id};
     coarse_cell.faces.reserve(fine_cell->faces.size());
 
@@ -922,6 +1061,10 @@ CMFDCoarseMesh::BuildIdentity(const Mesh& grid)
       coarse_face.normal = fine_face.normal;
       coarse_face.centroid = fine_face.centroid;
       coarse_face.area = fine_face.area;
+      coarse_face.moments.vertex_error = VertexError(grid, fine_face.vertex_ids);
+      if (fine_face.has_neighbor)
+        coarse_face.neighbor_centroid_error =
+          VertexError(grid, grid.GetGlobalCell(fine_face.neighbor_id).vertex_ids);
       coarse_face.fine_faces.push_back(
         {fine_cell->global_id,
          fine_cell->partition_id,
@@ -981,6 +1124,8 @@ CMFDCoarseMesh::BuildLocalAggregation(const Mesh& grid,
       coarse_cell.fine_cell_ids.push_back(fine_cell.global_id);
       coarse_cell.volume += fine_cell.volume;
       coarse_cell.centroid += fine_cell.centroid * fine_cell.volume;
+      AddFineMoments(
+        coarse_cell.moments, grid, fine_cell.vertex_ids, fine_cell.centroid, fine_cell.volume);
 
       for (const auto& face : fine_cell.faces)
       {
@@ -1096,6 +1241,9 @@ CMFDCoarseMesh::BuildGlobalAggregation(const Mesh& grid,
   {
     const auto keeper_id = surviving_ids[i];
     const auto& keeper_node = *node_of.at(keeper_id);
+    auto& summary = final_summaries[i];
+    summary.moments = keeper_node.moments;
+    auto terms = keeper_node.fine_cell_count;
     double volume = keeper_node.volume;
     Vector3 weighted_centroid = keeper_node.centroid * keeper_node.volume;
     const auto loser_it = keeper_to_loser.find(keeper_id);
@@ -1103,12 +1251,15 @@ CMFDCoarseMesh::BuildGlobalAggregation(const Mesh& grid,
     {
       const auto& loser_node = *node_of.at(loser_it->second);
       volume += loser_node.volume;
+      terms += loser_node.fine_cell_count;
+      AddMoments(summary.moments, loser_node.moments);
       weighted_centroid += loser_node.centroid * loser_node.volume;
     }
-    final_summaries[i].partition_id = keeper_node.partition_id;
-    final_summaries[i].block_id = keeper_node.block_id;
-    final_summaries[i].volume = volume;
-    final_summaries[i].centroid = weighted_centroid / volume;
+    summary.partition_id = keeper_node.partition_id;
+    summary.block_id = keeper_node.block_id;
+    summary.volume = volume;
+    summary.centroid = weighted_centroid / volume;
+    summary.centroid_error = CentroidError(summary.moments, volume, terms, 2);
   }
 
   const auto RemapFace = [&](CMFDCoarseFace face) -> CMFDCoarseFace
@@ -1121,6 +1272,7 @@ CMFDCoarseMesh::BuildGlobalAggregation(const Mesh& grid,
       face.neighbor_partition_id = summary.partition_id;
       face.neighbor_block_id = summary.block_id;
       face.neighbor_centroid = summary.centroid;
+      face.neighbor_centroid_error = summary.centroid_error;
     }
     return face;
   };
@@ -1152,6 +1304,7 @@ CMFDCoarseMesh::BuildGlobalAggregation(const Mesh& grid,
     const auto& summary = final_summaries.at(final_id);
     merged.volume = summary.volume;
     merged.centroid = summary.centroid;
+    merged.moments = summary.moments;
     merged.fine_cell_ids = keeper.fine_cell_ids;
     if (loser)
       merged.fine_cell_ids.insert(
@@ -1175,10 +1328,12 @@ CMFDCoarseMesh::BuildGlobalAggregation(const Mesh& grid,
         accumulated.neighbor_partition_id = face.neighbor_partition_id;
         accumulated.neighbor_block_id = face.neighbor_block_id;
         accumulated.neighbor_centroid = face.neighbor_centroid;
+        accumulated.neighbor_centroid_error = face.neighbor_centroid_error;
       }
       accumulated.normal += face.normal * face.area;
       accumulated.centroid += face.centroid * face.area;
       accumulated.area += face.area;
+      AddMoments(accumulated.moments, face.moments);
       accumulated.fine_faces.insert(
         accumulated.fine_faces.end(), face.fine_faces.begin(), face.fine_faces.end());
     };
@@ -1203,6 +1358,7 @@ CMFDCoarseMesh::BuildGlobalAggregation(const Mesh& grid,
 
   // Phase 5: rebuild all surviving cells, including any local or remote merge partner.
   CMFDCoarseMesh coarse_mesh;
+  coarse_mesh.centroid_levels_ = 2;
   coarse_mesh.num_global_cells_ = surviving_ids.size();
 
   for (const auto& provisional_cell : provisional.LocalCells())
@@ -1352,6 +1508,8 @@ CMFDCoarseMesh::BuildOverlay(const Mesh& grid, const std::map<uint64_t, uint64_t
       fragment.fine_cell_ids.push_back(fine_cell_id);
       fragment.volume += fine_cell.volume;
       fragment.centroid += fine_cell.centroid * fine_cell.volume;
+      AddFineMoments(
+        fragment.moments, grid, fine_cell.vertex_ids, fine_cell.centroid, fine_cell.volume);
 
       for (const auto& face : fine_cell.faces)
       {
@@ -1443,6 +1601,8 @@ CMFDCoarseMesh::BuildOverlay(const Mesh& grid, const std::map<uint64_t, uint64_t
   {
     const auto& fragment_ids = fragments_by_component.at(final_keys[final_id]);
     const OverlayFragmentNode* owner = nullptr;
+    auto& summary = final_summaries[final_id];
+    std::size_t terms = 0;
     double volume = 0.0;
     Vector3 weighted_centroid;
     for (const auto fragment_id : fragment_ids)
@@ -1450,13 +1610,18 @@ CMFDCoarseMesh::BuildOverlay(const Mesh& grid, const std::map<uint64_t, uint64_t
       const auto& node = *node_of.at(fragment_id);
       final_id_of_fragment[fragment_id] = final_id;
       volume += node.volume;
+      terms += node.fine_cell_count;
+      AddMoments(summary.moments, node.moments);
       weighted_centroid += node.centroid * node.volume;
       if (owner == nullptr or node.minimum_fine_cell_id < owner->minimum_fine_cell_id)
         owner = &node;
     }
     OpenSnLogicalErrorIf(owner == nullptr or volume <= 0.0,
                          "Invalid CMFD logical-volume overlay cell.");
-    final_summaries[final_id] = {owner->partition_id, 0, volume, weighted_centroid / volume};
+    summary.partition_id = owner->partition_id;
+    summary.volume = volume;
+    summary.centroid = weighted_centroid / volume;
+    summary.centroid_error = CentroidError(summary.moments, volume, terms, 2);
   }
 
   std::map<int, std::vector<uint64_t>> fragment_requests;
@@ -1472,6 +1637,7 @@ CMFDCoarseMesh::BuildOverlay(const Mesh& grid, const std::map<uint64_t, uint64_t
   const auto fetched_fragments = FetchProvisionalCoarseCells(provisional, fragment_requests);
 
   CMFDCoarseMesh coarse_mesh;
+  coarse_mesh.centroid_levels_ = 2;
   coarse_mesh.num_global_cells_ = final_keys.size();
   for (std::size_t final_id = 0; final_id < final_keys.size(); ++final_id)
   {
@@ -1485,6 +1651,7 @@ CMFDCoarseMesh::BuildOverlay(const Mesh& grid, const std::map<uint64_t, uint64_t
     final_cell.block_id = summary.block_id;
     final_cell.volume = summary.volume;
     final_cell.centroid = summary.centroid;
+    final_cell.moments = summary.moments;
     std::map<CoarseFaceKey, CMFDCoarseFace> face_map;
 
     for (const auto fragment_id : fragments_by_component.at(final_keys[final_id]))
@@ -1509,6 +1676,7 @@ CMFDCoarseMesh::BuildOverlay(const Mesh& grid, const std::map<uint64_t, uint64_t
           face.neighbor_partition_id = neighbor_summary.partition_id;
           face.neighbor_block_id = neighbor_summary.block_id;
           face.neighbor_centroid = neighbor_summary.centroid;
+          face.neighbor_centroid_error = neighbor_summary.centroid_error;
         }
         else
         {
@@ -1526,10 +1694,12 @@ CMFDCoarseMesh::BuildOverlay(const Mesh& grid, const std::map<uint64_t, uint64_t
           accumulated.neighbor_partition_id = face.neighbor_partition_id;
           accumulated.neighbor_block_id = face.neighbor_block_id;
           accumulated.neighbor_centroid = face.neighbor_centroid;
+          accumulated.neighbor_centroid_error = face.neighbor_centroid_error;
         }
         accumulated.normal += face.normal * face.area;
         accumulated.centroid += face.centroid * face.area;
         accumulated.area += face.area;
+        AddMoments(accumulated.moments, face.moments);
         accumulated.fine_faces.insert(
           accumulated.fine_faces.end(), face.fine_faces.begin(), face.fine_faces.end());
       }
@@ -1586,10 +1756,21 @@ CMFDCoarseMesh::CountFacesWithBothCentroidsOnFace() const
 {
   std::size_t local_count = 0;
   for (const auto& coarse_cell : local_cells_)
+  {
+    const double cell_error = CentroidError(
+      coarse_cell.moments, coarse_cell.volume, coarse_cell.fine_cell_ids.size(), centroid_levels_);
     for (const auto& face : coarse_cell.faces)
-      if (face.has_neighbor and (face.centroid - coarse_cell.centroid).Norm() <= 0.0 and
-          (face.centroid - face.neighbor_centroid).Norm() <= 0.0)
+    {
+      if (not face.has_neighbor)
+        continue;
+      const double face_error =
+        CentroidError(face.moments, face.area, face.fine_faces.size(), centroid_levels_);
+      if (DistanceLowerBound(face.centroid, coarse_cell.centroid) <= Up(cell_error + face_error) and
+          DistanceLowerBound(face.centroid, face.neighbor_centroid) <=
+            Up(face.neighbor_centroid_error + face_error))
         ++local_count;
+    }
+  }
   std::size_t count = 0;
   opensn::mpi_comm.all_reduce(local_count, count, mpi::op::sum<std::size_t>());
   return count;

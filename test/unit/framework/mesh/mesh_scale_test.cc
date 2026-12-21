@@ -148,6 +148,29 @@ TEST(MeshScaleTest, FromFileScalesEveryFormat)
   }
 }
 
+// A scaled mesh stores the same centroids as ComputeCentroids gives for its scaled vertices, also
+// when the factor is inexact. The round-off bound of the CMFD coarse mesh relies on this.
+TEST(MeshScaleTest, ScaledCentroidsAreMeansOfScaledVertices)
+{
+  const auto assets = fs::path(OPENSN_TEST_ROOT) / "assets" / "mesh";
+  for (const auto& file : {assets / "rectangular_2d_2mat_gmsh_v2.msh",
+                           assets / "gmsh_hybrid_v41.msh",
+                           assets / "gmsh_all_tets.vtu"})
+  {
+    SCOPED_TRACE(file.filename().string());
+    const auto mesh = ReadUnpartitioned(file, 0.1);
+    std::vector<Vector3> centroids;
+    for (const auto& cell : mesh->GetRawCells())
+      centroids.push_back(cell->centroid);
+    ASSERT_FALSE(centroids.empty());
+
+    mesh->ComputeCentroids();
+    for (size_t c = 0; c < centroids.size(); ++c)
+      EXPECT_TRUE(ExactlyScaled(centroids[c], mesh->GetRawCells()[c]->centroid, 1.0))
+        << "cell " << c;
+  }
+}
+
 // The partitioned mesh of a scaled file has its extent multiplied by the scale and its volume by
 // the scale to the power of the dimension. A factor of 0.1, as for a mesh in millimeters, is
 // inexact in floating point, so the comparison allows round-off relative to the summed volume.
