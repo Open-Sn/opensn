@@ -36,6 +36,8 @@ Includes
 
 - ``modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/communicators/cbc_async_comm.h`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_communicators_cbc_async_comm.h`)
 
+- ``modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/spds/cbc.h`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_spds_cbc.h`)
+
 - ``vector`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_acceleration_cmfd_vector_tools.h`)
 
 

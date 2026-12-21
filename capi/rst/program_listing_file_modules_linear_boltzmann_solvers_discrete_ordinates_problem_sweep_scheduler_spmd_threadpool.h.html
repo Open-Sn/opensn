@@ -93,11 +93,10 @@
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;condition_variable&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstddef&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;functional&gt;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;memory&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;mutex&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;new&gt;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;semaphore&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;thread&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;utility&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
 
 <span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span>
@@ -115,22 +114,22 @@
 <span class="p">{</span>
 <span class="w">  </span><span class="c1">/// Number of epochs requested for this worker.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">request</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Number of epochs completed by this worker.</span>
+<span class="w">  </span><span class="c1">/// Number of invocations claimed by this worker.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">done</span><span class="p">;</span>
 
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">IsIncomplete</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">noexcept</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">request</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">done</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 <span class="p">};</span>
 
 <span class="cm">/**</span>
-<span class="cm"> * Single-Program Multiple-Data (SPMD) thread pool.</span>
-<span class="cm"> * A fixed set of worker threads repeatedly executes the same callable in "epochs".</span>
-<span class="cm"> * Each epoch publishes one task and wakes all workers. Each worker calls the task with its own rank</span>
-<span class="cm"> * (thread index). The caller thread waits until all workers finish the current epoch.</span>
+<span class="cm"> * Persistent workers invoke one stored callable with their worker indices.</span>
+<span class="cm"> * Run queues one invocation. ExecuteBatch queues one per worker and waits.</span>
 <span class="cm"> *</span>
-<span class="cm"> * This design avoids repeated thread creation/join overhead when the number of workers is stable.</span>
-<span class="cm"> *</span>
-<span class="cm"> * \note Unless otherwise stated, public member functions are not thread-safe with respect to</span>
-<span class="cm"> * concurrent calls from multiple external threads.</span>
+<span class="cm"> * \note One controller serializes all public calls, including destruction. Worker callbacks</span>
+<span class="cm"> * cannot call pool members. AssignTask and ExecuteBatch require a quiescent pool.</span>
+<span class="cm"> * The callable must support concurrent invocation and handle its exceptions internally.</span>
+<span class="cm"> * Keep borrowed task data alive until all invocations complete or Stop returns. A later</span>
+<span class="cm"> * Run can access the callable again. Request, completion and outstanding counts must</span>
+<span class="cm"> * fit in std::size_t between Stop calls or resizes that change the pool size.</span>
 <span class="cm"> */</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">SPMD_ThreadPool</span>
 <span class="p">{</span>
@@ -145,33 +144,68 @@
 
 <span class="w">  </span><span class="o">~</span><span class="n">SPMD_ThreadPool</span><span class="p">();</span>
 
+<span class="w">  </span><span class="c1">/// Return the number of persistent workers; does not synchronize concurrent Resize or Stop.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">GetSize</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">noexcept</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">worker_threads_</span><span class="p">.</span><span class="n">size</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
 
-<span class="w">  </span><span class="c1">/// Resize the number of worker threads.</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Resize the pool to a specified number of workers.</span>
+<span class="cm">   *</span>
+<span class="cm">   * An equal size preserves the pool. A different size stops the pool before it starts the new</span>
+<span class="cm">   * workers.</span>
+<span class="cm">   * A failure to allocate or create the workers leaves no live workers. Resize can be called again.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param n Number of workers. Zero is valid.</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Resize</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">n</span><span class="p">);</span>
 
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Stop workers and join threads.</span>
-<span class="cm">   * \note This method is safe to call multiple times.</span>
+<span class="cm">   * Cancel requests not yet taken by workers and join all workers.</span>
+<span class="cm">   * Running invocations must return cooperatively; Stop does not interrupt them.</span>
+<span class="cm">   * Call WaitAll first if every queued invocation must execute.</span>
+<span class="cm">   * \note Serial repeated calls are safe. Concurrent Stop and WaitAll are not supported.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Stop</span><span class="p">();</span>
 
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Assign task to be run by all worker threads in the next epoch.</span>
-<span class="cm">   * \warning Do not call this method while another thread is running. This method does not</span>
-<span class="cm">   * guarantee thread safety.</span>
+<span class="cm">   * Replace the stored callable without scheduling work.</span>
+<span class="cm">   *</span>
+<span class="cm">   * Callable construction failure leaves the stored task unchanged.</span>
+<span class="cm">   * \pre No queued or running invocations.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \tparam F Callable type.</span>
+<span class="cm">   * \param task Callable that takes a worker index.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">class</span><span class="w"> </span><span class="nc">F</span><span class="o">&gt;</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="n">AssignTask</span><span class="p">(</span><span class="n">F</span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">task</span><span class="p">)</span>
 <span class="w">  </span><span class="p">{</span>
 <span class="w">    </span><span class="n">task_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">function</span><span class="o">&lt;</span><span class="kt">void</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="p">)</span><span class="o">&gt;</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">forward</span><span class="o">&lt;</span><span class="n">F</span><span class="o">&gt;</span><span class="p">(</span><span class="n">task</span><span class="p">));</span>
 <span class="w">  </span><span class="p">}</span>
-<span class="w">  </span><span class="c1">/// Run the currently assigned task for the worker with the given index.</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Queue one invocation of the stored callable for a worker.</span>
+<span class="cm">   *</span>
+<span class="cm">   * Repeated calls queue distinct invocations. The worker runs them serially.</span>
+<span class="cm">   * \pre The callable is nonempty and thread_idx is less than GetSize(). Debug builds assert the</span>
+<span class="cm">   * index bound.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param thread_idx Zero-based worker index.</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="n">Run</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">thread_idx</span><span class="p">);</span>
-<span class="w">  </span><span class="c1">/// Wait until all workers have completed the current epoch.</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Wait for all queued and running invocations.</span>
+<span class="cm">   *</span>
+<span class="cm">   * Return immediately if the pool has no outstanding invocations.</span>
+<span class="cm">   * The callable remains stored. An uncaught worker exception ends the process.</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">WaitAll</span><span class="p">();</span>
 
-<span class="w">  </span><span class="c1">/// Execute the currently assigned task in a new epoch.</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Run a new callable once on each worker and wait for completion.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \pre No queued or running invocations. An empty pool executes zero invocations.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \tparam F Callable type.</span>
+<span class="cm">   * \param task Callable that takes a worker index.</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">class</span><span class="w"> </span><span class="nc">F</span><span class="o">&gt;</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="n">ExecuteBatch</span><span class="p">(</span><span class="n">F</span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">task</span><span class="p">)</span>
 <span class="w">  </span><span class="p">{</span>
@@ -196,7 +230,7 @@
 
 <span class="w">  </span><span class="c1">/// Persistent worker threads owned by the pool.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kr">thread</span><span class="o">&gt;</span><span class="w"> </span><span class="n">worker_threads_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Mutex protecting shared state for task publication and epoch completion.</span>
+<span class="w">  </span><span class="c1">/// Protects request/completion state; task publication also requires controller quiescence.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">mutex</span><span class="w"> </span><span class="n">mutex_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Notifier that a new epoch has started or that shutdown is requested.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">condition_variable</span><span class="w"> </span><span class="n">cv_start_</span><span class="p">;</span>
@@ -204,16 +238,17 @@
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">condition_variable</span><span class="w"> </span><span class="n">cv_done_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Per-worker state for the current epoch.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">EpochState</span><span class="o">&gt;</span><span class="w"> </span><span class="n">epoch_states_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Number of workers that have not yet completed the current epoch.</span>
+<span class="w">  </span><span class="c1">/// Number of queued plus running invocations, including repeated requests for one worker.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">outstanding_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Flag indicating whether workers have been started at least once.</span>
+<span class="w">  </span><span class="c1">/// Controller-owned flag indicating that workers are started or being created.</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">workers_initialized_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Flag indicating whether workers should stop.</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">stop_workers_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
 
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Published per-epoch task.</span>
-<span class="cm">   * \note This callable is valid only while an epoch is in progress.</span>
+<span class="cm">   * Callable retained after WaitAll and after Stop on a never-started empty pool.</span>
+<span class="cm">   * Replacement, destruction, or Stop on a started pool destroys the stored callable.</span>
+<span class="cm">   * Published by the controller before request release under mutex_.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">function</span><span class="o">&lt;</span><span class="kt">void</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="p">)</span><span class="o">&gt;</span><span class="w"> </span><span class="n">task_</span><span class="p">;</span>
 <span class="p">};</span>

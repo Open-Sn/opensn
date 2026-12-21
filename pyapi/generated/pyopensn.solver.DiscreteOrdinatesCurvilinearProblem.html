@@ -1090,7 +1090,8 @@ its diffusion system only approximately.</p>
 </dl>
 </li>
 <li><dl class="simple">
-<dt>allow_cycles: bool, default=True</dt><dd><p>Whether cyclic dependencies are allowed in sweeps.</p>
+<dt>allow_cycles: bool, default=True</dt><dd><p>Whether cyclic dependencies are allowed in sweeps. Groupsets that share a
+quadrature object must use the same value.</p>
 </dd>
 </dl>
 </li>
@@ -1314,7 +1315,9 @@ that callback.</p>
 <dt>A block of optional configuration parameters applied at problem creation, including:</dt><dd><ul>
 <li><dl class="simple">
 <dt>max_mpi_message_size: int, default=4194304</dt><dd><p>Maximum size in bytes of one sweep MPI message. Larger angular-flux transfers
-are split into messages of at most this size.</p>
+are split into messages of at most this size.
+The minimum is 1024 bytes, including the OpenSn message header where present.
+All ranks must use the same limit.</p>
 </dd>
 </dl>
 </li>
@@ -1327,8 +1330,8 @@ outstanding, so a limit of 1 allows 2 posted sends. Set it below the network
 transmit queue size when MPI runs out of transmit resources, for example below
 <code class="docutils literal notranslate"><span class="pre">FI_CXI_DEFAULT_TX_SIZE</span></code> on Slingshot when MPICH warns about rendezvous message
 resource exhaustion. The solution does not depend on it. 0 means no limit. Must
-be at least 0. Requires <code class="docutils literal notranslate"><span class="pre">sweep_type=&quot;AAH&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">use_gpus=False</span></code> when
-positive.</p>
+be at least 0. Requires <code class="docutils literal notranslate"><span class="pre">use_gpus=False</span></code> when positive. Ordinary and delayed
+host CBC sends share one limit per rank and groupset.</p>
 </dd>
 </dl>
 </li>
@@ -1445,13 +1448,21 @@ Print outer solver progress, including PI/NLKE iterations and transient steps.</
 <li><p>power_default_kappa: float, default=3.20435e-11</p></li>
 <li><p>field_function_prefix_option: {‘prefix’, ‘solver_name’}, default=’prefix’</p></li>
 <li><p>field_function_prefix: str, default=’’</p></li>
+<li><dl class="simple">
+<dt>sweep_setup_threads: int, default=0</dt><dd><p>Maximum host threads per rank for sweep ordering and FLUDS setup, including
+rebuilds. Independent work limits the thread count.
+Zero uses the OpenSn thread count (OPENSN_NUM_THREADS, default one).
+Positive values are capped at that count.</p>
+</dd>
+</dl>
+</li>
 </ul>
 </dd>
 </dl>
 </p></li>
 <li><p><strong>sweep_type</strong> (<em>str</em><em>, </em><em>optional</em>) – The sweep type to use: <code class="docutils literal notranslate"><span class="pre">AAH</span></code> (the default) or <code class="docutils literal notranslate"><span class="pre">CBC</span></code> in RZ and 1D spherical
-geometry on the CPU. CBC requires an acyclic spatial sweep graph. Both use the
-same angular redistribution and boundary treatment. Time-dependent mode is not
+geometry on the CPU. Both break spatial sweep cycles with <code class="docutils literal notranslate"><span class="pre">allow_cycles=True</span></code>.
+Both use the same angular redistribution and boundary treatment. Time-dependent mode is not
 supported for curvilinear problems.</p></li>
 </ul>
 </dd>

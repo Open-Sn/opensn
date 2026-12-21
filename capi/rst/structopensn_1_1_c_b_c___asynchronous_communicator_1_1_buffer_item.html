@@ -95,25 +95,19 @@
 <h2>Struct Documentation<a class="headerlink" href="#struct-documentation" title="Link to this heading"></a></h2>
 <dl class="cpp struct">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn28CBC_AsynchronousCommunicator10BufferItemE">
-<span class="target" id="structopensn_1_1_c_b_c___asynchronous_communicator_1_1_buffer_item"></span><span class="k"><span class="pre">struct</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">BufferItem</span></span></span><br /></dt>
+<span class="target" id="structopensn_1_1_c_b_c___asynchronous_communicator_1_1_buffer_item"></span><span class="k"><span class="pre">struct</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">BufferItem</span></span></span><a class="headerlink" href="#_CPPv4N6opensn28CBC_AsynchronousCommunicator10BufferItemE" title="Link to this definition"></a><br /></dt>
 <dd><p>Destination-batched send buffer. </p>
 <div class="breathe-sectiondef docutils container">
 <p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-members">Public Members</p>
 <dl class="cpp var">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn28CBC_AsynchronousCommunicator10BufferItem4rankE">
-<span class="target" id="structopensn_1_1_c_b_c___asynchronous_communicator_1_1_buffer_item_1a7568d87d5951bb23c6c48baaeec0c9c8"></span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">rank</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">0</span></span><br /></dt>
-<dd><p>Global destination rank. </p>
-</dd></dl>
-
-<dl class="cpp var">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn28CBC_AsynchronousCommunicator10BufferItem14send_initiatedE">
-<span class="target" id="structopensn_1_1_c_b_c___asynchronous_communicator_1_1_buffer_item_1a8f84b3df78629361c023a103e09d8d7e"></span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">send_initiated</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">false</span></span><br /></dt>
-<dd><p>Nonblocking-send state. </p>
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn28CBC_AsynchronousCommunicator10BufferItem10peer_indexE">
+<span class="target" id="structopensn_1_1_c_b_c___asynchronous_communicator_1_1_buffer_item_1a19e6a6eb94cf56a683797c7201a3652d"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">peer_index</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">0</span></span><a class="headerlink" href="#_CPPv4N6opensn28CBC_AsynchronousCommunicator10BufferItem10peer_indexE" title="Link to this definition"></a><br /></dt>
+<dd><p>Index of the destination in this stream’s successor list. </p>
 </dd></dl>
 
 <dl class="cpp var">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn28CBC_AsynchronousCommunicator10BufferItem4dataE">
-<span class="target" id="structopensn_1_1_c_b_c___asynchronous_communicator_1_1_buffer_item_1ac127caa207635454ec68ddad755c133f"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">char</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">data</span></span></span><br /></dt>
+<span class="target" id="structopensn_1_1_c_b_c___asynchronous_communicator_1_1_buffer_item_1ac127caa207635454ec68ddad755c133f"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">char</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">data</span></span></span><a class="headerlink" href="#_CPPv4N6opensn28CBC_AsynchronousCommunicator10BufferItem4dataE" title="Link to this definition"></a><br /></dt>
 <dd><p>Serialized face-psi data. </p>
 </dd></dl>
 

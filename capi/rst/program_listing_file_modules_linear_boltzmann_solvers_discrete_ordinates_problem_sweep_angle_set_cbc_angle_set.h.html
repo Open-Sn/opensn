@@ -92,60 +92,112 @@
 
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_set/angle_set.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/communicators/cbc_async_comm.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/spds/cbc.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
 
 <span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span>
 <span class="p">{</span>
 
-<span class="k">class</span><span class="w"> </span><span class="nc">CBC_SPDS</span><span class="p">;</span>
-
 <span class="c1">/// Host CBC angle set.</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">CBC_AngleSet</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="k">public</span><span class="w"> </span><span class="n">AngleSet</span>
 <span class="p">{</span>
 <span class="k">public</span><span class="o">:</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Angle set for cell-by-cell sweeps and asynchronous face communication.</span>
+<span class="cm">   * Finish construction before the sweep. Apply SPDS cycle cuts before FLUDS setup. A later</span>
+<span class="cm">   * change of the cuts requires a new FLUDS and a new angle set.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param id Unique angle set ID within the groupset.</span>
+<span class="cm">   * \param groupset Groupset with the energy groups for the sweep.</span>
+<span class="cm">   * \param spds CBC sweep ordering. The SPDS and its mesh must outlive the angle set.</span>
+<span class="cm">   * \param fluds Finalized host CBC FLUDS that the angle set retains.</span>
+<span class="cm">   * \param angle_indices Quadrature direction indices that the angle set copies.</span>
+<span class="cm">   * \param boundaries Sweep boundaries, which must outlive the angle set.</span>
+<span class="cm">   * \param limits Byte limits for the ordinary and delayed message streams.</span>
+<span class="cm">   * \param sweep_communicator Sweep communication context, which must outlive the angle set.</span>
+<span class="cm">   * \param send_window Rank-local send limit for the groupset's angle sets, or null.</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="n">CBC_AngleSet</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">id</span><span class="p">,</span>
 <span class="w">               </span><span class="k">const</span><span class="w"> </span><span class="n">LBSGroupset</span><span class="o">&amp;</span><span class="w"> </span><span class="n">groupset</span><span class="p">,</span>
 <span class="w">               </span><span class="k">const</span><span class="w"> </span><span class="n">SPDS</span><span class="o">&amp;</span><span class="w"> </span><span class="n">spds</span><span class="p">,</span>
 <span class="w">               </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">FLUDS</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">fluds</span><span class="p">,</span>
 <span class="w">               </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">angle_indices</span><span class="p">,</span>
 <span class="w">               </span><span class="n">std</span><span class="o">::</span><span class="n">map</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">SweepBoundary</span><span class="o">&gt;&gt;&amp;</span><span class="w"> </span><span class="n">boundaries</span><span class="p">,</span>
-<span class="w">               </span><span class="k">const</span><span class="w"> </span><span class="n">SweepCommunicator</span><span class="o">&amp;</span><span class="w"> </span><span class="n">sweep_communicator</span><span class="p">);</span>
+<span class="w">               </span><span class="n">CBCMessageLimits</span><span class="w"> </span><span class="n">limits</span><span class="p">,</span>
+<span class="w">               </span><span class="k">const</span><span class="w"> </span><span class="n">SweepCommunicator</span><span class="o">&amp;</span><span class="w"> </span><span class="n">sweep_communicator</span><span class="p">,</span>
+<span class="w">               </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">SweepSendWindow</span><span class="o">&gt;</span><span class="w"> </span><span class="n">send_window</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">);</span>
 
+<span class="w">  </span><span class="c1">/// Return the CBC asynchronous communicator.</span>
 <span class="w">  </span><span class="n">AsynchronousCommunicator</span><span class="o">*</span><span class="w"> </span><span class="nf">GetCommunicator</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 
+<span class="w">  </span><span class="c1">/// Leave delayed storage and receive state as the constructors set them.</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">InitializeDelayedUpstreamData</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{}</span>
 
+<span class="w">  </span><span class="c1">/// Return the maximum number of buffered messages.</span>
 <span class="w">  </span><span class="kt">int</span><span class="w"> </span><span class="nf">GetMaxBufferMessages</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">max_buffer_messages_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Set the maximum number of buffered messages.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param new_max Maximum number of buffered messages.</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">SetMaxBufferMessages</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">new_max</span><span class="p">)</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">max_buffer_messages_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">new_max</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Sweep ready cells and advance ordinary face communication.</span>
+<span class="cm">   * Call from a single scheduler thread. A cell waits for its boundary dependencies.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param sweep_chunk Cell solve for ready tasks.</span>
+<span class="cm">   * \param permission Whether ready cells can execute.</span>
+<span class="cm">   * \return Readiness or completion status. FINISHED requires all cells and ordinary sends to</span>
+<span class="cm">   * finish. EXECUTED_CELLS means that at least one cell ran and the set is still active.</span>
+<span class="cm">   * Delayed sends can continue after FINISHED.</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="n">AngleSetStatus</span><span class="w"> </span><span class="nf">AngleSetAdvance</span><span class="p">(</span><span class="n">SweepChunk</span><span class="o">&amp;</span><span class="w"> </span><span class="n">sweep_chunk</span><span class="p">,</span><span class="w"> </span><span class="n">AngleSetStatus</span><span class="w"> </span><span class="n">permission</span><span class="p">)</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Advance ordinary and delayed sends after all cells finish.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \return MESSAGES_SENT if both streams finish. Otherwise, MESSAGES_PENDING.</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="n">AngleSetStatus</span><span class="w"> </span><span class="nf">FlushSendBuffers</span><span class="p">()</span><span class="w"> </span><span class="k">override</span>
 <span class="w">  </span><span class="p">{</span>
-<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">all_messages_sent</span><span class="w"> </span><span class="o">=</span>
-<span class="w">      </span><span class="p">(</span><span class="k">not</span><span class="w"> </span><span class="n">async_comm_</span><span class="p">.</span><span class="n">HasPendingCommunication</span><span class="p">())</span><span class="w"> </span><span class="k">or</span><span class="w"> </span><span class="n">async_comm_</span><span class="p">.</span><span class="n">SendData</span><span class="p">();</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">all_messages_sent</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">async_comm_</span><span class="p">.</span><span class="n">FlushSendBuffers</span><span class="p">();</span>
 <span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">all_messages_sent</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">AngleSetStatus</span><span class="o">::</span><span class="n">MESSAGES_SENT</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">AngleSetStatus</span><span class="o">::</span><span class="n">MESSAGES_PENDING</span><span class="p">;</span>
 <span class="w">  </span><span class="p">}</span>
 
+<span class="w">  </span><span class="c1">/// Reset task and communication state before another sweep.</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ResetSweepBuffers</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 
-<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">ReceiveDelayedData</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">true</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Advance receives for delayed faces.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \return True when each delayed source delivers its full range.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">ReceiveDelayedData</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">async_comm_</span><span class="p">.</span><span class="n">ReceiveDelayedData</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
 
 <span class="k">protected</span><span class="o">:</span>
+<span class="w">  </span><span class="c1">/// CBC sweep-plane data structure.</span>
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">CBC_SPDS</span><span class="o">&amp;</span><span class="w"> </span><span class="n">cbc_spds_</span><span class="p">;</span>
-<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">Task</span><span class="o">&gt;*</span><span class="w"> </span><span class="n">task_list_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Borrowed SPDS task graph.</span>
+<span class="cm">   * A rebuild can replace its arrays.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">CBC_SPDS</span><span class="o">::</span><span class="n">HostTaskGraph</span><span class="o">*</span><span class="w"> </span><span class="n">task_graph_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Unsatisfied dependency count by task.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">remaining_dependencies_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Task completion flags.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">char</span><span class="o">&gt;</span><span class="w"> </span><span class="n">completed_tasks_</span><span class="p">;</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">remaining_dependency_counts_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Ready task stack.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">ready_tasks_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Reusable buffer for newly unlocked received tasks.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">received_task_buffer_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Number of completed tasks in the current sweep.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_completed_tasks_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Maximum number of buffered messages.</span>
 <span class="w">  </span><span class="kt">int</span><span class="w"> </span><span class="n">max_buffer_messages_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Flag for initial dependency counts and ready tasks in this sweep.</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">task_state_initialized_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// CBC asynchronous communicator.</span>
 <span class="w">  </span><span class="n">CBC_AsynchronousCommunicator</span><span class="w"> </span><span class="n">async_comm_</span><span class="p">;</span>
 <span class="p">};</span>
 

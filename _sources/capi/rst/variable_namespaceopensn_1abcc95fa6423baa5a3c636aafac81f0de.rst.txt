@@ -1,0 +1,14 @@
+.. _exhale_variable_namespaceopensn_1abcc95fa6423baa5a3c636aafac81f0de:
+
+Variable opensn::f
+==================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_chunks_cbc_sweep_kernels.h`
+
+
+Variable Documentation
+----------------------
+
+
+.. doxygenvariable:: opensn::f
+   :project: opensn

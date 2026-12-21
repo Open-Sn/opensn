@@ -198,6 +198,8 @@ Problem options available in Python include:
 * ``field_function_prefix``
 * ``fused_aao_sweep`` and ``fused_aao_lanes`` for GPU ``"AAH"`` sweeps (see
   :doc:`discrete_ordinates_problems`)
+* ``sweep_setup_threads`` for sweep ordering and supported FLUDS setup (see
+  :doc:`discrete_ordinates_problems`)
 
 ``use_precursors`` controls whether delayed-neutron precursor treatment is kept
 active for the problem. When it is not given, it is ``True`` if the active
@@ -401,8 +403,9 @@ production workflows.
 
 CPU RZ and 1D spherical curvilinear solves support both ``sweep_type="AAH"`` and
 ``sweep_type="CBC"``. Use ``AAH`` as the default, particularly when cyclic sweep
-dependencies are possible. Choose ``CBC`` only for problems whose sweep graph
-satisfies CBC's acyclicity requirements.
+dependencies are possible. Both sweep types can break spatial sweep cycles with
+``allow_cycles=True``, as in Cartesian geometry. A 1D spherical mesh has no
+spatial sweep cycles. RZ meshes can have spatial sweep cycles.
 
 .. note::
 

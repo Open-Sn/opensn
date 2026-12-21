@@ -15,6 +15,12 @@ Base Type
 - ``public opensn::SweepChunk`` (:ref:`exhale_class_classopensn_1_1_sweep_chunk`)
 
 
+Derived Type
+************
+
+- ``public opensn::CBCSweepChunkCurvilinear`` (:ref:`exhale_class_classopensn_1_1_c_b_c_sweep_chunk_curvilinear`)
+
+
 Class Documentation
 -------------------
 

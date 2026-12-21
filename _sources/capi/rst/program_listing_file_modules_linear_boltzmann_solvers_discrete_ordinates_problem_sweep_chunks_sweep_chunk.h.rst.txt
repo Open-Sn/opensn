@@ -170,6 +170,12 @@ Program Listing for File sweep_chunk.h
       */
      virtual void SetDestinationsFromAngularFlux(const AngleAggregation& angle_agg);
    
+     /// Reserve host buffers for this groupset before the first sweep of a solve.
+     void ReserveSweepBuffers();
+   
+     /// Free host scratch after all sweeps of the solve have completed.
+     void FreeSweepBuffers();
+   
      /**
       * Prepares the chunk for a sweep.
       * The sweep scheduler calls this before the first angle set of a sweep, after the destination

@@ -30,6 +30,8 @@ Includes
 --------
 
 
+- ``cstddef``
+
 - ``map`` (:ref:`file_framework_math_spatial_discretization_cell_mappings_cell_mapping.h`)
 
 - ``memory`` (:ref:`file_framework_utils_memory.h`)
@@ -65,7 +67,7 @@ Functions
 ---------
 
 
-- :ref:`exhale_function_namespaceopensn_1a6bd76d68630156c9ab6a1dccc24c92c9`
+- :ref:`exhale_function_namespaceopensn_1a25a0bfabf1b5f31934ac53e011fc6146`
 
 
 Typedefs

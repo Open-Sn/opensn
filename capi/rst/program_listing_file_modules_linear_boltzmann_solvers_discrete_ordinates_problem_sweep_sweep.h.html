@@ -112,6 +112,22 @@
 <span class="w">  </span><span class="n">OUTGOING</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span>
 <span class="p">};</span>
 
+<span class="cm">/**</span>
+<span class="cm"> * Classify a face from the direction projected onto its outward unit normal.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \param projection Dot product of the unit direction and the unit normal.</span>
+<span class="cm"> * \return The face orientation. Projections within the face tolerance are parallel.</span>
+<span class="cm"> */</span>
+<span class="k">constexpr</span><span class="w"> </span><span class="n">FaceOrientation</span>
+<span class="nf">ClassifyFaceOrientation</span><span class="p">(</span><span class="kt">double</span><span class="w"> </span><span class="n">projection</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">projection</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">FACE_ORIENTATION_TOLERANCE</span><span class="p">)</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">FaceOrientation</span><span class="o">::</span><span class="n">OUTGOING</span><span class="p">;</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">projection</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="o">-</span><span class="n">FACE_ORIENTATION_TOLERANCE</span><span class="p">)</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">FaceOrientation</span><span class="o">::</span><span class="n">INCOMING</span><span class="p">;</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">FaceOrientation</span><span class="o">::</span><span class="n">PARALLEL</span><span class="p">;</span>
+<span class="p">}</span>
+
 <span class="k">enum</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">SweepKind</span>
 <span class="p">{</span>
 <span class="w">  </span><span class="n">AAH</span><span class="p">,</span>
@@ -127,10 +143,11 @@
 <span class="w">  </span><span class="n">FINISHED</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
 <span class="w">  </span><span class="n">RECEIVING</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span>
 <span class="w">  </span><span class="n">READY_TO_EXECUTE</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span>
-<span class="w">  </span><span class="n">EXECUTE</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span>
+<span class="w">  </span><span class="n">EXECUTE</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="c1">///&lt; READY_TO_EXECUTE + one enum ordinal for dispatch.</span>
 <span class="w">  </span><span class="n">NO_EXEC_IF_READY</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">5</span><span class="p">,</span>
 <span class="w">  </span><span class="n">MESSAGES_SENT</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">6</span><span class="p">,</span>
-<span class="w">  </span><span class="n">MESSAGES_PENDING</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">7</span>
+<span class="w">  </span><span class="n">MESSAGES_PENDING</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">7</span><span class="p">,</span>
+<span class="w">  </span><span class="n">EXECUTED_CELLS</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">8</span><span class="w"> </span><span class="c1">///&lt; Ran one or more ready cells and still has work or sends pending.</span>
 <span class="p">};</span>
 
 <span class="k">struct</span><span class="w"> </span><span class="nc">Task</span>

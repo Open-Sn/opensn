@@ -36,8 +36,6 @@ Includes
 
 - ``cstddef``
 
-- ``cstdint``
-
 - ``framework/simd/simd.h`` (:ref:`file_framework_simd_simd.h`)
 
 
@@ -47,6 +45,8 @@ Included By
 
 
 - :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_chunks_aah_sweep_chunk.h`
+
+- :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_chunks_cbc_sweep_kernels.h`
 
 
 

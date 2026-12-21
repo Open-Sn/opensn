@@ -1,0 +1,14 @@
+.. _exhale_variable_namespaceopensn_1aa383b87e5b12e13154316078a4700e29:
+
+Variable opensn::orientations
+=============================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_chunks_cbc_sweep_kernels.h`
+
+
+Variable Documentation
+----------------------
+
+
+.. doxygenvariable:: opensn::orientations
+   :project: opensn

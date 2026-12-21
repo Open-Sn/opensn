@@ -103,7 +103,7 @@
 
 <span class="k">enum</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">SchedulingAlgorithm</span>
 <span class="p">{</span>
-<span class="w">  </span><span class="n">FIRST_IN_FIRST_OUT</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="c1">///&lt; FIFO</span>
+<span class="w">  </span><span class="n">FIRST_IN_FIRST_OUT</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="c1">///&lt; One ordinal per algorithm, starting from one.</span>
 <span class="w">  </span><span class="n">DEPTH_OF_GRAPH</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w">     </span><span class="c1">///&lt; DOG</span>
 <span class="w">  </span><span class="n">ALL_AT_ONCE</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w">        </span><span class="c1">///&lt; AAO</span>
 <span class="w">  </span><span class="n">ASYNC_FIFO</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w">         </span><span class="c1">///&lt; ASYNC_FIFO</span>
@@ -150,7 +150,10 @@
 <span class="w">                 </span><span class="n">SweepChunk</span><span class="o">&amp;</span><span class="w"> </span><span class="n">sweep_chunk</span><span class="p">,</span>
 <span class="w">                 </span><span class="kt">bool</span><span class="w"> </span><span class="n">deterministic_sweeps</span><span class="p">);</span>
 
-<span class="w">  </span><span class="c1">/// Runs a sweep. A failure to prepare it on any rank aborts a parallel run.</span>
+<span class="w">  </span><span class="c1">/// Check the local flux blocks and reserve local workspace once per solve.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">PrepareForSolve</span><span class="p">();</span>
+
+<span class="w">  </span><span class="c1">/// Run a sweep. A rank-local preparation failure after solve setup aborts parallel runs.</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Sweep</span><span class="p">();</span>
 
 <span class="w">  </span><span class="c1">/// Prepares the next sweep. `zero_destination_phi` false leaves the host destination flux as is,</span>
@@ -182,6 +185,8 @@
 <span class="k">private</span><span class="o">:</span>
 <span class="w">  </span><span class="n">SchedulingAlgorithm</span><span class="w"> </span><span class="n">scheduler_type_</span><span class="p">;</span>
 <span class="w">  </span><span class="n">AngleAggregation</span><span class="o">&amp;</span><span class="w"> </span><span class="n">angle_agg_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// FIFO angle sets that have been admitted but have yet to finish.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">AngleSet</span><span class="o">*&gt;</span><span class="w"> </span><span class="n">fifo_active_angle_sets_</span><span class="p">;</span>
 <span class="w">  </span><span class="n">SweepChunk</span><span class="o">&amp;</span><span class="w"> </span><span class="n">sweep_chunk_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Whether each sweep ends by rebuilding its destinations from the stored angular flux.</span>
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">deterministic_sweeps_</span><span class="p">;</span>

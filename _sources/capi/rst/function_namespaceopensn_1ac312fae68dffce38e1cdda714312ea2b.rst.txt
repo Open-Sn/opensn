@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1ac312fae68dffce38e1cdda714312ea2b:
+
+Function opensn::__attribute__
+==============================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_chunks_cbc_sweep_kernels.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::__attribute__((always_inline))
+   :project: opensn

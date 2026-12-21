@@ -1,0 +1,406 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Program Listing for File cbc_sweep_chunk_curvilinear.h &mdash; OpenSn 1.0.1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=6a604523" />
+      <link rel="stylesheet" type="text/css" href="../../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
+      <link rel="stylesheet" type="text/css" href="../../_static/pyopensn.css?v=59501074" />
+
+  
+      <script src="../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../_static/documentation_options.js?v=292eb321"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../_static/design-tabs.js?v=fcb327ea"></script>
+      <script src="../../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
+      <script src="../../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
+      <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script src="../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../index.html" class="icon icon-home">
+            OpenSn
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul>
+<li class="toctree-l1"><a class="reference internal" href="../../install/index.html">Quick Install Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../userguide/index.html">OpenSn User Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../theory/index.html">Theory Manual</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../tutorials/index.html">Tutorials</a></li>
+<li class="toctree-l1"><a class="reference internal" href="index.html">C++ API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../pyapi/index.html">Python API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../devguide/index.html">Developer’s Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../appendices/index.html">Appendices</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../gallery/index.html">Gallery</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">OpenSn</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Program Listing for File cbc_sweep_chunk_curvilinear.h</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="program-listing-for-file-cbc-sweep-chunk-curvilinear-h">
+<span id="program-listing-file-modules-linear-boltzmann-solvers-discrete-ordinates-curvilinear-problem-sweep-chunks-cbc-sweep-chunk-curvilinear-h"></span><h1>Program Listing for File cbc_sweep_chunk_curvilinear.h<a class="headerlink" href="#program-listing-for-file-cbc-sweep-chunk-curvilinear-h" title="Link to this heading"></a></h1>
+<p>↰ <a class="reference internal" href="file_modules_linear_boltzmann_solvers_discrete_ordinates_curvilinear_problem_sweep_chunks_cbc_sweep_chunk_curvilinear.h.html#file-modules-linear-boltzmann-solvers-discrete-ordinates-curvilinear-problem-sweep-chunks-cbc-sweep-chunk-curvilinear-h"><span class="std std-ref">Return to documentation for file</span></a> (<code class="docutils literal notranslate"><span class="pre">modules/linear_boltzmann_solvers/discrete_ordinates_curvilinear_problem/sweep_chunks/cbc_sweep_chunk_curvilinear.h</span></code>)</p>
+<div class="highlight-cpp notranslate"><div class="highlight"><pre><span></span><span class="c1">// SPDX-FileCopyrightText: 2026 The OpenSn Authors &lt;https://open-sn.github.io/opensn/&gt;</span>
+<span class="c1">// SPDX-License-Identifier: MIT</span>
+
+<span class="cp">#pragma once</span>
+
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/cbc_sweep_chunk.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstddef&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
+
+<span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span>
+<span class="p">{</span>
+
+<span class="k">class</span><span class="w"> </span><span class="nc">CurvilinearProductQuadrature</span><span class="p">;</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">DiscreteOrdinatesProblem</span><span class="p">;</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Angular-derivative terms of the host CBC sweep in curvilinear geometry.</span>
+<span class="cm"> *</span>
+<span class="cm"> * The shared CBC kernels call this object as CBCNoAngularTerms describes. A direction sequence is</span>
+<span class="cm"> * the set of directions that the angular derivative couples. In RZ geometry it is one polar level.</span>
+<span class="cm"> * In 1D spherical geometry it is all directions. For direction n of a sequence, the cell equation</span>
+<span class="cm"> * gets the term c_n M_aux (psi_n - psi_{n-1/2}). Here c_n is the streaming-operator factor of the</span>
+<span class="cm"> * quadrature, and M_aux is the mass matrix with one power of r less than the primary matrices.</span>
+<span class="cm"> * After direction n, the edge flux is psi_{n+1/2} = (psi_n - (1 - tau_n) psi_{n-1/2}) / tau_n,</span>
+<span class="cm"> * where tau_n is the diamond-difference factor. In 1D spherical geometry, the primary PWLD</span>
+<span class="cm"> * matrices use weight r^2 and M_aux uses weight r. The spherical streaming factor is</span>
+<span class="cm"> * alpha_{n+1/2}/(w_n tau_n) + 2 mu_n. The recurrence starts at the zero-weight direction</span>
+<span class="cm"> * mu = -1, which has no angular term.</span>
+<span class="cm"> *</span>
+<span class="cm"> * The zero-weight direction that streams away from the axis (RZ) or the center (1D sphere) is the</span>
+<span class="cm"> * last direction of a sequence. The kernels do not solve it, because its cell matrix can be</span>
+<span class="cm"> * singular. Its flux is the edge flux psi_{N+1/2}. Zero-weight directions add nothing to the flux</span>
+<span class="cm"> * moments. A boundary face with all vertices at r = 0 has no inflow.</span>
+<span class="cm"> *</span>
+<span class="cm"> * The host scheduler calls the hook for one ready cell at a time. Angular-edge storage is local</span>
+<span class="cm"> * to each owned cell and groupset. Only spatial upwind fluxes cross rank boundaries.</span>
+<span class="cm"> * Angle-set dependencies keep each cell's directions in sequence even when a cut face uses</span>
+<span class="cm"> * delayed flux. Surface reflection uses the configured boundary dependency. Opposing</span>
+<span class="cm"> * reflecting boundaries lag the incoming flux on one boundary.</span>
+<span class="cm"> * The hook lives no longer than its problem and groupset.</span>
+<span class="cm"> */</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">CBCCurvilinearAngularTerms</span>
+<span class="p">{</span>
+<span class="k">public</span><span class="o">:</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Build the terms for one groupset.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param problem Curvilinear problem that owns the cell data and the secondary cell matrices.</span>
+<span class="cm">   * \param groupset Groupset to sweep. Its quadrature must be a CurvilinearProductQuadrature.</span>
+<span class="cm">   * \throw std::invalid_argument If the quadrature or the coordinate system is not curvilinear,</span>
+<span class="cm">   *        or if a direction is in no direction sequence.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">CBCCurvilinearAngularTerms</span><span class="p">(</span><span class="n">DiscreteOrdinatesProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">problem</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">LBSGroupset</span><span class="o">&amp;</span><span class="w"> </span><span class="n">groupset</span><span class="p">);</span>
+<span class="w">  </span><span class="n">CBCCurvilinearAngularTerms</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">CBCCurvilinearAngularTerms</span><span class="o">&amp;</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">delete</span><span class="p">;</span>
+<span class="w">  </span><span class="n">CBCCurvilinearAngularTerms</span><span class="o">&amp;</span><span class="w"> </span><span class="k">operator</span><span class="o">=</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">CBCCurvilinearAngularTerms</span><span class="o">&amp;</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">delete</span><span class="p">;</span>
+<span class="w">  </span><span class="n">CBCCurvilinearAngularTerms</span><span class="p">(</span><span class="n">CBCCurvilinearAngularTerms</span><span class="o">&amp;&amp;</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">delete</span><span class="p">;</span>
+<span class="w">  </span><span class="n">CBCCurvilinearAngularTerms</span><span class="o">&amp;</span><span class="w"> </span><span class="k">operator</span><span class="o">=</span><span class="p">(</span><span class="n">CBCCurvilinearAngularTerms</span><span class="o">&amp;&amp;</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">delete</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Select the cell for the next direction.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param cell_local_id Rank-local cell index.</span>
+<span class="cm">   * \param cell Sweep data for that cell.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">BeginCell</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">cell_local_id</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">AAHCellSweepData</span><span class="o">::</span><span class="n">Cell</span><span class="o">&amp;</span><span class="w"> </span><span class="n">cell</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Select a direction of the current cell.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param direction Quadrature direction index.</span>
+<span class="cm">   * \param omega Direction vector.</span>
+<span class="cm">   * \param weight Quadrature weight.</span>
+<span class="cm">   * \return False for a zero-weight outward radial direction, which skips the cell solve.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">BeginDirection</span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">direction</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">Vector3</span><span class="o">&amp;</span><span class="w"> </span><span class="n">omega</span><span class="p">,</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">weight</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Add the angular-derivative terms to the cell system.</span>
+<span class="cm">   *</span>
+<span class="cm">   * Add c_n M_aux to A and c_n M_aux psi_{n-1/2} to b.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param A Cell matrix in row-major order.</span>
+<span class="cm">   * \param b Node-major right-hand sides with group as the inner index.</span>
+<span class="cm">   * \param num_nodes Number of cell nodes.</span>
+<span class="cm">   * \param num_groups Number of groups in the groupset.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">AddAngularTerms</span><span class="p">(</span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">A</span><span class="p">,</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">b</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_nodes</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_groups</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Add the angular-derivative terms to the cell system.</span>
+<span class="cm">   *</span>
+<span class="cm">   * Add c_n M_aux to A and c_n M_aux psi_{n-1/2} to b.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param A Cell matrix in row-major order.</span>
+<span class="cm">   * \param b Right-hand-side vectors indexed by group.</span>
+<span class="cm">   * \param num_nodes Number of cell nodes.</span>
+<span class="cm">   * \param num_groups Number of groups in the groupset.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">AddAngularTerms</span><span class="p">(</span><span class="n">DenseMatrix</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">A</span><span class="p">,</span>
+<span class="w">                       </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">Vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&gt;&amp;</span><span class="w"> </span><span class="n">b</span><span class="p">,</span>
+<span class="w">                       </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_nodes</span><span class="p">,</span>
+<span class="w">                       </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_groups</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Check whether the current cell face can receive boundary inflow.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param cell_local_id Rank-local index of the current cell.</span>
+<span class="cm">   * \param f Face index in the current cell.</span>
+<span class="cm">   * \return False for a boundary face with all vertices at r = 0.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">HasBoundaryInflow</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">cell_local_id</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">f</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Check whether this direction contributes to the flux moments.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param weight Quadrature weight.</span>
+<span class="cm">   * \return True if the weight is nonzero.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">AddsMoments</span><span class="p">(</span><span class="kt">double</span><span class="w"> </span><span class="n">weight</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">weight</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mf">0.0</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Set the unsolved direction flux from the angular edge flux.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param b Node-major flux with group as the inner index.</span>
+<span class="cm">   * \param num_nodes Number of cell nodes.</span>
+<span class="cm">   * \param num_groups Number of groups in the groupset.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">SetUnsolvedFlux</span><span class="p">(</span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">b</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_nodes</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_groups</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Set the unsolved direction flux from the angular edge flux.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param b Flux vectors indexed by group.</span>
+<span class="cm">   * \param num_nodes Number of cell nodes.</span>
+<span class="cm">   * \param num_groups Number of groups in the groupset.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">SetUnsolvedFlux</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">Vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&gt;&amp;</span><span class="w"> </span><span class="n">b</span><span class="p">,</span>
+<span class="w">                       </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_nodes</span><span class="p">,</span>
+<span class="w">                       </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_groups</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Advance the angular edge flux using the solved direction flux.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param b Node-major solved flux with group as the inner index.</span>
+<span class="cm">   * \param num_nodes Number of cell nodes.</span>
+<span class="cm">   * \param num_groups Number of groups in the groupset.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">EndDirection</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">b</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_nodes</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_groups</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Advance the angular edge flux using the solved direction flux.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param b Solved flux vectors indexed by group.</span>
+<span class="cm">   * \param num_nodes Number of cell nodes.</span>
+<span class="cm">   * \param num_groups Number of groups in the groupset.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span>
+<span class="w">  </span><span class="nf">EndDirection</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">Vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&gt;&amp;</span><span class="w"> </span><span class="n">b</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_nodes</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_groups</span><span class="p">);</span>
+
+<span class="k">private</span><span class="o">:</span>
+<span class="w">  </span><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">class</span><span class="w"> </span><span class="nc">MatrixEntry</span><span class="p">,</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">RightHandSide</span><span class="o">&gt;</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="n">AddStreamingTerms</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_nodes</span><span class="p">,</span>
+<span class="w">                         </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_groups</span><span class="p">,</span>
+<span class="w">                         </span><span class="n">MatrixEntry</span><span class="w"> </span><span class="n">matrix</span><span class="p">,</span>
+<span class="w">                         </span><span class="n">RightHandSide</span><span class="w"> </span><span class="n">rhs</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">class</span><span class="w"> </span><span class="nc">RightHandSide</span><span class="o">&gt;</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="n">AdvanceEdgeFlux</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_nodes</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_groups</span><span class="p">,</span><span class="w"> </span><span class="n">RightHandSide</span><span class="w"> </span><span class="n">rhs</span><span class="p">);</span>
+
+<span class="w">  </span><span class="c1">/// Quadrature that defines direction sequences and angular coefficients.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">CurvilinearProductQuadrature</span><span class="o">&amp;</span><span class="w"> </span><span class="n">quadrature_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Index of r in a direction or a vertex: 0 (x) in RZ geometry and 2 (z) in 1D spherical.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">radial_coordinate_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Direction sequence of each direction.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">direction_sequence_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Number of direction sequences.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_sequences_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Number of groups in the groupset.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_groups_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Start of the M_aux matrix of each local cell in aux_matrices_.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">aux_offsets_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Row-major M_aux matrices of the local cells.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">aux_matrices_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// One flag for each local cell face, at its index in the cell face data: 1 if no inflow.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint8_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">zero_radius_boundary_faces_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Edge flux, at ((node * num_sequences) + sequence) * num_groups + group.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">edge_flux_</span><span class="p">;</span>
+
+<span class="w">  </span><span class="c1">/// Auxiliary mass matrix of the current cell.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">cell_aux_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Offset of the current cell in the face data.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">cell_face_offset_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// First node index of the current cell.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">cell_first_node_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Address of the current cell and sequence in the angular edge flux.</span>
+<span class="w">  </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">direction_edge_flux_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Angular streaming coefficient of the current direction.</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">streaming_factor_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Coefficient of the solved direction flux in the edge update.</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">edge_factor_new_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1.0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Coefficient of the incoming edge flux in the edge update.</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">edge_factor_old_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.0</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Host CBC sweep chunk for 2D RZ and 1D spherical geometry.</span>
+<span class="cm"> *</span>
+<span class="cm"> * The chunk sweeps a cell with the shared host CBC kernels and adds the angular-derivative terms</span>
+<span class="cm"> * of CBCCurvilinearAngularTerms.</span>
+<span class="cm"> * The chunk borrows its problem and groupset. The host scheduler calls it from one thread.</span>
+<span class="cm"> */</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">CBCSweepChunkCurvilinear</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="k">public</span><span class="w"> </span><span class="n">CBCSweepChunk</span>
+<span class="p">{</span>
+<span class="k">public</span><span class="o">:</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Sweep chunk for one groupset of a curvilinear problem.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param problem Curvilinear problem that owns the flux and cell data.</span>
+<span class="cm">   * \param groupset Groupset to sweep. Its quadrature must be a CurvilinearProductQuadrature.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">CBCSweepChunkCurvilinear</span><span class="p">(</span><span class="n">DiscreteOrdinatesProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">problem</span><span class="p">,</span><span class="w"> </span><span class="n">LBSGroupset</span><span class="o">&amp;</span><span class="w"> </span><span class="n">groupset</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Sweep the current cell for the angles in the angle set.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param angle_set Angle set for the sweep.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Sweep</span><span class="p">(</span><span class="n">AngleSet</span><span class="o">&amp;</span><span class="w"> </span><span class="n">angle_set</span><span class="p">)</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
+
+<span class="w">  </span><span class="c1">/// Angular-derivative terms that the shared CBC kernels add.</span>
+<span class="w">  </span><span class="n">CBCCurvilinearAngularTerms</span><span class="o">&amp;</span><span class="w"> </span><span class="nf">GetAngularTerms</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">angular_terms_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="k">private</span><span class="o">:</span>
+<span class="w">  </span><span class="k">using</span><span class="w"> </span><span class="n">SweepFunc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">(</span><span class="n">CBCSweepChunkCurvilinear</span><span class="o">::*</span><span class="p">)(</span><span class="n">AngleSet</span><span class="o">&amp;</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Select the curvilinear cell sweep kernel.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param num_nodes Number of nodes in the cell.</span>
+<span class="cm">   * \return Fixed-node sweep for 2 through 8 nodes or the generic sweep otherwise.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">SweepFunc</span><span class="w"> </span><span class="nf">SelectSweepKernel</span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">num_nodes</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Dispatch a sweep by cell node count.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param angle_set Angle set for the sweep.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Sweep_Unified</span><span class="p">(</span><span class="n">AngleSet</span><span class="o">&amp;</span><span class="w"> </span><span class="n">angle_set</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Sweep a cell with a runtime node count.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param angle_set Angle set for the sweep.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Sweep_Generic</span><span class="p">(</span><span class="n">AngleSet</span><span class="o">&amp;</span><span class="w"> </span><span class="n">angle_set</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Sweep a cell with a fixed node count.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \tparam NumNodes Number of cell nodes, from 2 through 8.</span>
+<span class="cm">   * \param angle_set Angle set for the sweep.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">NumNodes</span><span class="o">&gt;</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="n">Sweep_FixedN</span><span class="p">(</span><span class="n">AngleSet</span><span class="o">&amp;</span><span class="w"> </span><span class="n">angle_set</span><span class="p">);</span>
+
+<span class="w">  </span><span class="c1">/// Angular-derivative data for this groupset.</span>
+<span class="w">  </span><span class="n">CBCCurvilinearAngularTerms</span><span class="w"> </span><span class="n">angular_terms_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Sweep kernel selected for the supported cell sizes.</span>
+<span class="w">  </span><span class="n">SweepFunc</span><span class="w"> </span><span class="n">curvilinear_sweep_impl_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Return the angular terms for a curvilinear sweep.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \param sweep_chunk Curvilinear sweep chunk.</span>
+<span class="cm"> * \return Mutable angular terms owned by the chunk.</span>
+<span class="cm"> */</span>
+<span class="kr">inline</span><span class="w"> </span><span class="n">CBCCurvilinearAngularTerms</span><span class="o">&amp;</span>
+<span class="nf">GetCBCAngularTerms</span><span class="p">(</span><span class="n">CBCSweepChunkCurvilinear</span><span class="o">&amp;</span><span class="w"> </span><span class="n">sweep_chunk</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">sweep_chunk</span><span class="p">.</span><span class="n">GetAngularTerms</span><span class="p">();</span>
+<span class="p">}</span>
+
+<span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn</span>
+</pre></div>
+</div>
+</section>
+
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023-present, OpenSn team.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

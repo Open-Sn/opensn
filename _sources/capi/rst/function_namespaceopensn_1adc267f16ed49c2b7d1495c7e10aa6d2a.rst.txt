@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1adc267f16ed49c2b7d1495c7e10aa6d2a:
+
+Function opensn::GetCBCAngularTerms(CBCSweepChunkCurvilinear&)
+==============================================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_curvilinear_problem_sweep_chunks_cbc_sweep_chunk_curvilinear.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::GetCBCAngularTerms(CBCSweepChunkCurvilinear&)
+   :project: opensn

@@ -92,32 +92,349 @@
 
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/spds/spds.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/sweep.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstddef&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;memory&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;optional&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;set&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;span&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;unordered_map&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;utility&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
 
 <span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span>
 <span class="p">{</span>
 
-<span class="c1">/// CBC sweep-plane data structure.</span>
+<span class="c1">/// Cell-by-cell sweep ordering with task dependencies.</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">CBC_SPDS</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="k">public</span><span class="w"> </span><span class="n">SPDS</span>
 <span class="p">{</span>
 <span class="k">public</span><span class="o">:</span>
+<span class="w">  </span><span class="c1">/// Host task graph in compressed sparse row format, indexed by local cell ID.</span>
+<span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">HostTaskGraph</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">/// Cell pointers from the SPDS mesh.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">Cell</span><span class="o">*&gt;</span><span class="w"> </span><span class="n">cells</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Start of each cell's entries in successors. The last entry is the end offset.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">successor_offsets</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Downwind cell IDs. Each ordinary local outgoing face contributes one entry.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">successors</span><span class="p">;</span>
+<span class="w">  </span><span class="p">};</span>
+
+<span class="w">  </span><span class="c1">/// Task representation that sweep setup selects.</span>
+<span class="w">  </span><span class="k">enum</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">TaskStorage</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="n">DEVICE_TASKS</span><span class="p">,</span><span class="w"> </span><span class="c1">///&lt; Per-cell task objects for device sweeps and task-list callers.</span>
+<span class="w">    </span><span class="n">HOST_CSR</span><span class="w">      </span><span class="c1">///&lt; Host compressed sparse row task arrays.</span>
+<span class="w">  </span><span class="p">};</span>
+
+<span class="w">  </span><span class="c1">/// Dependency through a local face from the upwind cell to the downwind cell.</span>
+<span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">LocalFaceEdge</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">/// Local ID of the upwind cell.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">upwind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Local ID of the downwind cell.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">downwind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Face weight in face nodes.</span>
+<span class="w">    </span><span class="kt">double</span><span class="w"> </span><span class="n">weight</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.0</span><span class="p">;</span>
+<span class="w">  </span><span class="p">};</span>
+
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Constructs a cell-by-cell sweep-plane data structure (SPDS) with the given direction and grid.</span>
+<span class="cm">   * Cell-by-cell sweep ordering for one direction and mesh.</span>
 <span class="cm">   *</span>
+<span class="cm">   * \param id Process-independent CBC SPDS ordinal.</span>
 <span class="cm">   * \param omega The angular direction vector.</span>
 <span class="cm">   * \param grid Reference to the grid.</span>
-<span class="cm">   * \param face_neighbor_info Cached neighbor information for every local cell face.</span>
-<span class="cm">   * \param allow_cycles Whether cycles are allowed in the local sweep dependency graph.</span>
+<span class="cm">   * \param face_neighbor_info Cached neighbor information for every local cell face. The SPDS</span>
+<span class="cm">   * keeps a shared reference and uses it again when it rebuilds its tasks. Must not be null.</span>
+<span class="cm">   * \param allow_cycles True to permit local and nonlocal cycle cuts.</span>
+<span class="cm">   * \param task_storage Task representation. Runtime setup selects it from use_gpus.</span>
+<span class="cm">   * Direct C++ calls use per-cell tasks by default.</span>
 <span class="cm">   */</span>
-<span class="w">  </span><span class="n">CBC_SPDS</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Vector3</span><span class="o">&amp;</span><span class="w"> </span><span class="n">omega</span><span class="p">,</span>
+<span class="w">  </span><span class="n">CBC_SPDS</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">id</span><span class="p">,</span>
+<span class="w">           </span><span class="k">const</span><span class="w"> </span><span class="n">Vector3</span><span class="o">&amp;</span><span class="w"> </span><span class="n">omega</span><span class="p">,</span>
 <span class="w">           </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">Mesh</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">grid</span><span class="p">,</span>
-<span class="w">           </span><span class="k">const</span><span class="w"> </span><span class="n">SPDSFaceNeighborInfoVec</span><span class="o">&amp;</span><span class="w"> </span><span class="n">face_neighbor_info</span><span class="p">,</span>
-<span class="w">           </span><span class="kt">bool</span><span class="w"> </span><span class="n">allow_cycles</span><span class="p">);</span>
+<span class="w">           </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">SPDSFaceNeighborInfoVec</span><span class="o">&gt;</span><span class="w"> </span><span class="n">face_neighbor_info</span><span class="p">,</span>
+<span class="w">           </span><span class="kt">bool</span><span class="w"> </span><span class="n">allow_cycles</span><span class="p">,</span>
+<span class="w">           </span><span class="n">TaskStorage</span><span class="w"> </span><span class="n">task_storage</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">TaskStorage</span><span class="o">::</span><span class="n">DEVICE_TASKS</span><span class="p">);</span>
 
+<span class="w">  </span><span class="c1">/// Directed face between two cells in the distributed graph.</span>
+<span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">CellEdge</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">/// Global ID of the upwind cell.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">upwind</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Global ID of the downwind cell.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">downwind</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Face index in the upwind cell.</span>
+<span class="w">    </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">upwind_face</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Face index in the downwind cell.</span>
+<span class="w">    </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">downwind_face</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Number of nodes on the face.</span>
+<span class="w">    </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_nodes</span><span class="p">;</span>
+<span class="w">  </span><span class="p">};</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Select nonlocal faces to cut in the cyclic components of the cell graph.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param owners MPI rank by global cell ID for the graph vertices.</span>
+<span class="cm">   * \param edges Directed faces. The graph includes only edges with both endpoints in owners.</span>
+<span class="cm">   * \param ranks Number of ranks in the communicator.</span>
+<span class="cm">   * \return Nonlocal edges to lag to break cycles.</span>
+<span class="cm">   * \throw std::logic_error If an owner rank is invalid or a candidate cut has no face nodes.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">CellEdge</span><span class="o">&gt;</span>
+<span class="w">  </span><span class="n">SelectRemoteCycleFaces</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">unordered_map</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">owners</span><span class="p">,</span>
+<span class="w">                         </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">CellEdge</span><span class="o">&gt;</span><span class="w"> </span><span class="n">edges</span><span class="p">,</span>
+<span class="w">                         </span><span class="kt">int</span><span class="w"> </span><span class="n">ranks</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Select and apply nonlocal face cuts after local cycle breaking.</span>
+<span class="cm">   *</span>
+<span class="cm">   * All ranks call this method with the same ordering list and owners. Each local task graph must</span>
+<span class="cm">   * be acyclic.</span>
+<span class="cm">   * Existing nonlocal cuts remain in the ordering.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param orderings Sweep orderings to process.</span>
+<span class="cm">   * \param neighbors Shared face-neighbor cache used to construct every ordering.</span>
+<span class="cm">   * \param owners Rank assigned to each rank graph, identical on all ranks.</span>
+<span class="cm">   * \param max_threads Maximum host setup threads for independent orderings.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">BreakCycles</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">CBC_SPDS</span><span class="o">&gt;&gt;&amp;</span><span class="w"> </span><span class="n">orderings</span><span class="p">,</span>
+<span class="w">                          </span><span class="k">const</span><span class="w"> </span><span class="n">SPDSFaceNeighborInfoVec</span><span class="o">&amp;</span><span class="w"> </span><span class="n">neighbors</span><span class="p">,</span>
+<span class="w">                          </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">owners</span><span class="p">,</span>
+<span class="w">                          </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">max_threads</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
+
+<span class="w">  </span><span class="c1">/// First cyclic ordering and one global cell that remains in its unresolved graph.</span>
+<span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">CyclicOrdering</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">/// Index of the sweep ordering in the input sequence.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">index</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Lowest global ID among the unpeeled cells on all ranks.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">lowest_remaining_cell</span><span class="p">;</span>
+<span class="w">  </span><span class="p">};</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Check no-lag orderings together without changing tasks or choosing cuts.</span>
+<span class="cm">   * All ranks supply the same sequence of locally acyclic orderings on one grid.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param orderings Non-null CBC orderings with AllowCycles false.</span>
+<span class="cm">   * \param owners Rank assigned to each rank graph, identical on all ranks.</span>
+<span class="cm">   * \param max_threads Local setup thread budget. Zero requests one thread.</span>
+<span class="cm">   * \return First cyclic ordering and its lowest unpeeled global cell ID, or std::nullopt.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">CyclicOrdering</span><span class="o">&gt;</span>
+<span class="w">  </span><span class="n">FindFirstCyclicOrdering</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">CBC_SPDS</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">orderings</span><span class="p">,</span>
+<span class="w">                          </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">owners</span><span class="p">,</span>
+<span class="w">                          </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">max_threads</span><span class="p">);</span>
+
+<span class="w">  </span><span class="c1">/// Return the cached neighbor information for every local cell face.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">SPDSFaceNeighborInfoVec</span><span class="o">&amp;</span><span class="w"> </span><span class="nf">GetFaceNeighborInfo</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">noexcept</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="o">*</span><span class="n">face_neighbor_info_</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Reverse a face orientation.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param face Orientation in the original sweep direction.</span>
+<span class="cm">   * \return Outgoing for incoming, incoming for outgoing, and parallel for parallel.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">FaceOrientation</span><span class="w"> </span><span class="nf">ReverseFace</span><span class="p">(</span><span class="n">FaceOrientation</span><span class="w"> </span><span class="n">face</span><span class="p">)</span><span class="w"> </span><span class="k">noexcept</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">face</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">FaceOrientation</span><span class="o">::</span><span class="n">INCOMING</span><span class="p">)</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">FaceOrientation</span><span class="o">::</span><span class="n">OUTGOING</span><span class="p">;</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">face</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">FaceOrientation</span><span class="o">::</span><span class="n">OUTGOING</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">FaceOrientation</span><span class="o">::</span><span class="n">INCOMING</span>
+<span class="w">                                             </span><span class="o">:</span><span class="w"> </span><span class="n">FaceOrientation</span><span class="o">::</span><span class="n">PARALLEL</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="c1">/// Local candidate keys only. Confirm matches against the actual orientations.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">GetOrientationHash</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">noexcept</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">orientation_hash_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">GetReverseOrientationHash</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">noexcept</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">reverse_orientation_hash_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="c1">/// Return the CBC SPDS ordinal, which is the same on all ranks.</span>
+<span class="w">  </span><span class="kt">int</span><span class="w"> </span><span class="nf">GetId</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">noexcept</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">id_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Check whether CBC may break cycles.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \return True if cycle cuts may use lagged angular flux.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">AllowCycles</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">noexcept</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">allow_cycles_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return the per-cell task list.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \return Reference to the task list that this SPDS owns. A task rebuild replaces the list.</span>
+<span class="cm">   * \throw std::logic_error If this SPDS uses HOST_CSR storage.</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">Task</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">GetTaskList</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Prepare the host CSR graph during angle set construction.</span>
+<span class="cm">   * A device-task SPDS caches a CSR graph for host callers. Call only during setup.</span>
+<span class="cm">   * Keep task rebuilds and sweeps separate from this call.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \return Read-only reference valid until the next task rebuild or SPDS destruction.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">HostTaskGraph</span><span class="o">&amp;</span><span class="w"> </span><span class="nf">PrepareHostTaskGraph</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return the host task graph.</span>
+<span class="cm">   * Reset angle sets before a task rebuild. For DEVICE_TASKS, call PrepareHostTaskGraph first.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \return Read-only graph that the SPDS owns. A task rebuild replaces its arrays.</span>
+<span class="cm">   * \throw std::logic_error If the host graph is unavailable.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">HostTaskGraph</span><span class="o">&amp;</span><span class="w"> </span><span class="nf">GetHostTaskGraph</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return the ordinary local successors of a cell during setup.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param cell Local cell index.</span>
+<span class="cm">   * \return Read-only view valid until the task graph is rebuilt.</span>
+<span class="cm">   * \throw std::out_of_range If cell is outside the local task range.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">GetLocalSuccessors</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">cell</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Check whether a nonlocal face uses lagged angular flux.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param cell Local cell index.</span>
+<span class="cm">   * \param face Face index in the cell.</span>
+<span class="cm">   * \return True if the face is cut in this ordering.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">IsDelayedRemoteFace</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">cell</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="c1">/// Return the nonlocal face cuts in flat face index order.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">GetRemoteCycleFaces</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">remote_cycle_faces_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="c1">/// Return the initial count of unsatisfied dependencies for each local task.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">GetInitialTaskDependencyCounts</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">noexcept</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">initial_task_dependency_counts_</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="c1">/// Return the stack of initially ready tasks in local cell order.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">GetInitialReadyTasks</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">noexcept</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">initial_ready_tasks_</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Check whether a local dependency uses lagged angular flux.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param upwind_local_id Local ID of the upwind cell.</span>
+<span class="cm">   * \param downwind_local_id Local ID of the downwind cell.</span>
+<span class="cm">   * \return True when the cell pair belongs to the local feedback arc set.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">IsDelayedLocalDependency</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">upwind_local_id</span><span class="p">,</span>
+<span class="w">                                </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">downwind_local_id</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">noexcept</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return the cell-face offsets that host CBC FLUDS common data shares.</span>
+<span class="cm">   * The vector lives as long as this SPDS.</span>
+<span class="cm">   * Keep the mesh fixed while FLUDS common data uses the offsets.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \return Prefix offsets owned by the SPDS and valid for its lifetime.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">GetCellFaceOffsets</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">noexcept</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">cell_face_orientations_</span><span class="p">.</span><span class="n">GetOffsets</span><span class="p">();</span>
+<span class="w">  </span><span class="p">}</span>
+
 <span class="k">protected</span><span class="o">:</span>
-<span class="w">  </span><span class="c1">/// Cell-by-cell task list.</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Replace nonlocal face cuts before FLUDS setup.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param faces Flat indices of the directed nonlocal faces to cut.</span>
+<span class="cm">   * \throw std::logic_error If the faces are invalid or duplicated, or the cycle setting forbids</span>
+<span class="cm">   * the change.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="n">ApplyRemoteCycleFaces</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">faces</span><span class="p">);</span>
+
+<span class="w">  </span><span class="c1">/// Cached neighbor information for every local cell face. All orderings share one copy.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">SPDSFaceNeighborInfoVec</span><span class="o">&gt;</span><span class="w"> </span><span class="n">face_neighbor_info_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Ordinal that orders CBC collectives and has the same value on all ranks.</span>
+<span class="w">  </span><span class="kt">int</span><span class="w"> </span><span class="n">id_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Flag that permits lagged angular flux to break cycles.</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">allow_cycles_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Task representation for the lifetime of this SPDS.</span>
+<span class="w">  </span><span class="n">TaskStorage</span><span class="w"> </span><span class="n">task_storage_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Per-cell tasks. Host CSR uses no per-cell task list.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">Task</span><span class="o">&gt;</span><span class="w"> </span><span class="n">task_list_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Host CSR arrays. A device ordering creates them only for host callers.</span>
+<span class="w">  </span><span class="k">mutable</span><span class="w"> </span><span class="n">HostTaskGraph</span><span class="w"> </span><span class="n">host_task_graph_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Contiguous initial dependency counts for each angle set to copy at sweep reset.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">initial_task_dependency_counts_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Initially ready tasks in local-cell order.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">initial_ready_tasks_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Flat face indices for nonlocal face cuts.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">remote_cycle_faces_</span><span class="p">;</span>
+
+<span class="w">  </span><span class="c1">/// Delayed local upwind-to-downwind cell dependencies.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">set</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">delayed_local_dependency_set_</span><span class="p">;</span>
+
+<span class="k">public</span><span class="o">:</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Build the local cell graph. Remove a weighted feedback arc set (FAS) from it.</span>
+<span class="cm">   * Combine parallel faces into one edge with the sum of their weights. Use first-face order.</span>
+<span class="cm">   * A cut edge delays every face from the upwind cell to the downwind cell.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param graph Graph with one vertex per local cell and no edges. On return it holds the</span>
+<span class="cm">   * acyclic cell graph.</span>
+<span class="cm">   * \param face_edges One entry per outgoing local face. The upwind and downwind cells differ.</span>
+<span class="cm">   * \return Pairs of upwind and downwind cells for edges in the FAS.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">pair</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;&gt;</span>
+<span class="w">  </span><span class="n">RemoveLocalCellCycles</span><span class="p">(</span><span class="n">Graph</span><span class="o">&amp;</span><span class="w"> </span><span class="n">graph</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">LocalFaceEdge</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">face_edges</span><span class="p">);</span>
+
+<span class="k">private</span><span class="o">:</span>
+<span class="w">  </span><span class="c1">/// Hash of the local face orientations.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">orientation_hash_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Hash of the reversed local face orientations.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">reverse_orientation_hash_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+
+<span class="w">  </span><span class="c1">/// Replacement task state before publication.</span>
+<span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">PendingTasks</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">/// Device task list.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">Task</span><span class="o">&gt;</span><span class="w"> </span><span class="n">tasks</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Compact host task graph.</span>
+<span class="w">    </span><span class="n">HostTaskGraph</span><span class="w"> </span><span class="n">host_graph</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Initial host dependency count of each task.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">dependency_counts</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Host tasks that start with no pending dependencies.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">ready_tasks</span><span class="p">;</span>
+<span class="w">  </span><span class="p">};</span>
+
+<span class="w">  </span><span class="c1">/// Face cuts and their replacement task state before publication.</span>
+<span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">PendingCuts</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">/// Sorted flat indices of the cut faces.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">faces</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Task state with the cuts applied.</span>
+<span class="w">    </span><span class="n">PendingTasks</span><span class="w"> </span><span class="n">tasks</span><span class="p">;</span>
+<span class="w">  </span><span class="p">};</span>
+
+<span class="w">  </span><span class="n">PendingTasks</span><span class="w"> </span><span class="nf">MakeTaskList</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">remote_cuts</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<span class="w">  </span><span class="n">PendingTasks</span><span class="w"> </span><span class="nf">MakeHostTaskGraph</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">remote_cuts</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">HostTaskGraph</span><span class="w"> </span><span class="nf">MakeHostTaskGraphFromTasks</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">Task</span><span class="o">&gt;</span><span class="w"> </span><span class="n">tasks</span><span class="p">);</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">PublishTasks</span><span class="p">(</span><span class="n">PendingTasks</span><span class="w"> </span><span class="n">pending</span><span class="p">)</span><span class="w"> </span><span class="k">noexcept</span><span class="p">;</span>
+<span class="w">  </span><span class="n">PendingCuts</span><span class="w"> </span><span class="nf">StageRemoteCycleFaces</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">faces</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">PublishRemoteCycleFaces</span><span class="p">(</span><span class="n">PendingCuts</span><span class="w"> </span><span class="n">pending</span><span class="p">)</span><span class="w"> </span><span class="k">noexcept</span><span class="p">;</span>
+
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">CyclicOrdering</span><span class="o">&gt;</span>
+<span class="w">  </span><span class="n">ProcessCellGraphs</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">CBC_SPDS</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">orderings</span><span class="p">,</span>
+<span class="w">                    </span><span class="k">const</span><span class="w"> </span><span class="n">SPDSFaceNeighborInfoVec</span><span class="o">*</span><span class="w"> </span><span class="n">neighbors</span><span class="p">,</span>
+<span class="w">                    </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">owners</span><span class="p">,</span>
+<span class="w">                    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">max_threads</span><span class="p">,</span>
+<span class="w">                    </span><span class="kt">bool</span><span class="w"> </span><span class="n">check_only</span><span class="p">);</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">CyclicOrdering</span><span class="o">&gt;</span>
+<span class="w">  </span><span class="n">ProcessCellGraphBatch</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">CBC_SPDS</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">orderings</span><span class="p">,</span>
+<span class="w">                        </span><span class="k">const</span><span class="w"> </span><span class="n">SPDSFaceNeighborInfoVec</span><span class="o">&amp;</span><span class="w"> </span><span class="n">neighbors</span><span class="p">,</span>
+<span class="w">                        </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">owners</span><span class="p">,</span>
+<span class="w">                        </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">max_threads</span><span class="p">,</span>
+<span class="w">                        </span><span class="kt">bool</span><span class="w"> </span><span class="n">check_only</span><span class="p">);</span>
 <span class="p">};</span>
 
 <span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn</span>

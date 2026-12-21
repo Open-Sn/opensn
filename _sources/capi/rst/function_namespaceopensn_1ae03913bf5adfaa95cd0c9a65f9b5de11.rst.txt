@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1ae03913bf5adfaa95cd0c9a65f9b5de11:
+
+Function opensn::PrepareOutgoingFaces
+=====================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_chunks_cbc_sweep_kernels.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::PrepareOutgoingFaces(CBCSweepWorkspace&, CBC_FLUDS&, const Cell&, std::span<const AAHCellSweepData::Face>, std::size_t, std::span<const FaceOrientation>, const OutflowBank&, CellOutflowView&, unsigned int)
+   :project: opensn

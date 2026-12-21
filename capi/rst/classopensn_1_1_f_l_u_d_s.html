@@ -250,6 +250,18 @@
 <dd></dd></dl>
 
 <dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn5FLUDS29GetDelayedPsiLayoutIdentifierEv">
+<span class="target" id="classopensn_1_1_f_l_u_d_s_1a66f98a4948c0fbc711640d0a644bd44d"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint64_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetDelayedPsiLayoutIdentifier</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn5FLUDS29GetDelayedPsiLayoutIdentifierEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Identify the order of lagged angular flux in local and nonlocal banks for restart fingerprints. </p>
+<p>Zero denotes the base AAH layout and contributes nothing to the fingerprint. Override this method for a different order. Change the identifier when the order changes.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Identifier for the order of values in the delayed banks. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn5FLUDS21HasDelayedAngularFluxEv">
 <span class="target" id="classopensn_1_1_f_l_u_d_s_1a0f105e5052bf2d4459e9d70149432c7d"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">HasDelayedAngularFlux</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn5FLUDS21HasDelayedAngularFluxEv" title="Link to this definition"></a><br /></dt>
 <dd><p>Whether this <a class="reference internal" href="#classopensn_1_1_f_l_u_d_s"><span class="std std-ref">FLUDS</span></a> stores delayed (lagged) angular fluxes, within or between locations. </p>

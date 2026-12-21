@@ -121,7 +121,15 @@
 <span class="w">  </span><span class="p">}</span>
 <span class="p">}</span>
 
-<span class="c1">/// Abort if a rank fails after its peers can enter an MPI operation.</span>
+<span class="cm">/**</span>
+<span class="cm"> * Run a setup step and abort if a rank fails after its peers can enter an MPI operation.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \tparam Function Setup callable type.</span>
+<span class="cm"> * \param function Setup step to run.</span>
+<span class="cm"> * \param phase Phase name used in the error message.</span>
+<span class="cm"> * \param comm Communicator to abort after a failure.</span>
+<span class="cm"> * \param activity Additional text identifying the failing activity.</span>
+<span class="cm"> */</span>
 <span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">Function</span><span class="o">&gt;</span>
 <span class="kt">void</span>
 <span class="n">RunSweepStepOrAbort</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Function</span><span class="o">&amp;</span><span class="w"> </span><span class="n">function</span><span class="p">,</span>
@@ -149,7 +157,14 @@
 <span class="w">                    </span><span class="p">});</span>
 <span class="p">}</span>
 
-<span class="c1">/// Abort if collective work fails, because peers may still be in an MPI call.</span>
+<span class="cm">/**</span>
+<span class="cm"> * Run collective work and abort on failure because peers may be in an MPI call.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \tparam Function Collective callable type.</span>
+<span class="cm"> * \param function Collective sequence to run.</span>
+<span class="cm"> * \param phase Phase name used in the error message.</span>
+<span class="cm"> * \param comm Communicator to abort after a failure.</span>
+<span class="cm"> */</span>
 <span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">Function</span><span class="o">&gt;</span>
 <span class="kt">void</span>
 <span class="n">RunSweepCollectiveSequence</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Function</span><span class="o">&amp;</span><span class="w"> </span><span class="n">function</span><span class="p">,</span>

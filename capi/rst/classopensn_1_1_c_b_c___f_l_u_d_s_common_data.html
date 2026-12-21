@@ -87,6 +87,15 @@
 <ul class="simple">
 <li><p>Defined in <a class="reference internal" href="file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_fluds_cbc_fluds_common_data.h.html#file-modules-linear-boltzmann-solvers-discrete-ordinates-problem-sweep-fluds-cbc-fluds-common-data-h"><span class="std std-ref">File cbc_fluds_common_data.h</span></a></p></li>
 </ul>
+<section id="nested-relationships">
+<h2>Nested Relationships<a class="headerlink" href="#nested-relationships" title="Link to this heading"></a></h2>
+<section id="nested-types">
+<h3>Nested Types<a class="headerlink" href="#nested-types" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p><a class="reference internal" href="structopensn_1_1_c_b_c___f_l_u_d_s_common_data_1_1_delayed_incoming_face.html#exhale-struct-structopensn-1-1-c-b-c-f-l-u-d-s-common-data-1-1-delayed-incoming-face"><span class="std std-ref">Struct CBC_FLUDSCommonData::DelayedIncomingFace</span></a></p></li>
+</ul>
+</section>
+</section>
 <section id="inheritance-relationships">
 <h2>Inheritance Relationships<a class="headerlink" href="#inheritance-relationships" title="Link to this heading"></a></h2>
 <section id="base-type">
@@ -101,23 +110,274 @@
 <dl class="cpp class">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn19CBC_FLUDSCommonDataE">
 <span class="target" id="classopensn_1_1_c_b_c___f_l_u_d_s_common_data"></span><span class="k"><span class="pre">class</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CBC_FLUDSCommonData</span></span></span><span class="w"> </span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="k"><span class="pre">public</span></span><span class="w"> </span><span class="n"><span class="pre">opensn</span></span><span class="p"><span class="pre">::</span></span><a class="reference internal" href="classopensn_1_1_f_l_u_d_s_common_data.html#_CPPv4N6opensn15FLUDSCommonDataE" title="opensn::FLUDSCommonData"><span class="n"><span class="pre">FLUDSCommonData</span></span></a><a class="headerlink" href="#_CPPv4N6opensn19CBC_FLUDSCommonDataE" title="Link to this definition"></a><br /></dt>
-<dd><p>Host CBC <a class="reference internal" href="classopensn_1_1_f_l_u_d_s.html#classopensn_1_1_f_l_u_d_s"><span class="std std-ref">FLUDS</span></a> common data. </p>
+<dd><p>Shared face-slot metadata for host CBC <a class="reference internal" href="classopensn_1_1_f_l_u_d_s.html#classopensn_1_1_f_l_u_d_s"><span class="std std-ref">FLUDS</span></a>. </p>
+<p>The <a class="reference internal" href="classopensn_1_1_s_p_d_s.html#classopensn_1_1_s_p_d_s"><span class="std std-ref">SPDS</span></a> and mesh must outlive this object. Complete beta setup before you construct <a class="reference internal" href="classopensn_1_1_f_l_u_d_s.html#classopensn_1_1_f_l_u_d_s"><span class="std std-ref">FLUDS</span></a> or query nonlocal slots. </p>
+<div class="breathe-sectiondef docutils container">
+<p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-types">Public Types</p>
+<dl class="cpp type">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn19CBC_FLUDSCommonData10LaggedFaceE">
+<span class="target" id="classopensn_1_1_c_b_c___f_l_u_d_s_common_data_1a4132cd7fe69de4f020605557aa6cdb15"></span><span class="k"><span class="pre">using</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">LaggedFace</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="n"><span class="pre">detail</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">CBCLaggedFace</span></span><a class="headerlink" href="#_CPPv4N6opensn19CBC_FLUDSCommonData10LaggedFaceE" title="Link to this definition"></a><br /></dt>
+<dd></dd></dl>
+
+<dl class="cpp type">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn19CBC_FLUDSCommonData12LaggedLayoutE">
+<span class="target" id="classopensn_1_1_c_b_c___f_l_u_d_s_common_data_1a97d8c4c03ea2ef0140dcf49ef96688d2"></span><span class="k"><span class="pre">using</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">LaggedLayout</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="n"><span class="pre">detail</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">CBCLaggedLayout</span></span><a class="headerlink" href="#_CPPv4N6opensn19CBC_FLUDSCommonData12LaggedLayoutE" title="Link to this definition"></a><br /></dt>
+<dd></dd></dl>
+
+</div>
 <div class="breathe-sectiondef docutils container">
 <p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-functions">Public Functions</p>
 <dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn19CBC_FLUDSCommonData26GetDelayedLayoutIdentifierENSt6size_tENSt6size_tE">
+<span class="target" id="classopensn_1_1_c_b_c___f_l_u_d_s_common_data_1a95ff4fa674d0e58ea2419daf78444719"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint64_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetDelayedLayoutIdentifier</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">angles</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">groups</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn19CBC_FLUDSCommonData26GetDelayedLayoutIdentifierENSt6size_tENSt6size_tE" title="Link to this definition"></a><br /></dt>
+<dd><p>Hash the old angular flux layout in its restart order. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>angles</strong> – Number of angles in the angle set. </p></li>
+<li><p><strong>groups</strong> – Number of groups in the groupset. </p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Identifier of the lagged flux layout on this rank. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn19CBC_FLUDSCommonData12FinalizeBetaEv">
 <span class="target" id="classopensn_1_1_c_b_c___f_l_u_d_s_common_data_1ad7ce3d5af57747b7c896d4eac940f48e"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">FinalizeBeta</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn19CBC_FLUDSCommonData12FinalizeBetaEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Exchange nonlocal face slots after parallel local construction. </p>
+<dd><p>Exchange nonlocal face slots and finalize the metadata. </p>
+<p>All ranks in mpi_comm call this function after local construction, in the same <a class="reference internal" href="classopensn_1_1_s_p_d_s.html#classopensn_1_1_s_p_d_s"><span class="std std-ref">SPDS</span></a> order.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Throws<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">logic_error</span></span></span> – If setup is complete, an exchange count is too large, or a received record is invalid or disagrees with the sweep graph. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn19CBC_FLUDSCommonData22InitializeBetaElementsERKNSt3mapIiNSt6vectorINSt8uint64_tEEEEERKNSt3mapIiNSt8uint64_tEEE">
+<span class="target" id="classopensn_1_1_c_b_c___f_l_u_d_s_common_data_1ae4c5b1886993e7a292a7ca44315af9d0"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">InitializeBetaElements</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">map</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">int</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint64_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">downstream_slot_records</span></span>, <span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">map</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">int</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint64_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">downstream_slot_limits</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn19CBC_FLUDSCommonData22InitializeBetaElementsERKNSt3mapIiNSt6vectorINSt8uint64_tEEEEERKNSt3mapIiNSt8uint64_tEEE" title="Link to this definition"></a><br /></dt>
+<dd><p>Finalize the face slots from exchanged records without MPI calls. </p>
+<p>Group records by destination rank. Each face has four uint64_t fields.</p>
+<p><ul class="simple">
+<li><p>Global ID of the downwind cell.</p></li>
+<li><p>Index of the incoming face.</p></li>
+<li><p>Receive slot or lagged node offset.</p></li>
+<li><p>Delayed flag (0 or 1).</p></li>
+</ul>
+</p>
+<p>Include each outgoing nonlocal face once with the delayed flag from the <a class="reference internal" href="classopensn_1_1_s_p_d_s.html#classopensn_1_1_s_p_d_s"><span class="std std-ref">SPDS</span></a>. If a setup check fails, the metadata stays unfinalized.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>downstream_slot_records</strong> – Complete incoming face records from all destination ranks. </p></li>
+<li><p><strong>downstream_slot_limits</strong> – Total ordinary receive slots on each destination rank. </p></li>
+</ul>
+</dd>
+<dt class="field-even">Throws<span class="colon">:</span></dt>
+<dd class="field-even"><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">logic_error</span></span></span> – If setup is complete or a record count, endpoint, slot, flag, or delayed classification is invalid, missing, or repeated. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn19CBC_FLUDSCommonData14CheckFinalizedEv">
+<span class="target" id="classopensn_1_1_c_b_c___f_l_u_d_s_common_data_1a80e3cd51128bcf910cd9c73e4044f0d1"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CheckFinalized</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn19CBC_FLUDSCommonData14CheckFinalizedEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Require finalized face metadata before allocating angular values. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Throws<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">logic_error</span></span></span> – If beta setup is incomplete. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn19CBC_FLUDSCommonData15GetLaggedLayoutEv">
+<span class="target" id="classopensn_1_1_c_b_c___f_l_u_d_s_common_data_1a64cfa9c0540a1fe893cfddb9d6e12249"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="#_CPPv4N6opensn19CBC_FLUDSCommonData12LaggedLayoutE" title="opensn::CBC_FLUDSCommonData::LaggedLayout"><span class="n"><span class="pre">LaggedLayout</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetLaggedLayout</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn19CBC_FLUDSCommonData15GetLaggedLayoutEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Return the layout of delayed faces and peers for this ordering. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn19CBC_FLUDSCommonData19GetDelayedSendSwapsENSt6size_tE">
+<span class="target" id="classopensn_1_1_c_b_c___f_l_u_d_s_common_data_1a120a9bc366c72d721f506f0719366330"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="kt"><span class="pre">auto</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetDelayedSendSwaps</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">peer</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn19CBC_FLUDSCommonData19GetDelayedSendSwapsENSt6size_tE" title="Link to this definition"></a><br /></dt>
+<dd></dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn19CBC_FLUDSCommonData30GetDelayedNonlocalOutgoingFaceENSt8uint32_tEj">
+<span class="target" id="classopensn_1_1_c_b_c___f_l_u_d_s_common_data_1a44ee83f591b047c2afa8b38a61e7d34a"></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="#_CPPv4N6opensn19CBC_FLUDSCommonData10LaggedFaceE" title="opensn::CBC_FLUDSCommonData::LaggedFace"><span class="n"><span class="pre">LaggedFace</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetDelayedNonlocalOutgoingFace</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">cell</span></span>, <span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">face</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn19CBC_FLUDSCommonData30GetDelayedNonlocalOutgoingFaceENSt8uint32_tEj" title="Link to this definition"></a><br /></dt>
+<dd><p>Return the send metadata for a delayed nonlocal outgoing face. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>cell</strong> – Local upwind cell ID. </p></li>
+<li><p><strong>face</strong> – Outgoing face index in that cell. </p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Face metadata that this common-data object owns. </p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn19CBC_FLUDSCommonData16NumIncomingFacesEv">
 <span class="target" id="classopensn_1_1_c_b_c___f_l_u_d_s_common_data_1a8cd804969f87439e0d5b70ccb3ded42e"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">NumIncomingFaces</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn19CBC_FLUDSCommonData16NumIncomingFacesEv" title="Link to this definition"></a><br /></dt>
-<dd></dd></dl>
+<dd><p>Count the ordinary incoming nonlocal faces. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Number of such faces in this ordering on this rank. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn19CBC_FLUDSCommonData23GetDelayedIncomingFacesEv">
+<span class="target" id="classopensn_1_1_c_b_c___f_l_u_d_s_common_data_1aaa95f256142b6626e8c56650faea3b85"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="#_CPPv4N6opensn19CBC_FLUDSCommonData19DelayedIncomingFaceE" title="opensn::CBC_FLUDSCommonData::DelayedIncomingFace"><span class="n"><span class="pre">DelayedIncomingFace</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetDelayedIncomingFaces</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn19CBC_FLUDSCommonData23GetDelayedIncomingFacesEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Return the delayed incoming faces of local cells, local and nonlocal, in local cell order and then face order. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Faces that this common-data object owns, final after construction. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn19CBC_FLUDSCommonData27GetNumDelayedLocalFaceNodesEv">
+<span class="target" id="classopensn_1_1_c_b_c___f_l_u_d_s_common_data_1aa46dd12e68598e01e033d547812d42da"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetNumDelayedLocalFaceNodes</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn19CBC_FLUDSCommonData27GetNumDelayedLocalFaceNodesEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Return the total number of delayed local face nodes. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn19CBC_FLUDSCommonData29GetTotalOrdinaryFaceSlotNodesEv">
+<span class="target" id="classopensn_1_1_c_b_c___f_l_u_d_s_common_data_1ae60b4b7e1331f85a8bb13bb2aff74cfd"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetTotalOrdinaryFaceSlotNodes</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="k"><span class="pre">noexcept</span></span><a class="headerlink" href="#_CPPv4NK6opensn19CBC_FLUDSCommonData29GetTotalOrdinaryFaceSlotNodesEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Return the number of nodes in the ordinary slot bank. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn19CBC_FLUDSCommonData21GetFaceSlotNodeOffsetENSt8uint32_tEj">
+<span class="target" id="classopensn_1_1_c_b_c___f_l_u_d_s_common_data_1aad71ab9adc86c86be4348fe904fdeaee"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetFaceSlotNodeOffset</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">cell_local_id</span></span>, <span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">face_id</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="k"><span class="pre">noexcept</span></span><a class="headerlink" href="#_CPPv4NK6opensn19CBC_FLUDSCommonData21GetFaceSlotNodeOffsetENSt8uint32_tEj" title="Link to this definition"></a><br /></dt>
+<dd><p>Return the planned slot offset for a face. </p>
+<p>The common plan covers ordinary local and received faces.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>cell_local_id</strong> – Local cell ID. </p></li>
+<li><p><strong>face_id</strong> – Face index in that cell. </p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Offset in face nodes in the ordinary bank, or INVALID_FACE_SLOT for faces outside the plan. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn19CBC_FLUDSCommonData26IsDelayedLocalIncomingFaceENSt8uint32_tEj">
+<span class="target" id="classopensn_1_1_c_b_c___f_l_u_d_s_common_data_1a91f0c0a1b12bc615d474a3316e926868"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">IsDelayedLocalIncomingFace</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">cell_local_id</span></span>, <span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">face_id</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn19CBC_FLUDSCommonData26IsDelayedLocalIncomingFaceENSt8uint32_tEj" title="Link to this definition"></a><br /></dt>
+<dd><p>Check whether a cell face reads lagged local incoming angular flux. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>cell_local_id</strong> – Local cell ID. </p></li>
+<li><p><strong>face_id</strong> – Face index in that cell. </p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>True for a delayed local incoming face. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn19CBC_FLUDSCommonData26IsDelayedLocalOutgoingFaceENSt8uint32_tEj">
+<span class="target" id="classopensn_1_1_c_b_c___f_l_u_d_s_common_data_1a0a9f8171a20354a66c697bc1dde1b3c9"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">IsDelayedLocalOutgoingFace</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">cell_local_id</span></span>, <span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">face_id</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn19CBC_FLUDSCommonData26IsDelayedLocalOutgoingFaceENSt8uint32_tEj" title="Link to this definition"></a><br /></dt>
+<dd><p>Check whether a cell face writes lagged local outgoing angular flux. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>cell_local_id</strong> – Local cell ID. </p></li>
+<li><p><strong>face_id</strong> – Face index in that cell. </p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>True for a delayed local outgoing face. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn19CBC_FLUDSCommonData29IsDelayedNonlocalIncomingFaceENSt8uint32_tEj">
+<span class="target" id="classopensn_1_1_c_b_c___f_l_u_d_s_common_data_1ac416a3e842947b9963208ea4d4fdbefc"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">IsDelayedNonlocalIncomingFace</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">cell_local_id</span></span>, <span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">face_id</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn19CBC_FLUDSCommonData29IsDelayedNonlocalIncomingFaceENSt8uint32_tEj" title="Link to this definition"></a><br /></dt>
+<dd><p>Check whether a cell face reads lagged nonlocal incoming angular flux. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>cell_local_id</strong> – Local cell ID. </p></li>
+<li><p><strong>face_id</strong> – Face index in that cell. </p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>True for a delayed nonlocal incoming face. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn19CBC_FLUDSCommonData29IsDelayedNonlocalOutgoingFaceENSt8uint32_tEj">
+<span class="target" id="classopensn_1_1_c_b_c___f_l_u_d_s_common_data_1adcbae0a026d3cab6343ff27038cf719f"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">IsDelayedNonlocalOutgoingFace</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">cell_local_id</span></span>, <span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">face_id</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn19CBC_FLUDSCommonData29IsDelayedNonlocalOutgoingFaceENSt8uint32_tEj" title="Link to this definition"></a><br /></dt>
+<dd><p>Check whether a cell face writes lagged nonlocal outgoing angular flux. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>cell_local_id</strong> – Local cell ID. </p></li>
+<li><p><strong>face_id</strong> – Face index in that cell. </p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>True for a delayed nonlocal outgoing face. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn19CBC_FLUDSCommonData19GetDelayedLocalFaceENSt8uint32_tEj">
+<span class="target" id="classopensn_1_1_c_b_c___f_l_u_d_s_common_data_1a0eff51ce8dbd0c5b0eb2c82473b69df6"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="#_CPPv4N6opensn19CBC_FLUDSCommonData10LaggedFaceE" title="opensn::CBC_FLUDSCommonData::LaggedFace"><span class="n"><span class="pre">LaggedFace</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetDelayedLocalFace</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">cell_local_id</span></span>, <span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">face_id</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn19CBC_FLUDSCommonData19GetDelayedLocalFaceENSt8uint32_tEj" title="Link to this definition"></a><br /></dt>
+<dd><p>Return metadata for a delayed local incoming face. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>cell_local_id</strong> – Local downwind cell ID. </p></li>
+<li><p><strong>face_id</strong> – Incoming face index in that cell. </p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Metadata valid for the lifetime of this common-data object. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn19CBC_FLUDSCommonData33GetDelayedNonlocalFaceByLocalFaceENSt8uint32_tEj">
+<span class="target" id="classopensn_1_1_c_b_c___f_l_u_d_s_common_data_1a9ec21d272fe9cdee4eca170664abc47c"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="#_CPPv4N6opensn19CBC_FLUDSCommonData10LaggedFaceE" title="opensn::CBC_FLUDSCommonData::LaggedFace"><span class="n"><span class="pre">LaggedFace</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetDelayedNonlocalFaceByLocalFace</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">cell_local_id</span></span>, <span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">face_id</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn19CBC_FLUDSCommonData33GetDelayedNonlocalFaceByLocalFaceENSt8uint32_tEj" title="Link to this definition"></a><br /></dt>
+<dd><p>Return metadata for a delayed nonlocal incoming face. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>cell_local_id</strong> – Local downwind cell ID. </p></li>
+<li><p><strong>face_id</strong> – Incoming face index in that cell. </p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Metadata valid for the lifetime of this common-data object. </p>
+</dd>
+</dl>
+</dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn19CBC_FLUDSCommonData16IncomingFaceSlotENSt8uint32_tEj">
-<span class="target" id="classopensn_1_1_c_b_c___f_l_u_d_s_common_data_1a29a2f41f0397150fb270530c73bd39e0"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">IncomingFaceSlot</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">cell_local_id</span></span>, <span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">face_id</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn19CBC_FLUDSCommonData16IncomingFaceSlotENSt8uint32_tEj" title="Link to this definition"></a><br /></dt>
+<span class="target" id="classopensn_1_1_c_b_c___f_l_u_d_s_common_data_1a29a2f41f0397150fb270530c73bd39e0"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">IncomingFaceSlot</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">cell_local_id</span></span>, <span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">face_id</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn19CBC_FLUDSCommonData16IncomingFaceSlotENSt8uint32_tEj" title="Link to this definition"></a><br /></dt>
 <dd><p>Return the incoming nonlocal face slot for a local face. </p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -134,8 +394,8 @@
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn19CBC_FLUDSCommonData16OutgoingFaceSlotENSt8uint32_tEj">
-<span class="target" id="classopensn_1_1_c_b_c___f_l_u_d_s_common_data_1a231dc57ae824965317b23f886f91d62a"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">OutgoingFaceSlot</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">cell_local_id</span></span>, <span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">face_id</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn19CBC_FLUDSCommonData16OutgoingFaceSlotENSt8uint32_tEj" title="Link to this definition"></a><br /></dt>
-<dd><p>Return the downstream incoming face slot for an outgoing local face. </p>
+<span class="target" id="classopensn_1_1_c_b_c___f_l_u_d_s_common_data_1a231dc57ae824965317b23f886f91d62a"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">OutgoingFaceSlot</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">cell_local_id</span></span>, <span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">face_id</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn19CBC_FLUDSCommonData16OutgoingFaceSlotENSt8uint32_tEj" title="Link to this definition"></a><br /></dt>
+<dd><p>Return the receive slot on the downwind rank for an ordinary nonlocal outgoing face. </p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -151,8 +411,8 @@
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn19CBC_FLUDSCommonData17OutgoingPeerIndexENSt8uint32_tEj">
-<span class="target" id="classopensn_1_1_c_b_c___f_l_u_d_s_common_data_1a0a7e23a221b9fefe8d9caf5920d9cfef"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">OutgoingPeerIndex</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">cell_local_id</span></span>, <span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">face_id</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn19CBC_FLUDSCommonData17OutgoingPeerIndexENSt8uint32_tEj" title="Link to this definition"></a><br /></dt>
-<dd><p>Return the SPDS-successor peer index for an outgoing local face. </p>
+<span class="target" id="classopensn_1_1_c_b_c___f_l_u_d_s_common_data_1a0a7e23a221b9fefe8d9caf5920d9cfef"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">OutgoingPeerIndex</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">cell_local_id</span></span>, <span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">face_id</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn19CBC_FLUDSCommonData17OutgoingPeerIndexENSt8uint32_tEj" title="Link to this definition"></a><br /></dt>
+<dd><p>Return the <a class="reference internal" href="classopensn_1_1_s_p_d_s.html#classopensn_1_1_s_p_d_s"><span class="std std-ref">SPDS</span></a> successor index for an ordinary nonlocal outgoing face. </p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -161,7 +421,7 @@
 </ul>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>Successor peer index or <code class="docutils literal notranslate"><a class="reference internal" href="#classopensn_1_1_c_b_c___f_l_u_d_s_common_data_1a8c96f53e080090cc7b95ee8c21085f35"><span class="std std-ref"><span class="pre">INVALID_PEER_INDEX</span></span></a></code>. </p>
+<dd class="field-even"><p>Index in the ordinary successor list, or <code class="docutils literal notranslate"><a class="reference internal" href="#classopensn_1_1_c_b_c___f_l_u_d_s_common_data_1a8c96f53e080090cc7b95ee8c21085f35"><span class="std std-ref"><span class="pre">INVALID_PEER_INDEX</span></span></a></code>. </p>
 </dd>
 </dl>
 </dd></dl>
@@ -184,10 +444,41 @@
 <div class="breathe-sectiondef docutils container">
 <p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-static-functions">Public Static Functions</p>
 <dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn19CBC_FLUDSCommonData9MakeAlphaERK4SPDSRKNSt6vectorI20CellFaceNodalMappingEE">
-<span class="target" id="classopensn_1_1_c_b_c___f_l_u_d_s_common_data_1a58217876ecc60a51eb2c2d927d61a76c"></span><span class="k"><span class="pre">static</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">unique_ptr</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="#_CPPv4N6opensn19CBC_FLUDSCommonDataE" title="opensn::CBC_FLUDSCommonData"><span class="n"><span class="pre">CBC_FLUDSCommonData</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">MakeAlpha</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_s_p_d_s.html#_CPPv4N6opensn4SPDSE" title="opensn::SPDS"><span class="n"><span class="pre">SPDS</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">spds</span></span>, <span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="typedef_namespaceopensn_1a9c76e5b0d99acccc20a0bfbcd6b225f8.html#_CPPv4N6opensn20CellFaceNodalMappingE" title="opensn::CellFaceNodalMapping"><span class="n"><span class="pre">CellFaceNodalMapping</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">grid_nodal_mappings</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn19CBC_FLUDSCommonData9MakeAlphaERK4SPDSRKNSt6vectorI20CellFaceNodalMappingEE" title="Link to this definition"></a><br /></dt>
-<dd><p>Construct alpha phase only (local work, no MPI). </p>
-<p>Call <a class="reference internal" href="#classopensn_1_1_c_b_c___f_l_u_d_s_common_data_1ad7ce3d5af57747b7c896d4eac940f48e"><span class="std std-ref">FinalizeBeta()</span></a> afterwards. <a class="reference internal" href="#classopensn_1_1_c_b_c___f_l_u_d_s_common_data_1a58217876ecc60a51eb2c2d927d61a76c"><span class="std std-ref">MakeAlpha()</span></a> prevents us from holding an unfinalized object. </p>
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn19CBC_FLUDSCommonData9MakeAlphaERK4SPDSRKNSt6vectorI20CellFaceNodalMappingEEPK19CBC_FLUDSCommonData">
+<span class="target" id="classopensn_1_1_c_b_c___f_l_u_d_s_common_data_1aa2e962aaff62cff9b688be517465b20f"></span><span class="k"><span class="pre">static</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">unique_ptr</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="#_CPPv4N6opensn19CBC_FLUDSCommonDataE" title="opensn::CBC_FLUDSCommonData"><span class="n"><span class="pre">CBC_FLUDSCommonData</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">MakeAlpha</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_s_p_d_s.html#_CPPv4N6opensn4SPDSE" title="opensn::SPDS"><span class="n"><span class="pre">SPDS</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">spds</span></span>, <span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="typedef_namespaceopensn_1a9c76e5b0d99acccc20a0bfbcd6b225f8.html#_CPPv4N6opensn20CellFaceNodalMappingE" title="opensn::CellFaceNodalMapping"><span class="n"><span class="pre">CellFaceNodalMapping</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">grid_nodal_mappings</span></span>, <span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="#_CPPv4N6opensn19CBC_FLUDSCommonDataE" title="opensn::CBC_FLUDSCommonData"><span class="n"><span class="pre">CBC_FLUDSCommonData</span></span></a><span class="w"> </span><span class="p"><span class="pre">*</span></span><span class="n sig-param"><span class="pre">reversed</span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">nullptr</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn19CBC_FLUDSCommonData9MakeAlphaERK4SPDSRKNSt6vectorI20CellFaceNodalMappingEEPK19CBC_FLUDSCommonData" title="Link to this definition"></a><br /></dt>
+<dd><p>Construct local face metadata without MPI calls. </p>
+<p>If <code class="docutils literal notranslate"><span class="pre">reversed</span></code> has the opposite orientation on every ordinary local face, and neither ordering has ordinary received faces, the result uses the ordinary slots of <code class="docutils literal notranslate"><span class="pre">reversed</span></code>. Each chain of <code class="docutils literal notranslate"><span class="pre">reversed</span></code> is a valid chain in the opposite order, so the slot count and the bank size stay the same. Otherwise the result solves its own plan.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>spds</strong> – CBC sweep ordering that the result borrows. </p></li>
+<li><p><strong>grid_nodal_mappings</strong> – Face-node mappings, which must outlive the result. </p></li>
+<li><p><strong>reversed</strong> – Completed alpha metadata of a candidate opposite ordering, or nullptr. </p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Owned local metadata. Complete beta setup before you construct <a class="reference internal" href="classopensn_1_1_f_l_u_d_s.html#classopensn_1_1_f_l_u_d_s"><span class="std std-ref">FLUDS</span></a>. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn19CBC_FLUDSCommonData26CopyReversedLocalFaceSlotsENSt4spanINSt8uint32_tEEENSt4spanIK15FaceOrientationEENSt4spanIKNSt8uint32_tEEENSt4spanIK15FaceOrientationEE">
+<span class="target" id="classopensn_1_1_c_b_c___f_l_u_d_s_common_data_1a3ff1d8eb7516c425dffe3215e84c2c01"></span><span class="k"><span class="pre">static</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CopyReversedLocalFaceSlots</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">span</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">offsets</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">span</span></span><span class="p"><span class="pre">&lt;</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="enum_namespaceopensn_1a7f7469d315aed7045d14e59ab4443ead.html#_CPPv4N6opensn15FaceOrientationE" title="opensn::FaceOrientation"><span class="n"><span class="pre">FaceOrientation</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">orientations</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">span</span></span><span class="p"><span class="pre">&lt;</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">reversed_offsets</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">span</span></span><span class="p"><span class="pre">&lt;</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="enum_namespaceopensn_1a7f7469d315aed7045d14e59ab4443ead.html#_CPPv4N6opensn15FaceOrientationE" title="opensn::FaceOrientation"><span class="n"><span class="pre">FaceOrientation</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">reversed_orientations</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn19CBC_FLUDSCommonData26CopyReversedLocalFaceSlotsENSt4spanINSt8uint32_tEEENSt4spanIK15FaceOrientationEENSt4spanIKNSt8uint32_tEEENSt4spanIK15FaceOrientationEE" title="Link to this definition"></a><br /></dt>
+<dd><p>Take the ordinary local slots of the opposite ordering. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>offsets</strong> – Face ID or slot offset by cell face, or the maximum value for a face outside the bank. On success, the slot offset of each ordinary local face of the opposite ordering. </p></li>
+<li><p><strong>orientations</strong> – Face orientations of this ordering, by cell face. </p></li>
+<li><p><strong>reversed_offsets</strong> – Slot offsets of the opposite ordering, by cell face. </p></li>
+<li><p><strong>reversed_orientations</strong> – Face orientations of the opposite ordering, by cell face. </p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>True if each ordering has the same ordinary local faces in opposite directions. Otherwise false, with <code class="docutils literal notranslate"><span class="pre">offsets</span></code> unchanged. </p>
+</dd>
+</dl>
 </dd></dl>
 
 </div>
@@ -206,6 +497,39 @@
 </dd></dl>
 
 </div>
+<dl class="cpp struct">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn19CBC_FLUDSCommonData19DelayedIncomingFaceE">
+<span class="target" id="structopensn_1_1_c_b_c___f_l_u_d_s_common_data_1_1_delayed_incoming_face"></span><span class="k"><span class="pre">struct</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">DelayedIncomingFace</span></span></span><a class="headerlink" href="#_CPPv4N6opensn19CBC_FLUDSCommonData19DelayedIncomingFaceE" title="Link to this definition"></a><br /></dt>
+<dd><p>A delayed incoming face of a local cell, with the place of its values in the delayed banks. </p>
+<div class="breathe-sectiondef docutils container">
+<p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-members">Public Members</p>
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn19CBC_FLUDSCommonData19DelayedIncomingFace12slot_addressE">
+<span class="target" id="structopensn_1_1_c_b_c___f_l_u_d_s_common_data_1_1_delayed_incoming_face_1a7bee6cf1012979b608b9db453bb32d18"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint64_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">slot_address</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">0</span></span><a class="headerlink" href="#_CPPv4N6opensn19CBC_FLUDSCommonData19DelayedIncomingFace12slot_addressE" title="Link to this definition"></a><br /></dt>
+<dd><p>Offset in face nodes in the delayed bank. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn19CBC_FLUDSCommonData19DelayedIncomingFace13cell_local_idE">
+<span class="target" id="structopensn_1_1_c_b_c___f_l_u_d_s_common_data_1_1_delayed_incoming_face_1a576dfb30bd7c3f366dea150911219b48"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">cell_local_id</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">0</span></span><a class="headerlink" href="#_CPPv4N6opensn19CBC_FLUDSCommonData19DelayedIncomingFace13cell_local_idE" title="Link to this definition"></a><br /></dt>
+<dd><p>Local ID of the reading (downwind) cell. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn19CBC_FLUDSCommonData19DelayedIncomingFace4faceE">
+<span class="target" id="structopensn_1_1_c_b_c___f_l_u_d_s_common_data_1_1_delayed_incoming_face_1acc74236340747decfee97436ff876a18"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">face</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">0</span></span><a class="headerlink" href="#_CPPv4N6opensn19CBC_FLUDSCommonData19DelayedIncomingFace4faceE" title="Link to this definition"></a><br /></dt>
+<dd><p>Incoming face index in that cell. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn19CBC_FLUDSCommonData19DelayedIncomingFace7prelocIE">
+<span class="target" id="structopensn_1_1_c_b_c___f_l_u_d_s_common_data_1_1_delayed_incoming_face_1a5c569f92a759b2f8c34c2cb28f3cea15"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">int32_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">prelocI</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="o"><span class="pre">-</span></span><span class="m"><span class="pre">1</span></span><a class="headerlink" href="#_CPPv4N6opensn19CBC_FLUDSCommonData19DelayedIncomingFace7prelocIE" title="Link to this definition"></a><br /></dt>
+<dd><p>Index in the list of delayed source ranks, or -1 for the delayed local bank. </p>
+</dd></dl>
+
+</div>
+</dd></dl>
+
 </dd></dl>
 
 </section>

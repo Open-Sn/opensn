@@ -36,6 +36,12 @@ Includes
 
 
 
+Included By
+-----------
+
+
+- :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_curvilinear_problem_sweep_chunks_cbc_sweep_chunk_curvilinear.h`
+
 
 
 

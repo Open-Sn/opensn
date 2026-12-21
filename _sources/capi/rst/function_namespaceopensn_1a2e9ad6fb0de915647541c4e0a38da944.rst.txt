@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a2e9ad6fb0de915647541c4e0a38da944:
+
+Function opensn::if(common.)
+============================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_chunks_cbc_sweep_kernels.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::if(common.)
+   :project: opensn

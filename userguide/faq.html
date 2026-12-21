@@ -198,13 +198,13 @@ be used.</p>
 <h2><span class="section-number">33.8. </span>What is the safest default sweep type?<a class="headerlink" href="#what-is-the-safest-default-sweep-type" title="Link to this heading"></a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">AAH</span></code> is the general default and is the safer choice for most users.</p>
 <p>It supports the delayed-angular-flux machinery used to break intra-partition
-cyclic sweep dependencies.</p>
-<p>Both <code class="docutils literal notranslate"><span class="pre">AAH</span></code> and <code class="docutils literal notranslate"><span class="pre">CBC</span></code> support time-dependent (transient) mode. Choose <code class="docutils literal notranslate"><span class="pre">CBC</span></code>
-only if the sweep graph is known to be acyclic or has been verified to meet
-<code class="docutils literal notranslate"><span class="pre">CBC</span></code>’s acyclicity requirements for your specific problem.</p>
-<p>For CPU curvilinear problems, both <code class="docutils literal notranslate"><span class="pre">AAH</span></code> and <code class="docutils literal notranslate"><span class="pre">CBC</span></code> are available. The same
-acyclicity requirement applies when using <code class="docutils literal notranslate"><span class="pre">CBC</span></code>. Curvilinear GPU sweeps are
-not yet supported.</p>
+cyclic sweep dependencies.
+Host CBC also breaks spatial cycles with <code class="docutils literal notranslate"><span class="pre">allow_cycles=True</span></code>.</p>
+<p>Both <code class="docutils literal notranslate"><span class="pre">AAH</span></code> and <code class="docutils literal notranslate"><span class="pre">CBC</span></code> support time-dependent (transient) mode on the CPU.
+GPU <code class="docutils literal notranslate"><span class="pre">CBC</span></code> requires an acyclic cell graph.</p>
+<p>See <a class="reference internal" href="discrete_ordinates_problems.html"><span class="doc">Discrete-Ordinates Problems</span></a> for sweep scheduling and GPU support.</p>
+<p>For CPU curvilinear problems, both <code class="docutils literal notranslate"><span class="pre">AAH</span></code> and <code class="docutils literal notranslate"><span class="pre">CBC</span></code> are available.
+Curvilinear GPU sweeps are not yet supported.</p>
 </section>
 <section id="do-i-need-to-export-field-functions-during-every-run">
 <h2><span class="section-number">33.9. </span>Do I need to export field functions during every run?<a class="headerlink" href="#do-i-need-to-export-field-functions-during-every-run" title="Link to this heading"></a></h2>

@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1acbda8c7555f75f9befa814a1188e7350:
+
+Function opensn::if(not face.)
+==============================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_chunks_cbc_sweep_kernels.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::if(not face.)
+   :project: opensn

@@ -30,11 +30,37 @@ Includes
 --------
 
 
+- ``cstddef``
+
+- ``cstdint``
+
+- ``memory`` (:ref:`file_framework_utils_memory.h`)
+
 - ``modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/spds/spds.h`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_spds_spds.h`)
 
 - ``modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/sweep.h`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_sweep.h`)
 
+- ``optional``
 
+- ``set`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_angle_set_aah_angle_set.h`)
+
+- ``span``
+
+- ``string`` (:ref:`file_framework_logging_stringstream_color.h`)
+
+- ``unordered_map``
+
+- ``utility``
+
+- ``vector`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_acceleration_cmfd_vector_tools.h`)
+
+
+
+Included By
+-----------
+
+
+- :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_angle_set_cbc_angle_set.h`
 
 
 
@@ -49,6 +75,18 @@ Namespaces
 Classes
 -------
 
+
+- :ref:`exhale_struct_structopensn_1_1_c_b_c___s_p_d_s_1_1_cell_edge`
+
+- :ref:`exhale_struct_structopensn_1_1_c_b_c___s_p_d_s_1_1_cyclic_ordering`
+
+- :ref:`exhale_struct_structopensn_1_1_c_b_c___s_p_d_s_1_1_host_task_graph`
+
+- :ref:`exhale_struct_structopensn_1_1_c_b_c___s_p_d_s_1_1_local_face_edge`
+
+- :ref:`exhale_struct_structopensn_1_1_c_b_c___s_p_d_s_1_1_pending_cuts`
+
+- :ref:`exhale_struct_structopensn_1_1_c_b_c___s_p_d_s_1_1_pending_tasks`
 
 - :ref:`exhale_class_classopensn_1_1_c_b_c___s_p_d_s`
 

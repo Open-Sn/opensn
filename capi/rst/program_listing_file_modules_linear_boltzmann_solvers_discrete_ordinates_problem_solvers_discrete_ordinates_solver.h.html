@@ -158,6 +158,9 @@
 <span class="cm">   */</span>
 <span class="w">  </span><span class="p">[[</span><span class="na">nodiscard</span><span class="p">]]</span><span class="w"> </span><span class="n">ScopedRestore</span><span class="w"> </span><span class="n">ApplyAGSSettings</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
+<span class="w">  </span><span class="c1">/// Reserve sweep buffers for the solve. The guard frees them on exit.</span>
+<span class="w">  </span><span class="p">[[</span><span class="na">nodiscard</span><span class="p">]]</span><span class="w"> </span><span class="n">ScopedRestore</span><span class="w"> </span><span class="n">PrepareSweepBuffers</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Returns whether `phi` can be the fundamental k-eigenvalue mode: the fraction of the cell</span>
 <span class="cm">   * fission productions with the less common sign is at most kFundamentalModeTolerance. Otherwise</span>

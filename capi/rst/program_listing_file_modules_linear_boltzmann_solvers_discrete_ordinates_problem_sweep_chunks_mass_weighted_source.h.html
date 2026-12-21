@@ -192,7 +192,7 @@
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Release</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">void</span><span class="o">*</span><span class="w"> </span><span class="n">holder</span><span class="p">);</span>
 
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Free the memory of the values. The next Acquire allocates it again.</span>
+<span class="cm">   * Free the memory of the values and keep the workers. The next Acquire allocates it again.</span>
 <span class="cm">   *</span>
 <span class="cm">   * \throw std::logic_error If a sweep holds the storage.</span>
 <span class="cm">   */</span>
@@ -206,6 +206,22 @@
 
 <span class="w">  </span><span class="c1">/// Return the workers that compute the source. The holder of the storage uses them.</span>
 <span class="w">  </span><span class="n">SPMD_ThreadPool</span><span class="o">&amp;</span><span class="w"> </span><span class="nf">GetWorkers</span><span class="p">()</span><span class="w"> </span><span class="k">noexcept</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">workers_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Free the values and stop the workers when a solver has finished. Do nothing if a sweep holds</span>
+<span class="cm">   * the storage, as it does after the sweep fails.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \return Number of values that the storage had room for, or zero if a sweep holds it.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">FreeUnused</span><span class="p">()</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">holder_</span><span class="p">)</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="n">workers_</span><span class="p">.</span><span class="n">Stop</span><span class="p">();</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">capacity</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">values_</span><span class="p">.</span><span class="n">capacity</span><span class="p">();</span>
+<span class="w">    </span><span class="n">Free</span><span class="p">();</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">capacity</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
 
 <span class="k">private</span><span class="o">:</span>
 <span class="w">  </span><span class="n">SimdVector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">values_</span><span class="p">;</span>

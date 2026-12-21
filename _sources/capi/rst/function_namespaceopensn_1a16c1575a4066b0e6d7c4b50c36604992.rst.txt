@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a16c1575a4066b0e6d7c4b50c36604992:
+
+Function opensn::ClassifyFaceOrientation
+========================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_sweep.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::ClassifyFaceOrientation(double)
+   :project: opensn

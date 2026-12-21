@@ -85,7 +85,8 @@
 <li class="toctree-l3"><a class="reference internal" href="#shared-lbs-interface">11.4. Shared LBS Interface</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#problem-options">11.5. Problem Options</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="#reproducible-sweeps">11.5.1. Reproducible sweeps</a></li>
-<li class="toctree-l4"><a class="reference internal" href="#setting-options-after-construction">11.5.2. Setting options after construction</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#sweep-setup-threads">11.5.2. Sweep setup threads</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#setting-options-after-construction">11.5.3. Setting options after construction</a></li>
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="#id1">11.6. <code class="docutils literal notranslate"><span class="pre">sweep_type</span></code></a></li>
@@ -351,7 +352,7 @@ mesh, source, or groupset definitions.</p>
 <p>This selects the sweep type:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">&quot;AAH&quot;</span></code>: the aggregated sweeper with cycle breaking</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">&quot;CBC&quot;</span></code>: the cell-by-cell sweeper</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;CBC&quot;</span></code>: the cell-by-cell sweeper, with cycle breaking on the CPU</p></li>
 </ul>
 </section>
 <section id="use-gpus">
@@ -479,7 +480,8 @@ the local cells. Each restart file records a fingerprint of that layout. When
 the reading problem’s layout differs on any rank, a steady-state restart logs a
 warning and starts from zero delayed angular flux, which affects only the
 initial iterate, and a full transient restart raises an error. Restart files
-written before the fingerprint was added are checked by size only.</p>
+written before the fingerprint was added are checked by size only.
+For CBC, the fingerprint also includes the cut faces and their vertex order.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>Problem options are where users should look for global transport behavior.
@@ -535,8 +537,19 @@ those of the default mode by round-off.</p>
 a SuperLU_DIST coarse solve can still change the last bits from run to run. See
 <a class="reference internal" href="cmfd_acceleration.html#cmfd-coarse-linear-solver"><span class="std std-ref">Coarse Linear Solver</span></a> for a coarse solver that does not.</p>
 </section>
+<section id="sweep-setup-threads">
+<h3><span class="section-number">11.5.2. </span>Sweep setup threads<a class="headerlink" href="#sweep-setup-threads" title="Link to this heading"></a></h3>
+<p>Set <code class="docutils literal notranslate"><span class="pre">sweep_setup_threads</span></code> to limit host threads per rank for sweep ordering
+and FLUDS setup, including rebuilds. GPU CBC FLUDS setup is serial. The
+number of independent setup tasks also limits the thread count.</p>
+<p>The default, <code class="docutils literal notranslate"><span class="pre">0</span></code>, uses the OpenSn thread count set by <code class="docutils literal notranslate"><span class="pre">OPENSN_NUM_THREADS</span></code>
+(default <code class="docutils literal notranslate"><span class="pre">1</span></code>). Positive values are capped at that count. To use two setup
+threads, set <code class="docutils literal notranslate"><span class="pre">OPENSN_NUM_THREADS=2</span></code> and leave the option at zero.
+The calling thread handles MPI. The option preserves the sweep
+orderings and FLUDS data.</p>
+</section>
 <section id="setting-options-after-construction">
-<h3><span class="section-number">11.5.2. </span>Setting options after construction<a class="headerlink" href="#setting-options-after-construction" title="Link to this heading"></a></h3>
+<h3><span class="section-number">11.5.3. </span>Setting options after construction<a class="headerlink" href="#setting-options-after-construction" title="Link to this heading"></a></h3>
 <p>Problem-wide <code class="docutils literal notranslate"><span class="pre">options</span></code> values are fixed at construction time. For parameter
 studies or staged workflows, rebuild the problem object with a new <code class="docutils literal notranslate"><span class="pre">options</span></code>
 dictionary rather than mutating an existing one. Aspects of the problem that do
@@ -566,9 +579,12 @@ equivalent input.</p>
 <p>Operationally, the two sweep types are different:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">&quot;AAH&quot;</span></code> is the more general aggregated sweeper and should be treated as the
-default production choice.</p></li>
+default production choice.
+AAH starts an angle set when its ordinary upstream messages and boundary
+dependencies are ready. The CPU sweeps local cells in dependency order. Both
+AAH GPU schedulers use dependency levels.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">&quot;CBC&quot;</span></code> is a cell-by-cell sweeper that preserves exact cell-to-cell
-dependencies.</p></li>
+dependencies on ordinary upwind faces.</p></li>
 </ul>
 <p>The practical differences are:</p>
 <ul class="simple">
@@ -576,24 +592,29 @@ dependencies.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">AAH</span></code> can break both local and inter-partition sweep cycles by removing
 feedback-arc-set edges and lagging the corresponding angular-flux
 dependencies.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">CBC</span></code> does not support local sweep cycles.</p></li>
+<li><p>Host CBC starts angle sets in configured order and starts more when all
+active sets have to wait. Each ready cell runs when its required face values
+are available. The host queues ordinary outgoing values as cells finish.</p></li>
+<li><p>Host CBC cuts local cell dependencies and selected nonlocal faces in cell
+cycles with <code class="docutils literal notranslate"><span class="pre">allow_cycles=True</span></code>. It uses delayed angular flux on cut faces.
+With an acyclic global cell graph, CBC needs no spatial cuts even if rank
+dependencies are cyclic.</p></li>
 </ul>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>In the <code class="docutils literal notranslate"><span class="pre">AAH</span></code> implementation, the lagged data is tied specifically to
-cycle-breaking dependencies. It is not a general statement that all angular
+<p>In the <code class="docutils literal notranslate"><span class="pre">AAH</span></code> implementation, spatial lagging is tied specifically to
+cycle-breaking dependencies. Opposing reflecting boundaries can also lag
+incoming angular flux. It is not a general statement that all angular
 fluxes are always lagged.</p>
 </div>
 <p>Practical recommendation:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">AAH</span></code> remains the default production choice and is the safer option for
 most users, particularly for problems with cyclic sweep dependencies.</p></li>
-<li><p>Both <code class="docutils literal notranslate"><span class="pre">AAH</span></code> and <code class="docutils literal notranslate"><span class="pre">CBC</span></code> support time-dependent (transient) mode.</p></li>
+<li><p>Both <code class="docutils literal notranslate"><span class="pre">AAH</span></code> and <code class="docutils literal notranslate"><span class="pre">CBC</span></code> support time-dependent (transient) mode on the CPU.</p></li>
 <li><p>Both <code class="docutils literal notranslate"><span class="pre">AAH</span></code> and <code class="docutils literal notranslate"><span class="pre">CBC</span></code> are available for CPU curvilinear
 <a class="reference internal" href="../pyapi/generated/pyopensn.solver.DiscreteOrdinatesCurvilinearProblem.html#pyopensn.solver.DiscreteOrdinatesCurvilinearProblem" title="pyopensn.solver.DiscreteOrdinatesCurvilinearProblem"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.DiscreteOrdinatesCurvilinearProblem</span></code></a> solves.</p></li>
-<li><p>Choose <code class="docutils literal notranslate"><span class="pre">CBC</span></code> only when the sweep graph is known to be acyclic or when
-you have verified it meets the acyclicity requirement for your specific
-problem.</p></li>
+<li><p>GPU <code class="docutils literal notranslate"><span class="pre">CBC</span></code> requires an acyclic cell graph. GPU transient mode requires <code class="docutils literal notranslate"><span class="pre">AAH</span></code>.</p></li>
 </ul>
 </section>
 <section id="problem-modes">
@@ -1639,7 +1660,8 @@ every rank.</p>
 support <code class="docutils literal notranslate"><span class="pre">&quot;azimuthal&quot;</span></code>. In 1D spherical geometry <code class="docutils literal notranslate"><span class="pre">&quot;azimuthal&quot;</span></code> forms one
 inward and one outward angle set.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">sweep_type</span></code> may be <code class="docutils literal notranslate"><span class="pre">&quot;AAH&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;CBC&quot;</span></code> in both geometries on the CPU.
-CBC requires an acyclic spatial sweep graph, which the 1D radial mesh satisfies.
+The 1D radial mesh has an acyclic spatial sweep graph. Host CBC can break
+spatial sweep cycles in RZ geometry with <code class="docutils literal notranslate"><span class="pre">allow_cycles=True</span></code>.
 Both sweep types use the same angular redistribution, starting
 direction, and boundary treatment.</p></li>
 <li><p>In <code class="docutils literal notranslate"><span class="pre">r-z</span></code>, reflecting boundaries are supported only on the symmetry axis

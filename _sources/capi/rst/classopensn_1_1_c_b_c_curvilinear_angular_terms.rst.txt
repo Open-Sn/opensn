@@ -1,0 +1,17 @@
+.. _exhale_class_classopensn_1_1_c_b_c_curvilinear_angular_terms:
+
+Class CBCCurvilinearAngularTerms
+================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_curvilinear_problem_sweep_chunks_cbc_sweep_chunk_curvilinear.h`
+
+
+Class Documentation
+-------------------
+
+
+.. doxygenclass:: opensn::CBCCurvilinearAngularTerms
+   :project: opensn
+   :members:
+   :protected-members:
+   :undoc-members:

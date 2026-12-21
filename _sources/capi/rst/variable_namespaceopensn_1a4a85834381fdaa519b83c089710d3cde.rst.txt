@@ -1,0 +1,14 @@
+.. _exhale_variable_namespaceopensn_1a4a85834381fdaa519b83c089710d3cde:
+
+Variable opensn::sweep_data
+===========================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_chunks_cbc_sweep_kernels.h`
+
+
+Variable Documentation
+----------------------
+
+
+.. doxygenvariable:: opensn::sweep_data
+   :project: opensn

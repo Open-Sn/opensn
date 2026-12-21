@@ -92,12 +92,11 @@
 <dl class="cpp class">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn15SPMD_ThreadPoolE">
 <span class="target" id="classopensn_1_1_s_p_m_d___thread_pool"></span><span class="k"><span class="pre">class</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">SPMD_ThreadPool</span></span></span><a class="headerlink" href="#_CPPv4N6opensn15SPMD_ThreadPoolE" title="Link to this definition"></a><br /></dt>
-<dd><p>Single-Program Multiple-Data (SPMD) thread pool. </p>
-<p>A fixed set of worker threads repeatedly executes the same callable in “epochs”. Each epoch publishes one task and wakes all workers. Each worker calls the task with its own rank (thread index). The caller thread waits until all workers finish the current epoch.</p>
-<p>This design avoids repeated thread creation/join overhead when the number of workers is stable.</p>
+<dd><p>Persistent workers invoke one stored callable with their worker indices. </p>
+<p>Run queues one invocation. ExecuteBatch queues one per worker and waits.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>Unless otherwise stated, public member functions are not thread-safe with respect to concurrent calls from multiple external threads. </p>
+<p>One controller serializes all public calls, including destruction. Worker callbacks cannot call pool members. AssignTask and ExecuteBatch require a quiescent pool. The callable must support concurrent invocation and handle its exceptions internally. Keep borrowed task data alive until all invocations complete or Stop returns. A later Run can access the callable again. Request, completion and outstanding counts must fit in std::size_t between Stop calls or resizes that change the pool size. </p>
 </div>
 <div class="breathe-sectiondef docutils container">
 <p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-functions">Public Functions</p>
@@ -130,50 +129,87 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn15SPMD_ThreadPool7GetSizeEv">
 <span class="target" id="classopensn_1_1_s_p_m_d___thread_pool_1a88aa64c8daefe7251fdd67163bfc36d9"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetSize</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="k"><span class="pre">noexcept</span></span><a class="headerlink" href="#_CPPv4NK6opensn15SPMD_ThreadPool7GetSizeEv" title="Link to this definition"></a><br /></dt>
-<dd></dd></dl>
+<dd><p>Return the number of persistent workers; does not synchronize concurrent Resize or Stop. </p>
+</dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn15SPMD_ThreadPool6ResizeENSt6size_tE">
 <span class="target" id="classopensn_1_1_s_p_m_d___thread_pool_1a6df5aed5878ddd564cf21c797048b410"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">Resize</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">n</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn15SPMD_ThreadPool6ResizeENSt6size_tE" title="Link to this definition"></a><br /></dt>
-<dd><p>Resize the number of worker threads. </p>
+<dd><p>Resize the pool to a specified number of workers. </p>
+<p>An equal size preserves the pool. A different size stops the pool before it starts the new workers. A failure to allocate or create the workers leaves no live workers. Resize can be called again.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>n</strong> – Number of workers. Zero is valid. </p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn15SPMD_ThreadPool4StopEv">
 <span class="target" id="classopensn_1_1_s_p_m_d___thread_pool_1a6422fd03fb5e29c79e7abfeeaa599e18"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">Stop</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn15SPMD_ThreadPool4StopEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Stop workers and join threads. </p>
+<dd><p>Cancel requests not yet taken by workers and join all workers. </p>
+<p>Running invocations must return cooperatively; Stop does not interrupt them. Call WaitAll first if every queued invocation must execute. </p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>This method is safe to call multiple times. </p>
+<p>Serial repeated calls are safe. Concurrent Stop and WaitAll are not supported. </p>
 </div>
 </dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4I0EN6opensn15SPMD_ThreadPool10AssignTaskEvRR1F">
 <span class="k"><span class="pre">template</span></span><span class="p"><span class="pre">&lt;</span></span><span class="k"><span class="pre">class</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">F</span></span></span><span class="p"><span class="pre">&gt;</span></span><br /><span class="target" id="classopensn_1_1_s_p_m_d___thread_pool_1a9241f0cd359f3fe68a0f72dd124fe2b8"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">AssignTask</span></span></span><span class="sig-paren">(</span><a class="reference internal" href="#_CPPv4I0EN6opensn15SPMD_ThreadPool10AssignTaskEvRR1F" title="opensn::SPMD_ThreadPool::AssignTask::F"><span class="n"><span class="pre">F</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">task</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4I0EN6opensn15SPMD_ThreadPool10AssignTaskEvRR1F" title="Link to this definition"></a><br /></dt>
-<dd><p>Assign task to be run by all worker threads in the next epoch. </p>
-<div class="admonition warning">
-<p class="admonition-title">Warning</p>
-<p>Do not call this method while another thread is running. This method does not guarantee thread safety. </p>
-</div>
+<dd><p>Replace the stored callable without scheduling work. </p>
+<p>Callable construction failure leaves the stored task unchanged. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Template Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>F</strong> – Callable type. </p>
+</dd>
+<dt class="field-even">Parameters<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>task</strong> – Callable that takes a worker index. </p>
+</dd>
+<dt class="field-odd">Pre<span class="colon">:</span></dt>
+<dd class="field-odd"><p>No queued or running invocations.</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn15SPMD_ThreadPool3RunENSt6size_tE">
 <span class="target" id="classopensn_1_1_s_p_m_d___thread_pool_1a378e4b782595339b9aa82779fea1d77b"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">Run</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">thread_idx</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn15SPMD_ThreadPool3RunENSt6size_tE" title="Link to this definition"></a><br /></dt>
-<dd><p>Run the currently assigned task for the worker with the given index. </p>
+<dd><p>Queue one invocation of the stored callable for a worker. </p>
+<p>Repeated calls queue distinct invocations. The worker runs them serially. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>thread_idx</strong> – Zero-based worker index. </p>
+</dd>
+<dt class="field-even">Pre<span class="colon">:</span></dt>
+<dd class="field-even"><p>The callable is nonempty and thread_idx is less than <a class="reference internal" href="#classopensn_1_1_s_p_m_d___thread_pool_1a88aa64c8daefe7251fdd67163bfc36d9"><span class="std std-ref">GetSize()</span></a>. Debug builds assert the index bound.</p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn15SPMD_ThreadPool7WaitAllEv">
 <span class="target" id="classopensn_1_1_s_p_m_d___thread_pool_1a50e01d99ec929666bd01271651ccf3b9"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">WaitAll</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn15SPMD_ThreadPool7WaitAllEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Wait until all workers have completed the current epoch. </p>
+<dd><p>Wait for all queued and running invocations. </p>
+<p>Return immediately if the pool has no outstanding invocations. The callable remains stored. An uncaught worker exception ends the process. </p>
 </dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4I0EN6opensn15SPMD_ThreadPool12ExecuteBatchEvRR1F">
 <span class="k"><span class="pre">template</span></span><span class="p"><span class="pre">&lt;</span></span><span class="k"><span class="pre">class</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">F</span></span></span><span class="p"><span class="pre">&gt;</span></span><br /><span class="target" id="classopensn_1_1_s_p_m_d___thread_pool_1a130a6fb690d483cda250a0a0fb78c3e4"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ExecuteBatch</span></span></span><span class="sig-paren">(</span><a class="reference internal" href="#_CPPv4I0EN6opensn15SPMD_ThreadPool12ExecuteBatchEvRR1F" title="opensn::SPMD_ThreadPool::ExecuteBatch::F"><span class="n"><span class="pre">F</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">task</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4I0EN6opensn15SPMD_ThreadPool12ExecuteBatchEvRR1F" title="Link to this definition"></a><br /></dt>
-<dd><p>Execute the currently assigned task in a new epoch. </p>
+<dd><p>Run a new callable once on each worker and wait for completion. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Template Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>F</strong> – Callable type. </p>
+</dd>
+<dt class="field-even">Parameters<span class="colon">:</span></dt>
+<dd class="field-even"><p><strong>task</strong> – Callable that takes a worker index. </p>
+</dd>
+<dt class="field-odd">Pre<span class="colon">:</span></dt>
+<dd class="field-odd"><p>No queued or running invocations. An empty pool executes zero invocations.</p>
+</dd>
+</dl>
 </dd></dl>
 
 </div>

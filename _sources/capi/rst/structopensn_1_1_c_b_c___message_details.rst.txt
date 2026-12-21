@@ -1,0 +1,17 @@
+.. _exhale_struct_structopensn_1_1_c_b_c___message_details:
+
+Struct CBC_MessageDetails
+=========================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_communicators_cbc_message_struct.h`
+
+
+Struct Documentation
+--------------------
+
+
+.. doxygenstruct:: opensn::CBC_MessageDetails
+   :project: opensn
+   :members:
+   :protected-members:
+   :undoc-members:

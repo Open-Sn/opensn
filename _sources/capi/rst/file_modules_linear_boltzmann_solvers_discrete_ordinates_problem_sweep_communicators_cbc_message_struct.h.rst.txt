@@ -1,0 +1,67 @@
+
+.. _file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_communicators_cbc_message_struct.h:
+
+File cbc_message_struct.h
+=========================
+
+|exhale_lsh| :ref:`Parent directory <dir_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_communicators>` (``modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/communicators``)
+
+.. |exhale_lsh| unicode:: U+021B0 .. UPWARDS ARROW WITH TIP LEFTWARDS
+
+
+.. contents:: Contents
+   :local:
+   :backlinks: none
+
+Definition (``modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/communicators/cbc_message_struct.h``)
+---------------------------------------------------------------------------------------------------------------------
+
+
+.. toctree::
+   :maxdepth: 1
+
+   program_listing_file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_communicators_cbc_message_struct.h.rst
+
+
+
+
+
+Includes
+--------
+
+
+- ``cstddef``
+
+- ``cstdint``
+
+
+
+Included By
+-----------
+
+
+- :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_communicators_cbc_async_comm.h`
+
+
+
+
+Namespaces
+----------
+
+
+- :ref:`namespace_opensn`
+
+
+Classes
+-------
+
+
+- :ref:`exhale_struct_structopensn_1_1_c_b_c___message_details`
+
+
+Enums
+-----
+
+
+- :ref:`exhale_enum_namespaceopensn_1a72fbe864a589a1a67ee3ac66753b5f8c`
+

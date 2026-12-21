@@ -1082,7 +1082,9 @@ its diffusion system only approximately.</p>
 </dl>
 </li>
 <li><dl class="simple">
-<dt>allow_cycles: bool, default=True</dt><dd><p>Whether cyclic dependencies are allowed in sweeps.</p>
+<dt>allow_cycles: bool, default=True</dt><dd><p>Whether cyclic dependencies are allowed in sweeps. AAH and host CBC break them.
+GPU CBC requires an acyclic cell graph with either setting.
+Groupsets that share a quadrature object must use the same value.</p>
 </dd>
 </dl>
 </li>
@@ -1311,7 +1313,10 @@ that callback.</p>
 <dt>A block of optional configuration parameters, including:</dt><dd><ul>
 <li><dl class="simple">
 <dt>max_mpi_message_size: int, default=4194304</dt><dd><p>Maximum size in bytes of one sweep MPI message. Larger angular-flux transfers
-are split into messages of at most this size.</p>
+are split into messages of at most this size.
+The minimum is 1024 bytes, including the OpenSn message header where present.
+Applies to CPU and GPU AAH sweeps and CPU CBC sweeps.
+All ranks must use the same limit.</p>
 </dd>
 </dl>
 </li>
@@ -1324,8 +1329,8 @@ outstanding, so a limit of 1 allows 2 posted sends. Set it below the network
 transmit queue size when MPI runs out of transmit resources, for example below
 <code class="docutils literal notranslate"><span class="pre">FI_CXI_DEFAULT_TX_SIZE</span></code> on Slingshot when MPICH warns about rendezvous message
 resource exhaustion. The solution does not depend on it. 0 means no limit. Must
-be at least 0. Requires <code class="docutils literal notranslate"><span class="pre">sweep_type=&quot;AAH&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">use_gpus=False</span></code> when
-positive.</p>
+be at least 0. Requires <code class="docutils literal notranslate"><span class="pre">use_gpus=False</span></code> when positive. Ordinary and delayed
+host CBC sends share one limit per rank and groupset.</p>
 </dd>
 </dl>
 </li>
@@ -1467,6 +1472,14 @@ Otherwise construction raises an error.</p></li>
 With <code class="docutils literal notranslate"><span class="pre">fused_aao_sweep=True</span></code>, the number of fused runs (each a batch of angle
 sets on its own GPU stream) that may be in flight at once on each rank. Must be at
 least 1. Ignored unless <code class="docutils literal notranslate"><span class="pre">fused_aao_sweep=True</span></code>.</p></li>
+<li><dl class="simple">
+<dt>sweep_setup_threads: int, default=0</dt><dd><p>Maximum host threads per rank for sweep ordering and FLUDS setup, including
+rebuilds. Independent work limits the thread count. GPU CBC FLUDS setup is serial.
+Zero uses the OpenSn thread count (OPENSN_NUM_THREADS, default one).
+Positive values are capped at that count.</p>
+</dd>
+</dl>
+</li>
 </ul>
 </dd>
 </dl>

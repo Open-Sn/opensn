@@ -127,15 +127,22 @@
 
 <span class="c1">// Error messages describe the error in the terms of the input, so they do not name the C++ function</span>
 <span class="c1">// that detected it.</span>
+<span class="c1">// A conditional macro evaluates its message only on failure and acts as one statement.</span>
 <span class="cp">#define OpenSnInvalidArgumentIf(condition, message)                                                \</span>
-<span class="cp">  if (condition)                                                                                   \</span>
-<span class="cp">  throw std::invalid_argument(std::string(message))</span>
+<span class="cp">  do </span><span class="cm">/* NOLINT(cppcoreguidelines-avoid-do-while) */</span><span class="cp">                                                \</span>
+<span class="cp">  {                                                                                                \</span>
+<span class="cp">    if (condition)                                                                                 \</span>
+<span class="cp">      throw std::invalid_argument(std::string(message));                                           \</span>
+<span class="cp">  } while (false)</span>
 
 <span class="cp">#define OpenSnInvalidArgument(message) throw std::invalid_argument(std::string(message))</span>
 
 <span class="cp">#define OpenSnLogicalErrorIf(condition, message)                                                   \</span>
-<span class="cp">  if (condition)                                                                                   \</span>
-<span class="cp">  throw std::logic_error(std::string(message))</span>
+<span class="cp">  do </span><span class="cm">/* NOLINT(cppcoreguidelines-avoid-do-while) */</span><span class="cp">                                                \</span>
+<span class="cp">  {                                                                                                \</span>
+<span class="cp">    if (condition)                                                                                 \</span>
+<span class="cp">      throw std::logic_error(std::string(message));                                                \</span>
+<span class="cp">  } while (false)</span>
 
 <span class="cp">#define OpenSnLogicalError(message) throw std::logic_error(std::string(message))</span>
 

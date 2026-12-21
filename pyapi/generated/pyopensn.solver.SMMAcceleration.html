@@ -120,8 +120,11 @@
 <p>Wrapper of <a class="reference internal" href="../../capi/rst/classopensn_1_1_s_m_m_acceleration.html#_CPPv4N6opensn15SMMAccelerationE" title="opensn::SMMAcceleration"><code class="xref cpp cpp-class docutils literal notranslate"><span class="pre">opensn::SMMAcceleration</span></code></a>.</p>
 <p>Requires a single groupset, isotropic (P0) scattering, <code class="docutils literal notranslate"><span class="pre">options.save_angular_flux=True</span></code>,
 only vacuum and reflecting boundaries (an isotropic boundary is rejected even with zero
-strength), and, with the AAH sweep, <code class="docutils literal notranslate"><span class="pre">l_max_its</span></code> greater than one. The owning solver checks
-these requirements in <code class="docutils literal notranslate"><span class="pre">Initialize()</span></code>.</p>
+strength). With AAH, this accelerator rejects <code class="docutils literal notranslate"><span class="pre">l_max_its=1</span></code>. With CBC, it rejects
+<code class="docutils literal notranslate"><span class="pre">l_max_its=1</span></code> if any rank delays angular flux
+at a cycle cut or a reflecting boundary. The owning solver checks these
+requirements collectively in <code class="docutils literal notranslate"><span class="pre">Initialize()</span></code> and raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> on every rank
+if the configuration is invalid.</p>
 <p>SMM returns the eigenvalue of its low-order problem, which differs from the transport
 eigenvalue by the error of the low-order discretization. A power iteration with SMM therefore
 fails the check without acceleration and reports

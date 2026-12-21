@@ -94,6 +94,27 @@
 <span class="target" id="structopensn_1_1_c_b_c_sweep_workspace"></span><span class="k"><span class="pre">struct</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CBCSweepWorkspace</span></span></span><a class="headerlink" href="#_CPPv4N6opensn17CBCSweepWorkspaceE" title="Link to this definition"></a><br /></dt>
 <dd><p>Reusable host CBC sweep workspace. </p>
 <div class="breathe-sectiondef docutils container">
+<p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-functions">Public Functions</p>
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn17CBCSweepWorkspace14PrepareGenericENSt6size_tENSt6size_tE">
+<span class="target" id="structopensn_1_1_c_b_c_sweep_workspace_1aaf0d0cd244744abf53e23e4451242bec"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">PrepareGeneric</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">max_num_cell_dofs</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">num_groups</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn17CBCSweepWorkspace14PrepareGenericENSt6size_tENSt6size_tE" title="Link to this definition"></a><br /></dt>
+<dd><p>Prepare arrays for the generic kernel of this sweep chunk. </p>
+<p>Later calls reuse the arrays. Both dimensions must stay the same.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>max_num_cell_dofs</strong> – Largest cell-node count that the chunk supports. </p></li>
+<li><p><strong>num_groups</strong> – Number of groups in the groupset, fixed for the sweep chunk. </p></li>
+</ul>
+</dd>
+<dt class="field-even">Throws<span class="colon">:</span></dt>
+<dd class="field-even"><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">logic_error</span></span></span> – If either dimension changes after the first call. </p>
+</dd>
+</dl>
+</dd></dl>
+
+</div>
+<div class="breathe-sectiondef docutils container">
 <p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-members">Public Members</p>
 <dl class="cpp var">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn17CBCSweepWorkspace21nonlocal_outgoing_psiE">
@@ -103,40 +124,81 @@
 
 <dl class="cpp var">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn17CBCSweepWorkspace20outgoing_psi_by_faceE">
-<span class="target" id="structopensn_1_1_c_b_c_sweep_workspace_1abe9b64ecb910ce3a827d8f8dd2633b46"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="structopensn_1_1_outgoing_face_psi.html#_CPPv4N6opensn15OutgoingFacePsiE" title="opensn::OutgoingFacePsi"><span class="n"><span class="pre">OutgoingFacePsi</span></span></a><span class="p"><span class="pre">*</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">outgoing_psi_by_face</span></span></span><a class="headerlink" href="#_CPPv4N6opensn17CBCSweepWorkspace20outgoing_psi_by_faceE" title="Link to this definition"></a><br /></dt>
-<dd><p>Face-indexed lookup for staged outgoing psi. </p>
+<span class="target" id="structopensn_1_1_c_b_c_sweep_workspace_1a6be9ed813b01da0b863c199b3b453a99"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">*</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">outgoing_psi_by_face</span></span></span><a class="headerlink" href="#_CPPv4N6opensn17CBCSweepWorkspace20outgoing_psi_by_faceE" title="Link to this definition"></a><br /></dt>
+<dd><p>First group of the first direction and node on each outgoing neighbor face. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn17CBCSweepWorkspace15outflow_by_faceE">
+<span class="target" id="structopensn_1_1_c_b_c_sweep_workspace_1a2099acd77832f207352dbcc802db7a8d"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">*</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">outflow_by_face</span></span></span><a class="headerlink" href="#_CPPv4N6opensn17CBCSweepWorkspace15outflow_by_faceE" title="Link to this definition"></a><br /></dt>
+<dd><p>Outflow pointers by outgoing face, starting at the first group in the groupset. </p>
 </dd></dl>
 
 <dl class="cpp var">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn17CBCSweepWorkspace25num_nonlocal_outgoing_psiE">
 <span class="target" id="structopensn_1_1_c_b_c_sweep_workspace_1a5cf7cbbada92990b74b23b0d72a6cc01"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">num_nonlocal_outgoing_psi</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">0</span></span><a class="headerlink" href="#_CPPv4N6opensn17CBCSweepWorkspace25num_nonlocal_outgoing_psiE" title="Link to this definition"></a><br /></dt>
-<dd></dd></dl>
+<dd><p>Number of active entries in <code class="docutils literal notranslate"><a class="reference internal" href="#structopensn_1_1_c_b_c_sweep_workspace_1ac3055fccc560e8daa5be9052e5db5ad7"><span class="std std-ref"><span class="pre">nonlocal_outgoing_psi</span></span></a></code>. </p>
+</dd></dl>
 
 <dl class="cpp var">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn17CBCSweepWorkspace10rhs_valuesE">
-<span class="target" id="structopensn_1_1_c_b_c_sweep_workspace_1ab46eed0952163fea17d75c99eefb7edf"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">rhs_values</span></span></span><a class="headerlink" href="#_CPPv4N6opensn17CBCSweepWorkspace10rhs_valuesE" title="Link to this definition"></a><br /></dt>
-<dd></dd></dl>
+<span class="target" id="structopensn_1_1_c_b_c_sweep_workspace_1a5b4e6fe5cf01b003147eab34a19ea404"></span><a class="reference internal" href="typedef_namespaceopensn_1a069c1df123016c7e395e0fdd28039731.html#_CPPv4I0EN6opensn10SimdVectorE" title="opensn::SimdVector"><span class="n"><span class="pre">SimdVector</span></span></a><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">rhs_values</span></span></span><a class="headerlink" href="#_CPPv4N6opensn17CBCSweepWorkspace10rhs_valuesE" title="Link to this definition"></a><br /></dt>
+<dd><p>Right-hand side storage for the fixed-node kernel. </p>
+</dd></dl>
 
 <dl class="cpp var">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn17CBCSweepWorkspace19sigma_t_group_blockE">
-<span class="target" id="structopensn_1_1_c_b_c_sweep_workspace_1a77f50e73b670fa3a488aff9d0d461b6e"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">sigma_t_group_block</span></span></span><a class="headerlink" href="#_CPPv4N6opensn17CBCSweepWorkspace19sigma_t_group_blockE" title="Link to this definition"></a><br /></dt>
-<dd></dd></dl>
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn17CBCSweepWorkspace21transient_sigma_totalE">
+<span class="target" id="structopensn_1_1_c_b_c_sweep_workspace_1a28487559110ee637e0b4a7319caddbd3"></span><a class="reference internal" href="typedef_namespaceopensn_1a069c1df123016c7e395e0fdd28039731.html#_CPPv4I0EN6opensn10SimdVectorE" title="opensn::SimdVector"><span class="n"><span class="pre">SimdVector</span></span></a><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">transient_sigma_total</span></span></span><a class="headerlink" href="#_CPPv4N6opensn17CBCSweepWorkspace21transient_sigma_totalE" title="Link to this definition"></a><br /></dt>
+<dd><p>Total cross section plus tau of each group for the fixed-node transient kernel. </p>
+</dd></dl>
 
 <dl class="cpp var">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn17CBCSweepWorkspace14moment_dof_mapE">
 <span class="target" id="structopensn_1_1_c_b_c_sweep_workspace_1a5646abba0bd943fb77625434d4930e5c"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">moment_dof_map</span></span></span><a class="headerlink" href="#_CPPv4N6opensn17CBCSweepWorkspace14moment_dof_mapE" title="Link to this definition"></a><br /></dt>
-<dd></dd></dl>
+<dd><p>Map of moment degrees of freedom for the fixed-node kernel. </p>
+</dd></dl>
 
 <dl class="cpp var">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn17CBCSweepWorkspace20nodal_angular_sourceE">
-<span class="target" id="structopensn_1_1_c_b_c_sweep_workspace_1aa641897a7de9c998db1d13384847d243"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">nodal_angular_source</span></span></span><a class="headerlink" href="#_CPPv4N6opensn17CBCSweepWorkspace20nodal_angular_sourceE" title="Link to this definition"></a><br /></dt>
+<span class="target" id="structopensn_1_1_c_b_c_sweep_workspace_1a614b798047deeb83861d671143634e35"></span><a class="reference internal" href="typedef_namespaceopensn_1a069c1df123016c7e395e0fdd28039731.html#_CPPv4I0EN6opensn10SimdVectorE" title="opensn::SimdVector"><span class="n"><span class="pre">SimdVector</span></span></a><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">nodal_angular_source</span></span></span><a class="headerlink" href="#_CPPv4N6opensn17CBCSweepWorkspace20nodal_angular_sourceE" title="Link to this definition"></a><br /></dt>
 <dd><p>Angular source of one direction at the nodes of the cell, node-major then group. </p>
 </dd></dl>
 
 <dl class="cpp var">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn17CBCSweepWorkspace14face_mu_valuesE">
 <span class="target" id="structopensn_1_1_c_b_c_sweep_workspace_1aef53e0b03be6f1685db266eef5f84217"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">face_mu_values</span></span></span><a class="headerlink" href="#_CPPv4N6opensn17CBCSweepWorkspace14face_mu_valuesE" title="Link to this definition"></a><br /></dt>
-<dd></dd></dl>
+<dd><p>Direction cosines for the current cell faces. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn17CBCSweepWorkspace13system_matrixE">
+<span class="target" id="structopensn_1_1_c_b_c_sweep_workspace_1a73d9fdb29882fc7161545ad1a543ef04"></span><a class="reference internal" href="classopensn_1_1_dense_matrix.html#_CPPv4I0EN6opensn11DenseMatrixE" title="opensn::DenseMatrix"><span class="n"><span class="pre">DenseMatrix</span></span></a><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">system_matrix</span></span></span><a class="headerlink" href="#_CPPv4N6opensn17CBCSweepWorkspace13system_matrixE" title="Link to this definition"></a><br /></dt>
+<dd><p>Transport operator for the generic kernel. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn17CBCSweepWorkspace18system_matrix_workE">
+<span class="target" id="structopensn_1_1_c_b_c_sweep_workspace_1a550c5e573c66ca8fdd51aecb88615bb2"></span><a class="reference internal" href="classopensn_1_1_dense_matrix.html#_CPPv4I0EN6opensn11DenseMatrixE" title="opensn::DenseMatrix"><span class="n"><span class="pre">DenseMatrix</span></span></a><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">system_matrix_work</span></span></span><a class="headerlink" href="#_CPPv4N6opensn17CBCSweepWorkspace18system_matrix_workE" title="Link to this definition"></a><br /></dt>
+<dd><p>Group-specific transport operator for the generic kernel. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn17CBCSweepWorkspace11rhs_vectorsE">
+<span class="target" id="structopensn_1_1_c_b_c_sweep_workspace_1a6f3f7bb38934c1f821c76a531ac6bdad"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="classopensn_1_1_vector.html#_CPPv4I0EN6opensn6VectorE" title="opensn::Vector"><span class="n"><span class="pre">Vector</span></span></a><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">rhs_vectors</span></span></span><a class="headerlink" href="#_CPPv4N6opensn17CBCSweepWorkspace11rhs_vectorsE" title="Link to this definition"></a><br /></dt>
+<dd><p>Angular flux right-hand sides by group for the generic kernel. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn17CBCSweepWorkspace13source_valuesE">
+<span class="target" id="structopensn_1_1_c_b_c_sweep_workspace_1a77f767373ea7e4d7cf6f926c20993a4d"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">source_values</span></span></span><a class="headerlink" href="#_CPPv4N6opensn17CBCSweepWorkspace13source_valuesE" title="Link to this definition"></a><br /></dt>
+<dd><p>Nodal source values for the generic kernel. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn17CBCSweepWorkspace22transient_coefficientsE">
+<span class="target" id="structopensn_1_1_c_b_c_sweep_workspace_1a4c5f544ca851b137f3b1720bfab0098f"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">transient_coefficients</span></span></span><a class="headerlink" href="#_CPPv4N6opensn17CBCSweepWorkspace22transient_coefficientsE" title="Link to this definition"></a><br /></dt>
+<dd><p>Time-removal coefficient for each group in the transient kernels. </p>
+</dd></dl>
 
 </div>
 </dd></dl>

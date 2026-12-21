@@ -1,0 +1,14 @@
+.. _exhale_variable_namespaceopensn_1a373436c59f54c576f22f0c31ba70de7d:
+
+Variable opensn::num_groups
+===========================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_chunks_cbc_sweep_kernels.h`
+
+
+Variable Documentation
+----------------------
+
+
+.. doxygenvariable:: opensn::num_groups
+   :project: opensn

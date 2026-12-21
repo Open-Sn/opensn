@@ -245,6 +245,12 @@
 <span class="cm">   */</span>
 <span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">SetDestinationsFromAngularFlux</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">AngleAggregation</span><span class="o">&amp;</span><span class="w"> </span><span class="n">angle_agg</span><span class="p">);</span>
 
+<span class="w">  </span><span class="c1">/// Reserve host buffers for this groupset before the first sweep of a solve.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ReserveSweepBuffers</span><span class="p">();</span>
+
+<span class="w">  </span><span class="c1">/// Free host scratch after all sweeps of the solve have completed.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">FreeSweepBuffers</span><span class="p">();</span>
+
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Prepares the chunk for a sweep.</span>
 <span class="cm">   * The sweep scheduler calls this before the first angle set of a sweep, after the destination</span>

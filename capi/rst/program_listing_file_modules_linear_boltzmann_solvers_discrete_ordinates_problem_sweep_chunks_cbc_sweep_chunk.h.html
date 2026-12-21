@@ -115,6 +115,10 @@
 <span class="w">  </span><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">NumNodes</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">time_dependent</span><span class="p">,</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">SweepChunkT</span><span class="o">&gt;</span>
 <span class="w">  </span><span class="k">friend</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">CBC_Sweep_FixedN</span><span class="p">(</span><span class="n">SweepChunkT</span><span class="o">&amp;</span><span class="w"> </span><span class="n">sweep_chunk</span><span class="p">,</span><span class="w"> </span><span class="n">AngleSet</span><span class="o">&amp;</span><span class="w"> </span><span class="n">angle_set</span><span class="p">);</span>
 
+<span class="w">  </span><span class="c1">/// Cell data shared by the problem's host sweep chunks.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">AAHCellSweepData</span><span class="o">&amp;</span><span class="w"> </span><span class="n">cell_data_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Outflow bank of the problem. The problem keeps this object when it rebuilds the storage.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">OutflowBank</span><span class="o">&amp;</span><span class="w"> </span><span class="n">outflow_bank_</span><span class="p">;</span>
 <span class="w">  </span><span class="n">CBC_FLUDS</span><span class="o">*</span><span class="w"> </span><span class="n">fluds_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
 <span class="w">  </span><span class="n">CBC_AsynchronousCommunicator</span><span class="o">*</span><span class="w"> </span><span class="n">async_comm_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
 
@@ -124,7 +128,11 @@
 <span class="k">private</span><span class="o">:</span>
 <span class="w">  </span><span class="k">using</span><span class="w"> </span><span class="n">SweepFunc</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">(</span><span class="n">CBCSweepChunk</span><span class="o">::*</span><span class="p">)(</span><span class="n">AngleSet</span><span class="o">&amp;</span><span class="p">);</span>
 
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">SweepFunc</span><span class="w"> </span><span class="nf">SelectSweepKernel</span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">num_nodes</span><span class="p">);</span>
+
 <span class="w">  </span><span class="n">SweepFunc</span><span class="w"> </span><span class="n">sweep_impl_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
+
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Sweep_Unified</span><span class="p">(</span><span class="n">AngleSet</span><span class="o">&amp;</span><span class="w"> </span><span class="n">angle_set</span><span class="p">);</span>
 
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Sweep_Generic</span><span class="p">(</span><span class="n">AngleSet</span><span class="o">&amp;</span><span class="w"> </span><span class="n">angle_set</span><span class="p">);</span>
 

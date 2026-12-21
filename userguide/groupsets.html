@@ -260,6 +260,10 @@ index in the groupset:</p>
 <h3><span class="section-number">7.3.2. </span><code class="docutils literal notranslate"><span class="pre">angular_quadrature</span></code><a class="headerlink" href="#angular-quadrature" title="Link to this heading"></a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">angular_quadrature</span></code> is also required. It defines the angular quadrature used
 for the groupset.</p>
+<p>Groupsets sharing a quadrature object must use the same angle aggregation type
+and <code class="docutils literal notranslate"><span class="pre">allow_cycles</span></code> value. For CBC, use the same ordered groupset ranges,
+quadrature sharing pattern, angular directions in index order, and sweep
+options on all ranks.</p>
 <p>Example:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="s2">"angular_quadrature"</span><span class="p">:</span> <span class="n">GLCProductQuadrature3DXYZ</span><span class="p">(</span>
     <span class="n">n_polar</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
@@ -420,7 +424,11 @@ passes: with more than one groupset, or when more than one pass is allowed.</p>
 <section id="allowing-cycles">
 <h3><span class="section-number">7.5.3. </span>Allowing cycles<a class="headerlink" href="#allowing-cycles" title="Link to this heading"></a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">allow_cycles</span></code> controls whether the sweep construction is allowed to break
-cyclic dependencies where the chosen sweep path supports that behavior.</p>
+cyclic dependencies where the chosen sweep path supports that behavior.
+The default is <code class="docutils literal notranslate"><span class="pre">True</span></code>. Host CBC rejects cell cycles during setup when
+<code class="docutils literal notranslate"><span class="pre">allow_cycles=False</span></code>. With an acyclic global cell graph, it needs no spatial
+cuts even if rank dependencies are cyclic. GPU CBC requires an acyclic cell
+graph with either setting.</p>
 <p>Most users will not need to set this field explicitly, but it belongs to the
 groupset because it is part of the transport-sweep behavior for that energy
 range.</p>
@@ -775,8 +783,9 @@ AGS tolerance consistent with the inner tolerances (see
 <h4><span class="section-number">7.5.4.5. </span>DSA with lagged angular fluxes and time dependence<a class="headerlink" href="#dsa-with-lagged-angular-fluxes-and-time-dependence" title="Link to this heading"></a></h4>
 <p>Some incoming angular fluxes are lagged by one iteration and carried as
 additional unknowns of the groupset iteration: those on opposing reflecting
-boundaries, and those where the <code class="docutils literal notranslate"><span class="pre">AAH</span></code> sweep breaks a cyclic dependency, either
-within a partition or between partitions. Cycles between partitions occur on
+boundaries, and those where the sweep breaks a cyclic dependency. <code class="docutils literal notranslate"><span class="pre">AAH</span></code> breaks
+cycles within a partition and between partitions, and <code class="docutils literal notranslate"><span class="pre">CBC</span></code> breaks cycles
+between cells. Cycles between partitions occur on
 several ranks even for orthogonal meshes. The DSA scalar-flux correction is
 applied to all of these lagged angular fluxes as well (as an isotropic
 correction evaluated at the face node that reads the lagged value). Without it,

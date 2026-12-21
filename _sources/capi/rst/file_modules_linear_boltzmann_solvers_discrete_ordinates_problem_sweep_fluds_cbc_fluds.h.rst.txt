@@ -34,6 +34,8 @@ Includes
 
 - ``cstdint``
 
+- ``framework/simd/simd_allocator.h`` (:ref:`file_framework_simd_simd_allocator.h`)
+
 - ``modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbc_fluds_common_data.h`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_fluds_cbc_fluds_common_data.h`)
 
 - ``modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/fluds.h`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_fluds_fluds.h`)

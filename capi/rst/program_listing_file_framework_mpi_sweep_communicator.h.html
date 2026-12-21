@@ -136,11 +136,22 @@
 <span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">not</span><span class="w"> </span><span class="n">mpi</span><span class="o">::</span><span class="n">Environment</span><span class="o">::</span><span class="n">is_initialized</span><span class="p">()</span><span class="w"> </span><span class="k">or</span><span class="w"> </span><span class="n">mpi</span><span class="o">::</span><span class="n">Environment</span><span class="o">::</span><span class="n">is_finalized</span><span class="p">())</span>
 <span class="w">      </span><span class="k">return</span><span class="p">;</span>
 
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">delayed_communicator_</span><span class="p">.</span><span class="n">is_valid</span><span class="p">())</span>
+<span class="w">      </span><span class="n">delayed_communicator_</span><span class="p">.</span><span class="n">free</span><span class="p">();</span>
 <span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">communicator_</span><span class="p">.</span><span class="n">is_valid</span><span class="p">())</span>
 <span class="w">      </span><span class="n">communicator_</span><span class="p">.</span><span class="n">free</span><span class="p">();</span>
 <span class="w">  </span><span class="p">}</span>
 
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">mpi</span><span class="o">::</span><span class="n">Communicator</span><span class="o">&amp;</span><span class="w"> </span><span class="n">GetCommunicator</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">communicator_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="c1">/// Give delayed messages a separate tag space. All ranks call this before creating angle sets.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="n">EnableDelayedMessages</span><span class="p">()</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">not</span><span class="w"> </span><span class="n">delayed_communicator_</span><span class="p">.</span><span class="n">is_valid</span><span class="p">())</span>
+<span class="w">      </span><span class="n">delayed_communicator_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">communicator_</span><span class="p">.</span><span class="n">duplicate</span><span class="p">();</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">mpi</span><span class="o">::</span><span class="n">Communicator</span><span class="o">&amp;</span><span class="w"> </span><span class="n">GetDelayedCommunicator</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">delayed_communicator_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
 <span class="w">  </span><span class="kt">int</span><span class="w"> </span><span class="n">GetPeerRank</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">global_rank</span><span class="p">)</span><span class="w"> </span><span class="k">const</span>
 <span class="w">  </span><span class="p">{</span>
@@ -172,6 +183,7 @@
 
 <span class="k">private</span><span class="o">:</span>
 <span class="w">  </span><span class="n">mpi</span><span class="o">::</span><span class="n">Communicator</span><span class="w"> </span><span class="n">communicator_</span><span class="p">;</span>
+<span class="w">  </span><span class="n">mpi</span><span class="o">::</span><span class="n">Communicator</span><span class="w"> </span><span class="n">delayed_communicator_</span><span class="p">{</span><span class="n">MPI_COMM_NULL</span><span class="p">};</span>
 <span class="w">  </span><span class="kt">int</span><span class="w"> </span><span class="n">tag_upper_bound_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">numeric_limits</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;::</span><span class="n">min</span><span class="p">();</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_groupsets_</span><span class="p">;</span>
 <span class="p">};</span>

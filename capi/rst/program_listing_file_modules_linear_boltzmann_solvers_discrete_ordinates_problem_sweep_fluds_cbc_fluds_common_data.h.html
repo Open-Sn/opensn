@@ -90,31 +90,208 @@
 
 <span class="cp">#pragma once</span>
 
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbc_lagged_layout.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/fluds_common_data.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/sweep.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstddef&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;limits&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;map&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;memory&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;span&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdexcept&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
 
 <span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span>
 <span class="p">{</span>
 
-<span class="c1">/// Host CBC FLUDS common data.</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">CBC_SPDS</span><span class="p">;</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Shared face-slot metadata for host CBC FLUDS.</span>
+<span class="cm"> * The SPDS and mesh must outlive this object. Complete beta setup before you construct FLUDS</span>
+<span class="cm"> * or query nonlocal slots.</span>
+<span class="cm"> */</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">CBC_FLUDSCommonData</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="k">public</span><span class="w"> </span><span class="n">FLUDSCommonData</span>
 <span class="p">{</span>
 <span class="k">public</span><span class="o">:</span>
-<span class="w">  </span><span class="c1">/// Construct alpha phase only (local work, no MPI). Call FinalizeBeta() afterwards.</span>
-<span class="w">  </span><span class="c1">/// MakeAlpha() prevents us from holding an unfinalized object.</span>
-<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">unique_ptr</span><span class="o">&lt;</span><span class="n">CBC_FLUDSCommonData</span><span class="o">&gt;</span>
-<span class="w">  </span><span class="n">MakeAlpha</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">SPDS</span><span class="o">&amp;</span><span class="w"> </span><span class="n">spds</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">CellFaceNodalMapping</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">grid_nodal_mappings</span><span class="p">);</span>
+<span class="w">  </span><span class="k">using</span><span class="w"> </span><span class="n">LaggedFace</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">detail</span><span class="o">::</span><span class="n">CBCLaggedFace</span><span class="p">;</span>
+<span class="w">  </span><span class="k">using</span><span class="w"> </span><span class="n">LaggedLayout</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">detail</span><span class="o">::</span><span class="n">CBCLaggedLayout</span><span class="p">;</span>
 
-<span class="w">  </span><span class="c1">/// Exchange nonlocal face slots after parallel local construction.</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Hash the old angular flux layout in its restart order.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param angles Number of angles in the angle set.</span>
+<span class="cm">   * \param groups Number of groups in the groupset.</span>
+<span class="cm">   * \return Identifier of the lagged flux layout on this rank.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="nf">GetDelayedLayoutIdentifier</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">angles</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">groups</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="c1">/// A delayed incoming face of a local cell, with the place of its values in the delayed banks.</span>
+<span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">DelayedIncomingFace</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">/// Offset in face nodes in the delayed bank.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">slot_address</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Local ID of the reading (downwind) cell.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">cell_local_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Incoming face index in that cell.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">face</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Index in the list of delayed source ranks, or -1 for the delayed local bank.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">int32_t</span><span class="w"> </span><span class="n">prelocI</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">-1</span><span class="p">;</span>
+<span class="w">  </span><span class="p">};</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Exchange nonlocal face slots and finalize the metadata.</span>
+<span class="cm">   * All ranks in mpi_comm call this function after local construction, in the same SPDS order.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \throw std::logic_error If setup is complete, an exchange count is too large, or a received</span>
+<span class="cm">   * record is invalid or disagrees with the sweep graph.</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">FinalizeBeta</span><span class="p">();</span>
 
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Finalize the face slots from exchanged records without MPI calls.</span>
+<span class="cm">   * Group records by destination rank. Each face has four uint64_t fields.</span>
+<span class="cm">   *</span>
+<span class="cm">   * - Global ID of the downwind cell.</span>
+<span class="cm">   * - Index of the incoming face.</span>
+<span class="cm">   * - Receive slot or lagged node offset.</span>
+<span class="cm">   * - Delayed flag (0 or 1).</span>
+<span class="cm">   *</span>
+<span class="cm">   * Include each outgoing nonlocal face once with the delayed flag from the SPDS.</span>
+<span class="cm">   * If a setup check fails, the metadata stays unfinalized.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param downstream_slot_records Complete incoming face records from all destination ranks.</span>
+<span class="cm">   * \param downstream_slot_limits Total ordinary receive slots on each destination rank.</span>
+<span class="cm">   * \throw std::logic_error If setup is complete or a record count, endpoint, slot, flag, or</span>
+<span class="cm">   * delayed classification is invalid, missing, or repeated.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span>
+<span class="w">  </span><span class="nf">InitializeBetaElements</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">map</span><span class="o">&lt;</span><span class="kt">int</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;&gt;&amp;</span><span class="w"> </span><span class="n">downstream_slot_records</span><span class="p">,</span>
+<span class="w">                         </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">map</span><span class="o">&lt;</span><span class="kt">int</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">downstream_slot_limits</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Require finalized face metadata before allocating angular values.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \throw std::logic_error If beta setup is incomplete.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CheckFinalized</span><span class="p">()</span><span class="w"> </span><span class="k">const</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">not</span><span class="w"> </span><span class="n">finalized_</span><span class="p">)</span>
+<span class="w">      </span><span class="k">throw</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">logic_error</span><span class="p">(</span><span class="s">"Finalize CBC FLUDS common data before use."</span><span class="p">);</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="c1">/// Return the layout of delayed faces and peers for this ordering.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">LaggedLayout</span><span class="o">&amp;</span><span class="w"> </span><span class="nf">GetLaggedLayout</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">lagged_layout_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="o">&amp;</span><span class="w"> </span><span class="n">GetDelayedSendSwaps</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">peer</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">delayed_send_swaps_</span><span class="p">[</span><span class="n">peer</span><span class="p">];</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return the send metadata for a delayed nonlocal outgoing face.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param cell Local upwind cell ID.</span>
+<span class="cm">   * \param face Outgoing face index in that cell.</span>
+<span class="cm">   * \return Face metadata that this common-data object owns.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">LaggedFace</span><span class="o">&amp;</span><span class="w"> </span><span class="n">GetDelayedNonlocalOutgoingFace</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">cell</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Count the ordinary incoming nonlocal faces.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \return Number of such faces in this ordering on this rank.</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">NumIncomingFaces</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">num_incoming_faces_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return the delayed incoming faces of local cells, local and nonlocal, in local cell order and</span>
+<span class="cm">   * then face order.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \return Faces that this common-data object owns, final after construction.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">DelayedIncomingFace</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">GetDelayedIncomingFaces</span><span class="p">()</span><span class="w"> </span><span class="k">const</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">delayed_incoming_faces_</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="c1">/// Return the total number of delayed local face nodes.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">GetNumDelayedLocalFaceNodes</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">lagged_layout_</span><span class="p">.</span><span class="n">local_nodes</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="c1">/// Return the number of nodes in the ordinary slot bank.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">GetTotalOrdinaryFaceSlotNodes</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">noexcept</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">total_ordinary_face_slot_nodes_</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return the planned slot offset for a face.</span>
+<span class="cm">   * The common plan covers ordinary local and received faces.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param cell_local_id Local cell ID.</span>
+<span class="cm">   * \param face_id Face index in that cell.</span>
+<span class="cm">   * \return Offset in face nodes in the ordinary bank, or INVALID_FACE_SLOT for faces outside</span>
+<span class="cm">   * the plan.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">GetFaceSlotNodeOffset</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">cell_local_id</span><span class="p">,</span>
+<span class="w">                                    </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_id</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">noexcept</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">face_slot_node_offsets_</span><span class="p">[</span><span class="n">face_offsets_</span><span class="p">[</span><span class="n">cell_local_id</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">face_id</span><span class="p">];</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">offset</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">numeric_limits</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;::</span><span class="n">max</span><span class="p">()</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">INVALID_FACE_SLOT</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">offset</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Check whether a cell face reads lagged local incoming angular flux.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param cell_local_id Local cell ID.</span>
+<span class="cm">   * \param face_id Face index in that cell.</span>
+<span class="cm">   * \return True for a delayed local incoming face.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">IsDelayedLocalIncomingFace</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">cell_local_id</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_id</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Check whether a cell face writes lagged local outgoing angular flux.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param cell_local_id Local cell ID.</span>
+<span class="cm">   * \param face_id Face index in that cell.</span>
+<span class="cm">   * \return True for a delayed local outgoing face.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">IsDelayedLocalOutgoingFace</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">cell_local_id</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_id</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Check whether a cell face reads lagged nonlocal incoming angular flux.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param cell_local_id Local cell ID.</span>
+<span class="cm">   * \param face_id Face index in that cell.</span>
+<span class="cm">   * \return True for a delayed nonlocal incoming face.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">IsDelayedNonlocalIncomingFace</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">cell_local_id</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_id</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Check whether a cell face writes lagged nonlocal outgoing angular flux.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param cell_local_id Local cell ID.</span>
+<span class="cm">   * \param face_id Face index in that cell.</span>
+<span class="cm">   * \return True for a delayed nonlocal outgoing face.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">IsDelayedNonlocalOutgoingFace</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">cell_local_id</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_id</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return metadata for a delayed local incoming face.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param cell_local_id Local downwind cell ID.</span>
+<span class="cm">   * \param face_id Incoming face index in that cell.</span>
+<span class="cm">   * \return Metadata valid for the lifetime of this common-data object.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">LaggedFace</span><span class="o">&amp;</span><span class="w"> </span><span class="nf">GetDelayedLocalFace</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">cell_local_id</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_id</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return metadata for a delayed nonlocal incoming face.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param cell_local_id Local downwind cell ID.</span>
+<span class="cm">   * \param face_id Incoming face index in that cell.</span>
+<span class="cm">   * \return Metadata valid for the lifetime of this common-data object.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">LaggedFace</span><span class="o">&amp;</span><span class="w"> </span><span class="nf">GetDelayedNonlocalFaceByLocalFace</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">cell_local_id</span><span class="p">,</span>
+<span class="w">                                                      </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_id</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Return the incoming nonlocal face slot for a local face.</span>
@@ -126,7 +303,7 @@
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">IncomingFaceSlot</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">cell_local_id</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_id</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Return the downstream incoming face slot for an outgoing local face.</span>
+<span class="cm">   * Return the receive slot on the downwind rank for an ordinary nonlocal outgoing face.</span>
 <span class="cm">   *</span>
 <span class="cm">   * \param cell_local_id Local cell ID.</span>
 <span class="cm">   * \param face_id Local face ID.</span>
@@ -135,11 +312,11 @@
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">OutgoingFaceSlot</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">cell_local_id</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_id</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Return the SPDS-successor peer index for an outgoing local face.</span>
+<span class="cm">   * Return the SPDS successor index for an ordinary nonlocal outgoing face.</span>
 <span class="cm">   *</span>
 <span class="cm">   * \param cell_local_id Local cell ID.</span>
 <span class="cm">   * \param face_id Local face ID.</span>
-<span class="cm">   * \return Successor peer index or `INVALID_PEER_INDEX`.</span>
+<span class="cm">   * \return Index in the ordinary successor list, or `INVALID_PEER_INDEX`.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">OutgoingPeerIndex</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">cell_local_id</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_id</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
@@ -151,38 +328,185 @@
 <span class="cm">   */</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="nf">IncomingFaceCell</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">incoming_face_slot</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
+<span class="k">private</span><span class="o">:</span>
+<span class="w">  </span><span class="c1">// A rank has at most UINT32_MAX local faces. Valid slots and peer indices are smaller.</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">INVALID_COMPACT_FACE_INDEX</span><span class="w"> </span><span class="o">=</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">numeric_limits</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;::</span><span class="n">max</span><span class="p">();</span>
+
+<span class="w">  </span><span class="c1">/// Independent delayed-flux classifications for a local cell face.</span>
+<span class="w">  </span><span class="k">enum</span><span class="w"> </span><span class="nc">DelayedFaceFlag</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint8_t</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="n">LOCAL_INCOMING</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1U</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">0U</span><span class="p">,</span>
+<span class="w">    </span><span class="n">LOCAL_OUTGOING</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1U</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">1U</span><span class="p">,</span>
+<span class="w">    </span><span class="n">NONLOCAL_INCOMING</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1U</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">2U</span><span class="p">,</span>
+<span class="w">    </span><span class="n">NONLOCAL_OUTGOING</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1U</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">3U</span>
+<span class="w">  </span><span class="p">};</span>
+
+<span class="w">  </span><span class="n">CBC_FLUDSCommonData</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">SPDS</span><span class="o">&amp;</span><span class="w"> </span><span class="n">spds</span><span class="p">,</span>
+<span class="w">                      </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">CellFaceNodalMapping</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">grid_nodal_mappings</span><span class="p">,</span>
+<span class="w">                      </span><span class="k">const</span><span class="w"> </span><span class="n">CBC_FLUDSCommonData</span><span class="o">*</span><span class="w"> </span><span class="n">reversed</span><span class="p">);</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">BuildOrdinaryFaceSlotPlan</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">CBC_SPDS</span><span class="o">&amp;</span><span class="w"> </span><span class="n">spds</span><span class="p">,</span>
+<span class="w">                                 </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_ordinary_local_faces</span><span class="p">,</span>
+<span class="w">                                 </span><span class="k">const</span><span class="w"> </span><span class="n">CBC_FLUDSCommonData</span><span class="o">*</span><span class="w"> </span><span class="n">reversed</span><span class="p">);</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">SetTotalOrdinaryFaceSlotNodes</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">CBC_SPDS</span><span class="o">&amp;</span><span class="w"> </span><span class="n">spds</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">total</span><span class="p">);</span>
+
+<span class="w">  </span><span class="c1">/// Number of ordinary incoming nonlocal faces.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_incoming_faces_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Number of outgoing nonlocal faces, including delayed faces.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_outgoing_faces_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Whether the object completed the nonlocal face-slot exchange.</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">finalized_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">  </span><span class="n">LaggedLayout</span><span class="w"> </span><span class="n">lagged_layout_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Borrowed SPDS offsets into arrays indexed by local face.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">face_offsets_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Local-face-indexed incoming slots.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">incoming_face_slots_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Slot-indexed local cells associated with received face psi.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">incoming_face_cells_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Local-face-indexed downstream incoming slots.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">outgoing_face_slots_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Ordinary successor peer indices by local face.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">outgoing_peer_indices_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Incoming face-slot records grouped by upstream location.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">map</span><span class="o">&lt;</span><span class="kt">int</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">incoming_slot_records_by_upstream_location_</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Outgoing face counts by destination rank.</span>
+<span class="cm">   * These counts set the size of the setup exchange.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">map</span><span class="o">&lt;</span><span class="kt">int</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">outgoing_face_counts_by_location_</span><span class="p">;</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Record indices for delayed faces.</span>
+<span class="cm">   * The face classification selects the record. The face count bounds the index.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">delayed_incoming_indices_</span><span class="p">;</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">delayed_outgoing_indices_</span><span class="p">;</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">pair</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;&gt;&gt;</span><span class="w"> </span><span class="n">delayed_send_swaps_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Flags for delayed-face classification, by local face.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint8_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">delayed_face_flags_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Delayed incoming faces of local cells.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">DelayedIncomingFace</span><span class="o">&gt;</span><span class="w"> </span><span class="n">delayed_incoming_faces_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Total number of nodes in the ordinary face slot bank.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">total_ordinary_face_slot_nodes_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Slot offsets in face nodes, by cell face.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">unique_ptr</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="p">[]</span><span class="o">&gt;</span><span class="w"> </span><span class="n">face_slot_node_offsets_</span><span class="p">;</span>
+
+<span class="k">public</span><span class="o">:</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Construct local face metadata without MPI calls.</span>
+<span class="cm">   *</span>
+<span class="cm">   * If `reversed` has the opposite orientation on every ordinary local face, and neither ordering</span>
+<span class="cm">   * has ordinary received faces, the result uses the ordinary slots of `reversed`. Each chain of</span>
+<span class="cm">   * `reversed` is a valid chain in the opposite order, so the slot count and the bank size stay</span>
+<span class="cm">   * the same. Otherwise the result solves its own plan.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param spds CBC sweep ordering that the result borrows.</span>
+<span class="cm">   * \param grid_nodal_mappings Face-node mappings, which must outlive the result.</span>
+<span class="cm">   * \param reversed Completed alpha metadata of a candidate opposite ordering, or nullptr.</span>
+<span class="cm">   * \return Owned local metadata. Complete beta setup before you construct FLUDS.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">unique_ptr</span><span class="o">&lt;</span><span class="n">CBC_FLUDSCommonData</span><span class="o">&gt;</span>
+<span class="w">  </span><span class="n">MakeAlpha</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">SPDS</span><span class="o">&amp;</span><span class="w"> </span><span class="n">spds</span><span class="p">,</span>
+<span class="w">            </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">CellFaceNodalMapping</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">grid_nodal_mappings</span><span class="p">,</span>
+<span class="w">            </span><span class="k">const</span><span class="w"> </span><span class="n">CBC_FLUDSCommonData</span><span class="o">*</span><span class="w"> </span><span class="n">reversed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Take the ordinary local slots of the opposite ordering.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param offsets Face ID or slot offset by cell face, or the maximum value for a face outside</span>
+<span class="cm">   * the bank. On success, the slot offset of each ordinary local face of the opposite ordering.</span>
+<span class="cm">   * \param orientations Face orientations of this ordering, by cell face.</span>
+<span class="cm">   * \param reversed_offsets Slot offsets of the opposite ordering, by cell face.</span>
+<span class="cm">   * \param reversed_orientations Face orientations of the opposite ordering, by cell face.</span>
+<span class="cm">   * \return True if each ordering has the same ordinary local faces in opposite directions.</span>
+<span class="cm">   * Otherwise false, with `offsets` unchanged.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">CopyReversedLocalFaceSlots</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">offsets</span><span class="p">,</span>
+<span class="w">                                         </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">FaceOrientation</span><span class="o">&gt;</span><span class="w"> </span><span class="n">orientations</span><span class="p">,</span>
+<span class="w">                                         </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">reversed_offsets</span><span class="p">,</span>
+<span class="w">                                         </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">FaceOrientation</span><span class="o">&gt;</span><span class="w"> </span><span class="n">reversed_orientations</span><span class="p">);</span>
+
 <span class="w">  </span><span class="c1">/// Marker for cell faces without a nonlocal slot.</span>
 <span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">INVALID_FACE_SLOT</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">numeric_limits</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;::</span><span class="n">max</span><span class="p">();</span>
 
 <span class="w">  </span><span class="c1">/// Marker for cell faces without an outgoing nonlocal peer.</span>
 <span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">INVALID_PEER_INDEX</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">numeric_limits</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;::</span><span class="n">max</span><span class="p">();</span>
-
-<span class="k">private</span><span class="o">:</span>
-<span class="w">  </span><span class="n">CBC_FLUDSCommonData</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">SPDS</span><span class="o">&amp;</span><span class="w"> </span><span class="n">spds</span><span class="p">,</span>
-<span class="w">                      </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">CellFaceNodalMapping</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">grid_nodal_mappings</span><span class="p">);</span>
-
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CheckFinalized</span><span class="p">()</span><span class="w"> </span><span class="k">const</span>
-<span class="w">  </span><span class="p">{</span>
-<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">not</span><span class="w"> </span><span class="n">finalized_</span><span class="p">)</span>
-<span class="w">      </span><span class="k">throw</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">logic_error</span><span class="p">(</span><span class="s">"CBC FLUDS common data must be finalized before use"</span><span class="p">);</span>
-<span class="w">  </span><span class="p">}</span>
-
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_incoming_faces_</span><span class="p">;</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_outgoing_faces_</span><span class="p">;</span>
-<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">finalized_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Prefix offsets into local-face-indexed slot arrays.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">face_offsets_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Local-face-indexed incoming slots.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">incoming_face_slots_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Slot-indexed local cells associated with received face psi.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">incoming_face_cells_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Local-face-indexed downstream incoming slots.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">outgoing_face_slots_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Local-face-indexed SPDS-successor peer indices.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">outgoing_peer_indices_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Incoming face-slot records grouped by upstream location.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">map</span><span class="o">&lt;</span><span class="kt">int</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">incoming_slot_records_by_upstream_location_</span><span class="p">;</span>
 <span class="p">};</span>
+
+<span class="kr">inline</span><span class="w"> </span><span class="kt">bool</span>
+<span class="nf">CBC_FLUDSCommonData::IsDelayedLocalIncomingFace</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">cell_local_id</span><span class="p">,</span>
+<span class="w">                                                </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_id</span><span class="p">)</span><span class="w"> </span><span class="k">const</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="k">not</span><span class="w"> </span><span class="n">delayed_face_flags_</span><span class="p">.</span><span class="n">empty</span><span class="p">()</span><span class="w"> </span><span class="k">and</span>
+<span class="w">         </span><span class="p">(</span><span class="n">delayed_face_flags_</span><span class="p">[</span><span class="n">face_offsets_</span><span class="p">[</span><span class="n">cell_local_id</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">face_id</span><span class="p">]</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">LOCAL_INCOMING</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="kr">inline</span><span class="w"> </span><span class="kt">bool</span>
+<span class="nf">CBC_FLUDSCommonData::IsDelayedLocalOutgoingFace</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">cell_local_id</span><span class="p">,</span>
+<span class="w">                                                </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_id</span><span class="p">)</span><span class="w"> </span><span class="k">const</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="k">not</span><span class="w"> </span><span class="n">delayed_face_flags_</span><span class="p">.</span><span class="n">empty</span><span class="p">()</span><span class="w"> </span><span class="k">and</span>
+<span class="w">         </span><span class="p">(</span><span class="n">delayed_face_flags_</span><span class="p">[</span><span class="n">face_offsets_</span><span class="p">[</span><span class="n">cell_local_id</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">face_id</span><span class="p">]</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">LOCAL_OUTGOING</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="kr">inline</span><span class="w"> </span><span class="kt">bool</span>
+<span class="nf">CBC_FLUDSCommonData::IsDelayedNonlocalIncomingFace</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">cell_local_id</span><span class="p">,</span>
+<span class="w">                                                   </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_id</span><span class="p">)</span><span class="w"> </span><span class="k">const</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="k">not</span><span class="w"> </span><span class="n">delayed_face_flags_</span><span class="p">.</span><span class="n">empty</span><span class="p">()</span><span class="w"> </span><span class="k">and</span>
+<span class="w">         </span><span class="p">(</span><span class="n">delayed_face_flags_</span><span class="p">[</span><span class="n">face_offsets_</span><span class="p">[</span><span class="n">cell_local_id</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">face_id</span><span class="p">]</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">NONLOCAL_INCOMING</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="kr">inline</span><span class="w"> </span><span class="kt">bool</span>
+<span class="nf">CBC_FLUDSCommonData::IsDelayedNonlocalOutgoingFace</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">cell_local_id</span><span class="p">,</span>
+<span class="w">                                                   </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_id</span><span class="p">)</span><span class="w"> </span><span class="k">const</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="k">not</span><span class="w"> </span><span class="n">delayed_face_flags_</span><span class="p">.</span><span class="n">empty</span><span class="p">()</span><span class="w"> </span><span class="k">and</span>
+<span class="w">         </span><span class="p">(</span><span class="n">delayed_face_flags_</span><span class="p">[</span><span class="n">face_offsets_</span><span class="p">[</span><span class="n">cell_local_id</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">face_id</span><span class="p">]</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">NONLOCAL_OUTGOING</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="kr">inline</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">CBC_FLUDSCommonData</span><span class="o">::</span><span class="n">LaggedFace</span><span class="o">&amp;</span>
+<span class="nf">CBC_FLUDSCommonData::GetDelayedLocalFace</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">cell_local_id</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_id</span><span class="p">)</span><span class="w"> </span><span class="k">const</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">lagged_layout_</span><span class="p">.</span><span class="n">local</span><span class="p">[</span><span class="n">delayed_incoming_indices_</span><span class="p">[</span><span class="n">face_offsets_</span><span class="p">[</span><span class="n">cell_local_id</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">face_id</span><span class="p">]];</span>
+<span class="p">}</span>
+
+<span class="kr">inline</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">CBC_FLUDSCommonData</span><span class="o">::</span><span class="n">LaggedFace</span><span class="o">&amp;</span>
+<span class="nf">CBC_FLUDSCommonData::GetDelayedNonlocalFaceByLocalFace</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">cell_local_id</span><span class="p">,</span>
+<span class="w">                                                       </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_id</span><span class="p">)</span><span class="w"> </span><span class="k">const</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">lagged_layout_</span><span class="p">.</span><span class="n">incoming</span><span class="p">[</span><span class="n">delayed_incoming_indices_</span><span class="p">[</span><span class="n">face_offsets_</span><span class="p">[</span><span class="n">cell_local_id</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">face_id</span><span class="p">]];</span>
+<span class="p">}</span>
+
+<span class="kr">inline</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span>
+<span class="nf">CBC_FLUDSCommonData::IncomingFaceSlot</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">cell_local_id</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_id</span><span class="p">)</span><span class="w"> </span><span class="k">const</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="n">CheckFinalized</span><span class="p">();</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">incoming_face_slots_</span><span class="p">.</span><span class="n">empty</span><span class="p">())</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">INVALID_FACE_SLOT</span><span class="p">;</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">index</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">incoming_face_slots_</span><span class="p">[</span><span class="n">face_offsets_</span><span class="p">[</span><span class="n">cell_local_id</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">face_id</span><span class="p">];</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">index</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">INVALID_COMPACT_FACE_INDEX</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">INVALID_FACE_SLOT</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">index</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="kr">inline</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span>
+<span class="nf">CBC_FLUDSCommonData::OutgoingFaceSlot</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">cell_local_id</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_id</span><span class="p">)</span><span class="w"> </span><span class="k">const</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="n">CheckFinalized</span><span class="p">();</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">outgoing_face_slots_</span><span class="p">.</span><span class="n">empty</span><span class="p">())</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">INVALID_FACE_SLOT</span><span class="p">;</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">index</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">outgoing_face_slots_</span><span class="p">[</span><span class="n">face_offsets_</span><span class="p">[</span><span class="n">cell_local_id</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">face_id</span><span class="p">];</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">index</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">INVALID_COMPACT_FACE_INDEX</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">INVALID_FACE_SLOT</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">index</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="kr">inline</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span>
+<span class="nf">CBC_FLUDSCommonData::OutgoingPeerIndex</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">cell_local_id</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_id</span><span class="p">)</span><span class="w"> </span><span class="k">const</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="n">CheckFinalized</span><span class="p">();</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">outgoing_peer_indices_</span><span class="p">.</span><span class="n">empty</span><span class="p">())</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">INVALID_PEER_INDEX</span><span class="p">;</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">index</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">outgoing_peer_indices_</span><span class="p">[</span><span class="n">face_offsets_</span><span class="p">[</span><span class="n">cell_local_id</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">face_id</span><span class="p">];</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">index</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">INVALID_COMPACT_FACE_INDEX</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">INVALID_PEER_INDEX</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">index</span><span class="p">;</span>
+<span class="p">}</span>
 
 <span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn</span>
 </pre></div>

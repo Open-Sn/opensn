@@ -569,6 +569,11 @@ convergence test is not met in time</p></li>
 problems, but routinely hitting the cap usually means the method, groupset
 structure, or acceleration setup needs attention</p></li>
 </ul>
+<p>For <code class="docutils literal notranslate"><span class="pre">AAH</span></code>, SMM and SCDSA k-eigenvalue acceleration reject <code class="docutils literal notranslate"><span class="pre">l_max_its=1</span></code>.
+For <code class="docutils literal notranslate"><span class="pre">CBC</span></code>, the restriction applies when the global count of delayed angular
+degrees of freedom is nonzero. This includes both local and remote cycle cuts
+and lagged reflecting boundaries. A rank with no delayed fluxes must use the
+same setting as the other ranks.</p>
 </section>
 </section>
 <section id="what-tolerance-to-choose">
@@ -612,10 +617,16 @@ hardware.</p>
 </section>
 <section id="allow-cycles">
 <h3><span class="section-number">8.4.4. </span><code class="docutils literal notranslate"><span class="pre">allow_cycles</span></code><a class="headerlink" href="#allow-cycles" title="Link to this heading"></a></h3>
-<p><code class="docutils literal notranslate"><span class="pre">allow_cycles</span></code> controls whether sweep cycles are allowed in the groupset.</p>
+<p><code class="docutils literal notranslate"><span class="pre">allow_cycles</span></code> permits cycle breaking if the sweep type supports it.</p>
 <p>For most users, this is not the first iterative-method parameter to tune, but it
 is part of the groupset solve setup and can matter on meshes whose sweep
-dependencies contain cycles.</p>
+dependencies contain cycles.
+See <a class="reference internal" href="groupsets.html"><span class="doc">Groupsets</span></a> for CBC cycle checks. AAH and CBC also lag the incoming
+angular flux on one boundary of each opposing reflecting pair regardless of
+<code class="docutils literal notranslate"><span class="pre">allow_cycles</span></code>. The iterative solver updates the delayed angular unknowns
+and the flux moments together.
+SCDSA and SMM k-eigenvalue acceleration need more than one sweep per
+iteration because of these lagged angular fluxes. See <code class="docutils literal notranslate"><span class="pre">l_max_its</span></code> above.</p>
 </section>
 </section>
 <section id="across-groupset-iteration">

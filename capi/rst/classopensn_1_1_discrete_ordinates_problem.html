@@ -417,43 +417,89 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem12GetSweepTypeEv">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1ac40f3c24f2e280b09d2631cab8bbef29"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">string</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetSweepType</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem12GetSweepTypeEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Sets the iteration limit and absolute residual tolerance of a groupset’s within-group solve, on the groupset and on its WGS solver. </p>
+<dd><p>Return the maximum number of host threads for sweep setup on this rank. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The OpenSn thread count (at least 1), capped by <code class="docutils literal notranslate"><span class="pre">sweep_setup_threads</span></code> when positive. </p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem11UseFusedAAOEv">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a0cc0ea42407593b0881ec8c053ce24f0"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">UseFusedAAO</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem11UseFusedAAOEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Sets the iteration limit and absolute residual tolerance of a groupset’s within-group solve, on the groupset and on its WGS solver. </p>
+<dd><p>Return the maximum number of host threads for sweep setup on this rank. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The OpenSn thread count (at least 1), capped by <code class="docutils literal notranslate"><span class="pre">sweep_setup_threads</span></code> when positive. </p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem16GetFusedAAOLanesEv">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1af99049b7b46cd9b914755d8303b00bd8"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetFusedAAOLanes</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem16GetFusedAAOLanesEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Sets the iteration limit and absolute residual tolerance of a groupset’s within-group solve, on the groupset and on its WGS solver. </p>
+<dd><p>Return the maximum number of host threads for sweep setup on this rank. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The OpenSn thread count (at least 1), capped by <code class="docutils literal notranslate"><span class="pre">sweep_setup_threads</span></code> when positive. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem20GetSweepSetupThreadsEv">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1aa268c5859fa6811c2e9ca50cdd416d54"></span><span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetSweepSetupThreads</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem20GetSweepSetupThreadsEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Return the maximum number of host threads for sweep setup on this rank. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The OpenSn thread count (at least 1), capped by <code class="docutils literal notranslate"><span class="pre">sweep_setup_threads</span></code> when positive. </p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem26GetNumPhiIterativeUnknownsEv">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a4a1d5adbc3b73d3a5ec33419f7fc0741"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">pair</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint64_t</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint64_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetNumPhiIterativeUnknowns</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem26GetNumPhiIterativeUnknownsEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Sets the iteration limit and absolute residual tolerance of a groupset’s within-group solve, on the groupset and on its WGS solver. </p>
+<dd><p>Return the maximum number of host threads for sweep setup on this rank. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The OpenSn thread count (at least 1), capped by <code class="docutils literal notranslate"><span class="pre">sweep_setup_threads</span></code> when positive. </p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem12GetAGSSolverEv">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1ac96ca4626b88188bb3682954a94a992c"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">shared_ptr</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="classopensn_1_1_a_g_s_linear_solver.html#_CPPv4N6opensn15AGSLinearSolverE" title="opensn::AGSLinearSolver"><span class="n"><span class="pre">AGSLinearSolver</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetAGSSolver</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem12GetAGSSolverEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Sets the iteration limit and absolute residual tolerance of a groupset’s within-group solve, on the groupset and on its WGS solver. </p>
+<dd><p>Return the maximum number of host threads for sweep setup on this rank. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The OpenSn thread count (at least 1), capped by <code class="docutils literal notranslate"><span class="pre">sweep_setup_threads</span></code> when positive. </p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem12GetWGSSolverE6size_t">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1aeaba7ce9f4c525274657386030a4eb04"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">shared_ptr</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="classopensn_1_1_linear_solver.html#_CPPv4N6opensn12LinearSolverE" title="opensn::LinearSolver"><span class="n"><span class="pre">LinearSolver</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetWGSSolver</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">groupset_id</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem12GetWGSSolverE6size_t" title="Link to this definition"></a><br /></dt>
-<dd><p>Sets the iteration limit and absolute residual tolerance of a groupset’s within-group solve, on the groupset and on its WGS solver. </p>
+<dd><p>Return the maximum number of host threads for sweep setup on this rank. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The OpenSn thread count (at least 1), capped by <code class="docutils literal notranslate"><span class="pre">sweep_setup_threads</span></code> when positive. </p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem16GetNumWGSSolversEv">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a2f78b7552fdda564a2504e6c5891f701"></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetNumWGSSolvers</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem16GetNumWGSSolversEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Sets the iteration limit and absolute residual tolerance of a groupset’s within-group solve, on the groupset and on its WGS solver. </p>
+<dd><p>Return the maximum number of host threads for sweep setup on this rank. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The OpenSn thread count (at least 1), capped by <code class="docutils literal notranslate"><span class="pre">sweep_setup_threads</span></code> when positive. </p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">
@@ -472,7 +518,12 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem13GetWGSContextEi">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a08648434aab117d8dbc5e697143751a4"></span><a class="reference internal" href="structopensn_1_1_w_g_s_context.html#_CPPv4N6opensn10WGSContextE" title="opensn::WGSContext"><span class="n"><span class="pre">WGSContext</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetWGSContext</span></span></span><span class="sig-paren">(</span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">groupset_id</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem13GetWGSContextEi" title="Link to this definition"></a><br /></dt>
-<dd><p>Sets the iteration limit and absolute residual tolerance of a groupset’s within-group solve, on the groupset and on its WGS solver. </p>
+<dd><p>Return the maximum number of host threads for sweep setup on this rank. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The OpenSn thread count (at least 1), capped by <code class="docutils literal notranslate"><span class="pre">sweep_setup_threads</span></code> when positive. </p>
+</dd>
+</dl>
 </dd></dl>
 
 </div>
@@ -575,7 +626,7 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem17GetBoundaryInflowEjNSt8uint32_tEjjjj">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a9f411083aaf25d7c6df2b7ad38da7cd9"></span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetBoundaryInflow</span></span></span><span class="sig-paren">(</span><span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">groupset_id</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">cell_local_id</span></span>, <span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">face</span></span>, <span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">fi</span></span>, <span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">direction</span></span>, <span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">gsg</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem17GetBoundaryInflowEjNSt8uint32_tEjjjj" title="Link to this definition"></a><br /></dt>
-<dd><p>Returns the recorded incoming angular flux at face node <code class="docutils literal notranslate"><span class="pre">fi</span></code> of boundary face <code class="docutils literal notranslate"><span class="pre">face</span></code> of local cell <code class="docutils literal notranslate"><span class="pre">cell_local_id</span></code>, for sweep direction <code class="docutils literal notranslate"><span class="pre">direction</span></code> and groupset-local group <code class="docutils literal notranslate"><span class="pre">gsg</span></code>. </p>
+<dd><p>Returns the recorded incoming angular flux at face node <code class="docutils literal notranslate"><span class="pre">fi</span></code> of boundary face <code class="docutils literal notranslate"><a class="reference internal" href="variable_namespaceopensn_1ab5de58b454ff52ab25ec77b309d47359.html#namespaceopensn_1ab5de58b454ff52ab25ec77b309d47359"><span class="std std-ref"><span class="pre">face</span></span></a></code> of local cell <code class="docutils literal notranslate"><span class="pre">cell_local_id</span></code>, for sweep direction <code class="docutils literal notranslate"><a class="reference internal" href="variable_namespaceopensn_1ab06efbcfb25074eba396b9bd25dec39b.html#namespaceopensn_1ab06efbcfb25074eba396b9bd25dec39b"><span class="std std-ref"><span class="pre">direction</span></span></a></code> and groupset-local group <code class="docutils literal notranslate"><span class="pre">gsg</span></code>. </p>
 <p>Zero for a direction that leaves the domain. Requires <a class="reference internal" href="#classopensn_1_1_discrete_ordinates_problem_1acd9db081bf8c8f64a2ea4691a2c96bd2"><span class="std std-ref">HasBoundaryInflow()</span></a>. </p>
 </dd></dl>
 

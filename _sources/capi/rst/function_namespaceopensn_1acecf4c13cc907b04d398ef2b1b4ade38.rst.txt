@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1acecf4c13cc907b04d398ef2b1b4ade38:
+
+Function opensn::FactoringClaimStart
+====================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_sweep_parallel_for.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::FactoringClaimStart(std::size_t, std::size_t, std::size_t)
+   :project: opensn

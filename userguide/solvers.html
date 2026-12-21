@@ -345,6 +345,8 @@ are solver parameters, not problem options.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">field_function_prefix</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">fused_aao_sweep</span></code> and <code class="docutils literal notranslate"><span class="pre">fused_aao_lanes</span></code> for GPU <code class="docutils literal notranslate"><span class="pre">&quot;AAH&quot;</span></code> sweeps (see
 <a class="reference internal" href="discrete_ordinates_problems.html"><span class="doc">Discrete-Ordinates Problems</span></a>)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">sweep_setup_threads</span></code> for sweep ordering and supported FLUDS setup (see
+<a class="reference internal" href="discrete_ordinates_problems.html"><span class="doc">Discrete-Ordinates Problems</span></a>)</p></li>
 </ul>
 <p><code class="docutils literal notranslate"><span class="pre">use_precursors</span></code> controls whether delayed-neutron precursor treatment is kept
 active for the problem. When it is not given, it is <code class="docutils literal notranslate"><span class="pre">True</span></code> if the active
@@ -536,8 +538,9 @@ curvilinear geometry and currently requires:</p>
 production workflows.</p>
 <p>CPU RZ and 1D spherical curvilinear solves support both <code class="docutils literal notranslate"><span class="pre">sweep_type=&quot;AAH&quot;</span></code> and
 <code class="docutils literal notranslate"><span class="pre">sweep_type=&quot;CBC&quot;</span></code>. Use <code class="docutils literal notranslate"><span class="pre">AAH</span></code> as the default, particularly when cyclic sweep
-dependencies are possible. Choose <code class="docutils literal notranslate"><span class="pre">CBC</span></code> only for problems whose sweep graph
-satisfies CBC’s acyclicity requirements.</p>
+dependencies are possible. Both sweep types can break spatial sweep cycles with
+<code class="docutils literal notranslate"><span class="pre">allow_cycles=True</span></code>, as in Cartesian geometry. A 1D spherical mesh has no
+spatial sweep cycles. RZ meshes can have spatial sweep cycles.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>The curvilinear problem class is best used when the mesh and quadrature are

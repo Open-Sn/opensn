@@ -36,7 +36,11 @@ Includes
 
 - ``limits``
 
+- ``memory`` (:ref:`file_framework_utils_memory.h`)
+
 - ``modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/communicators/async_comm.h`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_communicators_async_comm.h`)
+
+- ``modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/communicators/cbc_message_struct.h`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_communicators_cbc_message_struct.h`)
 
 - ``mpicpp-lite/mpicpp-lite.h``
 
@@ -69,6 +73,14 @@ Classes
 
 
 - :ref:`exhale_struct_structopensn_1_1_c_b_c___asynchronous_communicator_1_1_buffer_item`
+
+- :ref:`exhale_struct_structopensn_1_1_c_b_c___asynchronous_communicator_1_1_delayed_peer`
+
+- :ref:`exhale_struct_structopensn_1_1_c_b_c___asynchronous_communicator_1_1_posted_send`
+
+- :ref:`exhale_struct_structopensn_1_1_c_b_c___asynchronous_communicator_1_1_send_stream`
+
+- :ref:`exhale_struct_structopensn_1_1_c_b_c_message_limits`
 
 - :ref:`exhale_class_classopensn_1_1_c_b_c___asynchronous_communicator`
 

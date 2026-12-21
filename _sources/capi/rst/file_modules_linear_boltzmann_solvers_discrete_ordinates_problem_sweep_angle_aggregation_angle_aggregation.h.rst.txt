@@ -56,6 +56,8 @@ Included By
 -----------
 
 
+- :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_cbc_sweep_orderings.h`
+
 - :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_scheduler_sweep_scheduler.h`
 
 - :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_sweep_runtime_builder.h`

@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1aad83e3a56c4af06126da68f613d4ff9a:
+
+Function opensn::FactoringChunkSize
+===================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_sweep_parallel_for.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::FactoringChunkSize(std::size_t, std::size_t, std::size_t)
+   :project: opensn

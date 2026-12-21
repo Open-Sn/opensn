@@ -27,6 +27,8 @@ Subdirectories
 Files
 -----
 
+- :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_cbc_sweep_orderings.h`
+- :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_layout_hash.h`
 - :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_sweep.h`
 - :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_sweep_parallel_for.h`
 - :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_sweep_runtime_builder.h`

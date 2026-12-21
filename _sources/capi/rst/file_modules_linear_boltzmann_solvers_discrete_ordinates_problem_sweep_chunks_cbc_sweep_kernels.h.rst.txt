@@ -32,6 +32,8 @@ Includes
 
 - ``algorithm``
 
+- ``array`` (:ref:`file_framework_data_types_byte_array.h`)
+
 - ``framework/data_types/dense_matrix.h`` (:ref:`file_framework_data_types_dense_matrix.h`)
 
 - ``framework/data_types/vector.h`` (:ref:`file_framework_data_types_vector.h`)
@@ -39,6 +41,8 @@ Includes
 - ``framework/math/spatial_discretization/spatial_discretization.h`` (:ref:`file_framework_math_spatial_discretization_spatial_discretization.h`)
 
 - ``framework/mesh/mesh/cell.h`` (:ref:`file_framework_mesh_mesh_cell.h`)
+
+- ``framework/simd/simd_allocator.h`` (:ref:`file_framework_simd_simd_allocator.h`)
 
 - ``modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_discrete_ordinates_problem.h`)
 
@@ -48,19 +52,23 @@ Includes
 
 - ``modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbc_fluds.h`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_fluds_cbc_fluds.h`)
 
+- ``modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/aah_cell_sweep_data.h`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_chunks_aah_cell_sweep_data.h`)
+
+- ``modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/avx_sweep_chunk_utils.h`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_chunks_avx_sweep_chunk_utils.h`)
+
 - ``modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/sweep_chunk.h`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_chunks_sweep_chunk.h`)
 
 - ``span``
+
+- ``stdexcept``
+
+- ``type_traits``
 
 
 
 Included By
 -----------
 
-
-- :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_curvilinear_problem_sweep_chunks_cbc_sweep_chunk_rz.h`
-
-- :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_curvilinear_problem_sweep_chunks_cbc_sweep_chunk_spherical.h`
 
 - :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_chunks_cbc_sweep_chunk.h`
 
@@ -80,6 +88,12 @@ Classes
 -------
 
 
+- :ref:`exhale_struct_structopensn_1_1_c_b_c_cell_context`
+
+- :ref:`exhale_struct_structopensn_1_1_c_b_c_incoming_face`
+
+- :ref:`exhale_struct_structopensn_1_1_c_b_c_no_angular_terms`
+
 - :ref:`exhale_struct_structopensn_1_1_c_b_c_sweep_workspace`
 
 - :ref:`exhale_struct_structopensn_1_1_outgoing_face_psi`
@@ -89,11 +103,48 @@ Functions
 ---------
 
 
+- :ref:`exhale_function_namespaceopensn_1ac312fae68dffce38e1cdda714312ea2b`
+
 - :ref:`exhale_function_namespaceopensn_1aa9ca386f03b5ddb2b24b371a1aa1d655`
 
 - :ref:`exhale_function_namespaceopensn_1a43f4b1a9f4b90c04d2af338f4f363c34`
 
-- :ref:`exhale_function_namespaceopensn_1ab6e219e23fa6b88fdc2279f17201d95b`
+- :ref:`exhale_function_namespaceopensn_1a35be80e0f351b4919de232fe6036adf5`
+
+- :ref:`exhale_function_namespaceopensn_1a1db21edbe652b9056919775b1a2814ca`
+
+- :ref:`exhale_function_namespaceopensn_1acbda8c7555f75f9befa814a1188e7350`
+
+- :ref:`exhale_function_namespaceopensn_1a2e9ad6fb0de915647541c4e0a38da944`
+
+- :ref:`exhale_function_namespaceopensn_1ae03913bf5adfaa95cd0c9a65f9b5de11`
 
 - :ref:`exhale_function_namespaceopensn_1a5867617dd749d582d1b0a7ae36773e6b`
+
+
+Variables
+---------
+
+
+- :ref:`exhale_variable_namespaceopensn_1ad071738487e854fba4f44d6f6743dd8f`
+
+- :ref:`exhale_variable_namespaceopensn_1a28897c91ce2dd295779a1ba9402fbbcc`
+
+- :ref:`exhale_variable_namespaceopensn_1a9861c91fe31e824db7fa3591019bb848`
+
+- :ref:`exhale_variable_namespaceopensn_1ab06efbcfb25074eba396b9bd25dec39b`
+
+- :ref:`exhale_variable_namespaceopensn_1abcc95fa6423baa5a3c636aafac81f0de`
+
+- :ref:`exhale_variable_namespaceopensn_1ab5de58b454ff52ab25ec77b309d47359`
+
+- :ref:`exhale_variable_namespaceopensn_1a6046df8cc200b9e8b9e8653170e2268f`
+
+- :ref:`exhale_variable_namespaceopensn_1a373436c59f54c576f22f0c31ba70de7d`
+
+- :ref:`exhale_variable_namespaceopensn_1aa383b87e5b12e13154316078a4700e29`
+
+- :ref:`exhale_variable_namespaceopensn_1a6efa2b6fb5b11885eedcaa95f8f63cd1`
+
+- :ref:`exhale_variable_namespaceopensn_1a4a85834381fdaa519b83c089710d3cde`
 

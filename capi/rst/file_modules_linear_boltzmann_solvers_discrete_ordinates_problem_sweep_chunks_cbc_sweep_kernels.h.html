@@ -94,6 +94,7 @@
 <li><p><a class="reference internal" href="#namespaces" id="id4">Namespaces</a></p></li>
 <li><p><a class="reference internal" href="#classes" id="id5">Classes</a></p></li>
 <li><p><a class="reference internal" href="#functions" id="id6">Functions</a></p></li>
+<li><p><a class="reference internal" href="#variables" id="id7">Variables</a></p></li>
 </ul>
 </nav>
 <section id="definition-modules-linear-boltzmann-solvers-discrete-ordinates-problem-sweep-chunks-cbc-sweep-kernels-h">
@@ -108,23 +109,27 @@
 <h2>Includes<a class="headerlink" href="#includes" title="Link to this heading"></a></h2>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">algorithm</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">array</span></code> (<a class="reference internal" href="file_framework_data_types_byte_array.h.html#file-framework-data-types-byte-array-h"><span class="std std-ref">File byte_array.h</span></a>)</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">framework/data_types/dense_matrix.h</span></code> (<a class="reference internal" href="file_framework_data_types_dense_matrix.h.html#file-framework-data-types-dense-matrix-h"><span class="std std-ref">File dense_matrix.h</span></a>)</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">framework/data_types/vector.h</span></code> (<a class="reference internal" href="file_framework_data_types_vector.h.html#file-framework-data-types-vector-h"><span class="std std-ref">File vector.h</span></a>)</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">framework/math/spatial_discretization/spatial_discretization.h</span></code> (<a class="reference internal" href="file_framework_math_spatial_discretization_spatial_discretization.h.html#file-framework-math-spatial-discretization-spatial-discretization-h"><span class="std std-ref">File spatial_discretization.h</span></a>)</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">framework/mesh/mesh/cell.h</span></code> (<a class="reference internal" href="file_framework_mesh_mesh_cell.h.html#file-framework-mesh-mesh-cell-h"><span class="std std-ref">File cell.h</span></a>)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">framework/simd/simd_allocator.h</span></code> (<a class="reference internal" href="file_framework_simd_simd_allocator.h.html#file-framework-simd-simd-allocator-h"><span class="std std-ref">File simd_allocator.h</span></a>)</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h</span></code> (<a class="reference internal" href="file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_discrete_ordinates_problem.h.html#file-modules-linear-boltzmann-solvers-discrete-ordinates-problem-discrete-ordinates-problem-h"><span class="std std-ref">File discrete_ordinates_problem.h</span></a>)</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">modules/linear_boltzmann_solvers/discrete_ordinates_problem/psi_storage/cpu_psi_local_storage.h</span></code> (<a class="reference internal" href="file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_psi_storage_cpu_psi_local_storage.h.html#file-modules-linear-boltzmann-solvers-discrete-ordinates-problem-psi-storage-cpu-psi-local-storage-h"><span class="std std-ref">File cpu_psi_local_storage.h</span></a>)</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/communicators/cbc_async_comm.h</span></code> (<a class="reference internal" href="file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_communicators_cbc_async_comm.h.html#file-modules-linear-boltzmann-solvers-discrete-ordinates-problem-sweep-communicators-cbc-async-comm-h"><span class="std std-ref">File cbc_async_comm.h</span></a>)</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbc_fluds.h</span></code> (<a class="reference internal" href="file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_fluds_cbc_fluds.h.html#file-modules-linear-boltzmann-solvers-discrete-ordinates-problem-sweep-fluds-cbc-fluds-h"><span class="std std-ref">File cbc_fluds.h</span></a>)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/aah_cell_sweep_data.h</span></code> (<a class="reference internal" href="file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_chunks_aah_cell_sweep_data.h.html#file-modules-linear-boltzmann-solvers-discrete-ordinates-problem-sweep-chunks-aah-cell-sweep-data-h"><span class="std std-ref">File aah_cell_sweep_data.h</span></a>)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/avx_sweep_chunk_utils.h</span></code> (<a class="reference internal" href="file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_chunks_avx_sweep_chunk_utils.h.html#file-modules-linear-boltzmann-solvers-discrete-ordinates-problem-sweep-chunks-avx-sweep-chunk-utils-h"><span class="std std-ref">File avx_sweep_chunk_utils.h</span></a>)</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/sweep_chunk.h</span></code> (<a class="reference internal" href="file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_chunks_sweep_chunk.h.html#file-modules-linear-boltzmann-solvers-discrete-ordinates-problem-sweep-chunks-sweep-chunk-h"><span class="std std-ref">File sweep_chunk.h</span></a>)</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">span</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">stdexcept</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">type_traits</span></code></p></li>
 </ul>
 </section>
 <section id="included-by">
 <h2>Included By<a class="headerlink" href="#included-by" title="Link to this heading"></a></h2>
 <ul class="simple">
-<li><p><a class="reference internal" href="file_modules_linear_boltzmann_solvers_discrete_ordinates_curvilinear_problem_sweep_chunks_cbc_sweep_chunk_rz.h.html#file-modules-linear-boltzmann-solvers-discrete-ordinates-curvilinear-problem-sweep-chunks-cbc-sweep-chunk-rz-h"><span class="std std-ref">File cbc_sweep_chunk_rz.h</span></a></p></li>
-<li><p><a class="reference internal" href="file_modules_linear_boltzmann_solvers_discrete_ordinates_curvilinear_problem_sweep_chunks_cbc_sweep_chunk_spherical.h.html#file-modules-linear-boltzmann-solvers-discrete-ordinates-curvilinear-problem-sweep-chunks-cbc-sweep-chunk-spherical-h"><span class="std std-ref">File cbc_sweep_chunk_spherical.h</span></a></p></li>
 <li><p><a class="reference internal" href="file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_chunks_cbc_sweep_chunk.h.html#file-modules-linear-boltzmann-solvers-discrete-ordinates-problem-sweep-chunks-cbc-sweep-chunk-h"><span class="std std-ref">File cbc_sweep_chunk.h</span></a></p></li>
 <li><p><a class="reference internal" href="file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_chunks_cbc_sweep_chunk_td.h.html#file-modules-linear-boltzmann-solvers-discrete-ordinates-problem-sweep-chunks-cbc-sweep-chunk-td-h"><span class="std std-ref">File cbc_sweep_chunk_td.h</span></a></p></li>
 </ul>
@@ -138,6 +143,9 @@
 <section id="classes">
 <h2>Classes<a class="headerlink" href="#classes" title="Link to this heading"></a></h2>
 <ul class="simple">
+<li><p><a class="reference internal" href="structopensn_1_1_c_b_c_cell_context.html#exhale-struct-structopensn-1-1-c-b-c-cell-context"><span class="std std-ref">Struct CBCCellContext</span></a></p></li>
+<li><p><a class="reference internal" href="structopensn_1_1_c_b_c_incoming_face.html#exhale-struct-structopensn-1-1-c-b-c-incoming-face"><span class="std std-ref">Struct CBCIncomingFace</span></a></p></li>
+<li><p><a class="reference internal" href="structopensn_1_1_c_b_c_no_angular_terms.html#exhale-struct-structopensn-1-1-c-b-c-no-angular-terms"><span class="std std-ref">Struct CBCNoAngularTerms</span></a></p></li>
 <li><p><a class="reference internal" href="structopensn_1_1_c_b_c_sweep_workspace.html#exhale-struct-structopensn-1-1-c-b-c-sweep-workspace"><span class="std std-ref">Struct CBCSweepWorkspace</span></a></p></li>
 <li><p><a class="reference internal" href="structopensn_1_1_outgoing_face_psi.html#exhale-struct-structopensn-1-1-outgoing-face-psi"><span class="std std-ref">Struct OutgoingFacePsi</span></a></p></li>
 </ul>
@@ -145,10 +153,31 @@
 <section id="functions">
 <h2>Functions<a class="headerlink" href="#functions" title="Link to this heading"></a></h2>
 <ul class="simple">
+<li><p><a class="reference internal" href="function_namespaceopensn_1ac312fae68dffce38e1cdda714312ea2b.html#exhale-function-namespaceopensn-1ac312fae68dffce38e1cdda714312ea2b"><span class="std std-ref">Function opensn::__attribute__</span></a></p></li>
 <li><p><a class="reference internal" href="function_namespaceopensn_1aa9ca386f03b5ddb2b24b371a1aa1d655.html#exhale-function-namespaceopensn-1aa9ca386f03b5ddb2b24b371a1aa1d655"><span class="std std-ref">Template Function opensn::CBC_Sweep_FixedN</span></a></p></li>
 <li><p><a class="reference internal" href="function_namespaceopensn_1a43f4b1a9f4b90c04d2af338f4f363c34.html#exhale-function-namespaceopensn-1a43f4b1a9f4b90c04d2af338f4f363c34"><span class="std std-ref">Template Function opensn::CBC_Sweep_Generic</span></a></p></li>
-<li><p><a class="reference internal" href="function_namespaceopensn_1ab6e219e23fa6b88fdc2279f17201d95b.html#exhale-function-namespaceopensn-1ab6e219e23fa6b88fdc2279f17201d95b"><span class="std std-ref">Function opensn::PrepareNonlocalOutgoingPsi</span></a></p></li>
+<li><p><a class="reference internal" href="function_namespaceopensn_1a35be80e0f351b4919de232fe6036adf5.html#exhale-function-namespaceopensn-1a35be80e0f351b4919de232fe6036adf5"><span class="std std-ref">Template Function opensn::GetCBCAngularTerms(SweepChunkT&amp;)</span></a></p></li>
+<li><p><a class="reference internal" href="function_namespaceopensn_1a1db21edbe652b9056919775b1a2814ca.html#exhale-function-namespaceopensn-1a1db21edbe652b9056919775b1a2814ca"><span class="std std-ref">Function opensn::if(not face.is_local and common.)</span></a></p></li>
+<li><p><a class="reference internal" href="function_namespaceopensn_1acbda8c7555f75f9befa814a1188e7350.html#exhale-function-namespaceopensn-1acbda8c7555f75f9befa814a1188e7350"><span class="std std-ref">Function opensn::if(not face.)</span></a></p></li>
+<li><p><a class="reference internal" href="function_namespaceopensn_1a2e9ad6fb0de915647541c4e0a38da944.html#exhale-function-namespaceopensn-1a2e9ad6fb0de915647541c4e0a38da944"><span class="std std-ref">Function opensn::if(common.)</span></a></p></li>
+<li><p><a class="reference internal" href="function_namespaceopensn_1ae03913bf5adfaa95cd0c9a65f9b5de11.html#exhale-function-namespaceopensn-1ae03913bf5adfaa95cd0c9a65f9b5de11"><span class="std std-ref">Function opensn::PrepareOutgoingFaces</span></a></p></li>
 <li><p><a class="reference internal" href="function_namespaceopensn_1a5867617dd749d582d1b0a7ae36773e6b.html#exhale-function-namespaceopensn-1a5867617dd749d582d1b0a7ae36773e6b"><span class="std std-ref">Function opensn::QueueNonlocalOutgoingPsi</span></a></p></li>
+</ul>
+</section>
+<section id="variables">
+<h2>Variables<a class="headerlink" href="#variables" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p><a class="reference internal" href="variable_namespaceopensn_1ad071738487e854fba4f44d6f6743dd8f.html#exhale-variable-namespaceopensn-1ad071738487e854fba4f44d6f6743dd8f"><span class="std std-ref">Variable opensn::angle_set</span></a></p></li>
+<li><p><a class="reference internal" href="variable_namespaceopensn_1a28897c91ce2dd295779a1ba9402fbbcc.html#exhale-variable-namespaceopensn-1a28897c91ce2dd295779a1ba9402fbbcc"><span class="std std-ref">Variable opensn::cell</span></a></p></li>
+<li><p><a class="reference internal" href="variable_namespaceopensn_1a9861c91fe31e824db7fa3591019bb848.html#exhale-variable-namespaceopensn-1a9861c91fe31e824db7fa3591019bb848"><span class="std std-ref">Variable opensn::common</span></a></p></li>
+<li><p><a class="reference internal" href="variable_namespaceopensn_1ab06efbcfb25074eba396b9bd25dec39b.html#exhale-variable-namespaceopensn-1ab06efbcfb25074eba396b9bd25dec39b"><span class="std std-ref">Variable opensn::direction</span></a></p></li>
+<li><p><a class="reference internal" href="variable_namespaceopensn_1abcc95fa6423baa5a3c636aafac81f0de.html#exhale-variable-namespaceopensn-1abcc95fa6423baa5a3c636aafac81f0de"><span class="std std-ref">Variable opensn::f</span></a></p></li>
+<li><p><a class="reference internal" href="variable_namespaceopensn_1ab5de58b454ff52ab25ec77b309d47359.html#exhale-variable-namespaceopensn-1ab5de58b454ff52ab25ec77b309d47359"><span class="std std-ref">Variable opensn::face</span></a></p></li>
+<li><p><a class="reference internal" href="variable_namespaceopensn_1a6046df8cc200b9e8b9e8653170e2268f.html#exhale-variable-namespaceopensn-1a6046df8cc200b9e8b9e8653170e2268f"><span class="std std-ref">Variable opensn::mapping</span></a></p></li>
+<li><p><a class="reference internal" href="variable_namespaceopensn_1a373436c59f54c576f22f0c31ba70de7d.html#exhale-variable-namespaceopensn-1a373436c59f54c576f22f0c31ba70de7d"><span class="std std-ref">Variable opensn::num_groups</span></a></p></li>
+<li><p><a class="reference internal" href="variable_namespaceopensn_1aa383b87e5b12e13154316078a4700e29.html#exhale-variable-namespaceopensn-1aa383b87e5b12e13154316078a4700e29"><span class="std std-ref">Variable opensn::orientations</span></a></p></li>
+<li><p><a class="reference internal" href="variable_namespaceopensn_1a6efa2b6fb5b11885eedcaa95f8f63cd1.html#exhale-variable-namespaceopensn-1a6efa2b6fb5b11885eedcaa95f8f63cd1"><span class="std std-ref">Variable opensn::return</span></a></p></li>
+<li><p><a class="reference internal" href="variable_namespaceopensn_1a4a85834381fdaa519b83c089710d3cde.html#exhale-variable-namespaceopensn-1a4a85834381fdaa519b83c089710d3cde"><span class="std std-ref">Variable opensn::sweep_data</span></a></p></li>
 </ul>
 </section>
 </section>

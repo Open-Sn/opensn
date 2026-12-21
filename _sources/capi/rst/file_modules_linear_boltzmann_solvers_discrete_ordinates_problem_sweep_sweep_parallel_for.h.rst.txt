@@ -32,11 +32,15 @@ Includes
 
 - ``algorithm``
 
+- ``atomic``
+
 - ``cstddef``
 
 - ``exception``
 
 - ``framework/gpu/device_binding.h`` (:ref:`file_framework_gpu_device_binding.h`)
+
+- ``limits``
 
 - ``modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/scheduler/spmd_threadpool.h`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_scheduler_spmd_threadpool.h`)
 
@@ -59,6 +63,10 @@ Namespaces
 Functions
 ---------
 
+
+- :ref:`exhale_function_namespaceopensn_1aad83e3a56c4af06126da68f613d4ff9a`
+
+- :ref:`exhale_function_namespaceopensn_1acecf4c13cc907b04d398ef2b1b4ade38`
 
 - :ref:`exhale_function_namespaceopensn_1a676c243c00979dafd237fa74b2730182`
 

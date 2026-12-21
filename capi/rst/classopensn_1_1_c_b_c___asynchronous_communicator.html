@@ -93,6 +93,9 @@
 <h3>Nested Types<a class="headerlink" href="#nested-types" title="Link to this heading"></a></h3>
 <ul class="simple">
 <li><p><a class="reference internal" href="structopensn_1_1_c_b_c___asynchronous_communicator_1_1_buffer_item.html#exhale-struct-structopensn-1-1-c-b-c-asynchronous-communicator-1-1-buffer-item"><span class="std std-ref">Struct CBC_AsynchronousCommunicator::BufferItem</span></a></p></li>
+<li><p><a class="reference internal" href="structopensn_1_1_c_b_c___asynchronous_communicator_1_1_delayed_peer.html#exhale-struct-structopensn-1-1-c-b-c-asynchronous-communicator-1-1-delayed-peer"><span class="std std-ref">Struct CBC_AsynchronousCommunicator::DelayedPeer</span></a></p></li>
+<li><p><a class="reference internal" href="structopensn_1_1_c_b_c___asynchronous_communicator_1_1_posted_send.html#exhale-struct-structopensn-1-1-c-b-c-asynchronous-communicator-1-1-posted-send"><span class="std std-ref">Struct CBC_AsynchronousCommunicator::PostedSend</span></a></p></li>
+<li><p><a class="reference internal" href="structopensn_1_1_c_b_c___asynchronous_communicator_1_1_send_stream.html#exhale-struct-structopensn-1-1-c-b-c-asynchronous-communicator-1-1-send-stream"><span class="std std-ref">Struct CBC_AsynchronousCommunicator::SendStream</span></a></p></li>
 </ul>
 </section>
 </section>
@@ -114,19 +117,36 @@
 <div class="breathe-sectiondef docutils container">
 <p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-functions">Public Functions</p>
 <dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn28CBC_AsynchronousCommunicator28CBC_AsynchronousCommunicatorENSt6size_tENSt6size_tER5FLUDSRK17SweepCommunicator">
-<span class="target" id="classopensn_1_1_c_b_c___asynchronous_communicator_1a0a072010a978bce4b5fb39f59ce409c6"></span><span class="k"><span class="pre">explicit</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CBC_AsynchronousCommunicator</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">groupset_id</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">angle_set_id</span></span>, <a class="reference internal" href="classopensn_1_1_f_l_u_d_s.html#_CPPv4N6opensn5FLUDSE" title="opensn::FLUDS"><span class="n"><span class="pre">FLUDS</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">fluds</span></span>, <span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_sweep_communicator.html#_CPPv4N6opensn17SweepCommunicatorE" title="opensn::SweepCommunicator"><span class="n"><span class="pre">SweepCommunicator</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">sweep_communicator</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn28CBC_AsynchronousCommunicator28CBC_AsynchronousCommunicatorENSt6size_tENSt6size_tER5FLUDSRK17SweepCommunicator" title="Link to this definition"></a><br /></dt>
-<dd></dd></dl>
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn28CBC_AsynchronousCommunicator28CBC_AsynchronousCommunicatorENSt6size_tENSt6size_tER5FLUDS16CBCMessageLimitsRK17SweepCommunicatorNSt10shared_ptrI15SweepSendWindowEE">
+<span class="target" id="classopensn_1_1_c_b_c___asynchronous_communicator_1a5b64727fbb7423935e43ad73030a2072"></span><span class="k"><span class="pre">explicit</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CBC_AsynchronousCommunicator</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">groupset_id</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">angle_set_id</span></span>, <a class="reference internal" href="classopensn_1_1_f_l_u_d_s.html#_CPPv4N6opensn5FLUDSE" title="opensn::FLUDS"><span class="n"><span class="pre">FLUDS</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">fluds</span></span>, <a class="reference internal" href="structopensn_1_1_c_b_c_message_limits.html#_CPPv4N6opensn16CBCMessageLimitsE" title="opensn::CBCMessageLimits"><span class="n"><span class="pre">CBCMessageLimits</span></span></a><span class="w"> </span><span class="n sig-param"><span class="pre">limits</span></span>, <span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_sweep_communicator.html#_CPPv4N6opensn17SweepCommunicatorE" title="opensn::SweepCommunicator"><span class="n"><span class="pre">SweepCommunicator</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">sweep_communicator</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">shared_ptr</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="classopensn_1_1_sweep_send_window.html#_CPPv4N6opensn15SweepSendWindowE" title="opensn::SweepSendWindow"><span class="n"><span class="pre">SweepSendWindow</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">send_window</span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">nullptr</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn28CBC_AsynchronousCommunicator28CBC_AsynchronousCommunicatorENSt6size_tENSt6size_tER5FLUDS16CBCMessageLimitsRK17SweepCommunicatorNSt10shared_ptrI15SweepSendWindowEE" title="Link to this definition"></a><br /></dt>
+<dd><p>Asynchronous face communication for one host CBC angle set. </p>
+<p>The communicator retains send buffers until their MPI requests finish. Use one scheduler thread to advance the communicator.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>groupset_id</strong> – Groupset ID that the communicator uses to reserve MPI tags. </p></li>
+<li><p><strong>angle_set_id</strong> – Angle set ID that the communicator uses to reserve MPI tags. </p></li>
+<li><p><strong>fluds</strong> – Finalized host CBC <a class="reference internal" href="classopensn_1_1_f_l_u_d_s.html#classopensn_1_1_f_l_u_d_s"><span class="std std-ref">FLUDS</span></a>, which must outlive this communicator. </p></li>
+<li><p><strong>limits</strong> – Byte limits for the ordinary and delayed streams, raised to fit one value. </p></li>
+<li><p><strong>sweep_communicator</strong> – Communication context, which must outlive this object. </p></li>
+<li><p><strong>send_window</strong> – Limit for the groupset’s angle sets, or null for unlimited sends. </p></li>
+</ul>
+</dd>
+<dt class="field-even">Throws<span class="colon">:</span></dt>
+<dd class="field-even"><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">invalid_argument</span></span></span> – If a message size limit is negative. </p>
+</dd>
+</dl>
+</dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn28CBC_AsynchronousCommunicator20QueueDownwindMessageENSt6size_tENSt6size_tENSt4spanIKdEE">
-<span class="target" id="classopensn_1_1_c_b_c___asynchronous_communicator_1a6c93a234bcffb6271597ad40d979ec3e"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">QueueDownwindMessage</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">peer_index</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">incoming_face_slot</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">span</span></span><span class="p"><span class="pre">&lt;</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">outgoing_face_psi</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn28CBC_AsynchronousCommunicator20QueueDownwindMessageENSt6size_tENSt6size_tENSt4spanIKdEE" title="Link to this definition"></a><br /></dt>
+<span class="target" id="classopensn_1_1_c_b_c___asynchronous_communicator_1afa8963bbbe510137d1ffcb4e3067dcb5"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">QueueDownwindMessage</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">peer_index</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">face_slot</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">span</span></span><span class="p"><span class="pre">&lt;</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">outgoing_face_psi</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn28CBC_AsynchronousCommunicator20QueueDownwindMessageENSt6size_tENSt6size_tENSt4spanIKdEE" title="Link to this definition"></a><br /></dt>
 <dd><p>Queue downwind nonlocal face psi for asynchronous send. </p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>peer_index</strong> – SPDS-successor peer index. </p></li>
-<li><p><strong>incoming_face_slot</strong> – Receiver-side incoming face slot. </p></li>
+<li><p><strong>peer_index</strong> – Index in the ordinary <a class="reference internal" href="classopensn_1_1_s_p_d_s.html#classopensn_1_1_s_p_d_s"><span class="std std-ref">SPDS</span></a> successor list. </p></li>
+<li><p><strong>face_slot</strong> – Face slot on the receiving rank. </p></li>
 <li><p><strong>outgoing_face_psi</strong> – Face psi values to append to the destination send buffer. </p></li>
 </ul>
 </dd>
@@ -136,137 +156,114 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn28CBC_AsynchronousCommunicator8SendDataEv">
 <span class="target" id="classopensn_1_1_c_b_c___asynchronous_communicator_1a5f5373d5cb80b97214a793d478045a25"></span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">SendData</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn28CBC_AsynchronousCommunicator8SendDataEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Start or progress pending nonblocking sends. </p>
+<dd><p>Post ordinary sends or check their MPI requests for completion. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>True when all ordinary sends finish. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn28CBC_AsynchronousCommunicator16FlushSendBuffersEv">
+<span class="target" id="classopensn_1_1_c_b_c___asynchronous_communicator_1a0024a4e50553dfa2707bc7861d9ac8ce"></span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">FlushSendBuffers</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn28CBC_AsynchronousCommunicator16FlushSendBuffersEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Advance ordinary and delayed sends. </p>
+<p>Call after all cells in the angle set finish. Advance delayed sends once ordinary sends finish.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>True when both send streams finish. </p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn28CBC_AsynchronousCommunicator11ReceiveDataERNSt6vectorINSt8uint32_tEEE">
 <span class="target" id="classopensn_1_1_c_b_c___asynchronous_communicator_1a88ecdf57ba9a2d6d44340b5d9f0bdb42"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ReceiveData</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">cells_who_received_data</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn28CBC_AsynchronousCommunicator11ReceiveDataERNSt6vectorINSt8uint32_tEEE" title="Link to this definition"></a><br /></dt>
-<dd><p>Receive all currently available nonlocal face psi. </p>
-<p>The output vector is cleared, then populated with local task IDs whose received face data was stored in the CBC <a class="reference internal" href="classopensn_1_1_f_l_u_d_s.html#classopensn_1_1_f_l_u_d_s"><span class="std std-ref">FLUDS</span></a>. </p>
+<dd><p>Receive available angular flux while ordinary incoming faces remain. </p>
+<p>The communicator clears the output vector before it records completed faces.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>cells_who_received_data</strong> – One local cell ID per completed ordinary face. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn28CBC_AsynchronousCommunicator18ReceiveDelayedDataEv">
+<span class="target" id="classopensn_1_1_c_b_c___asynchronous_communicator_1a366925e6400f2868fa8aa8c769cce7e3"></span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ReceiveDelayedData</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn28CBC_AsynchronousCommunicator18ReceiveDelayedDataEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Receive lagged angular flux into a fixed range for each delayed source rank. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>True when each delayed source delivers its full range. </p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn28CBC_AsynchronousCommunicator23HasPendingCommunicationEv">
 <span class="target" id="classopensn_1_1_c_b_c___asynchronous_communicator_1a1f0ac29d90d3af8dfb93b4645e243885"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">HasPendingCommunication</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="k"><span class="pre">noexcept</span></span><a class="headerlink" href="#_CPPv4NK6opensn28CBC_AsynchronousCommunicator23HasPendingCommunicationEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Return whether sends remain in flight. </p>
+<dd><p>Check for outstanding ordinary sends. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>True if the stream has a queued or in-flight ordinary send. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn28CBC_AsynchronousCommunicator25HasClosedNormalSendBufferEv">
+<span class="target" id="classopensn_1_1_c_b_c___asynchronous_communicator_1a1f98b8a34f846e8908effbd789c4537b"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">HasClosedNormalSendBuffer</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="k"><span class="pre">noexcept</span></span><a class="headerlink" href="#_CPPv4NK6opensn28CBC_AsynchronousCommunicator25HasClosedNormalSendBufferEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Check whether a closed ordinary send buffer awaits posting. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>True if the queue holds a closed ordinary send buffer. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn28CBC_AsynchronousCommunicator27ReleaseCompletedSendBuffersEv">
+<span class="target" id="classopensn_1_1_c_b_c___asynchronous_communicator_1aa9dff2828008bfab6bb36695b988f1e1"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ReleaseCompletedSendBuffers</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn28CBC_AsynchronousCommunicator27ReleaseCompletedSendBuffersEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Release storage for ordinary sends and the temporary receive buffer. </p>
+<p>Call after all ordinary sends finish. MPI can still use the separate delayed send storage. </p>
 </dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn28CBC_AsynchronousCommunicator5ResetEv">
 <span class="target" id="classopensn_1_1_c_b_c___asynchronous_communicator_1a0c8c10ee045384099e8d5415f8f53f41"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">Reset</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn28CBC_AsynchronousCommunicator5ResetEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Clear pending send and receive state. </p>
+<dd><p>Reset send and receive state for another sweep. </p>
+<p>Wait for all ordinary and delayed sends and receives to finish before this call. </p>
 </dd></dl>
 
 </div>
 <div class="breathe-sectiondef docutils container">
 <p class="breathe-sectiondef-title rubric" id="breathe-section-title-protected-functions">Protected Functions</p>
 <dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn28CBC_AsynchronousCommunicator17GetOpenSendBufferENSt6size_tE">
-<span class="target" id="classopensn_1_1_c_b_c___asynchronous_communicator_1ad78ad24945794ad59f5af38ab43285e9"></span><a class="reference internal" href="#_CPPv4N6opensn28CBC_AsynchronousCommunicator10BufferItemE" title="opensn::CBC_AsynchronousCommunicator::BufferItem"><span class="n"><span class="pre">BufferItem</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetOpenSendBuffer</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">peer_index</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn28CBC_AsynchronousCommunicator17GetOpenSendBufferENSt6size_tE" title="Link to this definition"></a><br /></dt>
-<dd><p>Return the open send buffer for a destination peer. </p>
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn28CBC_AsynchronousCommunicator21BuildMessageStructureEv">
+<span class="target" id="classopensn_1_1_c_b_c___asynchronous_communicator_1a52e70833ba7b8261885e15e3556d442c"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">BuildMessageStructure</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn28CBC_AsynchronousCommunicator21BuildMessageStructureEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Build peer and face lookup tables from the finalized <a class="reference internal" href="classopensn_1_1_f_l_u_d_s.html#classopensn_1_1_f_l_u_d_s"><span class="std std-ref">FLUDS</span></a> metadata. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn28CBC_AsynchronousCommunicator12UnpackBufferENSt4spanIKcEEiRNSt6vectorINSt8uint32_tEEE">
+<span class="target" id="classopensn_1_1_c_b_c___asynchronous_communicator_1af9074ac7a3cb4724ef96ceb986bfd044"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">UnpackBuffer</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">span</span></span><span class="p"><span class="pre">&lt;</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="kt"><span class="pre">char</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">message</span></span>, <span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">source</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">cells_who_received_data</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn28CBC_AsynchronousCommunicator12UnpackBufferENSt4spanIKcEEiRNSt6vectorINSt8uint32_tEEE" title="Link to this definition"></a><br /></dt>
+<dd><p>Check and store the ordinary face records in a message. </p>
+<p>Each fragment offset must equal the count of values already in storage for that face. A bad record leaves earlier records in storage. The caller in the sweep aborts on failure.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>message</strong> – Borrowed packed bytes, valid throughout this call. </p></li>
+<li><p><strong>source</strong> – Source rank in the sweep communicator. </p></li>
+<li><p><strong>cells_who_received_data</strong> – Local cell ID to append for each completed ordinary face. </p></li>
+</ul>
+</dd>
+<dt class="field-even">Throws<span class="colon">:</span></dt>
+<dd class="field-even"><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">logic_error</span></span></span> – If the message is empty or its source, kind, slot, or record is invalid. </p>
+</dd>
+</dl>
 </dd></dl>
 
 </div>
-<div class="breathe-sectiondef docutils container">
-<p class="breathe-sectiondef-title rubric" id="breathe-section-title-protected-attributes">Protected Attributes</p>
-<dl class="cpp var">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn28CBC_AsynchronousCommunicator12message_tag_E">
-<span class="target" id="classopensn_1_1_c_b_c___asynchronous_communicator_1a8c949e25e7364ac1124a57c3eb51e235"></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">mpi</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">Tag</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">message_tag_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn28CBC_AsynchronousCommunicator12message_tag_E" title="Link to this definition"></a><br /></dt>
-<dd><p>Validated angle-set MPI message tag. </p>
-</dd></dl>
-
-<dl class="cpp var">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn28CBC_AsynchronousCommunicator13receive_comm_E">
-<span class="target" id="classopensn_1_1_c_b_c___asynchronous_communicator_1af5c0c53cd7da8c046bf1aed07f027aba"></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">mpi</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">Communicator</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">receive_comm_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn28CBC_AsynchronousCommunicator13receive_comm_E" title="Link to this definition"></a><br /></dt>
-<dd><p>Communicator used for incoming face psi. </p>
-</dd></dl>
-
-<dl class="cpp var">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn28CBC_AsynchronousCommunicator10cbc_fluds_E">
-<span class="target" id="classopensn_1_1_c_b_c___asynchronous_communicator_1a880030796a917837c7bc25519b382c38"></span><a class="reference internal" href="classopensn_1_1_c_b_c___f_l_u_d_s.html#_CPPv4N6opensn9CBC_FLUDSE" title="opensn::CBC_FLUDS"><span class="n"><span class="pre">CBC_FLUDS</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">cbc_fluds_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn28CBC_AsynchronousCommunicator10cbc_fluds_E" title="Link to this definition"></a><br /></dt>
-<dd><p>CBC <a class="reference internal" href="classopensn_1_1_f_l_u_d_s.html#classopensn_1_1_f_l_u_d_s"><span class="std std-ref">FLUDS</span></a> receiving nonlocal face psi. </p>
-</dd></dl>
-
-<dl class="cpp var">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn28CBC_AsynchronousCommunicator20num_receive_sources_E">
-<span class="target" id="classopensn_1_1_c_b_c___asynchronous_communicator_1aa677b47e9a51bcaaee792f4293bbb1bc"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">num_receive_sources_</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">0</span></span><a class="headerlink" href="#_CPPv4N6opensn28CBC_AsynchronousCommunicator20num_receive_sources_E" title="Link to this definition"></a><br /></dt>
-<dd><p>Number of upstream locations that may send face psi. </p>
-</dd></dl>
-
-<dl class="cpp var">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn28CBC_AsynchronousCommunicator12send_buffer_E">
-<span class="target" id="classopensn_1_1_c_b_c___asynchronous_communicator_1a681ec3e7f1fa960bdea9c7bfad1b60d5"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="#_CPPv4N6opensn28CBC_AsynchronousCommunicator10BufferItemE" title="opensn::CBC_AsynchronousCommunicator::BufferItem"><span class="n"><span class="pre">BufferItem</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">send_buffer_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn28CBC_AsynchronousCommunicator12send_buffer_E" title="Link to this definition"></a><br /></dt>
-<dd><p>Active nonblocking send buffers. </p>
-</dd></dl>
-
-<dl class="cpp var">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn28CBC_AsynchronousCommunicator14send_requests_E">
-<span class="target" id="classopensn_1_1_c_b_c___asynchronous_communicator_1a60fc7da50c39724213523ab999346898"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">mpi</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">Request</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">send_requests_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn28CBC_AsynchronousCommunicator14send_requests_E" title="Link to this definition"></a><br /></dt>
-<dd><p>MPI requests matching <code class="docutils literal notranslate"><a class="reference internal" href="#classopensn_1_1_c_b_c___asynchronous_communicator_1a681ec3e7f1fa960bdea9c7bfad1b60d5"><span class="std std-ref"><span class="pre">send_buffer_</span></span></a></code>. </p>
-</dd></dl>
-
-<dl class="cpp var">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn28CBC_AsynchronousCommunicator22reusable_send_buffers_E">
-<span class="target" id="classopensn_1_1_c_b_c___asynchronous_communicator_1ab1ec44c2df999be7d8db240921ec9dcf"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="#_CPPv4N6opensn28CBC_AsynchronousCommunicator10BufferItemE" title="opensn::CBC_AsynchronousCommunicator::BufferItem"><span class="n"><span class="pre">BufferItem</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">reusable_send_buffers_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn28CBC_AsynchronousCommunicator22reusable_send_buffers_E" title="Link to this definition"></a><br /></dt>
-<dd><p>Cleared send buffers available for reuse. </p>
-</dd></dl>
-
-<dl class="cpp var">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn28CBC_AsynchronousCommunicator15receive_buffer_E">
-<span class="target" id="classopensn_1_1_c_b_c___asynchronous_communicator_1ada912084501df3d10a116cd035468c12"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">char</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">receive_buffer_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn28CBC_AsynchronousCommunicator15receive_buffer_E" title="Link to this definition"></a><br /></dt>
-<dd><p>Receive buffer for one packed MPI message. </p>
-</dd></dl>
-
-<dl class="cpp var">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn28CBC_AsynchronousCommunicator16send_peer_ranks_E">
-<span class="target" id="classopensn_1_1_c_b_c___asynchronous_communicator_1a3a102dc68300e512e7bcc6004ba9055f"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">int</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">send_peer_ranks_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn28CBC_AsynchronousCommunicator16send_peer_ranks_E" title="Link to this definition"></a><br /></dt>
-<dd><p>Global ranks of <a class="reference internal" href="classopensn_1_1_s_p_d_s.html#classopensn_1_1_s_p_d_s"><span class="std std-ref">SPDS</span></a> successors. </p>
-</dd></dl>
-
-<dl class="cpp var">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn28CBC_AsynchronousCommunicator25open_send_buffer_indices_E">
-<span class="target" id="classopensn_1_1_c_b_c___asynchronous_communicator_1a7dc5e45978028222dc2ce51c16c6f090"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">open_send_buffer_indices_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn28CBC_AsynchronousCommunicator25open_send_buffer_indices_E" title="Link to this definition"></a><br /></dt>
-<dd><p>Open send-buffer index by successor peer. </p>
-</dd></dl>
-
-</div>
-<div class="breathe-sectiondef docutils container">
-<p class="breathe-sectiondef-title rubric" id="breathe-section-title-protected-static-attributes">Protected Static Attributes</p>
-<dl class="cpp var">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn28CBC_AsynchronousCommunicator20INVALID_BUFFER_INDEXE">
-<span class="target" id="classopensn_1_1_c_b_c___asynchronous_communicator_1a0ca00bda37373449b54091f4c4600c3d"></span><span class="k"><span class="pre">static</span></span><span class="w"> </span><span class="k"><span class="pre">constexpr</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">INVALID_BUFFER_INDEX</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">numeric_limits</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">max</span></span><span class="p"><span class="pre">(</span></span><span class="p"><span class="pre">)</span></span><a class="headerlink" href="#_CPPv4N6opensn28CBC_AsynchronousCommunicator20INVALID_BUFFER_INDEXE" title="Link to this definition"></a><br /></dt>
-<dd><p>Sentinel for no open send buffer. </p>
-</dd></dl>
-
-</div>
-<dl class="cpp struct">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn28CBC_AsynchronousCommunicator10BufferItemE">
-<span class="target" id="structopensn_1_1_c_b_c___asynchronous_communicator_1_1_buffer_item"></span><span class="k"><span class="pre">struct</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">BufferItem</span></span></span><a class="headerlink" href="#_CPPv4N6opensn28CBC_AsynchronousCommunicator10BufferItemE" title="Link to this definition"></a><br /></dt>
-<dd><p>Destination-batched send buffer. </p>
-<div class="breathe-sectiondef docutils container">
-<p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-members">Public Members</p>
-<dl class="cpp var">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn28CBC_AsynchronousCommunicator10BufferItem4rankE">
-<span class="target" id="structopensn_1_1_c_b_c___asynchronous_communicator_1_1_buffer_item_1a7568d87d5951bb23c6c48baaeec0c9c8"></span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">rank</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">0</span></span><a class="headerlink" href="#_CPPv4N6opensn28CBC_AsynchronousCommunicator10BufferItem4rankE" title="Link to this definition"></a><br /></dt>
-<dd><p>Global destination rank. </p>
-</dd></dl>
-
-<dl class="cpp var">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn28CBC_AsynchronousCommunicator10BufferItem14send_initiatedE">
-<span class="target" id="structopensn_1_1_c_b_c___asynchronous_communicator_1_1_buffer_item_1a8f84b3df78629361c023a103e09d8d7e"></span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">send_initiated</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">false</span></span><a class="headerlink" href="#_CPPv4N6opensn28CBC_AsynchronousCommunicator10BufferItem14send_initiatedE" title="Link to this definition"></a><br /></dt>
-<dd><p>Nonblocking-send state. </p>
-</dd></dl>
-
-<dl class="cpp var">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn28CBC_AsynchronousCommunicator10BufferItem4dataE">
-<span class="target" id="structopensn_1_1_c_b_c___asynchronous_communicator_1_1_buffer_item_1ac127caa207635454ec68ddad755c133f"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">char</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">data</span></span></span><a class="headerlink" href="#_CPPv4N6opensn28CBC_AsynchronousCommunicator10BufferItem4dataE" title="Link to this definition"></a><br /></dt>
-<dd><p>Serialized face-psi data. </p>
-</dd></dl>
-
-</div>
-</dd></dl>
-
 </dd></dl>
 
 </section>

@@ -92,6 +92,7 @@
 
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbc_fluds_common_data.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/fluds.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/simd/simd_allocator.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstddef&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;span&gt;</span>
@@ -99,10 +100,6 @@
 
 <span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span>
 <span class="p">{</span>
-
-<span class="k">class</span><span class="w"> </span><span class="nc">UnknownManager</span><span class="p">;</span>
-<span class="k">class</span><span class="w"> </span><span class="nc">SpatialDiscretization</span><span class="p">;</span>
-<span class="k">class</span><span class="w"> </span><span class="nc">Cell</span><span class="p">;</span>
 
 <span class="c1">/// Host CBC FLUDS.</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">CBC_FLUDS</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="k">public</span><span class="w"> </span><span class="n">FLUDS</span>
@@ -117,36 +114,85 @@
 <span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">cell_local_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
 <span class="w">  </span><span class="p">};</span>
 
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * FLUDS for one host CBC angle set.</span>
+<span class="cm">   * Each angle set owns its bank. Angle sets can share face metadata.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param num_groups Number of energy groups in the groupset.</span>
+<span class="cm">   * \param num_angles Number of directions in the angle set.</span>
+<span class="cm">   * \param common_data Finalized face metadata. The metadata and its SPDS must outlive this FLUDS.</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="n">CBC_FLUDS</span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">num_groups</span><span class="p">,</span>
 <span class="w">            </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_angles</span><span class="p">,</span>
-<span class="w">            </span><span class="k">const</span><span class="w"> </span><span class="n">CBC_FLUDSCommonData</span><span class="o">&amp;</span><span class="w"> </span><span class="n">common_data</span><span class="p">,</span>
-<span class="w">            </span><span class="k">const</span><span class="w"> </span><span class="n">UnknownManager</span><span class="o">&amp;</span><span class="w"> </span><span class="n">psi_uk_man</span><span class="p">,</span>
-<span class="w">            </span><span class="k">const</span><span class="w"> </span><span class="n">SpatialDiscretization</span><span class="o">&amp;</span><span class="w"> </span><span class="n">sdm</span><span class="p">);</span>
+<span class="w">            </span><span class="k">const</span><span class="w"> </span><span class="n">CBC_FLUDSCommonData</span><span class="o">&amp;</span><span class="w"> </span><span class="n">common_data</span><span class="p">);</span>
+
+<span class="w">  </span><span class="n">CBC_FLUDS</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">CBC_FLUDS</span><span class="o">&amp;</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">delete</span><span class="p">;</span>
 
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">CBC_FLUDSCommonData</span><span class="o">&amp;</span><span class="w"> </span><span class="nf">GetCommonData</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Return local upwind cell psi for a mapped face node.</span>
+<span class="cm">   * Return a pointer to the first group at an ordinary local incoming face node.</span>
+<span class="cm">   * Wait for the upwind cell to finish. Read the values before another face reuses the slot.</span>
 <span class="cm">   *</span>
-<span class="cm">   * \param face_neighbor Local upwind neighbor cell.</span>
-<span class="cm">   * \param adj_cell_node Mapped node in the upwind cell.</span>
-<span class="cm">   * \param as_ss_idx Angle-set subset index.</span>
-<span class="cm">   * \return Local upwind cell psi for the specified node and angle subset.</span>
+<span class="cm">   * \param cell_local_id Local downwind cell ID.</span>
+<span class="cm">   * \param face_id Incoming face index in the downwind cell.</span>
+<span class="cm">   * \param face_node_mapped Face-node index in the upwind cell's node order.</span>
+<span class="cm">   * \param as_ss_idx Direction index in the angle set.</span>
+<span class="cm">   * \return Pointer to num_groups contiguous values that this FLUDS owns.</span>
 <span class="cm">   */</span>
-<span class="w">  </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="nf">UpwindPsi</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Cell</span><span class="o">&amp;</span><span class="w"> </span><span class="n">face_neighbor</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">adj_cell_node</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">as_ss_idx</span><span class="p">);</span>
+<span class="w">  </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="nf">UpwindPsi</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">cell_local_id</span><span class="p">,</span>
+<span class="w">                    </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_id</span><span class="p">,</span>
+<span class="w">                    </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_node_mapped</span><span class="p">,</span>
+<span class="w">                    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">as_ss_idx</span><span class="p">)</span><span class="w"> </span><span class="k">noexcept</span><span class="p">;</span>
 
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Return writable outgoing cell psi for a cell node.</span>
+<span class="cm">   * Return the old lagged angular flux at a delayed local face node.</span>
 <span class="cm">   *</span>
-<span class="cm">   * \param cell Local cell.</span>
-<span class="cm">   * \param cell_node Local cell node.</span>
+<span class="cm">   * \param cell_local_id Local downwind cell ID.</span>
+<span class="cm">   * \param face_id Incoming face index in the downwind cell.</span>
+<span class="cm">   * \param face_node_mapped Face-node index in the upwind cell's node order.</span>
 <span class="cm">   * \param as_ss_idx Angle-set subset index.</span>
-<span class="cm">   * \return Local outgoing cell psi for the specified node and angle subset.</span>
+<span class="cm">   * \return Pointer to the first group at this node and direction.</span>
 <span class="cm">   */</span>
-<span class="w">  </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="nf">OutgoingPsi</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Cell</span><span class="o">&amp;</span><span class="w"> </span><span class="n">cell</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">cell_node</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">as_ss_idx</span><span class="p">);</span>
+<span class="w">  </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="nf">DelayedUpwindPsi</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">cell_local_id</span><span class="p">,</span>
+<span class="w">                           </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_id</span><span class="p">,</span>
+<span class="w">                           </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_node_mapped</span><span class="p">,</span>
+<span class="w">                           </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">as_ss_idx</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return a pointer to the first group at an ordinary local outgoing face node.</span>
+<span class="cm">   * If a slot permits same-cell reuse, obey this rule for each direction and group. Read all</span>
+<span class="cm">   * ordinary incoming values before the first outgoing write.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param cell_local_id Local upwind cell ID.</span>
+<span class="cm">   * \param face_id Outgoing face index in the upwind cell.</span>
+<span class="cm">   * \param face_node Face-node index in the upwind cell's node order.</span>
+<span class="cm">   * \param as_ss_idx Direction index in the angle set.</span>
+<span class="cm">   * \return Pointer to num_groups contiguous writable values that this FLUDS owns.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="nf">OutgoingPsi</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">cell_local_id</span><span class="p">,</span>
+<span class="w">                      </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_id</span><span class="p">,</span>
+<span class="w">                      </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_node</span><span class="p">,</span>
+<span class="w">                      </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">as_ss_idx</span><span class="p">)</span><span class="w"> </span><span class="k">noexcept</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return writable storage for new lagged angular flux at a delayed local face node.</span>
+<span class="cm">   * Use the downwind cell and face index with the upwind cell's node order.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param cell_local_id Local downwind cell ID.</span>
+<span class="cm">   * \param face_id Incoming face index in the downwind cell.</span>
+<span class="cm">   * \param face_node Face-node index in the upwind cell's node order.</span>
+<span class="cm">   * \param as_ss_idx Angle-set subset index.</span>
+<span class="cm">   * \return Writable pointer to the first group at this node and direction.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="nf">DelayedLocalOutgoingPsi</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">cell_local_id</span><span class="p">,</span>
+<span class="w">                                  </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_id</span><span class="p">,</span>
+<span class="w">                                  </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_node</span><span class="p">,</span>
+<span class="w">                                  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">as_ss_idx</span><span class="p">);</span>
 
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Return received nonlocal upwind face psi for a mapped face node.</span>
+<span class="cm">   * Read it before the slot is reused by a later face or invalidated at sweep reset.</span>
 <span class="cm">   *</span>
 <span class="cm">   * \param incoming_face_slot Incoming nonlocal face slot.</span>
 <span class="cm">   * \param face_node_mapped Mapped upwind face node.</span>
@@ -157,6 +203,18 @@
 <span class="w">  </span><span class="nf">NLUpwindPsi</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">incoming_face_slot</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_node_mapped</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">as_ss_idx</span><span class="p">);</span>
 
 <span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return the old lagged angular flux at a delayed nonlocal face node.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param info Delayed nonlocal face metadata.</span>
+<span class="cm">   * \param face_node_mapped Face-node index in the downwind cell's node order.</span>
+<span class="cm">   * \param as_ss_idx Direction index in the angle set.</span>
+<span class="cm">   * \return Pointer to the first group at this node and direction.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="nf">DelayedNLUpwindPsi</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">CBC_FLUDSCommonData</span><span class="o">::</span><span class="n">LaggedFace</span><span class="o">&amp;</span><span class="w"> </span><span class="n">info</span><span class="p">,</span>
+<span class="w">                             </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_node_mapped</span><span class="p">,</span>
+<span class="w">                             </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">as_ss_idx</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Return writable nonlocal outgoing face psi for a face node.</span>
 <span class="cm">   *</span>
 <span class="cm">   * \param psi_nonlocal_outgoing Nonlocal outgoing face storage.</span>
@@ -164,39 +222,222 @@
 <span class="cm">   * \param as_ss_idx Angle-set subset index.</span>
 <span class="cm">   * \return Writable face psi for the specified face node and angle subset.</span>
 <span class="cm">   */</span>
-<span class="w">  </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="nf">NLOutgoingPsi</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;*</span><span class="w"> </span><span class="n">psi_nonlocal_outgoing</span><span class="p">,</span>
-<span class="w">                        </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">face_node</span><span class="p">,</span>
-<span class="w">                        </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">as_ss_idx</span><span class="p">);</span>
+<span class="w">  </span><span class="kt">double</span><span class="o">*</span>
+<span class="w">  </span><span class="nf">NLOutgoingPsi</span><span class="p">(</span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">psi_nonlocal_outgoing</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">face_node</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">as_ss_idx</span><span class="p">);</span>
 
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return writable send storage for a delayed nonlocal face in upwind node order.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param cell Local upwind cell ID.</span>
+<span class="cm">   * \param face Outgoing face index in that cell.</span>
+<span class="cm">   * \return Pointer to the first value in the face range that this FLUDS owns.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="nf">GetDelayedRemoteSendFace</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">cell</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Put a completed send range in downwind node order before an MPI send.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param peer Index in the delayed destination list.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">OrderDelayedRemoteSendRange</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">peer</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return outgoing lagged angular flux for one destination.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param peer Index in the delayed destination list.</span>
+<span class="cm">   * \return View of the send range that this FLUDS owns.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">GetDelayedRemoteSendRange</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">peer</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="nf">GetDelayedPsiLayoutIdentifier</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
+
+<span class="w">  </span><span class="c1">/// Advance the receive epoch. Keep the ordinary bank allocated between sweeps.</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ClearLocalAndReceivePsi</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
+
+<span class="w">  </span><span class="c1">/// Allocate the old and new banks for lagged angular flux on local faces.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">AllocateDelayedLocalPsi</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
+
+<span class="w">  </span><span class="c1">/// Allocate the old and new receive banks and the send ranges for delayed nonlocal faces.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">AllocateDelayedPrelocIOutgoingPsi</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
+
+<span class="w">  </span><span class="c1">/// Copy lagged angular flux on local faces from the old bank to the new bank.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">SetDelayedLocalPsiOldToNew</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
+
+<span class="w">  </span><span class="c1">/// Copy lagged angular flux on local faces from the new bank to the old bank.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">SetDelayedLocalPsiNewToOld</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
+
+<span class="w">  </span><span class="c1">/// Copy lagged angular flux on incoming nonlocal faces from the old bank to the new bank.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">SetDelayedOutgoingPsiOldToNew</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
+
+<span class="w">  </span><span class="c1">/// Copy lagged angular flux on incoming nonlocal faces from the new bank to the old bank.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">SetDelayedOutgoingPsiNewToOld</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Add an isotropic nodal correction to new lagged angular flux.</span>
+<span class="cm">   * Use the downwind cell's node order on local and nonlocal faces.</span>
+<span class="cm">   * Apply the same correction to each direction in the angle set.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param correction Function of local cell ID, face, face node, and group index.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CorrectNewDelayedAngularFlux</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">DelayedFluxCorrection</span><span class="o">&amp;</span><span class="w"> </span><span class="n">correction</span><span class="p">)</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Tally the nodal inward partial current from lagged angular flux on local and nonlocal faces.</span>
+<span class="cm">   * Sum \f$ -w_n (\Omega_n \cdot \hat{n}) \delta\psi_n \f$ over the directions in this angle set.</span>
+<span class="cm">   * Use the outward normal of the receiving face. The tally uses only this rank's values.</span>
+<span class="cm">   * If subtract_old is true, \f$\delta\psi_n\f$ is the new-bank value less the old-bank value.</span>
+<span class="cm">   * Otherwise, \f$\delta\psi_n\f$ is the new-bank value.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param quadrature Groupset quadrature.</span>
+<span class="cm">   * \param angle_indices Directions in the quadrature, in FLUDS storage order.</span>
+<span class="cm">   * \param subtract_old Whether to subtract the old-bank value.</span>
+<span class="cm">   * \param tally Function of local cell ID, face, face node, group index, and current.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">TallyDelayedIncomingCurrent</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">AngularQuadrature</span><span class="o">&amp;</span><span class="w"> </span><span class="n">quadrature</span><span class="p">,</span>
+<span class="w">                                   </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">angle_indices</span><span class="p">,</span>
+<span class="w">                                   </span><span class="kt">bool</span><span class="w"> </span><span class="n">subtract_old</span><span class="p">,</span>
+<span class="w">                                   </span><span class="k">const</span><span class="w"> </span><span class="n">DelayedCurrentTally</span><span class="o">&amp;</span><span class="w"> </span><span class="n">tally</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Prepare incoming nonlocal face-psi storage and return the owning local cell.</span>
 <span class="cm">   *</span>
 <span class="cm">   * \param incoming_face_slot Incoming nonlocal face slot.</span>
-<span class="cm">   * \param data_size Number of psi values to store for the face.</span>
+<span class="cm">   * \param data_size Number of angular flux values. Use the expected size of this face slot.</span>
 <span class="cm">   * \return Prepared face-psi storage and associated local cell ID.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="n">IncomingNonlocalPsi</span><span class="w"> </span><span class="nf">PrepareIncomingNonlocalPsiBySlot</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">incoming_face_slot</span><span class="p">,</span>
 <span class="w">                                                       </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">data_size</span><span class="p">);</span>
 
+<span class="w">  </span><span class="c1">/// Make a face readable after all fragments have been written to its prepared storage.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">PublishIncomingNonlocalPsi</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">incoming_face_slot</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return the number of angular flux values for an ordinary incoming nonlocal face.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param cell_local_id Local downwind cell ID.</span>
+<span class="cm">   * \param face_id Incoming face index in that cell.</span>
+<span class="cm">   * \return Face-node count times the group count times the direction count in the angle set.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">GetIncomingNonlocalPsiSize</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">cell_local_id</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_id</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="k">private</span><span class="o">:</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Compute the angular flux offset for a face node and angle.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param node Face node index.</span>
+<span class="cm">   * \param as_ss_idx Angle index in the angle set.</span>
+<span class="cm">   * \return Offset of the first group for this node and angle.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">AngularFluxOffset</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">node</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">as_ss_idx</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">noexcept</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">node</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">num_groups_and_angles_</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">as_ss_idx</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">num_groups_</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+
 <span class="k">protected</span><span class="o">:</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">SimdVector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">delayed_remote_sends_</span><span class="p">;</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Shared face metadata from the problem.</span>
+<span class="cm">   * The problem keeps this metadata valid for the lifetime of this FLUDS.</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">CBC_FLUDSCommonData</span><span class="o">&amp;</span><span class="w"> </span><span class="n">common_data_</span><span class="p">;</span>
-<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">UnknownManager</span><span class="o">&amp;</span><span class="w"> </span><span class="n">psi_uk_man_</span><span class="p">;</span>
-<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">SpatialDiscretization</span><span class="o">&amp;</span><span class="w"> </span><span class="n">sdm_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Spatial DOF -&gt; angleset subset -&gt; group major layout.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">local_psi_data_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Contiguous storage for received nonlocal face psi.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">incoming_nonlocal_psi_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Offsets into received nonlocal face-psi storage.</span>
+<span class="w">  </span><span class="c1">/// Slot bank for ordinary local faces and ordinary incoming nonlocal faces.</span>
+<span class="w">  </span><span class="n">SimdVector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">ordinary_psi_data_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Ordinary bank offsets in doubles, indexed by logical receive ID.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">incoming_nonlocal_psi_offsets_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Receive epoch for each nonlocal face slot.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">incoming_psi_epoch_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Current receive epoch.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">current_psi_epoch_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Local angular-flux storage offset by local cell.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">cell_psi_start_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// New bank for lagged angular flux on local faces.</span>
+<span class="w">  </span><span class="n">SimdVector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">delayed_local_psi_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Old bank for lagged angular flux on local faces.</span>
+<span class="w">  </span><span class="n">SimdVector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">delayed_local_psi_old_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// New bank for lagged angular flux on incoming nonlocal faces, by delayed source rank.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">SimdVector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">delayed_prelocI_outgoing_psi_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Old bank for lagged angular flux on incoming nonlocal faces, by delayed source rank.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">SimdVector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">delayed_prelocI_outgoing_psi_old_</span><span class="p">;</span>
 <span class="p">};</span>
+
+<span class="kr">inline</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">CBC_FLUDSCommonData</span><span class="o">&amp;</span>
+<span class="nf">CBC_FLUDS::GetCommonData</span><span class="p">()</span><span class="w"> </span><span class="k">const</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">common_data_</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="kr">inline</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span>
+<span class="nf">CBC_FLUDS::UpwindPsi</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">cell_local_id</span><span class="p">,</span>
+<span class="w">                     </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_id</span><span class="p">,</span>
+<span class="w">                     </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_node_mapped</span><span class="p">,</span>
+<span class="w">                     </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">as_ss_idx</span><span class="p">)</span><span class="w"> </span><span class="k">noexcept</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">slot_node_offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">common_data_</span><span class="p">.</span><span class="n">GetFaceSlotNodeOffset</span><span class="p">(</span><span class="n">cell_local_id</span><span class="p">,</span><span class="w"> </span><span class="n">face_id</span><span class="p">);</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">index</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">AngularFluxOffset</span><span class="p">(</span><span class="n">slot_node_offset</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">face_node_mapped</span><span class="p">,</span><span class="w"> </span><span class="n">as_ss_idx</span><span class="p">);</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="o">&amp;</span><span class="n">ordinary_psi_data_</span><span class="p">[</span><span class="n">index</span><span class="p">];</span>
+<span class="p">}</span>
+
+<span class="kr">inline</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span>
+<span class="nf">CBC_FLUDS::DelayedUpwindPsi</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">cell_local_id</span><span class="p">,</span>
+<span class="w">                            </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_id</span><span class="p">,</span>
+<span class="w">                            </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_node_mapped</span><span class="p">,</span>
+<span class="w">                            </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">as_ss_idx</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="o">&amp;</span><span class="w"> </span><span class="n">info</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">common_data_</span><span class="p">.</span><span class="n">GetDelayedLocalFace</span><span class="p">(</span><span class="n">cell_local_id</span><span class="p">,</span><span class="w"> </span><span class="n">face_id</span><span class="p">);</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">index</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">AngularFluxOffset</span><span class="p">(</span><span class="n">info</span><span class="p">.</span><span class="n">node_offset</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">face_node_mapped</span><span class="p">,</span><span class="w"> </span><span class="n">as_ss_idx</span><span class="p">);</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="o">&amp;</span><span class="n">delayed_local_psi_old_</span><span class="p">[</span><span class="n">index</span><span class="p">];</span>
+<span class="p">}</span>
+
+<span class="kr">inline</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span>
+<span class="nf">CBC_FLUDS::OutgoingPsi</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">cell_local_id</span><span class="p">,</span>
+<span class="w">                       </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_id</span><span class="p">,</span>
+<span class="w">                       </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_node</span><span class="p">,</span>
+<span class="w">                       </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">as_ss_idx</span><span class="p">)</span><span class="w"> </span><span class="k">noexcept</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">slot_node_offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">common_data_</span><span class="p">.</span><span class="n">GetFaceSlotNodeOffset</span><span class="p">(</span><span class="n">cell_local_id</span><span class="p">,</span><span class="w"> </span><span class="n">face_id</span><span class="p">);</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">index</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">AngularFluxOffset</span><span class="p">(</span><span class="n">slot_node_offset</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">face_node</span><span class="p">,</span><span class="w"> </span><span class="n">as_ss_idx</span><span class="p">);</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="o">&amp;</span><span class="n">ordinary_psi_data_</span><span class="p">[</span><span class="n">index</span><span class="p">];</span>
+<span class="p">}</span>
+
+<span class="kr">inline</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span>
+<span class="nf">CBC_FLUDS::DelayedLocalOutgoingPsi</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">cell_local_id</span><span class="p">,</span>
+<span class="w">                                   </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_id</span><span class="p">,</span>
+<span class="w">                                   </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_node</span><span class="p">,</span>
+<span class="w">                                   </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">as_ss_idx</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="o">&amp;</span><span class="w"> </span><span class="n">info</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">common_data_</span><span class="p">.</span><span class="n">GetDelayedLocalFace</span><span class="p">(</span><span class="n">cell_local_id</span><span class="p">,</span><span class="w"> </span><span class="n">face_id</span><span class="p">);</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">index</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">AngularFluxOffset</span><span class="p">(</span><span class="n">info</span><span class="p">.</span><span class="n">node_offset</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">face_node</span><span class="p">,</span><span class="w"> </span><span class="n">as_ss_idx</span><span class="p">);</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="o">&amp;</span><span class="n">delayed_local_psi_</span><span class="p">[</span><span class="n">index</span><span class="p">];</span>
+<span class="p">}</span>
+
+<span class="kr">inline</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span>
+<span class="nf">CBC_FLUDS::NLUpwindPsi</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">incoming_face_slot</span><span class="p">,</span>
+<span class="w">                       </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_node_mapped</span><span class="p">,</span>
+<span class="w">                       </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">as_ss_idx</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">incoming_face_slot</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">CBC_FLUDSCommonData</span><span class="o">::</span><span class="n">INVALID_FACE_SLOT</span><span class="w"> </span><span class="k">or</span>
+<span class="w">      </span><span class="n">incoming_psi_epoch_</span><span class="p">[</span><span class="n">incoming_face_slot</span><span class="p">]</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">current_psi_epoch_</span><span class="p">)</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
+
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">slot_offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">incoming_nonlocal_psi_offsets_</span><span class="p">[</span><span class="n">incoming_face_slot</span><span class="p">];</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="o">&amp;</span><span class="n">ordinary_psi_data_</span><span class="p">[</span><span class="n">slot_offset</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">AngularFluxOffset</span><span class="p">(</span><span class="n">face_node_mapped</span><span class="p">,</span><span class="w"> </span><span class="n">as_ss_idx</span><span class="p">)];</span>
+<span class="p">}</span>
+
+<span class="kr">inline</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span>
+<span class="nf">CBC_FLUDS::DelayedNLUpwindPsi</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">CBC_FLUDSCommonData</span><span class="o">::</span><span class="n">LaggedFace</span><span class="o">&amp;</span><span class="w"> </span><span class="n">info</span><span class="p">,</span>
+<span class="w">                              </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_node_mapped</span><span class="p">,</span>
+<span class="w">                              </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">as_ss_idx</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">auto</span><span class="o">&amp;</span><span class="w"> </span><span class="n">psi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">delayed_prelocI_outgoing_psi_old_</span><span class="p">[</span><span class="n">info</span><span class="p">.</span><span class="n">peer_index</span><span class="p">];</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">index</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">AngularFluxOffset</span><span class="p">(</span><span class="n">info</span><span class="p">.</span><span class="n">node_offset</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">face_node_mapped</span><span class="p">,</span><span class="w"> </span><span class="n">as_ss_idx</span><span class="p">);</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="o">&amp;</span><span class="n">psi</span><span class="p">[</span><span class="n">index</span><span class="p">];</span>
+<span class="p">}</span>
+
+<span class="kr">inline</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span>
+<span class="nf">CBC_FLUDS::NLOutgoingPsi</span><span class="p">(</span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">psi_nonlocal_outgoing</span><span class="p">,</span>
+<span class="w">                         </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">face_node</span><span class="p">,</span>
+<span class="w">                         </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">as_ss_idx</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">psi_nonlocal_outgoing</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">AngularFluxOffset</span><span class="p">(</span><span class="n">face_node</span><span class="p">,</span><span class="w"> </span><span class="n">as_ss_idx</span><span class="p">);</span>
+<span class="p">}</span>
 
 <span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn</span>
 </pre></div>

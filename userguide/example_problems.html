@@ -661,8 +661,8 @@ problem type and a compatible quadrature. Generate <code class="docutils literal
 </div>
 <p>The curvilinear problem supports CPU <code class="docutils literal notranslate"><span class="pre">AAH</span></code> and <code class="docutils literal notranslate"><span class="pre">CBC</span></code> sweep types. Use
 <code class="docutils literal notranslate"><span class="pre">AAH</span></code> as the default, particularly when cyclic sweep dependencies are
-possible, and choose <code class="docutils literal notranslate"><span class="pre">CBC</span></code> only when the sweep graph satisfies CBC’s acyclicity
-requirements.</p>
+possible. Both break cycles in the sweep graph with <code class="docutils literal notranslate"><span class="pre">allow_cycles=True</span></code>,
+as in Cartesian geometry.</p>
 </section>
 <section id="example-9-updating-a-problem-in-place">
 <h2><span class="section-number">27.12. </span>Example 9: Updating a Problem In Place<a class="headerlink" href="#example-9-updating-a-problem-in-place" title="Link to this heading"></a></h2>

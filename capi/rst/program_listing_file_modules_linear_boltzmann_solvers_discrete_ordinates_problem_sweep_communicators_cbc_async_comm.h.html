@@ -91,10 +91,12 @@
 <span class="cp">#pragma once</span>
 
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/communicators/async_comm.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/communicators/cbc_message_struct.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"mpicpp-lite/mpicpp-lite.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstddef&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;limits&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;memory&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;span&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
 
@@ -104,81 +106,276 @@
 <span class="k">namespace</span><span class="w"> </span><span class="nn">mpi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nn">mpicpp_lite</span><span class="p">;</span>
 
 <span class="k">class</span><span class="w"> </span><span class="nc">SweepCommunicator</span><span class="p">;</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">SweepSendWindow</span><span class="p">;</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">CBC_FLUDS</span><span class="p">;</span>
+
+<span class="c1">/// Byte limits for the host CBC message streams.</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">CBCMessageLimits</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="kt">int</span><span class="w"> </span><span class="n">ordinary_bytes</span><span class="p">;</span>
+<span class="w">  </span><span class="kt">int</span><span class="w"> </span><span class="n">delayed_bytes</span><span class="p">;</span>
+<span class="p">};</span>
 
 <span class="c1">/// Host CBC asynchronous communicator.</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">CBC_AsynchronousCommunicator</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="k">public</span><span class="w"> </span><span class="n">AsynchronousCommunicator</span>
 <span class="p">{</span>
 <span class="k">public</span><span class="o">:</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Asynchronous face communication for one host CBC angle set.</span>
+<span class="cm">   * The communicator retains send buffers until their MPI requests finish.</span>
+<span class="cm">   * Use one scheduler thread to advance the communicator.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param groupset_id Groupset ID that the communicator uses to reserve MPI tags.</span>
+<span class="cm">   * \param angle_set_id Angle set ID that the communicator uses to reserve MPI tags.</span>
+<span class="cm">   * \param fluds Finalized host CBC FLUDS, which must outlive this communicator.</span>
+<span class="cm">   * \param limits Byte limits for the ordinary and delayed streams, raised to fit one value.</span>
+<span class="cm">   * \param sweep_communicator Communication context, which must outlive this object.</span>
+<span class="cm">   * \param send_window Limit for the groupset's angle sets, or null for unlimited sends.</span>
+<span class="cm">   * \throw std::invalid_argument If a message size limit is negative.</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="k">explicit</span><span class="w"> </span><span class="n">CBC_AsynchronousCommunicator</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">,</span>
 <span class="w">                                        </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">angle_set_id</span><span class="p">,</span>
 <span class="w">                                        </span><span class="n">FLUDS</span><span class="o">&amp;</span><span class="w"> </span><span class="n">fluds</span><span class="p">,</span>
-<span class="w">                                        </span><span class="k">const</span><span class="w"> </span><span class="n">SweepCommunicator</span><span class="o">&amp;</span><span class="w"> </span><span class="n">sweep_communicator</span><span class="p">);</span>
+<span class="w">                                        </span><span class="n">CBCMessageLimits</span><span class="w"> </span><span class="n">limits</span><span class="p">,</span>
+<span class="w">                                        </span><span class="k">const</span><span class="w"> </span><span class="n">SweepCommunicator</span><span class="o">&amp;</span><span class="w"> </span><span class="n">sweep_communicator</span><span class="p">,</span>
+<span class="w">                                        </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">SweepSendWindow</span><span class="o">&gt;</span><span class="w"> </span><span class="n">send_window</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">);</span>
 
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Queue downwind nonlocal face psi for asynchronous send.</span>
 <span class="cm">   *</span>
-<span class="cm">   * \param peer_index SPDS-successor peer index.</span>
-<span class="cm">   * \param incoming_face_slot Receiver-side incoming face slot.</span>
+<span class="cm">   * \param peer_index Index in the ordinary SPDS successor list.</span>
+<span class="cm">   * \param face_slot Face slot on the receiving rank.</span>
 <span class="cm">   * \param outgoing_face_psi Face psi values to append to the destination send buffer.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">QueueDownwindMessage</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">peer_index</span><span class="p">,</span>
-<span class="w">                            </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">incoming_face_slot</span><span class="p">,</span>
+<span class="w">                            </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">face_slot</span><span class="p">,</span>
 <span class="w">                            </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">outgoing_face_psi</span><span class="p">);</span>
 
-<span class="w">  </span><span class="c1">/// Start or progress pending nonblocking sends.</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Post ordinary sends or check their MPI requests for completion.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \return True when all ordinary sends finish.</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">SendData</span><span class="p">();</span>
 
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Receive all currently available nonlocal face psi.</span>
+<span class="cm">   * Advance ordinary and delayed sends.</span>
+<span class="cm">   * Call after all cells in the angle set finish. Advance delayed sends once ordinary sends finish.</span>
 <span class="cm">   *</span>
-<span class="cm">   * The output vector is cleared, then populated with local task IDs whose received face data was</span>
-<span class="cm">   * stored in the CBC FLUDS.</span>
+<span class="cm">   * \return True when both send streams finish.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">FlushSendBuffers</span><span class="p">();</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Receive available angular flux while ordinary incoming faces remain.</span>
+<span class="cm">   *</span>
+<span class="cm">   * The communicator clears the output vector before it records completed faces.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param cells_who_received_data One local cell ID per completed ordinary face.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ReceiveData</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">cells_who_received_data</span><span class="p">);</span>
 
-<span class="w">  </span><span class="c1">/// Return whether sends remain in flight.</span>
-<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">HasPendingCommunication</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">noexcept</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="k">not</span><span class="w"> </span><span class="n">send_buffer_</span><span class="p">.</span><span class="n">empty</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Receive lagged angular flux into a fixed range for each delayed source rank.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \return True when each delayed source delivers its full range.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">ReceiveDelayedData</span><span class="p">();</span>
 
-<span class="w">  </span><span class="c1">/// Clear pending send and receive state.</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Check for outstanding ordinary sends.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \return True if the stream has a queued or in-flight ordinary send.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">HasPendingCommunication</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">noexcept</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="k">not</span><span class="w"> </span><span class="n">normal_sends_</span><span class="p">.</span><span class="n">Empty</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Check whether a closed ordinary send buffer awaits posting.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \return True if the queue holds a closed ordinary send buffer.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">HasClosedNormalSendBuffer</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">noexcept</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">normal_sends_</span><span class="p">.</span><span class="n">closed_pending</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Release storage for ordinary sends and the temporary receive buffer.</span>
+<span class="cm">   * Call after all ordinary sends finish. MPI can still use the separate delayed send storage.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ReleaseCompletedSendBuffers</span><span class="p">();</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Reset send and receive state for another sweep.</span>
+<span class="cm">   *</span>
+<span class="cm">   * Wait for all ordinary and delayed sends and receives to finish before this call.</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Reset</span><span class="p">();</span>
 
 <span class="k">protected</span><span class="o">:</span>
-<span class="w">  </span><span class="c1">/// Validated angle-set MPI message tag.</span>
-<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">mpi</span><span class="o">::</span><span class="n">Tag</span><span class="w"> </span><span class="n">message_tag_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Communicator used for incoming face psi.</span>
-<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">mpi</span><span class="o">::</span><span class="n">Communicator</span><span class="o">&amp;</span><span class="w"> </span><span class="n">receive_comm_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// CBC FLUDS receiving nonlocal face psi.</span>
-<span class="w">  </span><span class="n">CBC_FLUDS</span><span class="o">&amp;</span><span class="w"> </span><span class="n">cbc_fluds_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Number of upstream locations that may send face psi.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_receive_sources_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Build peer and face lookup tables from the finalized FLUDS metadata.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="n">BuildMessageStructure</span><span class="p">();</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Check and store the ordinary face records in a message.</span>
+<span class="cm">   * Each fragment offset must equal the count of values already in storage for that face.</span>
+<span class="cm">   * A bad record leaves earlier records in storage. The caller in the sweep aborts on failure.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param message Borrowed packed bytes, valid throughout this call.</span>
+<span class="cm">   * \param source Source rank in the sweep communicator.</span>
+<span class="cm">   * \param cells_who_received_data Local cell ID to append for each completed ordinary face.</span>
+<span class="cm">   * \throw std::logic_error If the message is empty or its source, kind, slot, or record is</span>
+<span class="cm">   * invalid.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">UnpackBuffer</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="o">&gt;</span><span class="w"> </span><span class="n">message</span><span class="p">,</span>
+<span class="w">                    </span><span class="kt">int</span><span class="w"> </span><span class="n">source</span><span class="p">,</span>
+<span class="w">                    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">cells_who_received_data</span><span class="p">);</span>
+
+<span class="k">private</span><span class="o">:</span>
+<span class="w">  </span><span class="k">using</span><span class="w"> </span><span class="n">MessageKind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">CBC_MessageKind</span><span class="p">;</span>
+
+<span class="w">  </span><span class="c1">/// Progress of delayed sends to one successor rank.</span>
+<span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">DelayedPeer</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">/// Destination MPI rank.</span>
+<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">rank</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">-1</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Number of angular flux values sent to this rank.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Number of angular flux values in the outstanding request.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">posted_count</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// MPI request for the current delayed send.</span>
+<span class="w">    </span><span class="n">mpi</span><span class="o">::</span><span class="n">Request</span><span class="w"> </span><span class="n">request</span><span class="p">;</span>
+<span class="w">  </span><span class="p">};</span>
 
 <span class="w">  </span><span class="c1">/// Destination-batched send buffer.</span>
 <span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">BufferItem</span>
 <span class="w">  </span><span class="p">{</span>
-<span class="w">    </span><span class="c1">/// Global destination rank.</span>
-<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">rank</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
-<span class="w">    </span><span class="c1">/// Nonblocking-send state.</span>
-<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">send_initiated</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Index of the destination in this stream's successor list.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">peer_index</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
 <span class="w">    </span><span class="c1">/// Serialized face-psi data.</span>
 <span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">char</span><span class="o">&gt;</span><span class="w"> </span><span class="n">data</span><span class="p">;</span>
 <span class="w">  </span><span class="p">};</span>
 
-<span class="w">  </span><span class="c1">/// Return the open send buffer for a destination peer.</span>
-<span class="w">  </span><span class="n">BufferItem</span><span class="o">&amp;</span><span class="w"> </span><span class="nf">GetOpenSendBuffer</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">peer_index</span><span class="p">);</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Send request with its packed bytes.</span>
+<span class="cm">   * The object retains the bytes until MPI completes the send.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">PostedSend</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">/// Packed bytes retained until the request completes.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">char</span><span class="o">&gt;</span><span class="w"> </span><span class="n">data</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// MPI request for the packed bytes.</span>
+<span class="w">    </span><span class="n">mpi</span><span class="o">::</span><span class="n">Request</span><span class="w"> </span><span class="n">request</span><span class="p">;</span>
+<span class="w">  </span><span class="p">};</span>
 
-<span class="w">  </span><span class="c1">/// Active nonblocking send buffers.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">BufferItem</span><span class="o">&gt;</span><span class="w"> </span><span class="n">send_buffer_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// MPI requests matching `send_buffer_`.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">mpi</span><span class="o">::</span><span class="n">Request</span><span class="o">&gt;</span><span class="w"> </span><span class="n">send_requests_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Cleared send buffers available for reuse.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">BufferItem</span><span class="o">&gt;</span><span class="w"> </span><span class="n">reusable_send_buffers_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Queue and in-flight requests for a stream of ordinary sends.</span>
+<span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">SendStream</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="cm">/**</span>
+<span class="cm">     * Send buffer queue.</span>
+<span class="cm">     * The communicator moved entries before first_pending to posted.</span>
+<span class="cm">     */</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">BufferItem</span><span class="o">&gt;</span><span class="w"> </span><span class="n">pending</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Index of the next buffer to post.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">first_pending</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Buffers closed by the packer and still waiting to be posted.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">closed_pending</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Requests and buffers for sends in progress.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">PostedSend</span><span class="o">&gt;</span><span class="w"> </span><span class="n">posted</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Index of the writable buffer in pending, by successor peer.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">open_buffer_indices</span><span class="p">;</span>
+
+<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="nf">Empty</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">noexcept</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">first_pending</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">pending</span><span class="p">.</span><span class="n">size</span><span class="p">()</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="n">posted</span><span class="p">.</span><span class="n">empty</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
+<span class="w">  </span><span class="p">};</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Append one complete face record to a send buffer.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param raw Destination byte buffer.</span>
+<span class="cm">   * \param kind Message kind for a complete face.</span>
+<span class="cm">   * \param face_slot Face slot on the receiving rank.</span>
+<span class="cm">   * \param outgoing_face_psi Angular flux to copy into the buffer, ordered by face node,</span>
+<span class="cm">   * direction in the angle set, and group.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">AppendFaceMessage</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">char</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">raw</span><span class="p">,</span>
+<span class="w">                                </span><span class="n">MessageKind</span><span class="w"> </span><span class="n">kind</span><span class="p">,</span>
+<span class="w">                                </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">face_slot</span><span class="p">,</span>
+<span class="w">                                </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">outgoing_face_psi</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Append one fragment of a face record to a send buffer.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param raw Destination byte buffer.</span>
+<span class="cm">   * \param kind Message kind for a fragment.</span>
+<span class="cm">   * \param face_slot Face slot on the receiving rank.</span>
+<span class="cm">   * \param total_size Number of angular flux values in the complete face.</span>
+<span class="cm">   * \param chunk_offset Offset in the complete face, in angular flux values.</span>
+<span class="cm">   * \param outgoing_face_psi Angular flux values to copy into the buffer.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">AppendFaceMessageChunk</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">char</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">raw</span><span class="p">,</span>
+<span class="w">                                     </span><span class="n">MessageKind</span><span class="w"> </span><span class="n">kind</span><span class="p">,</span>
+<span class="w">                                     </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">face_slot</span><span class="p">,</span>
+<span class="w">                                     </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">total_size</span><span class="p">,</span>
+<span class="w">                                     </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">chunk_offset</span><span class="p">,</span>
+<span class="w">                                     </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">outgoing_face_psi</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return a send buffer with room for one more record.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param peer_index Index in the ordinary SPDS successor list.</span>
+<span class="cm">   * \param record_size Number of bytes in the record.</span>
+<span class="cm">   * \param stream Queued buffers, posted requests, and writable buffer indices for these peers.</span>
+<span class="cm">   * \return Writable buffer for the specified peer.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">BufferItem</span><span class="o">&amp;</span>
+<span class="w">  </span><span class="nf">GetOpenSendBuffer</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">peer_index</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">record_size</span><span class="p">,</span><span class="w"> </span><span class="n">SendStream</span><span class="o">&amp;</span><span class="w"> </span><span class="n">stream</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Post queued buffers in order. Release storage for completed requests.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param stream Ordinary send stream.</span>
+<span class="cm">   * \param peers Communicator ranks of the successors in this stream.</span>
+<span class="cm">   * \param tag MPI tag for this stream.</span>
+<span class="cm">   * \return True when this stream has no queued or active sends.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">SendMessages</span><span class="p">(</span><span class="n">SendStream</span><span class="o">&amp;</span><span class="w"> </span><span class="n">stream</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">peers</span><span class="p">,</span><span class="w"> </span><span class="n">mpi</span><span class="o">::</span><span class="n">Tag</span><span class="w"> </span><span class="n">tag</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Receive available ordinary CBC messages.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param tag MPI tag for ordinary messages.</span>
+<span class="cm">   * \param cells_who_received_data Local cell ID to append for each completed ordinary face.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ReceiveAvailableMessages</span><span class="p">(</span><span class="n">mpi</span><span class="o">::</span><span class="n">Tag</span><span class="w"> </span><span class="n">tag</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">cells_who_received_data</span><span class="p">);</span>
+
+<span class="w">  </span><span class="c1">/// MPI tag for this angle set on each message communicator.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">mpi</span><span class="o">::</span><span class="n">Tag</span><span class="w"> </span><span class="n">message_tag_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Communicator for incoming face values.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">mpi</span><span class="o">::</span><span class="n">Communicator</span><span class="o">&amp;</span><span class="w"> </span><span class="n">receive_comm_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Private context for delayed messages, including when ordinary messages use the same tag.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">mpi</span><span class="o">::</span><span class="n">Communicator</span><span class="o">&amp;</span><span class="w"> </span><span class="n">delayed_comm_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// CBC FLUDS.</span>
+<span class="w">  </span><span class="n">CBC_FLUDS</span><span class="o">&amp;</span><span class="w"> </span><span class="n">cbc_fluds_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Optional rank-local send limit for all angle sets and both message streams.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">SweepSendWindow</span><span class="o">&gt;</span><span class="w"> </span><span class="n">send_window_</span><span class="p">;</span>
+<span class="w">  </span><span class="n">SendStream</span><span class="w"> </span><span class="n">normal_sends_</span><span class="p">;</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">DelayedPeer</span><span class="o">&gt;</span><span class="w"> </span><span class="n">delayed_sends_</span><span class="p">;</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">DelayedPeer</span><span class="o">&gt;</span><span class="w"> </span><span class="n">delayed_receives_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Receive buffer for one packed MPI message.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">char</span><span class="o">&gt;</span><span class="w"> </span><span class="n">receive_buffer_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Global ranks of SPDS successors.</span>
+<span class="w">  </span><span class="c1">/// Communicator ranks in the ordinary successor list.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">send_peer_ranks_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Open send-buffer index by successor peer.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">open_send_buffer_indices_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Rank count of the sweep communicator.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">num_receive_sources_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Metadata and receive counts for ordinary faces in this angle set.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">CBC_MessageDetails</span><span class="o">&gt;</span><span class="w"> </span><span class="n">preloc_msg_data_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Number of incomplete delayed receive ranges.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">remaining_delayed_prelocs_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Number of incomplete ordinary faces, including partially received faces.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">remaining_incoming_faces_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Maximum ordinary message size in bytes.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">max_mpi_message_size_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Maximum number of angular flux values in one fragment.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">max_payload_chunk_size_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Maximum number of delayed values in one MPI message.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">max_delayed_chunk_size_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Sentinel for no open send buffer.</span>
 <span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">INVALID_BUFFER_INDEX</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">numeric_limits</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;::</span><span class="n">max</span><span class="p">();</span>
 <span class="p">};</span>

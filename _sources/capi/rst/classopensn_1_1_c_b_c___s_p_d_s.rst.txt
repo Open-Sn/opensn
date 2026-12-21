@@ -6,6 +6,21 @@ Class CBC_SPDS
 - Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_spds_cbc.h`
 
 
+Nested Relationships
+--------------------
+
+
+Nested Types
+************
+
+- :ref:`exhale_struct_structopensn_1_1_c_b_c___s_p_d_s_1_1_cell_edge`
+- :ref:`exhale_struct_structopensn_1_1_c_b_c___s_p_d_s_1_1_cyclic_ordering`
+- :ref:`exhale_struct_structopensn_1_1_c_b_c___s_p_d_s_1_1_host_task_graph`
+- :ref:`exhale_struct_structopensn_1_1_c_b_c___s_p_d_s_1_1_local_face_edge`
+- :ref:`exhale_struct_structopensn_1_1_c_b_c___s_p_d_s_1_1_pending_cuts`
+- :ref:`exhale_struct_structopensn_1_1_c_b_c___s_p_d_s_1_1_pending_tasks`
+
+
 Inheritance Relationships
 -------------------------
 
