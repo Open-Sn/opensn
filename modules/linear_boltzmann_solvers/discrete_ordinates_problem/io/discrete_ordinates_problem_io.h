@@ -109,7 +109,9 @@ public:
    * The file must have been written with the same rank count, partition, and quadrature; files
    * that record their quadrature are checked against the problem's. Collective: a file that
    * cannot be read or does not match the problem raises an error on every rank, and the
-   * destination is left unchanged.
+   * destination is left unchanged. Without opt_dest the file is read twice, to check it and then to
+   * store it; a file that changes or cannot be read between the two reads raises an error on its
+   * rank only and leaves the angular flux partly loaded.
    */
   static void ReadAngularFluxes(
     DiscreteOrdinatesProblem& do_problem,

@@ -272,6 +272,8 @@ third-party false positive, and scope the suppression narrowly.
 - Avoid references, pointers, spans, or device views that outlive containers or
   asynchronous operations. Do not depend on native width, byte or container
   order, undefined evaluation, or uninitialized data.
+- A reader of rank-partitioned files reads only its own rank's part and streams
+  it in bounded blocks. Do not read a whole dataset on every rank.
 - Check empty partitions, minimum sizes, cycles, reflecting boundaries, multiple
 - Build validated temporary state before publishing it so failures leave owned
   resources releasable.
