@@ -266,7 +266,7 @@ third-party false positive, and scope the suppression narrowly.
   code. Python does not pass it to `sys.excepthook`, so in the module a rank
   that calls `sys.exit()` exits normally, and ranks in a collective wait for it.
   To stop a run from one rank, raise an exception or call
-  `MPI.COMM_WORLD.Abort()`.
+  `MPI.COMM_WORLD.Abort(1)`.
 
 ### Memory, scalability, and resources
 

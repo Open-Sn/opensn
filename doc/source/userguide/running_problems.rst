@@ -59,7 +59,7 @@ not abort the run.
 an error and aborts every rank with exit code 1, whatever the exit code. The
 module does not treat it as an error: a rank that calls ``sys.exit()`` exits,
 and the other ranks wait for it if they are still communicating. To stop a run
-from one rank, raise an exception or call ``MPI.COMM_WORLD.Abort()``.
+from one rank, raise an exception or call ``MPI.COMM_WORLD.Abort(1)``.
 
 The MPI launcher chooses the exit code that it reports for an aborted run.
 ``mpiexec`` usually reports 1. Flux reports 1 for one rank and 255 for several
