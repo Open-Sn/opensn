@@ -724,7 +724,8 @@ selected cells changes ``R`` by approximately ``0.01`` times the result. A
 change of the same coefficient in cells outside the selection is not included.
 To obtain the dimensionless
 fractional sensitivity ``(x / R) * dR/dx``, divide the result by the
-unperturbed response when it is nonzero.
+unperturbed response when it is nonzero. See :ref:`theory_xs_sensitivity` for
+the derivation.
 
 .. code-block:: python
 

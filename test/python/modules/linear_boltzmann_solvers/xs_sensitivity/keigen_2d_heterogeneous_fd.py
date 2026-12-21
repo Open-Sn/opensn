@@ -246,7 +246,7 @@ if __name__ == "__main__":
     two_blocks_abs = sensitivity(adj_psi, adj_phi, **two_blocks)
     two_blocks_rel = sensitivity(adj_psi, adj_phi, relative=True, **two_blocks)
     results["SIGMA_T_TWO_BLOCKS_ABS"] = (two_blocks_abs, fd["sigma_t_shift"])
-    results["SIGMA_T_TWO_BLOCKS"] = (two_blocks_rel, fd["sigma_t_factor"])
+    results["SIGMA_T_TWO_BLOCKS_RELATIVE"] = (two_blocks_rel, fd["sigma_t_factor"])
 
     refl_abs = sensitivity(adj_psi, adj_phi, sensitivity_type="sigma_t", block_ids=[0], group=0)
     absorber_abs = results["SIGMA_T"][0]

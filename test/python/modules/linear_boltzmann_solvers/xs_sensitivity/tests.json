@@ -123,7 +123,7 @@
       },
       {
         "type": "KeyValuePair",
-        "key": "XS_SENS_KEIGEN_2D_SIGMA_T_TWO_BLOCKS_REL_ERR=",
+        "key": "XS_SENS_KEIGEN_2D_SIGMA_T_TWO_BLOCKS_RELATIVE_REL_ERR=",
         "goldvalue": 0.0,
         "abs_tol": 1e-06
       },

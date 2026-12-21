@@ -163,7 +163,9 @@ WrapPostprocessors(py::module& post)
     to_group : int, optional
         Destination group for the scatter coefficient.
     relative : bool, optional
-        Return relative sensitivities x*dR/dx instead of dR/dx. Default False.
+        Return relative sensitivities x*dR/dx instead of dR/dx. Default False. When the selection
+        holds materials with different values x_c, the result is the sum of x_c*dR/dx_c over those
+        materials.
     forward_flux_moments : str, optional
         Forward flux-moment file prefix. Empty (default) uses the current phi, which requires a
         forward problem. The file must have been written by a forward problem.
