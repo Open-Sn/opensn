@@ -1,0 +1,14 @@
+.. _exhale_enum_namespaceopensn_1a21011f16b2261e66b5c9d949df4598ac:
+
+Enum RestartLayoutStatus
+========================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_lbs_problem.h`
+
+
+Enum Documentation
+------------------
+
+
+.. doxygenenum:: opensn::RestartLayoutStatus
+   :project: opensn

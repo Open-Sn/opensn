@@ -2474,6 +2474,11 @@ Enums
 .. toctree::
    :maxdepth: 1
 
+   enum_namespaceopensn_1a21011f16b2261e66b5c9d949df4598ac.rst
+
+.. toctree::
+   :maxdepth: 1
+
    enum_namespaceopensn_1a8580507f73bb4598fb713a865b323026.rst
 
 .. toctree::

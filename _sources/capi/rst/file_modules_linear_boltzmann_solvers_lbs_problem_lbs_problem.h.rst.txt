@@ -127,6 +127,13 @@ Classes
 - :ref:`exhale_class_classopensn_1_1_l_b_s_problem`
 
 
+Enums
+-----
+
+
+- :ref:`exhale_enum_namespaceopensn_1a21011f16b2261e66b5c9d949df4598ac`
+
+
 Functions
 ---------
 
