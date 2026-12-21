@@ -357,13 +357,14 @@ DiffusionMIPSolver::AssembleAand_b_wQpoints(const std::vector<double>& q_vector)
               } // if f nonzero
             } // for fi
           } // Robin BC
-          else if (bc.type == BCType::CLOSURE_R)
+          else if (bc.type == BCType::CLOSURE_R or bc.type == BCType::CLOSURE_RJ)
           {
             const auto& cf = closure_faces[f];
+            const bool consistent = bc.type == BCType::CLOSURE_RJ;
             const double sigma_t_h =
               Dg > 0.0 ? cf.h / (3.0 * Dg) : std::numeric_limits<double>::infinity();
-            const double theta =
-              ClosureRTheta(cf.beta, sigma_t_h, cf.c_grad, num_closure_faces, options.closure_r_s0);
+            const double theta = ClosureRTheta(
+              cf.beta, sigma_t_h, cf.c_grad, num_closure_faces, options.closure_r_s0, consistent);
 
             // beta_f (1 + theta) int_f b_i b_j
             for (size_t fi = 0; fi < num_face_nodes; ++fi)
@@ -392,7 +393,13 @@ DiffusionMIPSolver::AssembleAand_b_wQpoints(const std::vector<double>& q_vector)
                                fe_srf_data.JxW(qp);
                   cell_A(i, j) -= 0.5 * (1.0 - theta) * Dg * n_f.Dot(vec_aij);
                 }
-          } // Closure R
+
+            // Closure RJ: -(1 - theta)/(4 beta_f) D^2 int_f n.grad b_i n.grad b_j
+            if (consistent and theta < 1.0)
+              for (size_t i = 0; i < num_nodes; ++i)
+                for (size_t j = 0; j < num_nodes; ++j)
+                  cell_A(i, j) -= (1.0 - theta) / (4.0 * cf.beta) * Dg * Dg * cf.normal_gram(i, j);
+          } // Closure R and RJ
         } // boundary face
       } // for face
 
@@ -883,13 +890,14 @@ DiffusionMIPSolver::AssembleAand_b(const std::vector<double>& q_vector)
               } // if f nonzero
             } // for fi
           } // Robin BC
-          else if (bc.type == BCType::CLOSURE_R)
+          else if (bc.type == BCType::CLOSURE_R or bc.type == BCType::CLOSURE_RJ)
           {
             const auto& cf = closure_faces[f];
+            const bool consistent = bc.type == BCType::CLOSURE_RJ;
             const double sigma_t_h =
               Dg > 0.0 ? cf.h / (3.0 * Dg) : std::numeric_limits<double>::infinity();
-            const double theta =
-              ClosureRTheta(cf.beta, sigma_t_h, cf.c_grad, num_closure_faces, options.closure_r_s0);
+            const double theta = ClosureRTheta(
+              cf.beta, sigma_t_h, cf.c_grad, num_closure_faces, options.closure_r_s0, consistent);
 
             // beta_f (1 + theta) int_f b_i b_j
             for (size_t fi = 0; fi < num_face_nodes; ++fi)
@@ -909,7 +917,13 @@ DiffusionMIPSolver::AssembleAand_b(const std::vector<double>& q_vector)
                   cell_A(i, j) -=
                     0.5 * (1.0 - theta) * Dg *
                     n_f.Dot(intS_shapeI_gradshapeJ(j, i) + intS_shapeI_gradshapeJ(i, j));
-          } // Closure R
+
+            // Closure RJ: -(1 - theta)/(4 beta_f) D^2 int_f n.grad b_i n.grad b_j
+            if (consistent and theta < 1.0)
+              for (size_t i = 0; i < num_nodes; ++i)
+                for (size_t j = 0; j < num_nodes; ++j)
+                  cell_A(i, j) -= (1.0 - theta) / (4.0 * cf.beta) * Dg * Dg * cf.normal_gram(i, j);
+          } // Closure R and RJ
         } // boundary face
       } // for face
 
@@ -1351,7 +1365,8 @@ DiffusionMIPSolver::ComputeClosureFaceData(const Cell& cell) const
     if (face.has_neighbor)
       continue;
     const auto bc_it = bcs_.find(face.neighbor_id);
-    if (bc_it == bcs_.end() or bc_it->second.type != BCType::CLOSURE_R)
+    if (bc_it == bcs_.end() or
+        (bc_it->second.type != BCType::CLOSURE_R and bc_it->second.type != BCType::CLOSURE_RJ))
       continue;
     OpenSnLogicalErrorIf(closure_omegas_.empty(),
                          name_ + ": a CLOSURE_R boundary needs the angular quadrature "
@@ -1363,11 +1378,13 @@ DiffusionMIPSolver::ComputeClosureFaceData(const Cell& cell) const
     cf.h = FaceOrthogonalLength(cell, f);
 
     // The unit cell matrices carry the coordinate weight (r in RZ); the face matrix must too.
-    cf.c_grad = FaceTraceConstant(cell_mapping,
-                                  cell,
-                                  f,
-                                  unit_cell_matrices_[cell.local_id].intV_gradshapeI_gradshapeJ,
-                                  grid_->GetCoordinateSystem());
+    auto normal_gram =
+      FaceNormalDerivativeMatrix(cell_mapping, cell, f, grid_->GetCoordinateSystem());
+    cf.c_grad =
+      cf.h * MaxEigenvalueOnStiffnessRange(
+               normal_gram, unit_cell_matrices_[cell.local_id].intV_gradshapeI_gradshapeJ);
+    if (bc_it->second.type == BCType::CLOSURE_RJ)
+      cf.normal_gram = std::move(normal_gram);
   }
   return {data, count};
 }

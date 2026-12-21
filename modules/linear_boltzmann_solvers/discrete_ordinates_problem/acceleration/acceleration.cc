@@ -20,8 +20,10 @@ DSABoundaryClosureFromString(const std::string& name)
     return DSABoundaryClosure::MARSHAK;
   if (name == "closure_r")
     return DSABoundaryClosure::CLOSURE_R;
+  if (name == "closure_rj")
+    return DSABoundaryClosure::CLOSURE_RJ;
   OpenSnInvalidArgument("Unknown DSA boundary closure \"" + name +
-                        "\" (expected dirichlet, marshak or closure_r).");
+                        "\" (expected dirichlet, marshak, closure_r or closure_rj).");
 }
 
 std::map<uint64_t, BoundaryCondition>
@@ -37,8 +39,10 @@ TranslateBCs(const std::map<uint64_t, std::shared_ptr<SweepBoundary>>& sweep_bou
       bcs[bid] = {BCType::DIRICHLET, {0.0, 0.0, 0.0}};
     else if (closure == DSABoundaryClosure::MARSHAK)
       bcs[bid] = {BCType::ROBIN, {0.25, 0.5}};
-    else
+    else if (closure == DSABoundaryClosure::CLOSURE_R)
       bcs[bid] = {BCType::CLOSURE_R, {0.0, 0.0, 0.0}};
+    else
+      bcs[bid] = {BCType::CLOSURE_RJ, {0.0, 0.0, 0.0}};
   }
 
   return bcs;

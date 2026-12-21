@@ -1202,6 +1202,35 @@
   },
   {
     "file": "transport_2d_cyl_dsa_closures.py",
+    "comment": "Same as transport_2d_cyl_dsa_closures with the closure RJ DSA boundary closure (closure R with the gradient term, blended on these 2.5 mfp cells)",
+    "outfileprefix": "transport_2d_cyl_dsa_closures_closure_rj",
+    "num_procs": 4,
+    "args": [
+      "boundary_closure=\"closure_rj\""
+    ],
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "WGS groups [0-0] iteration =",
+        "wordnum": 23,
+        "gold": "converged"
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Max-value=",
+        "goldvalue": 46.64963588,
+        "abs_tol": 1e-05
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Avg-value=",
+        "goldvalue": 21.83873977,
+        "abs_tol": 1e-05
+      }
+    ]
+  },
+  {
+    "file": "transport_2d_cyl_dsa_closures.py",
     "comment": "Same as transport_2d_cyl_dsa_closures with the closure R DSA boundary closure (blended on these 2.5 mfp cells; trace constant with the r weight) (CBC)",
     "outfileprefix": "transport_2d_cyl_dsa_closures_closure_r_cbc",
     "weight_class": "intermediate",

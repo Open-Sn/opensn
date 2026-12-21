@@ -80,7 +80,10 @@ LBSGroupset::GetInputParameters()
                               "coefficient 2 beta_f, beta_f its half-range moment, against the "
                               "analytic 1/2) on thin boundary cells with the half-range "
                               "transport form on thick ones, and is faster than marshak when "
-                              "boundary cells are many mean free paths thick; marshak imposes "
+                              "boundary cells are many mean free paths thick; closure_rj is "
+                              "closure_r with the gradient term of Nitsche's method for Robin "
+                              "conditions (consistent with the Marshak condition on every "
+                              "cell, same convergence rate as closure_r); marshak imposes "
                               "the natural Marshak condition (1/4 delta + 1/2 D d(delta)/dn = "
                               "0); dirichlet (OpenSn's original) imposes a zero correction weakly "
                               "with the interior-penalty term. Reflecting boundaries are "
@@ -153,14 +156,16 @@ LBSGroupset::GetInputParameters()
     "tgdsa_solver_policy",
     AllowableRangeList::New({"auto", "direct", "iterative", "petsc_options"}));
   params.ConstrainParameterRange("wgdsa_direct_solve_threshold", AllowableRangeLowLimit::New(1));
-  params.ConstrainParameterRange("wgdsa_boundary_closure",
-                                 AllowableRangeList::New({"dirichlet", "marshak", "closure_r"}));
+  params.ConstrainParameterRange(
+    "wgdsa_boundary_closure",
+    AllowableRangeList::New({"dirichlet", "marshak", "closure_r", "closure_rj"}));
   params.ConstrainParameterRange("wgdsa_h_perp_convention",
                                  AllowableRangeList::New({"cell", "face_side"}));
   params.ConstrainParameterRange("tgdsa_h_perp_convention",
                                  AllowableRangeList::New({"cell", "face_side"}));
-  params.ConstrainParameterRange("tgdsa_boundary_closure",
-                                 AllowableRangeList::New({"dirichlet", "marshak", "closure_r"}));
+  params.ConstrainParameterRange(
+    "tgdsa_boundary_closure",
+    AllowableRangeList::New({"dirichlet", "marshak", "closure_r", "closure_rj"}));
   params.ConstrainParameterRange("tgdsa_direct_solve_threshold", AllowableRangeLowLimit::New(1));
 
   return params;

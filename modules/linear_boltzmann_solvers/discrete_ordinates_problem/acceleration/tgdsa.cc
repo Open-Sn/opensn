@@ -89,7 +89,7 @@ TGDSA::Init(DiscreteOrdinatesProblem& do_problem, LBSGroupset& groupset)
     solver->options.verbose = groupset.tgdsa_verbose;
     solver->options.additional_options_string = groupset.tgdsa_string;
     solver->options.h_perp_convention = groupset.tgdsa_h_perp_convention;
-    if (closure == DSABoundaryClosure::CLOSURE_R)
+    if (closure == DSABoundaryClosure::CLOSURE_R or closure == DSABoundaryClosure::CLOSURE_RJ)
       solver->SetBoundaryClosureQuadrature(groupset.quadrature->GetOmegas(),
                                            groupset.quadrature->GetWeights());
 
