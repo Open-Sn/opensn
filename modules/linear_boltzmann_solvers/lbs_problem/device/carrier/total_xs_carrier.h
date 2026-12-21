@@ -42,10 +42,10 @@ protected:
   /// Compute the memory size (in bytes) to allocate on the GPU to copy the cross section data over.
   std::uint64_t ComputeSize(LBSProblem& lbs_problem);
   /**
-   * Gather the total cross sections into a contiguous chunk of memory on the host before copying
-   * the data to the device.
+   * Gather the total cross sections into the host buffer `data` of ComputeSize() bytes before the
+   * data is copied to the device.
    */
-  void Assemble(LBSProblem& lbs_problem);
+  void Assemble(char* data, LBSProblem& lbs_problem);
 };
 
 } // namespace opensn
