@@ -904,23 +904,20 @@ DiscreteOrdinatesProblemIO::WriteSurfaceAngularFluxes(
                               {face.normal.x, face.normal.y, face.normal.z});
 
       // Physical face integrals: curvilinear unit integrals omit the angular extent (2*pi in RZ).
-      const auto& int_f_shape_i = fe_values.intS_shapeI[f];
-      const auto& mass_matrix = fe_values.intS_shapeI_shapeJ[f];
+      const auto& int_f_shape_i = fe_values.intS_shapeFI[f];
+      const auto& mass_matrix = fe_values.intS_shapeFI_shapeFJ[f];
       for (size_t fi = 0; fi < num_face_nodes; ++fi)
       {
         const auto i = cell_mapping.MapFaceNode(f, fi);
         const auto& node = node_locations[i];
         surface_face.node_indices.push_back(i);
-        tag_mesh.fe_shape.push_back(measure_scale * int_f_shape_i(i));
+        tag_mesh.fe_shape.push_back(measure_scale * int_f_shape_i(fi));
         tag_mesh.x.push_back(node.x);
         tag_mesh.y.push_back(node.y);
         tag_mesh.z.push_back(node.z);
 
         for (size_t fj = 0; fj < num_face_nodes; ++fj)
-        {
-          const auto j = cell_mapping.MapFaceNode(f, fj);
-          tag_mesh.mass_matrix.push_back(measure_scale * mass_matrix(i, j));
-        }
+          tag_mesh.mass_matrix.push_back(measure_scale * mass_matrix(fi, fj));
       }
       surface_faces.push_back(std::move(surface_face));
     }

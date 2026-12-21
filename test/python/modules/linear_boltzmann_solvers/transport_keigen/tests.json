@@ -1966,6 +1966,20 @@
     ]
   },
   {
+    "file": "keigen_acceleration_late_activation.py",
+    "comment": "SCDSA and SMM (pwld, pwlc) attached to problems already solved without acceleration, so the diffusion gradient integrals are computed on demand after setup: k = 1.2 exactly in an infinite medium; in a graded quarter core SCDSA reproduces the unaccelerated k, every late solve matches the same accelerator on a new problem in k and power iterations, and the SMM k matches its baseline from commit 4208cb6bb (zero face-gradient integrals move it by 2e-2 and 3e-4)",
+    "num_procs": 2,
+    "checks": [
+      {"type": "KeyValuePair", "key": "LATE_INF_MAX_REL_DK", "goldvalue": 0, "abs_tol": 1e-08},
+      {"type": "KeyValuePair", "key": "LATE_CORE_SCDSA_MAX_REL_DK", "goldvalue": 0, "abs_tol": 1e-08},
+      {"type": "KeyValuePair", "key": "LATE_CORE_MAX_REL_DK_NEW", "goldvalue": 0, "abs_tol": 1e-08},
+      {"type": "KeyValuePair", "key": "LATE_CORE_SMM_PWLD_K", "goldvalue": 1.047341980152, "rel_tol": 1e-07},
+      {"type": "KeyValuePair", "key": "LATE_CORE_SMM_PWLC_K", "goldvalue": 1.047186102136, "rel_tol": 1e-07},
+      {"type": "KeyValuePair", "key": "LATE_CORE_MAX_ITS_DIFF_OK", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "LATE_CORE_MAX_ITS_RATIO", "goldvalue": 0, "abs_tol": 0.5}
+    ]
+  },
+  {
     "file": "keigen_scdsa_heterogeneous.py",
     "comment": "SCDSA with PWLD and PWLC diffusion on a heterogeneous 2D two-group core must reproduce the unaccelerated k-eigenvalue",
     "num_procs": 2,

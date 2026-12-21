@@ -10,6 +10,8 @@
 
 #include "framework/math/spatial_discretization/finite_element/piecewise_linear/piecewise_linear_discontinuous.h"
 #include "framework/math/spatial_discretization/finite_element/unit_cell_matrices.h"
+#include "framework/math/spatial_discretization/finite_element/unit_cell_matrix_store.h"
+#include "test/unit/common/unit_cell_integrals.h"
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/runtime.h"
 #include "framework/utils/error.h"
@@ -86,11 +88,16 @@ MIPMatrix(const std::shared_ptr<Mesh>& grid,
     bcs[bid] = bc;
   std::map<unsigned int, Multigroup_D_and_sigR> xs;
   xs.insert(std::make_pair(0, Multigroup_D_and_sigR{{100.0}, {1.0e-3}}));
-  std::vector<UnitCellMatrices> unit_cell_matrices(grid->GetLocalCellCount());
-  for (const auto& cell : grid->GetLocalCells())
-    unit_cell_matrices[cell->local_id] = ComputeUnitCellIntegrals(sdm, *cell);
-  DiffusionMIPSolver solver(
-    "SidePenalty", sdm, sdm.UNITARY_UNKNOWN_MANAGER, bcs, xs, unit_cell_matrices, false, false);
+  UnitCellMatrixStore unit_cell_matrices(sdm);
+  DiffusionMIPSolver solver("SidePenalty",
+                            sdm,
+                            sdm.UNITARY_UNKNOWN_MANAGER,
+                            bcs,
+                            xs,
+                            unit_cell_matrices,
+                            ComputeLocalUnitCellDiffusionIntegrals(sdm),
+                            false,
+                            false);
   solver.options.h_perp_convention = convention;
   solver.options.solver_policy = "direct";
   solver.Initialize();
@@ -145,9 +152,16 @@ TEST(DiffusionMIPSidePenalty, FaceSideIsFaceLengthOnOrthogonalCells)
     std::map<uint64_t, BoundaryCondition> bcs;
     std::map<unsigned int, Multigroup_D_and_sigR> xs;
     xs.insert(std::make_pair(0, Multigroup_D_and_sigR{{1.0}, {1.0}}));
-    std::vector<UnitCellMatrices> unit_cell_matrices(grid->GetLocalCellCount());
-    DiffusionMIPSolver solver(
-      "FaceSide", sdm, sdm.UNITARY_UNKNOWN_MANAGER, bcs, xs, unit_cell_matrices, false, false);
+    UnitCellMatrixStore unit_cell_matrices(sdm);
+    DiffusionMIPSolver solver("FaceSide",
+                              sdm,
+                              sdm.UNITARY_UNKNOWN_MANAGER,
+                              bcs,
+                              xs,
+                              unit_cell_matrices,
+                              ComputeLocalUnitCellDiffusionIntegrals(sdm),
+                              false,
+                              false);
     solver.options.h_perp_convention = "face_side";
     for (const auto& cell : grid->GetLocalCells())
       for (unsigned int f = 0; f < cell->faces.size(); ++f)
@@ -206,9 +220,16 @@ TEST(DiffusionMIPSidePenalty, FaceSideIsFaceLengthOnTetsAndCubes)
     std::map<uint64_t, BoundaryCondition> bcs;
     std::map<unsigned int, Multigroup_D_and_sigR> xs;
     xs.insert(std::make_pair(0, Multigroup_D_and_sigR{{1.0}, {1.0}}));
-    std::vector<UnitCellMatrices> unit_cell_matrices(grid->GetLocalCellCount());
-    DiffusionMIPSolver solver(
-      "FaceSide", sdm, sdm.UNITARY_UNKNOWN_MANAGER, bcs, xs, unit_cell_matrices, false, false);
+    UnitCellMatrixStore unit_cell_matrices(sdm);
+    DiffusionMIPSolver solver("FaceSide",
+                              sdm,
+                              sdm.UNITARY_UNKNOWN_MANAGER,
+                              bcs,
+                              xs,
+                              unit_cell_matrices,
+                              ComputeLocalUnitCellDiffusionIntegrals(sdm),
+                              false,
+                              false);
     solver.options.h_perp_convention = "face_side";
     for (const auto& cell : grid->GetLocalCells())
       for (unsigned int f = 0; f < cell->faces.size(); ++f)
@@ -262,17 +283,24 @@ TEST(DiffusionMIPSidePenalty, ShortInterfacePreservesAffineEnergy)
         const auto& sdm = *sdm_ptr;
         const auto& uk = sdm.UNITARY_UNKNOWN_MANAGER;
         std::vector<double> u(sdm.GetNumLocalDOFs(uk));
-        std::vector<UnitCellMatrices> matrices(grid->GetLocalCellCount());
+        const UnitCellMatrixStore matrices(sdm);
         for (const auto& cell : grid->GetLocalCells())
         {
-          matrices[cell->local_id] = ComputeUnitCellIntegrals(sdm, *cell);
           const auto& nodes = sdm.GetCellMapping(*cell).GetNodeLocations();
           for (size_t i = 0; i < nodes.size(); ++i)
             u[sdm.MapDOFLocal(*cell, i, uk, 0, 0)] = nodes[i].y / height;
         }
         std::map<unsigned int, Multigroup_D_and_sigR> xs;
         xs.emplace(0, Multigroup_D_and_sigR{{D}, {removal}});
-        DiffusionMIPSolver solver("AffineEnergy", sdm, uk, {}, xs, matrices, true, false);
+        DiffusionMIPSolver solver("AffineEnergy",
+                                  sdm,
+                                  uk,
+                                  {},
+                                  xs,
+                                  matrices,
+                                  ComputeLocalUnitCellDiffusionIntegrals(sdm),
+                                  true,
+                                  false);
         solver.options.solver_policy = "direct";
         solver.Initialize();
         const std::vector<double> q(u.size(), 0.0);

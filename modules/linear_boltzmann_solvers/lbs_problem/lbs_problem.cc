@@ -439,16 +439,26 @@ LBSProblem::GetSpatialDiscretization() const
   return *discretization_;
 }
 
-const std::vector<UnitCellMatrices>&
+const UnitCellMatrixStore&
 LBSProblem::GetUnitCellMatrices() const
 {
   return unit_cell_matrices_;
 }
 
-const std::map<uint64_t, UnitCellMatrices>&
-LBSProblem::GetUnitGhostCellMatrices() const
+std::shared_ptr<const std::vector<UnitCellDiffusionMatrices>>
+LBSProblem::GetUnitCellDiffusionMatrices() const
 {
-  return unit_ghost_cell_matrices_;
+  if (auto matrices = unit_cell_diffusion_matrices_.lock())
+    return matrices;
+
+  CALI_CXX_MARK_SCOPE("UnitDiffusionIntegrals");
+  auto matrices =
+    std::make_shared<std::vector<UnitCellDiffusionMatrices>>(grid_->GetLocalCellCount());
+  for (const auto& cell : grid_->GetLocalCells())
+    (*matrices)[cell->local_id] =
+      ComputeUnitCellDiffusionIntegrals(*discretization_, *cell, grid_->GetCoordinateSystem());
+  unit_cell_diffusion_matrices_ = matrices;
+  return matrices;
 }
 
 const std::vector<CellLBSView>&
@@ -1418,34 +1428,8 @@ LBSProblem::ComputeUnitIntegrals()
   CALI_CXX_MARK_SCOPE("UnitIntegrals");
 
   log.Log() << "Computing unit integrals\n";
-  const auto& sdm = *discretization_;
+  unit_cell_matrices_.Build(*discretization_, grid_->GetCoordinateSystem());
 
-  const size_t num_local_cells = grid_->GetLocalCellCount();
-  unit_cell_matrices_.resize(num_local_cells);
-
-  for (const auto& cell : grid_->GetLocalCells())
-  {
-    unit_cell_matrices_[cell->local_id] =
-      ComputeUnitCellIntegrals(sdm, *cell, grid_->GetCoordinateSystem());
-  }
-
-  const auto ghost_ids = grid_->GetGhostGlobalIDs();
-  for (auto ghost_id : ghost_ids)
-    unit_ghost_cell_matrices_[ghost_id] =
-      ComputeUnitCellIntegrals(sdm, grid_->GetGlobalCell(ghost_id), grid_->GetCoordinateSystem());
-
-  // Assessing global unit cell matrix storage
-  std::array<size_t, 2> num_local_ucms = {unit_cell_matrices_.size(),
-                                          unit_ghost_cell_matrices_.size()};
-  std::array<size_t, 2> num_global_ucms = {0, 0};
-
-  mpi_comm.all_reduce(num_local_ucms.data(), 2, num_global_ucms.data(), mpi::op::sum<size_t>());
-
-  opensn::mpi_comm.barrier();
-  log.Log() << "Ghost cell unit cell-matrix ratio: "
-            << static_cast<double>(num_global_ucms[1]) * 100 /
-                 static_cast<double>(num_global_ucms[0])
-            << "%";
   log.Log() << "Cell matrices computed";
 }
 

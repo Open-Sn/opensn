@@ -8,6 +8,8 @@
 #include "modules/diffusion/diffusion_mip_solver.h"
 #include "framework/math/spatial_discretization/finite_element/piecewise_linear/piecewise_linear_discontinuous.h"
 #include "framework/math/spatial_discretization/finite_element/unit_cell_matrices.h"
+#include "framework/math/spatial_discretization/finite_element/unit_cell_matrix_store.h"
+#include "test/unit/common/unit_cell_integrals.h"
 #include "framework/field_functions/field_function_grid_based.h"
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/data_types/dense_matrix.h"
@@ -60,21 +62,21 @@ acceleration_Diffusion_DFEM(std::shared_ptr<Mesh> grid)
   MatID2XSMap matid_2_xs_map;
   matid_2_xs_map.insert(std::make_pair(0, Multigroup_D_and_sigR{{1.0}, {0.0}}));
 
-  std::vector<UnitCellMatrices> unit_cell_matrices;
-  unit_cell_matrices.resize(grid->GetLocalCellCount());
-
-  // Build unit integrals
-  for (const auto& cell : grid->GetLocalCells())
-  {
-    unit_cell_matrices[cell->local_id] = ComputeUnitCellIntegrals(sdm, *cell);
-  }
+  UnitCellMatrixStore unit_cell_matrices(sdm);
 
   ScalarSpatialFunction mms_phi = MMS_phi;
   ScalarSpatialFunction mms_q = MMS_q;
 
   // Make solver
-  DiffusionMIPSolver solver(
-    "SimTest92_DSA", sdm, OneDofPerNode, bcs, matid_2_xs_map, unit_cell_matrices, false, true);
+  DiffusionMIPSolver solver("SimTest92_DSA",
+                            sdm,
+                            OneDofPerNode,
+                            bcs,
+                            matid_2_xs_map,
+                            unit_cell_matrices,
+                            ComputeLocalUnitCellDiffusionIntegrals(sdm),
+                            false,
+                            true);
   solver.options.verbose = true;
   solver.options.residual_tolerance = 1.0e-10;
   solver.options.perform_symmetry_check = true;

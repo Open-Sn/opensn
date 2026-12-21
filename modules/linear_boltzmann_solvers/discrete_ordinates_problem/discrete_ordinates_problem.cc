@@ -796,6 +796,9 @@ DiscreteOrdinatesProblem::RebuildRuntimeObjects()
   // Build the diffusion acceleration operators with the time absorption of the current mode.
   dsa_time_absorption_scale_ = ComputeDSATimeAbsorptionScale();
   BuildDSAVoidDiffusionCoefficients();
+  // Hold the diffusion integrals, if the old operators hold them, so that they are not freed with
+  // the old operators and computed again for the new ones.
+  const auto keep_diffusion_matrices = unit_cell_diffusion_matrices_.lock();
   for (auto& groupset : groupsets_)
   {
     WGDSA::CleanUp(groupset);
@@ -1623,8 +1626,16 @@ DiscreteOrdinatesProblem::BuildDSAVoidDiffusionCoefficients()
         wall = it == sweep_boundaries_.end() or not it->second->IsReflecting();
       }
       if (wall)
+      {
+        // Add the face nodes in cell-node order, the order of this sum before the face integrals
+        // were stored by face node.
+        const auto& cell_mapping = discretization_->GetCellMapping(*cell);
+        const size_t num_face_nodes = cell_mapping.GetNumFaceNodes(f);
         for (size_t i = 0; i < num_nodes; ++i)
-          region[2] += cell_matrices.intS_shapeI[f](i);
+          for (size_t fi = 0; fi < num_face_nodes; ++fi)
+            if (cell_mapping.MapFaceNode(f, fi) == static_cast<int>(i))
+              region[2] += cell_matrices.intS_shapeFI[f](fi);
+      }
     }
   }
 
@@ -1719,6 +1730,8 @@ DiscreteOrdinatesProblem::UpdateDSATimeAbsorption()
   // WGDSA::Init and TGDSA::Init read the scale from the problem, so it is set before the rebuild.
   dsa_time_absorption_scale_ = scale;
 
+  // Hold the diffusion integrals across the rebuild, as RebuildRuntimeObjects does.
+  const auto keep_diffusion_matrices = unit_cell_diffusion_matrices_.lock();
   try
   {
     for (auto& groupset : groupsets_)

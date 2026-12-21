@@ -29,7 +29,7 @@ ComputeInflow(const DiscreteOrdinatesProblem* record,
               const Cell& cell,
               const CellMapping& cell_mapping,
               SweepBoundary& bndry,
-              const std::vector<Vector<double>>& IntS_shapeI,
+              const UnitFaceShapeViews& IntS_shapeI,
               const CellFace& face,
               unsigned int face_idx,
               unsigned int g)
@@ -52,8 +52,7 @@ ComputeInflow(const DiscreteOrdinatesProblem* record,
 
     for (unsigned int fi = 0; fi < num_face_nodes; ++fi)
     {
-      const auto i = cell_mapping.MapFaceNode(face_idx, fi);
-      const auto& IntFi_shapeI = IntS_shapeI[face_idx](i);
+      const auto& IntFi_shapeI = IntS_shapeI[face_idx](fi);
 
       double psi = 0.0;
       if (record != nullptr)
@@ -363,7 +362,7 @@ SurfacePostprocessor::AccumulateLocalCurrents(const std::vector<SideFace>& side_
     const auto& cell = grid->GetLocalCell(cell_id);
     const auto& cell_mapping = sdm.GetCellMapping(cell);
     const auto& outflow_view = cell_outflow_views[cell.local_id];
-    const auto& IntS_shapeI = unit_cell_matrices[cell.local_id].intS_shapeI;
+    const auto& IntS_shapeI = unit_cell_matrices[cell.local_id].intS_shapeFI;
     const auto& face = cell.faces[face_idx];
     auto& bndry = *sweep_boundaries.at(face.neighbor_id);
     for (std::size_t k = 0; k < groups_.size(); ++k)

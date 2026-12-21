@@ -18,6 +18,7 @@
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/math/linear_solver/linear_solver.h"
 #include "framework/math/spatial_discretization/finite_element/unit_cell_matrices.h"
+#include "framework/math/spatial_discretization/finite_element/unit_cell_matrix_store.h"
 #include "framework/math/geometry.h"
 #include "framework/utils/hdf_utils.h"
 #include <cstdint>
@@ -284,11 +285,22 @@ public:
   /// Obtains a reference to the spatial discretization.
   const SpatialDiscretization& GetSpatialDiscretization() const;
 
-  /// Returns read-only access to the unit cell matrices.
-  const std::vector<UnitCellMatrices>& GetUnitCellMatrices() const;
+  /**
+   * Returns read-only access to the unit cell matrices of the local cells. The problem builds them
+   * once, when it initializes its spatial discretization, and keeps them for its lifetime, so
+   * references and views into them stay valid as long as the problem exists.
+   */
+  const UnitCellMatrixStore& GetUnitCellMatrices() const;
 
-  /// Returns read-only access to the unit ghost cell matrices.
-  const std::map<uint64_t, UnitCellMatrices>& GetUnitGhostCellMatrices() const;
+  /**
+   * Returns the gradient integrals of the local cells that diffusion operators use. The problem
+   * keeps only a weak reference: the first call while no caller holds them computes them, and they
+   * are freed when the last holder releases them. A caller that releases and requests them again,
+   * such as a rebuild of an acceleration operator, can hold them across the two to avoid computing
+   * them again. Not collective.
+   */
+  std::shared_ptr<const std::vector<UnitCellDiffusionMatrices>>
+  GetUnitCellDiffusionMatrices() const;
 
   /// Returns read-only access to the list of local cell transport views.
   const std::vector<CellLBSView>& GetCellTransportViews() const;
@@ -666,8 +678,9 @@ protected:
 
   std::vector<CellFaceNodalMapping> grid_nodal_mappings_;
 
-  std::vector<UnitCellMatrices> unit_cell_matrices_;
-  std::map<uint64_t, UnitCellMatrices> unit_ghost_cell_matrices_;
+  UnitCellMatrixStore unit_cell_matrices_;
+  /// See GetUnitCellDiffusionMatrices.
+  mutable std::weak_ptr<const std::vector<UnitCellDiffusionMatrices>> unit_cell_diffusion_matrices_;
   std::vector<CellLBSView> cell_transport_views_;
 
   OutflowBank outflow_bank_;

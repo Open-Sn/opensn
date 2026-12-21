@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "framework/math/spatial_discretization/finite_element/unit_cell_matrices.h"
+#include "framework/math/spatial_discretization/finite_element/unit_cell_matrix_store.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_aggregation/angle_aggregation.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/groupset/lbs_groupset.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/outflow/cell_outflow_view.h"
@@ -37,7 +37,7 @@ public:
              PsiLocalStorage& destination_psi,
              const std::shared_ptr<Mesh>& grid,
              const SpatialDiscretization& discretization,
-             const std::vector<UnitCellMatrices>& unit_cell_matrices,
+             const UnitCellMatrixStore& unit_cell_matrices,
              const std::vector<CellLBSView>& cell_transport_views,
              std::vector<CellOutflowView>& cell_outflow_views,
              const GroupsetBlockedVector& source_moments,
@@ -241,7 +241,7 @@ protected:
 
   const std::shared_ptr<Mesh> grid_;
   const SpatialDiscretization& discretization_;
-  const std::vector<UnitCellMatrices>& unit_cell_matrices_;
+  const UnitCellMatrixStore& unit_cell_matrices_;
   const std::vector<CellLBSView>& cell_transport_views_;
   std::vector<CellOutflowView>& cell_outflow_views_;
   const GroupsetBlockedVector& source_moments_owner_;
@@ -305,6 +305,39 @@ ComputeAngularSource(const CellLBSView& cell_transport_view,
       const double* __restrict q = &source_moments[cell_transport_view.MapBlockDOF(i, m, gs_gi)];
       for (std::size_t g = 0; g < gs_size; ++g)
         s_i[g] += w * q[g];
+    }
+  }
+}
+
+/**
+ * Evaluate the angular source of one direction at the nodes of a cell for the groups [g0, g1) of
+ * a groupset: nodal_source[i * (g1 - g0) + g - g0] = sum over m of m2d_row[m] * q(i, m, gs_gi + g).
+ * This is ComputeAngularSource for one block of groups, with the same order of operations, so it
+ * gives the same values for those groups. `nodal_source` must hold num_nodes * (g1 - g0) values.
+ */
+inline void
+ComputeAngularSourceBlock(const CellLBSView& cell_transport_view,
+                          std::size_t num_nodes,
+                          unsigned int num_moments,
+                          unsigned int gs_gi,
+                          std::size_t g0,
+                          std::size_t g1,
+                          const double* m2d_row,
+                          std::span<const double> source_moments,
+                          double* nodal_source)
+{
+  const std::size_t block_len = g1 - g0;
+  std::fill_n(nodal_source, num_nodes * block_len, 0.0);
+  for (std::size_t i = 0; i < num_nodes; ++i)
+  {
+    double* __restrict s_i = nodal_source + i * block_len;
+    for (unsigned int m = 0; m < num_moments; ++m)
+    {
+      const double w = m2d_row[m];
+      const double* __restrict q =
+        &source_moments[cell_transport_view.MapBlockDOF(i, m, gs_gi)] + g0;
+      for (std::size_t k = 0; k < block_len; ++k)
+        s_i[k] += w * q[k];
     }
   }
 }

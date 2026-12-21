@@ -4,13 +4,17 @@
 #include "modules/diffusion/diffusion.h"
 #include "framework/logging/log_format.h"
 #include "framework/math/spatial_discretization/spatial_discretization.h"
+#include "framework/math/spatial_discretization/finite_element/unit_cell_matrices.h"
+#include "framework/math/spatial_discretization/finite_element/unit_cell_matrix_store.h"
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/math/petsc_utils/petsc_utils.h"
 #include "framework/logging/log.h"
 #include "framework/runtime.h"
 #include "framework/utils/error.h"
 #include <sstream>
+#include <stdexcept>
 #include <string>
+#include <utility>
 
 namespace opensn
 {
@@ -54,15 +58,17 @@ LogDiffusionSolveFinal(const std::string& name, KSP ksp, Vec x)
 
 } // namespace
 
-DiffusionSolver::DiffusionSolver(std::string name,
-                                 const opensn::SpatialDiscretization& sdm,
-                                 const UnknownManager& uk_man,
-                                 std::map<uint64_t, BoundaryCondition> bcs,
-                                 MatID2XSMap map_mat_id_2_xs,
-                                 const std::vector<UnitCellMatrices>& unit_cell_matrices,
-                                 const bool suppress_bcs,
-                                 const bool requires_ghosts,
-                                 const bool verbose)
+DiffusionSolver::DiffusionSolver(
+  std::string name,
+  const opensn::SpatialDiscretization& sdm,
+  const UnknownManager& uk_man,
+  std::map<uint64_t, BoundaryCondition> bcs,
+  MatID2XSMap map_mat_id_2_xs,
+  const UnitCellMatrixStore& unit_cell_matrices,
+  std::shared_ptr<const std::vector<UnitCellDiffusionMatrices>> unit_cell_diffusion_matrices,
+  const bool suppress_bcs,
+  const bool requires_ghosts,
+  const bool verbose)
   : name_(std::move(name)),
     grid_(sdm.GetGrid()),
     sdm_(sdm),
@@ -70,6 +76,7 @@ DiffusionSolver::DiffusionSolver(std::string name,
     bcs_(std::move(bcs)),
     mat_id_2_xs_map_(std::move(map_mat_id_2_xs)),
     unit_cell_matrices_(unit_cell_matrices),
+    unit_cell_diffusion_matrices_(std::move(unit_cell_diffusion_matrices)),
     num_local_dofs_(static_cast<PetscInt>(sdm_.GetNumLocalDOFs(uk_man_))),
     num_global_dofs_(static_cast<PetscInt>(sdm_.GetNumGlobalDOFs(uk_man_))),
     A_(nullptr),
@@ -79,6 +86,10 @@ DiffusionSolver::DiffusionSolver(std::string name,
     suppress_bcs_(suppress_bcs)
 {
   options.verbose = verbose;
+  if (not unit_cell_diffusion_matrices_ or
+      unit_cell_diffusion_matrices_->size() != grid_->GetLocalCellCount())
+    throw std::invalid_argument(name_ + ": the diffusion integrals must be given for every local "
+                                        "cell.");
 }
 
 DiffusionSolver::~DiffusionSolver()

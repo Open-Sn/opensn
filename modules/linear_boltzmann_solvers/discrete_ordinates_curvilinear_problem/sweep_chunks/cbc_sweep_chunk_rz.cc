@@ -177,8 +177,8 @@ CBCSweepChunkRZ::Sweep_Generic(AngleSet& angle_set)
   const auto& common_data = fluds.GetCommonData();
   const auto& G = unit_mats.intV_shapeI_gradshapeJ;
   const auto& M = unit_mats.intV_shapeI_shapeJ;
-  const auto& M_surf = unit_mats.intS_shapeI_shapeJ;
-  const auto& IntS_shapeI = unit_mats.intS_shapeI;
+  const auto& M_surf = unit_mats.intS_shapeFI_shapeFJ;
+  const auto& IntS_shapeI = unit_mats.intS_shapeFI;
   const auto& Maux = secondary_unit_cell_matrices_[cell_local_id].intV_shapeI_shapeJ;
   const auto& m2d_op = groupset.quadrature->GetMomentToDiscreteOperator();
   const auto& d2m_op = groupset.quadrature->GetDiscreteToMomentOperator();
@@ -317,7 +317,7 @@ CBCSweepChunkRZ::Sweep_Generic(AngleSet& angle_set)
           const int j = cell_mapping.MapFaceNode(f, fj);
           const double* psi = upwind_psi_[fj];
 
-          const double mu_Nij = mu_f * surface_matrix(i, j);
+          const double mu_Nij = mu_f * surface_matrix(fi, fj);
           Amat(i, j) += mu_Nij;
 
           if (psi != nullptr)
@@ -410,7 +410,7 @@ CBCSweepChunkRZ::Sweep_Generic(AngleSet& angle_set)
       {
         const int i = cell_mapping.MapFaceNode(f, fi);
 
-        const double flux_i = mu_wt_f * IntF_shapeI(i);
+        const double flux_i = mu_wt_f * IntF_shapeI(fi);
         for (std::size_t gsg = 0; gsg < gs_size; ++gsg)
           cell_outflow_view.Add(f, gs_gi + gsg, flux_i * b[gsg](i));
 
@@ -469,8 +469,8 @@ CBCSweepChunkRZ::Sweep_FixedN(AngleSet& angle_set)
   const auto& common_data = fluds.GetCommonData();
   const auto& G = unit_mats.intV_shapeI_gradshapeJ;
   const auto& M = unit_mats.intV_shapeI_shapeJ;
-  const auto& M_surf = unit_mats.intS_shapeI_shapeJ;
-  const auto& IntS_shapeI = unit_mats.intS_shapeI;
+  const auto& M_surf = unit_mats.intS_shapeFI_shapeFJ;
+  const auto& IntS_shapeI = unit_mats.intS_shapeFI;
   const auto& Maux = secondary_unit_cell_matrices_[cell_local_id].intV_shapeI_shapeJ;
   const auto& m2d_op = groupset.quadrature->GetMomentToDiscreteOperator();
   const auto& d2m_op = groupset.quadrature->GetDiscreteToMomentOperator();
@@ -630,7 +630,7 @@ CBCSweepChunkRZ::Sweep_FixedN(AngleSet& angle_set)
           const int j = cell_mapping.MapFaceNode(f, fj);
           const double* psi = upwind_psi[fj];
 
-          const double mu_Nij = mu_f * surface_matrix(i, j);
+          const double mu_Nij = mu_f * surface_matrix(fi, fj);
           Amat[idx(i, j)] += mu_Nij;
 
           if (psi != nullptr)
@@ -742,7 +742,7 @@ CBCSweepChunkRZ::Sweep_FixedN(AngleSet& angle_set)
       {
         const int i = cell_mapping.MapFaceNode(f, fi);
 
-        const double flux_i = mu_wt_f * IntF_shapeI(i);
+        const double flux_i = mu_wt_f * IntF_shapeI(fi);
         for (std::size_t gsg = 0; gsg < gs_size; ++gsg)
           cell_outflow_view.Add(f, gs_gi + gsg, flux_i * b[gsg * NumNodes + i]);
 

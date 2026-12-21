@@ -7,12 +7,14 @@
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
 #include "framework/math/spatial_discretization/finite_element/piecewise_linear/piecewise_linear_discontinuous.h"
 #include "framework/math/spatial_discretization/finite_element/unit_cell_matrices.h"
+#include "framework/math/spatial_discretization/finite_element/unit_cell_matrix_store.h"
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/runtime.h"
 #include "test/unit/common/mesh_builders.h"
 #include <gtest/gtest.h>
 #include <cstddef>
 #include <memory>
+#include <stdexcept>
 #include <vector>
 
 using namespace opensn;
@@ -24,7 +26,8 @@ constexpr unsigned int num_moments = 2;
 constexpr unsigned int num_groups = 3;
 
 /**
- * A box mesh with its discretization, unit cell matrices, and transport views.
+ * A box mesh with its discretization, unit cell matrix store, and transport views, and the unit
+ * cell matrices of each cell computed separately, as the reference.
  * Each cell's nodes follow the previous cell's, as LBSProblem numbers them.
  */
 struct Fixture
@@ -33,6 +36,7 @@ struct Fixture
   std::shared_ptr<SpatialDiscretization> sdm = PieceWiseLinearDiscontinuous::New(grid);
   MultiGroupXS xs;
   FluxMomentLayout layout;
+  UnitCellMatrixStore store;
   std::vector<UnitCellMatrices> matrices;
   std::vector<CellLBSView> views;
   std::vector<std::size_t> first_nodes;
@@ -40,6 +44,7 @@ struct Fixture
   Fixture()
   {
     layout = FluxMomentLayout(sdm->GetNumLocalNodes(), num_moments, num_groups, {{0, num_groups}});
+    store.Build(*sdm);
     std::size_t node = 0;
     for (const auto& cell : grid->GetLocalCells())
     {
@@ -60,12 +65,14 @@ struct Fixture
 
 } // namespace
 
-// Every value is a copy of the unit cell matrices, the mapping, or the mesh, so the kernels that
-// read the records compute exactly what they computed from the originals.
-TEST(AAHCellSweepDataTest, CopiesTheCellAndFaceDataExactly)
+// The topology is a copy of the mapping and the mesh, and the integrals are those of the store,
+// which the records point into rather than copy. Every integral equals the separately computed
+// unit cell matrices exactly, so the kernels that read the records compute exactly what they
+// computed from the originals.
+TEST(AAHCellSweepDataTest, CopiesTheTopologyAndPointsIntoTheStore)
 {
   Fixture fixture;
-  const AAHCellSweepData data(*fixture.grid, *fixture.sdm, fixture.matrices, fixture.views);
+  const AAHCellSweepData data(*fixture.grid, *fixture.sdm, fixture.store, fixture.views);
 
   for (const auto& cell : fixture.grid->GetLocalCells())
   {
@@ -81,6 +88,8 @@ TEST(AAHCellSweepDataTest, CopiesTheCellAndFaceDataExactly)
 
     const auto* gradient = data.GetGradientMatrix(entry);
     const auto* mass = data.GetMassMatrix(entry);
+    EXPECT_EQ(gradient, fixture.store.GetGradientMatrix(c));
+    EXPECT_EQ(mass, fixture.store.GetMassMatrix(c));
     for (std::size_t i = 0; i < n; ++i)
       for (std::size_t j = 0; j < n; ++j)
       {
@@ -108,15 +117,28 @@ TEST(AAHCellSweepDataTest, CopiesTheCellAndFaceDataExactly)
       const int* nodes = data.GetFaceNodes(face);
       const double* face_mass = data.GetFaceMassMatrix(face);
       const double* face_shape = data.GetFaceShapeIntegrals(face);
+      EXPECT_EQ(face_mass, fixture.store.GetFaceMassMatrix(c, f));
+      EXPECT_EQ(face_shape, fixture.store.GetFaceShapeIntegrals(c, f));
       for (std::size_t fi = 0; fi < nf; ++fi)
       {
         const int i = mapping.MapFaceNode(f, fi);
         EXPECT_EQ(nodes[fi], i);
-        EXPECT_EQ(face_shape[fi], matrices.intS_shapeI[f](i));
+        EXPECT_EQ(face_shape[fi], matrices.intS_shapeFI[f](fi));
         for (std::size_t fj = 0; fj < nf; ++fj)
-          EXPECT_EQ(face_mass[fi * nf + fj],
-                    matrices.intS_shapeI_shapeJ[f](i, mapping.MapFaceNode(f, fj)));
+          EXPECT_EQ(face_mass[fi * nf + fj], matrices.intS_shapeFI_shapeFJ[f](fi, fj));
       }
     }
+  }
+}
+
+// The records point into the store, so a store of other cells is rejected.
+TEST(AAHCellSweepDataTest, RejectsAStoreOfOtherCells)
+{
+  Fixture fixture;
+  const UnitCellMatrixStore unbuilt;
+  if (fixture.grid->GetLocalCellCount() > 0)
+  {
+    EXPECT_THROW(AAHCellSweepData(*fixture.grid, *fixture.sdm, unbuilt, fixture.views),
+                 std::logic_error);
   }
 }

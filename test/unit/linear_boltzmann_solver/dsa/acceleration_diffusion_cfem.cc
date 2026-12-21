@@ -8,6 +8,8 @@
 #include "modules/diffusion/diffusion_pwlc_solver.h"
 #include "framework/math/spatial_discretization/finite_element/piecewise_linear/piecewise_linear_continuous.h"
 #include "framework/math/spatial_discretization/finite_element/unit_cell_matrices.h"
+#include "framework/math/spatial_discretization/finite_element/unit_cell_matrix_store.h"
+#include "test/unit/common/unit_cell_integrals.h"
 #include "framework/field_functions/field_function_grid_based.h"
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/logging/log.h"
@@ -47,14 +49,7 @@ acceleration_Diffusion_CFEM(std::shared_ptr<Mesh> grid)
   MatID2XSMap matid_2_xs_map;
   matid_2_xs_map.insert(std::make_pair(0, Multigroup_D_and_sigR{{1.0}, {0.0}}));
 
-  std::vector<UnitCellMatrices> unit_cell_matrices;
-  unit_cell_matrices.resize(grid->GetLocalCellCount());
-
-  // Build unit integrals
-  for (const auto& cell : grid->GetLocalCells())
-  {
-    unit_cell_matrices[cell->local_id] = ComputeUnitCellIntegrals(sdm, *cell);
-  }
+  UnitCellMatrixStore unit_cell_matrices(sdm);
 
   // Make solver
   DiffusionPWLCSolver solver("SimTest92b_DSA_PWLC",
@@ -63,6 +58,7 @@ acceleration_Diffusion_CFEM(std::shared_ptr<Mesh> grid)
                              bcs,
                              matid_2_xs_map,
                              unit_cell_matrices,
+                             ComputeLocalUnitCellDiffusionIntegrals(sdm),
                              false,
                              true);
   // TODO: For this to work, add MMS support into `lbs/acceleration/DiffusionSolver`

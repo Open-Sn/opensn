@@ -6,6 +6,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/csda_utils.h"
 #include "framework/data_types/dense_matrix.h"
 #include "framework/data_types/vector.h"
+#include "framework/math/spatial_discretization/finite_element/unit_cell_matrix_store.h"
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
 #include "framework/math/spatial_discretization/cell_mappings/cell_mapping.h"
 #include "framework/mesh/mesh/mesh.h"
@@ -34,13 +35,13 @@ struct CSDALocalSolveContext
   double sigma_tg = 0.0;
   double cell_volume = 0.0;
   const DenseMatrix<double>* Amat = nullptr;
-  const DenseMatrix<double>* M = nullptr;
-  const Vector<double>* v = nullptr;
+  const UnitMatrixView<double>* M = nullptr;
+  const UnitVectorView* v = nullptr;
   const Cell* cell = nullptr;
   const CellMapping* cell_mapping = nullptr;
   const std::span<const FaceOrientation>* face_orientations = nullptr;
   const std::vector<double>* face_mu_values = nullptr;
-  const std::vector<Vector<double>>* int_f_shape_i = nullptr;
+  const UnitFaceShapeViews* int_f_shape_i = nullptr;
   const CellLBSView* cell_transport_view = nullptr;
   const AngleSet* angle_set = nullptr;
   int ni_preloc_face_counter = -1;
@@ -188,10 +189,7 @@ SolveCSDALocalSystem(const CSDALocalSolveContext& ctx,
       const size_t num_face_nodes = cell_mapping.GetNumFaceNodes(f);
       double face_area = 0.0;
       for (size_t fi = 0; fi < num_face_nodes; ++fi)
-      {
-        const int i = cell_mapping.MapFaceNode(f, fi);
-        face_area += int_f_shape_i[f](i);
-      }
+        face_area += int_f_shape_i[f](fi);
 
       if (is_outgoing)
       {

@@ -6,6 +6,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_set/angle_set.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/spds/spds.h"
 #include "framework/math/quadratures/angular/angular_quadrature.h"
+#include "framework/math/spatial_discretization/spatial_discretization.h"
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/utils/error.h"
 #include <algorithm>
@@ -77,7 +78,7 @@ void
 ComputeDestinations(const AngleAggregation& angle_agg,
                     const Mesh& grid,
                     const SpatialDiscretization& discretization,
-                    const std::vector<UnitCellMatrices>& unit_cell_matrices,
+                    const UnitCellMatrixStore& unit_cell_matrices,
                     const std::vector<CellLBSView>& cell_transport_views,
                     std::vector<CellOutflowView>& cell_outflow_views,
                     const LBSGroupset& groupset,
@@ -95,7 +96,7 @@ ComputeDestinations(const AngleAggregation& angle_agg,
     const auto cell_local_id = cell->local_id;
     const auto& transport_view = cell_transport_views[cell_local_id];
     const auto& cell_mapping = discretization.GetCellMapping(*cell);
-    const auto& int_s_shape_i = unit_cell_matrices[cell_local_id].intS_shapeI;
+    const auto& int_s_shape_i = unit_cell_matrices[cell_local_id].intS_shapeFI;
     auto& outflow_view = cell_outflow_views[cell_local_id];
     const auto num_nodes = static_cast<size_t>(transport_view.GetNumNodes());
     const auto num_faces = cell->faces.size();
@@ -139,7 +140,7 @@ ComputeDestinations(const AngleAggregation& angle_agg,
             const int i = cell_mapping.MapFaceNode(f, fi);
             for (unsigned int gsg = 0; gsg < gs_size; ++gsg)
               outflow_view.Add(
-                f, gs_gi + gsg, wt * mu * psi[gsg * num_nodes + i] * int_f_shape_i(i));
+                f, gs_gi + gsg, wt * mu * psi[gsg * num_nodes + i] * int_f_shape_i(fi));
           }
         }
       }

@@ -18,7 +18,8 @@ class Mesh;
 class Cell;
 struct Vector3;
 class SpatialDiscretization;
-struct UnitCellMatrices;
+class UnitCellMatrixStore;
+struct UnitCellDiffusionMatrices;
 struct Multigroup_D_and_sigR;
 
 /// Generic diffusion solver for acceleration.
@@ -62,15 +63,17 @@ public:
   } options;
 
 public:
-  DiffusionSolver(std::string name,
-                  const SpatialDiscretization& sdm,
-                  const UnknownManager& uk_man,
-                  std::map<uint64_t, BoundaryCondition> bcs,
-                  MatID2XSMap map_mat_id_2_xs,
-                  const std::vector<UnitCellMatrices>& unit_cell_matrices,
-                  bool suppress_bcs,
-                  bool requires_ghosts,
-                  bool verbose);
+  DiffusionSolver(
+    std::string name,
+    const SpatialDiscretization& sdm,
+    const UnknownManager& uk_man,
+    std::map<uint64_t, BoundaryCondition> bcs,
+    MatID2XSMap map_mat_id_2_xs,
+    const UnitCellMatrixStore& unit_cell_matrices,
+    std::shared_ptr<const std::vector<UnitCellDiffusionMatrices>> unit_cell_diffusion_matrices,
+    bool suppress_bcs,
+    bool requires_ghosts,
+    bool verbose);
 
   /// Returns the assigned name.
   std::string GetName() const;
@@ -143,7 +146,9 @@ protected:
 
   const MatID2XSMap mat_id_2_xs_map_;
 
-  const std::vector<UnitCellMatrices>& unit_cell_matrices_;
+  const UnitCellMatrixStore& unit_cell_matrices_;
+  /// The solver holds the diffusion integrals, so they live as long as it does.
+  const std::shared_ptr<const std::vector<UnitCellDiffusionMatrices>> unit_cell_diffusion_matrices_;
 
   const PetscInt num_local_dofs_;
   const PetscInt num_global_dofs_;
