@@ -1,0 +1,17 @@
+.. _exhale_class_classopensn_1_1_simd_allocator:
+
+Template Class SimdAllocator
+============================
+
+- Defined in :ref:`file_framework_simd_simd_allocator.h`
+
+
+Class Documentation
+-------------------
+
+
+.. doxygenclass:: opensn::SimdAllocator
+   :project: opensn
+   :members:
+   :protected-members:
+   :undoc-members:

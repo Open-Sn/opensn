@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a390bf623999843d1aacc31b9c7a5454a:
+
+Function opensn::MassWeightedSourceSavesWork
+============================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_chunks_mass_weighted_source.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::MassWeightedSourceSavesWork(std::size_t, std::size_t, std::size_t)
+   :project: opensn

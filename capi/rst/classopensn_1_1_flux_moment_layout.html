@@ -105,6 +105,7 @@
 <p>The map takes a local node index, a moment index, and a group index. It is the only description of the storage order, so code that indexes these vectors must go through it rather than assume an order.</p>
 <p>The map guarantees one property: at a fixed node and moment, consecutive groups of one groupset are stored at consecutive indices. A pointer to the first group of a groupset therefore addresses every group of that groupset. Groups of different groupsets have no defined relative position.</p>
 <p>The storage order is [groupset][node][moment][group in groupset]: each groupset owns one contiguous block of nodes x moments x (groups of the groupset) entries, and the blocks follow the groupset order. Local nodes are numbered cell by cell, so a block is also in [cell][node] order. With one groupset this is [node][moment][group].</p>
+<p>Each block starts at a multiple of the SIMD width in doubles (<a class="reference internal" href="#classopensn_1_1_flux_moment_layout_1a694f871d30107b3b88cc315b0fc8072c"><span class="std std-ref">GetBlockAlignment()</span></a>). With SIMD-aligned storage, such as <a class="reference internal" href="classopensn_1_1_groupset_blocked_vector.html#classopensn_1_1_groupset_blocked_vector"><span class="std std-ref">GroupsetBlockedVector</span></a>, each block is aligned. Up to <a class="reference internal" href="#classopensn_1_1_flux_moment_layout_1a694f871d30107b3b88cc315b0fc8072c"><span class="std std-ref">GetBlockAlignment()</span></a> - 1 zero pad entries sit between blocks. Index maps skip these entries, and the zeros contribute nothing to whole-vector norms and dot products. Each block contains only its groupset’s unknowns, so a solver can alias it directly.</p>
 <p>MapDOF gives the index in the whole vector. MapBlockDOF gives the index within the block of the group’s groupset, for code that holds one block, such as a <a class="reference internal" href="classopensn_1_1_groupset_blocked_vector.html#classopensn_1_1_groupset_blocked_vector"><span class="std std-ref">GroupsetBlockedVector</span></a> block. The index in the whole vector is the block-relative index plus GetBlockOffset of that block. </p>
 <div class="breathe-sectiondef docutils container">
 <p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-functions">Public Functions</p>
@@ -121,9 +122,25 @@
 </dd></dl>
 
 <dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn16FluxMomentLayout14GetStorageSizeEv">
+<span class="target" id="classopensn_1_1_flux_moment_layout_1a03686ca557ce958b51fbb17917930b9b"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetStorageSize</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn16FluxMomentLayout14GetStorageSizeEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Return the entry count for allocating a whole local vector. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Number of block entries and intervening padding. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn16FluxMomentLayout15GetNumLocalDOFsEv">
 <span class="target" id="classopensn_1_1_flux_moment_layout_1acd7c20782e6118159ede7c2dba817471"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetNumLocalDOFs</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn16FluxMomentLayout15GetNumLocalDOFsEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Number of local entries: nodes x moments x groups. </p>
+<dd><p>Count the local flux-moment unknowns. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Product of the node, moment, and group counts, excluding padding. </p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">
@@ -150,13 +167,29 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn16FluxMomentLayout14GetBlockOffsetENSt6size_tE">
 <span class="target" id="classopensn_1_1_flux_moment_layout_1abbadfa5610cc59428c85d25a1092e47e"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetBlockOffset</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">block</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn16FluxMomentLayout14GetBlockOffsetENSt6size_tE" title="Link to this definition"></a><br /></dt>
-<dd><p>Index in the whole vector of the first entry of block <code class="docutils literal notranslate"><span class="pre">block</span></code>. </p>
+<dd><p>Locate a groupset block in the whole vector. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>block</strong> – Valid zero-based groupset block index. </p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Starting offset, a multiple of <a class="reference internal" href="#classopensn_1_1_flux_moment_layout_1a694f871d30107b3b88cc315b0fc8072c"><span class="std std-ref">GetBlockAlignment()</span></a>. </p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn16FluxMomentLayout12GetBlockSizeENSt6size_tE">
 <span class="target" id="classopensn_1_1_flux_moment_layout_1acfb36f4811a93a4e38f08b1999c84656"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetBlockSize</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">block</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn16FluxMomentLayout12GetBlockSizeENSt6size_tE" title="Link to this definition"></a><br /></dt>
-<dd><p>Number of entries of block <code class="docutils literal notranslate"><span class="pre">block</span></code>: nodes x moments x (groups of its groupset). </p>
+<dd><p>Count the entries in a groupset block. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>block</strong> – Valid zero-based groupset block index. </p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Product of the node, moment, and groupset group counts, excluding padding. </p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">
@@ -201,15 +234,68 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn16FluxMomentLayout22ToNodeMomentGroupOrderENSt4spanIKdEE">
 <span class="target" id="classopensn_1_1_flux_moment_layout_1a121e0ddaed23941bf0d4fdfb429e7d8b"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ToNodeMomentGroupOrder</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">span</span></span><span class="p"><span class="pre">&lt;</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">values</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn16FluxMomentLayout22ToNodeMomentGroupOrderENSt4spanIKdEE" title="Link to this definition"></a><br /></dt>
-<dd><p>Returns a copy of <code class="docutils literal notranslate"><span class="pre">values</span></code>, given in this layout, in [node][moment][group] order: the order of flux-moment files and of the Python flux accessors. </p>
-<p>Throws std::invalid_argument when <code class="docutils literal notranslate"><span class="pre">values</span></code> does not have <a class="reference internal" href="#classopensn_1_1_flux_moment_layout_1acd7c20782e6118159ede7c2dba817471"><span class="std std-ref">GetNumLocalDOFs()</span></a> entries. </p>
+<dd><p>Copy flux moments into node, moment, and group order. </p>
+<p>Flux-moment files and Python flux accessors use this order.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>values</strong> – Input in this layout, with <a class="reference internal" href="#classopensn_1_1_flux_moment_layout_1a03686ca557ce958b51fbb17917930b9b"><span class="std std-ref">GetStorageSize()</span></a> entries. </p>
+</dd>
+<dt class="field-even">Throws<span class="colon">:</span></dt>
+<dd class="field-even"><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">invalid_argument</span></span></span> – If values has a different size. </p>
+</dd>
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Copy in node, moment, and group order with <a class="reference internal" href="#classopensn_1_1_flux_moment_layout_1acd7c20782e6118159ede7c2dba817471"><span class="std std-ref">GetNumLocalDOFs()</span></a> entries and no padding. </p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn16FluxMomentLayout24FromNodeMomentGroupOrderENSt4spanIKdEE">
 <span class="target" id="classopensn_1_1_flux_moment_layout_1a6ca0b847ec201fea1c48e1188382317c"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">FromNodeMomentGroupOrder</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">span</span></span><span class="p"><span class="pre">&lt;</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">values</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn16FluxMomentLayout24FromNodeMomentGroupOrderENSt4spanIKdEE" title="Link to this definition"></a><br /></dt>
-<dd><p>Returns a copy of <code class="docutils literal notranslate"><span class="pre">values</span></code>, given in [node][moment][group] order, in this layout. </p>
-<p>Throws std::invalid_argument when <code class="docutils literal notranslate"><span class="pre">values</span></code> does not have <a class="reference internal" href="#classopensn_1_1_flux_moment_layout_1acd7c20782e6118159ede7c2dba817471"><span class="std std-ref">GetNumLocalDOFs()</span></a> entries. </p>
+<dd><p>Copy flux moments into this layout. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>values</strong> – Input in node, moment, and group order, with <a class="reference internal" href="#classopensn_1_1_flux_moment_layout_1acd7c20782e6118159ede7c2dba817471"><span class="std std-ref">GetNumLocalDOFs()</span></a> entries. </p>
+</dd>
+<dt class="field-even">Throws<span class="colon">:</span></dt>
+<dd class="field-even"><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">invalid_argument</span></span></span> – If values has a different size. </p>
+</dd>
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Copy in this layout with <a class="reference internal" href="#classopensn_1_1_flux_moment_layout_1a03686ca557ce958b51fbb17917930b9b"><span class="std std-ref">GetStorageSize()</span></a> entries and zero padding. </p>
+</dd>
+</dl>
+</dd></dl>
+
+</div>
+<div class="breathe-sectiondef docutils container">
+<p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-static-functions">Public Static Functions</p>
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn16FluxMomentLayout17GetBlockAlignmentEv">
+<span class="target" id="classopensn_1_1_flux_moment_layout_1a694f871d30107b3b88cc315b0fc8072c"></span><span class="k"><span class="pre">static</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetBlockAlignment</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn16FluxMomentLayout17GetBlockAlignmentEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Return the alignment of each block offset. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>SIMD width in doubles, as used by <a class="reference internal" href="classopensn_1_1_simd_allocator.html#classopensn_1_1_simd_allocator"><span class="std std-ref">SimdAllocator</span></a>, or 1 in a build without SIMD instructions. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn16FluxMomentLayout19ComputeBlockOffsetsENSt4spanIKNSt6size_tEEE">
+<span class="target" id="classopensn_1_1_flux_moment_layout_1a385bed8365d05ae13fcf967ba445ab41"></span><span class="k"><span class="pre">static</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ComputeBlockOffsets</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">span</span></span><span class="p"><span class="pre">&lt;</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">block_sizes</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn16FluxMomentLayout19ComputeBlockOffsetsENSt4spanIKNSt6size_tEEE" title="Link to this definition"></a><br /></dt>
+<dd><p>Compute the aligned offsets of groupset blocks. </p>
+<p>Each block starts at the end of the previous block, rounded up to a multiple of <a class="reference internal" href="#classopensn_1_1_flux_moment_layout_1a694f871d30107b3b88cc315b0fc8072c"><span class="std std-ref">GetBlockAlignment()</span></a>. <a class="reference internal" href="#classopensn_1_1_flux_moment_layout"><span class="std std-ref">FluxMomentLayout</span></a> and <a class="reference internal" href="classopensn_1_1_groupset_blocked_vector.html#classopensn_1_1_groupset_blocked_vector"><span class="std std-ref">GroupsetBlockedVector</span></a> both use these offsets.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>block_sizes</strong> – Entry count of each block, in order. </p>
+</dd>
+<dt class="field-even">Throws<span class="colon">:</span></dt>
+<dd class="field-even"><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">length_error</span></span></span> – If aligned offsets exceed the index range. </p>
+</dd>
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Block offsets followed by the end of the last block, which is the whole-vector size. </p>
+</dd>
+</dl>
 </dd></dl>
 
 </div>

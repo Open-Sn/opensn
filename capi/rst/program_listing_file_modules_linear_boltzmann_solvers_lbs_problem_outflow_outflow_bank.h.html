@@ -141,6 +141,18 @@
 <span class="w">  </span><span class="c1">/// Return whether a face has contiguous outflow storage.</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">HasOffset</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">cell_local_idx</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">face_idx</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return whether the bank stores outflow for faces of one kind.</span>
+<span class="cm">   * If this is false, no face of this kind has storage, and the caller need not read the cell view.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param has_neighbor Whether the face has a neighbor cell.</span>
+<span class="cm">   * \return False if the bank stores no outflow for this kind of face.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">StoresOutflow</span><span class="p">(</span><span class="kt">bool</span><span class="w"> </span><span class="n">has_neighbor</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">noexcept</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">include_internal_faces_</span><span class="w"> </span><span class="k">or</span><span class="w"> </span><span class="k">not</span><span class="w"> </span><span class="n">has_neighbor</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+
 <span class="w">  </span><span class="c1">/// Return the number of contiguous outflow values.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">GetSize</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">outflows_</span><span class="p">.</span><span class="n">size</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
 
@@ -159,6 +171,8 @@
 
 <span class="w">  </span><span class="c1">/// Cell-local views into the contiguous outflow storage.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">CellOutflowView</span><span class="o">&gt;</span><span class="w"> </span><span class="n">views_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Whether the bank stores outflow for faces that have a neighbor cell.</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">include_internal_faces_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
 <span class="p">};</span>
 
 <span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn</span>

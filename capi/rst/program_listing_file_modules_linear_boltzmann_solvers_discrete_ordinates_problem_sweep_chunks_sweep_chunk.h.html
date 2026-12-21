@@ -90,8 +90,12 @@
 
 <span class="cp">#pragma once</span>
 
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/simd/simd.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/simd/simd_allocator.h"</span>
+
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/math/spatial_discretization/finite_element/unit_cell_matrices.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_aggregation/angle_aggregation.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/mass_weighted_source.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/lbs_problem/groupset/lbs_groupset.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/lbs_problem/outflow/cell_outflow_view.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/lbs_problem/lbs_structs.h"</span>
@@ -100,7 +104,9 @@
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/lbs_problem/groupset_blocked_vector.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/psi_storage/psi_local_storage.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;algorithm&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstddef&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;functional&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;memory&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;span&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;utility&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
@@ -242,22 +248,28 @@
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Prepares the chunk for a sweep.</span>
 <span class="cm">   * The sweep scheduler calls this before the first angle set of a sweep, after the destination</span>
-<span class="cm">   * flux moments of the groupset are zeroed. A chunk with compact groupset moments copies the</span>
-<span class="cm">   * groupset's source moments here.</span>
+<span class="cm">   * flux moments of the groupset are zeroed. A chunk with the mass-weighted source computes it</span>
+<span class="cm">   * here from the current source moments. Otherwise a chunk with compact groupset moments copies</span>
+<span class="cm">   * the groupset's source moments here.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">BeginSweep</span><span class="p">();</span>
 
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Finishes a sweep of the chunk.</span>
 <span class="cm">   * The sweep scheduler calls this after the last angle set of a sweep. A chunk with compact</span>
-<span class="cm">   * groupset moments copies the groupset's flux moments to the destination here.</span>
+<span class="cm">   * groupset moments copies the groupset's flux moments to the destination here. A chunk with the</span>
+<span class="cm">   * mass-weighted source releases its storage here.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">EndSweep</span><span class="p">();</span>
+
+<span class="w">  </span><span class="c1">/// Release the mass source without publishing incomplete flux.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ReleaseMassWeightedSource</span><span class="p">()</span><span class="w"> </span><span class="k">noexcept</span><span class="p">;</span>
 
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Where a sweep reads the groupset's source moments and adds its flux moments.</span>
 <span class="cm">   * Moment m of group g of the groupset at node n is entry n * node_stride + m * moment_stride +</span>
 <span class="cm">   * group_offset + g of both arrays. Initialize it with braces, which zero any members left out.</span>
+<span class="cm">   * A chunk with the mass-weighted source does not read `source`. It can be nullptr then.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">GroupsetMoments</span>
 <span class="w">  </span><span class="p">{</span>
@@ -274,7 +286,7 @@
 <span class="w">    </span><span class="p">}</span>
 <span class="w">  </span><span class="p">};</span>
 
-<span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="o">~</span><span class="n">SweepChunk</span><span class="p">()</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">default</span><span class="p">;</span>
+<span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="o">~</span><span class="n">SweepChunk</span><span class="p">();</span>
 
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Functions of type MomentCallbackFunc can be added to the moment_callbacks</span>
@@ -302,6 +314,45 @@
 <span class="cm">   * groupset blocks fetched by FetchFluxBlocks. Call it during a sweep.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="n">GroupsetMoments</span><span class="w"> </span><span class="nf">GetGroupsetMoments</span><span class="p">();</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Make the sweeps of this chunk apply the cell mass matrices to the source moments one time.</span>
+<span class="cm">   *</span>
+<span class="cm">   * Each sweep then computes M q for each cell, moment and group in BeginSweep(), see</span>
+<span class="cm">   * ComputeMassWeightedSource(). The kernels read the angular source of a direction from M q and</span>
+<span class="cm">   * do not apply M to it. This is the same equation, with a different order of sums. In</span>
+<span class="cm">   * curvilinear geometry M includes the coordinate weight r or r^2. The time-dependent term</span>
+<span class="cm">   * M psi^n / (v theta dt) depends on the direction, so the kernels still apply M to it for each</span>
+<span class="cm">   * direction. The chunk uses this only if MassWeightedSourceSavesWork() is true for the</span>
+<span class="cm">   * directions of the groupset, the moments and the smallest cell. Otherwise this function does</span>
+<span class="cm">   * nothing. A chunk calls this only if every kernel that it runs reads GetMassWeightedSource()</span>
+<span class="cm">   * when it is not empty.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param storage Storage that the host chunks of the problem share. A sweep holds it.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">EnableMassWeightedSource</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">MassWeightedSourceStorage</span><span class="o">&gt;</span><span class="w"> </span><span class="n">storage</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Mass-weighted source of the current sweep.</span>
+<span class="cm">   *</span>
+<span class="cm">   * Entry Index(n, m) + g holds M q of moment m and group g of the groupset at node n. Here n is</span>
+<span class="cm">   * the node index of GetGroupsetMoments(), or MassWeightedSourceNode() for a kernel that reads</span>
+<span class="cm">   * transport views. `phi` is nullptr.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \return The view, or a view with a null `source` if this sweep does not use the mass-weighted</span>
+<span class="cm">   *         source.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">GroupsetMoments</span><span class="w"> </span><span class="nf">GetMassWeightedSource</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Locate the start of a cell in the mass-weighted source.</span>
+<span class="cm">   *</span>
+<span class="cm">   * Call only when the sweep has a mass-weighted source.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param cell_transport_view Transport view of the local cell.</span>
+<span class="cm">   * \return Index of the cell's first node in GetMassWeightedSource().</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">MassWeightedSourceNode</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">CellLBSView</span><span class="o">&amp;</span><span class="w"> </span><span class="n">cell_transport_view</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Overwrite the scalar flux moments and outflows with fixed-order sums over destination_psi_.</span>
@@ -358,22 +409,80 @@
 <span class="w">  </span><span class="c1">/// Distance between consecutive moments of one group, from the flux-moment layout.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">moment_stride_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">compact_groupset_moments_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">compact_source_</span><span class="p">;</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">compact_phi_</span><span class="p">;</span>
+<span class="w">  </span><span class="n">SimdVector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">compact_source_</span><span class="p">;</span>
+<span class="w">  </span><span class="n">SimdVector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">compact_phi_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Shared storage of the mass-weighted source, or nullptr if the chunk does not use it.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">MassWeightedSourceStorage</span><span class="o">&gt;</span><span class="w"> </span><span class="n">mass_source_storage_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Number of values of the mass-weighted source of the groupset.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">mass_source_size_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Mass-weighted source of the current sweep, or nullptr outside a sweep.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">mass_source_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
 <span class="p">};</span>
+
+<span class="k">namespace</span><span class="w"> </span><span class="nn">detail</span>
+<span class="p">{</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Evaluate the angular source for one direction, one node, and all groups of a groupset.</span>
+<span class="cm"> * For each group g, s[g] = sum over m of m2d_row[m] * q_m[g], with q_m = moment(m).</span>
+<span class="cm"> *</span>
+<span class="cm"> * Each value starts at zero and adds the moments in increasing m. Full Simd::size blocks start</span>
+<span class="cm"> * at g = 0, keep the sum in a register, and use one full-width store.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \param num_moments Number of source moments.</span>
+<span class="cm"> * \param gs_size Number of groups.</span>
+<span class="cm"> * \param m2d_row Moment-to-discrete coefficients for this direction, one per moment.</span>
+<span class="cm"> * \param moment Callable that returns a pointer to the gs_size values of moment m at the node.</span>
+<span class="cm"> * \param s Output, gs_size values. It must not overlap the source moments.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">MomentFn</span><span class="o">&gt;</span>
+<span class="kr">inline</span><span class="w"> </span><span class="kt">void</span>
+<span class="n">ComputeNodeAngularSource</span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">num_moments</span><span class="p">,</span>
+<span class="w">                         </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">gs_size</span><span class="p">,</span>
+<span class="w">                         </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">m2d_row</span><span class="p">,</span>
+<span class="w">                         </span><span class="k">const</span><span class="w"> </span><span class="n">MomentFn</span><span class="o">&amp;</span><span class="w"> </span><span class="n">moment</span><span class="p">,</span>
+<span class="w">                         </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="k">__restrict</span><span class="w"> </span><span class="n">s</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">g</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="k">for</span><span class="w"> </span><span class="p">(;</span><span class="w"> </span><span class="n">g</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">Simd</span><span class="o">::</span><span class="n">size</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="n">gs_size</span><span class="p">;</span><span class="w"> </span><span class="n">g</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">Simd</span><span class="o">::</span><span class="n">size</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="n">Simd</span><span class="w"> </span><span class="nf">sum</span><span class="p">(</span><span class="mf">0.0</span><span class="p">);</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">m</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">m</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">num_moments</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">m</span><span class="p">)</span>
+<span class="w">      </span><span class="n">sum</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Simd</span><span class="o">::</span><span class="n">Fma</span><span class="p">(</span><span class="n">Simd</span><span class="p">(</span><span class="n">m2d_row</span><span class="p">[</span><span class="n">m</span><span class="p">]),</span><span class="w"> </span><span class="n">Simd</span><span class="p">(</span><span class="n">moment</span><span class="p">(</span><span class="n">m</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">g</span><span class="p">),</span><span class="w"> </span><span class="n">sum</span><span class="p">);</span>
+<span class="w">    </span><span class="n">sum</span><span class="p">.</span><span class="n">StoreUnaligned</span><span class="p">(</span><span class="n">s</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">g</span><span class="p">);</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="w">  </span><span class="k">for</span><span class="w"> </span><span class="p">(;</span><span class="w"> </span><span class="n">g</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">gs_size</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">g</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="kt">double</span><span class="w"> </span><span class="n">sum</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.0</span><span class="p">;</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">m</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">m</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">num_moments</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">m</span><span class="p">)</span>
+<span class="w">      </span><span class="n">sum</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ScalarMultiplyAdd</span><span class="p">(</span><span class="n">m2d_row</span><span class="p">[</span><span class="n">m</span><span class="p">],</span><span class="w"> </span><span class="n">moment</span><span class="p">(</span><span class="n">m</span><span class="p">)[</span><span class="n">g</span><span class="p">],</span><span class="w"> </span><span class="n">sum</span><span class="p">);</span>
+<span class="w">    </span><span class="n">s</span><span class="p">[</span><span class="n">g</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">sum</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+
+<span class="p">}</span><span class="w"> </span><span class="c1">// namespace detail</span>
 
 <span class="cm">/**</span>
 <span class="cm"> * Evaluate the angular source of one direction at the nodes of a cell for every group of a</span>
 <span class="cm"> * groupset: nodal_source[i * gs_size + g] = sum over m of m2d_row[m] * q(i, m, gs_gi + g).</span>
 <span class="cm"> * `source_moments` is the groupset's block of the source moments.</span>
 <span class="cm"> *</span>
-<span class="cm"> * The source moments of a node are contiguous in memory, ordered by moment and then by group, so</span>
-<span class="cm"> * this reads them in memory order. The moments are summed in increasing order. A sweep kernel</span>
-<span class="cm"> * calls this once per cell and direction and then applies the mass matrix once per group, not</span>
-<span class="cm"> * once per moment. `nodal_source` must hold num_nodes * gs_size values.</span>
+<span class="cm"> * Sum moments in increasing order. Store full SIMD widths from the first group of each node</span>
+<span class="cm"> * (see detail::ComputeNodeAngularSource).</span>
+<span class="cm"> * A sweep kernel calls this once per cell and direction and then applies the mass matrix once</span>
+<span class="cm"> * per group.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \param cell_transport_view Transport view of the local cell.</span>
+<span class="cm"> * \param num_nodes Number of cell nodes.</span>
+<span class="cm"> * \param num_moments Number of source moments per node.</span>
+<span class="cm"> * \param gs_gi Index of the first group in the groupset.</span>
+<span class="cm"> * \param gs_size Number of groups in the groupset.</span>
+<span class="cm"> * \param m2d_row Moment-to-direction coefficients for this direction.</span>
+<span class="cm"> * \param source_moments Source moment block of the groupset.</span>
+<span class="cm"> * \param nodal_source Output buffer with space for num_nodes * gs_size values.</span>
 <span class="cm"> */</span>
 <span class="kr">inline</span><span class="w"> </span><span class="kt">void</span>
-<span class="nf">ComputeAngularSource</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">CellLBSView</span><span class="o">&amp;</span><span class="w"> </span><span class="n">cell_transport_view</span><span class="p">,</span>
+<span class="n">ComputeAngularSource</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">CellLBSView</span><span class="o">&amp;</span><span class="w"> </span><span class="n">cell_transport_view</span><span class="p">,</span>
 <span class="w">                     </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_nodes</span><span class="p">,</span>
 <span class="w">                     </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">num_moments</span><span class="p">,</span>
 <span class="w">                     </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">gs_gi</span><span class="p">,</span>
@@ -382,17 +491,43 @@
 <span class="w">                     </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">source_moments</span><span class="p">,</span>
 <span class="w">                     </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">nodal_source</span><span class="p">)</span>
 <span class="p">{</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">fill_n</span><span class="p">(</span><span class="n">nodal_source</span><span class="p">,</span><span class="w"> </span><span class="n">num_nodes</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">gs_size</span><span class="p">,</span><span class="w"> </span><span class="mf">0.0</span><span class="p">);</span>
 <span class="w">  </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">num_nodes</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">i</span><span class="p">)</span>
 <span class="w">  </span><span class="p">{</span>
-<span class="w">    </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="k">__restrict</span><span class="w"> </span><span class="n">s_i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">nodal_source</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">gs_size</span><span class="p">;</span>
-<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">m</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">m</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">num_moments</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">m</span><span class="p">)</span>
-<span class="w">    </span><span class="p">{</span>
-<span class="w">      </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">w</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">m2d_row</span><span class="p">[</span><span class="n">m</span><span class="p">];</span>
-<span class="w">      </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="k">__restrict</span><span class="w"> </span><span class="n">q</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">source_moments</span><span class="p">[</span><span class="n">cell_transport_view</span><span class="p">.</span><span class="n">MapBlockDOF</span><span class="p">(</span><span class="n">i</span><span class="p">,</span><span class="w"> </span><span class="n">m</span><span class="p">,</span><span class="w"> </span><span class="n">gs_gi</span><span class="p">)];</span>
-<span class="w">      </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">g</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">g</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">gs_size</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">g</span><span class="p">)</span>
-<span class="w">        </span><span class="n">s_i</span><span class="p">[</span><span class="n">g</span><span class="p">]</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">w</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">q</span><span class="p">[</span><span class="n">g</span><span class="p">];</span>
-<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">moment</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="o">&amp;</span><span class="p">](</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">m</span><span class="p">)</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span>
+<span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="o">&amp;</span><span class="n">source_moments</span><span class="p">[</span><span class="n">cell_transport_view</span><span class="p">.</span><span class="n">MapBlockDOF</span><span class="p">(</span><span class="n">i</span><span class="p">,</span><span class="w"> </span><span class="n">m</span><span class="p">,</span><span class="w"> </span><span class="n">gs_gi</span><span class="p">)];</span><span class="w"> </span><span class="p">};</span>
+<span class="w">    </span><span class="n">detail</span><span class="o">::</span><span class="n">ComputeNodeAngularSource</span><span class="p">(</span>
+<span class="w">      </span><span class="n">num_moments</span><span class="p">,</span><span class="w"> </span><span class="n">gs_size</span><span class="p">,</span><span class="w"> </span><span class="n">m2d_row</span><span class="p">,</span><span class="w"> </span><span class="n">moment</span><span class="p">,</span><span class="w"> </span><span class="n">nodal_source</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">gs_size</span><span class="p">);</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Write the angular source for one direction at each cell node.</span>
+<span class="cm"> * Entry i * gs_size + g receives the source for group g at node i.</span>
+<span class="cm"> * This overload uses moments to locate the source moments. The other uses the transport view.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \param moments Groupset view of the source moments.</span>
+<span class="cm"> * \param first_node Index of the first cell node in that view.</span>
+<span class="cm"> * \param num_nodes Number of cell nodes.</span>
+<span class="cm"> * \param num_moments Number of source moments per node.</span>
+<span class="cm"> * \param gs_size Number of groups in the groupset.</span>
+<span class="cm"> * \param m2d_row Moment-to-discrete coefficients for this direction.</span>
+<span class="cm"> * \param nodal_source Writable output with num_nodes times gs_size entries.</span>
+<span class="cm"> */</span>
+<span class="kr">inline</span><span class="w"> </span><span class="kt">void</span>
+<span class="n">ComputeAngularSource</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">SweepChunk</span><span class="o">::</span><span class="n">GroupsetMoments</span><span class="o">&amp;</span><span class="w"> </span><span class="n">moments</span><span class="p">,</span>
+<span class="w">                     </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">first_node</span><span class="p">,</span>
+<span class="w">                     </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_nodes</span><span class="p">,</span>
+<span class="w">                     </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">num_moments</span><span class="p">,</span>
+<span class="w">                     </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">gs_size</span><span class="p">,</span>
+<span class="w">                     </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">m2d_row</span><span class="p">,</span>
+<span class="w">                     </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">nodal_source</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">num_nodes</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">i</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">moment</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="o">&amp;</span><span class="p">](</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">m</span><span class="p">)</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span>
+<span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">moments</span><span class="p">.</span><span class="n">source</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">moments</span><span class="p">.</span><span class="n">Index</span><span class="p">(</span><span class="n">first_node</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">i</span><span class="p">,</span><span class="w"> </span><span class="n">m</span><span class="p">);</span><span class="w"> </span><span class="p">};</span>
+<span class="w">    </span><span class="n">detail</span><span class="o">::</span><span class="n">ComputeNodeAngularSource</span><span class="p">(</span>
+<span class="w">      </span><span class="n">num_moments</span><span class="p">,</span><span class="w"> </span><span class="n">gs_size</span><span class="p">,</span><span class="w"> </span><span class="n">m2d_row</span><span class="p">,</span><span class="w"> </span><span class="n">moment</span><span class="p">,</span><span class="w"> </span><span class="n">nodal_source</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">gs_size</span><span class="p">);</span>
 <span class="w">  </span><span class="p">}</span>
 <span class="p">}</span>
 

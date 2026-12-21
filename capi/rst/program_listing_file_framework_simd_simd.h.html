@@ -90,6 +90,7 @@
 
 <span class="cp">#pragma once</span>
 
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cmath&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span>
 
 <span class="cp">#ifdef __AVX512F__</span>
@@ -105,6 +106,22 @@
 <span class="cp">#else</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/simd/simd_scalar.h"</span>
 <span class="cp">#endif</span>
+
+<span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span><span class="o">::</span><span class="nn">detail</span>
+<span class="p">{</span>
+
+<span class="c1">/// Use a fused scalar tail when the platform provides a fast double-precision FMA.</span>
+<span class="kr">inline</span><span class="w"> </span><span class="kt">double</span>
+<span class="nf">ScalarMultiplyAdd</span><span class="p">(</span><span class="kt">double</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">b</span><span class="p">,</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">c</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="cp">#ifdef FP_FAST_FMA</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">fma</span><span class="p">(</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">b</span><span class="p">,</span><span class="w"> </span><span class="n">c</span><span class="p">);</span>
+<span class="cp">#else</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">a</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">c</span><span class="p">;</span>
+<span class="cp">#endif</span>
+<span class="p">}</span>
+
+<span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn::detail</span>
 </pre></div>
 </div>
 </section>

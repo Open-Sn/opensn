@@ -1,0 +1,51 @@
+
+.. _file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_sweep_setup_error.h:
+
+File sweep_setup_error.h
+========================
+
+|exhale_lsh| :ref:`Parent directory <dir_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep>` (``modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep``)
+
+.. |exhale_lsh| unicode:: U+021B0 .. UPWARDS ARROW WITH TIP LEFTWARDS
+
+
+.. contents:: Contents
+   :local:
+   :backlinks: none
+
+Definition (``modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/sweep_setup_error.h``)
+------------------------------------------------------------------------------------------------------
+
+
+.. toctree::
+   :maxdepth: 1
+
+   program_listing_file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_sweep_setup_error.h.rst
+
+
+
+
+
+Includes
+--------
+
+
+- ``exception``
+
+- ``framework/logging/log.h`` (:ref:`file_framework_logging_log.h`)
+
+- ``framework/runtime.h`` (:ref:`file_framework_runtime.h`)
+
+- ``string_view``
+
+
+
+
+
+
+Namespaces
+----------
+
+
+- :ref:`namespace_opensn`
+

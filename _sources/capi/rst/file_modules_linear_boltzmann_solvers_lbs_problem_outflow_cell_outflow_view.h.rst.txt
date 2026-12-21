@@ -36,6 +36,8 @@ Includes
 
 - ``cstdint``
 
+- ``span``
+
 - ``vector`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_acceleration_cmfd_vector_tools.h`)
 
 

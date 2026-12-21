@@ -156,8 +156,11 @@ Program Listing for File wgs_context.h
       */
      std::span<double> GetSourceScratch(std::size_t size);
    
-     /// Frees the scratch buffer. Call only when no guard is active and no caller holds its address.
-     void ReleaseSourceScratch() { source_scratch_ = std::vector<double>(); }
+     /**
+      * Frees the scratch buffer and the problem's mass-weighted source. Call only between sweeps, when
+      * no guard is active and no caller holds the address of the scratch buffer.
+      */
+     void ReleaseSourceScratch();
    
      /**
       * BUILD_SOURCE_MOMENTS_ON_DEVICE when GPU source moments are enabled and the source moments are

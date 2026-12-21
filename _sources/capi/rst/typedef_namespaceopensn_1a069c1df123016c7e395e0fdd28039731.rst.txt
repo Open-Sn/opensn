@@ -1,0 +1,14 @@
+.. _exhale_typedef_namespaceopensn_1a069c1df123016c7e395e0fdd28039731:
+
+Typedef opensn::SimdVector
+==========================
+
+- Defined in :ref:`file_framework_simd_simd_allocator.h`
+
+
+Typedef Documentation
+---------------------
+
+
+.. doxygentypedef:: opensn::SimdVector
+   :project: opensn

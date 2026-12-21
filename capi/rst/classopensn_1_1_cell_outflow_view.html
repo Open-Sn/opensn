@@ -183,6 +183,43 @@
 </dd></dl>
 
 <dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn15CellOutflowView21GetWritableFaceGroupsENSt6size_tEjj">
+<span class="target" id="classopensn_1_1_cell_outflow_view_1ad33ed6da3c15c7bd3efdb5c895d2f4f5"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">span</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetWritableFaceGroups</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">f</span></span>, <span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">first_group</span></span>, <span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">count</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn15CellOutflowView21GetWritableFaceGroupsENSt6size_tEjj" title="Link to this definition"></a><br /></dt>
+<dd><p>Borrow a face’s contiguous group slice for immediate writes, or an empty view if absent. </p>
+<p>The requested range must be within the cell’s groups. The borrow is valid until the next solver operation or outflow storage rebuild.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>f</strong> – Face index local to the cell. </p></li>
+<li><p><strong>first_group</strong> – First energy group in the slice. </p></li>
+<li><p><strong>count</strong> – Number of consecutive groups in the slice. </p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Writable group slice, or an empty span if storage or the group range is invalid. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn15CellOutflowView14GetFaceOutflowENSt6size_tEj">
+<span class="target" id="classopensn_1_1_cell_outflow_view_1aeea43699fa968f756080890aea284a60"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="p"><span class="pre">*</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetFaceOutflow</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">f</span></span>, <span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">g</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn15CellOutflowView14GetFaceOutflowENSt6size_tEj" title="Link to this definition"></a><br /></dt>
+<dd><p>Return writable outflow storage for a face starting at group g. </p>
+<p>The outflow values for the face are contiguous in energy group order.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>f</strong> – Face index local to the viewed cell. </p></li>
+<li><p><strong>g</strong> – First energy group to access. Use an index below the number of groups. </p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Borrowed pointer to group g, or nullptr if the face has no storage. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn15CellOutflowView3AddENSt6size_tEjd">
 <span class="target" id="classopensn_1_1_cell_outflow_view_1af4b13c7bd772cee669f547f5235f2c08"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">Add</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">f</span></span>, <span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">g</span></span>, <span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">intS_mu_psi</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn15CellOutflowView3AddENSt6size_tEjd" title="Link to this definition"></a><br /></dt>
 <dd><p>Add a contribution to one face-group outflow value when storage exists. </p>

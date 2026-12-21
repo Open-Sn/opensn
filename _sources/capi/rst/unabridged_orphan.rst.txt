@@ -1765,6 +1765,11 @@ Classes and Structs
 .. toctree::
    :maxdepth: 1
 
+   classopensn_1_1_mass_weighted_source_storage.rst
+
+.. toctree::
+   :maxdepth: 1
+
    classopensn_1_1_material_hull.rst
 
 .. toctree::
@@ -2031,6 +2036,11 @@ Classes and Structs
    :maxdepth: 1
 
    classopensn_1_1_simd.rst
+
+.. toctree::
+   :maxdepth: 1
+
+   classopensn_1_1_simd_allocator.rst
 
 .. toctree::
    :maxdepth: 1
@@ -3722,6 +3732,11 @@ Files
 .. toctree::
    :maxdepth: 1
 
+   file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_chunks_mass_weighted_source.h.rst
+
+.. toctree::
+   :maxdepth: 1
+
    file_framework_mesh_raytrace_material_hull.h.rst
 
 .. toctree::
@@ -4052,6 +4067,11 @@ Files
 .. toctree::
    :maxdepth: 1
 
+   file_framework_simd_simd_allocator.h.rst
+
+.. toctree::
+   :maxdepth: 1
+
    file_framework_simd_simd_avx.h.rst
 
 .. toctree::
@@ -4233,6 +4253,11 @@ Files
    :maxdepth: 1
 
    file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_communicators_sweep_send_window.h.rst
+
+.. toctree::
+   :maxdepth: 1
+
+   file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_sweep_setup_error.h.rst
 
 .. toctree::
    :maxdepth: 1

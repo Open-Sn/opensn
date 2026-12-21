@@ -97,7 +97,7 @@
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn10SweepChunk15GroupsetMomentsE">
 <span class="target" id="structopensn_1_1_sweep_chunk_1_1_groupset_moments"></span><span class="k"><span class="pre">struct</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GroupsetMoments</span></span></span><br /></dt>
 <dd><p>Where a sweep reads the groupset’s source moments and adds its flux moments. </p>
-<p>Moment m of group g of the groupset at node n is entry n * node_stride + m * moment_stride + group_offset + g of both arrays. Initialize it with braces, which zero any members left out. </p>
+<p>Moment m of group g of the groupset at node n is entry n * node_stride + m * moment_stride + group_offset + g of both arrays. Initialize it with braces, which zero any members left out. A chunk with the mass-weighted source does not read <code class="docutils literal notranslate"><a class="reference internal" href="#structopensn_1_1_sweep_chunk_1_1_groupset_moments_1ad1255bb107361d920310b435d6d5e7a1"><span class="std std-ref"><span class="pre">source</span></span></a></code>. It can be nullptr then. </p>
 <div class="breathe-sectiondef docutils container">
 <p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-functions">Public Functions</p>
 <dl class="cpp function">

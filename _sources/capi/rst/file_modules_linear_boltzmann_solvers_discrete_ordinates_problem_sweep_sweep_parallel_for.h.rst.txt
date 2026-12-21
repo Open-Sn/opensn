@@ -30,9 +30,15 @@ Includes
 --------
 
 
+- ``algorithm``
+
+- ``cstddef``
+
 - ``exception``
 
 - ``framework/gpu/device_binding.h`` (:ref:`file_framework_gpu_device_binding.h`)
+
+- ``modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/scheduler/spmd_threadpool.h`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_scheduler_spmd_threadpool.h`)
 
 - ``thread`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_scheduler_spmd_threadpool.h`)
 
@@ -54,5 +60,7 @@ Functions
 ---------
 
 
-- :ref:`exhale_function_namespaceopensn_1a315bfb0e24539afe8ca380d6350fd9c6`
+- :ref:`exhale_function_namespaceopensn_1a676c243c00979dafd237fa74b2730182`
+
+- :ref:`exhale_function_namespaceopensn_1a91ef66a8745b8c020475682cdf35661a`
 

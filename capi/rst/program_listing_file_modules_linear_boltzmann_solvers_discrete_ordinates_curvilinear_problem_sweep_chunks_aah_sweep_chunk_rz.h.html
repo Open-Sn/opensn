@@ -90,6 +90,7 @@
 
 <span class="cp">#pragma once</span>
 
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/simd/simd_allocator.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/sweep_chunk.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
 
@@ -99,6 +100,7 @@
 <span class="k">class</span><span class="w"> </span><span class="nc">LBSGroupset</span><span class="p">;</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">DiscreteOrdinatesProblem</span><span class="p">;</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">CurvilinearProductQuadrature</span><span class="p">;</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">OutflowBank</span><span class="p">;</span>
 
 <span class="cm">/**</span>
 <span class="cm"> * AAH sweep chunk for 2D r-z geometry.</span>
@@ -120,6 +122,8 @@
 <span class="w">  </span><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">NumNodes</span><span class="o">&gt;</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="n">Sweep_FixedN</span><span class="p">(</span><span class="n">AngleSet</span><span class="o">&amp;</span><span class="w"> </span><span class="n">angle_set</span><span class="p">);</span>
 
+<span class="w">  </span><span class="c1">/// Outflow bank of the problem. The problem keeps this object when it rebuilds the storage.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">OutflowBank</span><span class="o">&amp;</span><span class="w"> </span><span class="n">outflow_bank_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Curvilinear angular quadrature used for RZ streaming factors.</span>
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">CurvilinearProductQuadrature</span><span class="o">&amp;</span><span class="w"> </span><span class="n">curvilinear_quadrature_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Secondary spatial discretization cell matrices</span>
@@ -127,7 +131,7 @@
 <span class="w">  </span><span class="c1">/// Unknown manager.</span>
 <span class="w">  </span><span class="n">UnknownManager</span><span class="w"> </span><span class="n">unknown_manager_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Sweeping dependency angular intensity (for each polar level).</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">psi_sweep_</span><span class="p">;</span>
+<span class="w">  </span><span class="n">SimdVector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">psi_sweep_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Direction index to polar level mapping.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">direction_polar_level_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Number of groups solved in one block.</span>

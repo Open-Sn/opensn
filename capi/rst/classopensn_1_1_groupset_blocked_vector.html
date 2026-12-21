@@ -103,9 +103,10 @@
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn21GroupsetBlockedVectorE">
 <span class="target" id="classopensn_1_1_groupset_blocked_vector"></span><span class="k"><span class="pre">class</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GroupsetBlockedVector</span></span></span><a class="headerlink" href="#_CPPv4N6opensn21GroupsetBlockedVectorE" title="Link to this definition"></a><br /></dt>
 <dd><p>Owner of a local flux-moment vector, such as the scalar flux or the source moments: one contiguous buffer split into blocks, one per groupset, in the order of <a class="reference internal" href="classopensn_1_1_flux_moment_layout.html#classopensn_1_1_flux_moment_layout"><span class="std std-ref">FluxMomentLayout</span></a>. </p>
+<p>The buffer and each block start on a SIMD-width boundary. Block offsets follow <a class="reference internal" href="classopensn_1_1_flux_moment_layout.html#classopensn_1_1_flux_moment_layout_1a385bed8365d05ae13fcf967ba445ab41"><span class="std std-ref">FluxMomentLayout::ComputeBlockOffsets</span></a>. Up to <a class="reference internal" href="classopensn_1_1_flux_moment_layout.html#classopensn_1_1_flux_moment_layout_1a694f871d30107b3b88cc315b0fc8072c"><span class="std std-ref">FluxMomentLayout::GetBlockAlignment()</span></a> - 1 pad entries come before each block after the first. Resize zeros the pad entries. Fill and Assign preserve them, and Scale keeps them zero for a finite factor. Code that writes through Data must also preserve zero padding.</p>
 <p>Block(b) returns the current storage of block b. That is the owned storage, unless a <a class="reference internal" href="classopensn_1_1_groupset_blocked_vector_1_1_scoped_block_override.html#classopensn_1_1_groupset_blocked_vector_1_1_scoped_block_override"><span class="std std-ref">ScopedBlockOverride</span></a> redirects the block to other memory of the same size for the guard’s lifetime, for example to let a transport sweep write directly into a solver’s vector. Code that can run while a block is redirected must fetch the block with Block when it uses it and must not keep the span across calls. A read-only override makes the mutable Block throw, so code that only reads a block must use the const overload.</p>
 <p>Whole-vector access (Data, Fill, Scale, Assign) requires that no block is redirected and throws std::logic_error otherwise, so it cannot silently read or write stale owned storage.</p>
-<p>The buffer can also hold a tail: spare entries directly after the last block, which a solver can use to extend the last block’s storage with unknowns that are not flux moments (see ReserveTail and OwnedBlockWithTail). The tail is not part of the vector: Size, Empty, Data, Fill, Scale and Assign cover the blocks only.</p>
+<p>The buffer can also hold a tail: spare entries directly after the last block, which a solver can use to extend the last block’s storage with unknowns that are not flux moments (see ReserveTail and OwnedBlockWithTail). The tail is not part of the vector: Size, Empty, Data, Fill, Scale and Assign cover the blocks and the pad entries between them only.</p>
 <p>Fill, Scale and Assign keep the buffer address. Only Resize and ReserveTail can reallocate the buffer, and they then increment GetGeneration, so holders of pointers into the owned storage can detect that they are stale.</p>
 <p>Installing and releasing overrides is not thread safe: do it outside threaded regions. </p>
 <div class="breathe-sectiondef docutils container">
@@ -118,7 +119,16 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn21GroupsetBlockedVector21GroupsetBlockedVectorERKNSt6vectorINSt6size_tEEE">
 <span class="target" id="classopensn_1_1_groupset_blocked_vector_1a7917793daaa3cac9c71bcea4ac1fab7e"></span><span class="k"><span class="pre">explicit</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GroupsetBlockedVector</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">block_sizes</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn21GroupsetBlockedVector21GroupsetBlockedVectorERKNSt6vectorINSt6size_tEEE" title="Link to this definition"></a><br /></dt>
-<dd><p>Allocates zero-filled blocks with the given entry counts. </p>
+<dd><p>Zero-filled vector with a specified block layout. </p>
+<p>Use the offsets from <a class="reference internal" href="classopensn_1_1_flux_moment_layout.html#classopensn_1_1_flux_moment_layout_1a385bed8365d05ae13fcf967ba445ab41"><span class="std std-ref">FluxMomentLayout::ComputeBlockOffsets</span></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>block_sizes</strong> – Entry count of each groupset block. </p>
+</dd>
+<dt class="field-even">Throws<span class="colon">:</span></dt>
+<dd class="field-even"><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">length_error</span></span></span> – If the block layout exceeds the vector size limit. </p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">
@@ -149,8 +159,19 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn21GroupsetBlockedVector6ResizeERKNSt6vectorINSt6size_tEEE">
 <span class="target" id="classopensn_1_1_groupset_blocked_vector_1a0a214c14964ab780003ef00f46c0fb97"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">Resize</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">block_sizes</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn21GroupsetBlockedVector6ResizeERKNSt6vectorINSt6size_tEEE" title="Link to this definition"></a><br /></dt>
-<dd><p>Sets the block entry counts and every entry, including the tail, to zero. </p>
-<p>Keeps the tail capacity. The generation changes when the block sizes or the buffer address change. Throws std::logic_error while a block is redirected. </p>
+<dd><p>Resize the blocks and zero the storage. </p>
+<p>Use the offsets from <a class="reference internal" href="classopensn_1_1_flux_moment_layout.html#classopensn_1_1_flux_moment_layout_1a385bed8365d05ae13fcf967ba445ab41"><span class="std std-ref">FluxMomentLayout::ComputeBlockOffsets</span></a> and retain the tail capacity. Zero the block entries, padding, and tail. The generation changes when the layout or address changes.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>block_sizes</strong> – New entry count of each groupset block. </p>
+</dd>
+<dt class="field-even">Throws<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">logic_error</span></span></span> – If any block has an active override. </p></li>
+<li><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">length_error</span></span></span> – If the block layout and tail exceed the vector size limit. </p></li>
+</ul>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">
@@ -180,12 +201,22 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn21GroupsetBlockedVector12GetBlockSizeENSt6size_tE">
 <span class="target" id="classopensn_1_1_groupset_blocked_vector_1ae93aaf8849d88b3852da4b537fce63e4"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetBlockSize</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">block</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn21GroupsetBlockedVector12GetBlockSizeENSt6size_tE" title="Link to this definition"></a><br /></dt>
-<dd></dd></dl>
+<dd><p>Return the entry count of a groupset block. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>block</strong> – Valid zero-based block index. </p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Number of entries in the block, excluding padding. </p>
+</dd>
+</dl>
+</dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn21GroupsetBlockedVector4SizeEv">
 <span class="target" id="classopensn_1_1_groupset_blocked_vector_1a7b4bee4c5517c90fbdb664819e528faa"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">Size</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn21GroupsetBlockedVector4SizeEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Total entry count of all blocks, without the tail. </p>
+<dd><p>Return the size of the whole vector. </p>
+<p>Count the block entries and padding before the tail. For a <a class="reference internal" href="classopensn_1_1_flux_moment_layout.html#classopensn_1_1_flux_moment_layout"><span class="std std-ref">FluxMomentLayout</span></a>, this is GetStorageSize(). </p>
 </dd></dl>
 
 <dl class="cpp function">
@@ -238,7 +269,16 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn21GroupsetBlockedVector4DataEv">
 <span class="target" id="classopensn_1_1_groupset_blocked_vector_1a1a5af1a5ccdd88eae6b64f02a9969685"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">span</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">Data</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn21GroupsetBlockedVector4DataEv" title="Link to this definition"></a><br /></dt>
-<dd><p>The whole owned vector, without the tail. Throws std::logic_error while a block is redirected. </p>
+<dd><p>Return the writable portion of the owned vector before the tail. </p>
+<p>The span includes padding. Writes must preserve zero padding.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Throws<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">logic_error</span></span></span> – If any block has an active override. </p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Span of the owned block entries and padding. </p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">
@@ -264,7 +304,16 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn21GroupsetBlockedVector4FillEd">
 <span class="target" id="classopensn_1_1_groupset_blocked_vector_1a145fafd2b616eec1bf536dca3936c7ff"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">Fill</span></span></span><span class="sig-paren">(</span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">value</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn21GroupsetBlockedVector4FillEd" title="Link to this definition"></a><br /></dt>
-<dd><p>Sets every entry. Throws std::logic_error while a block is redirected. </p>
+<dd><p>Fill every block with a value. </p>
+<p>Padding retains its value.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>value</strong> – Value to write to each block entry. </p>
+</dd>
+<dt class="field-even">Throws<span class="colon">:</span></dt>
+<dd class="field-even"><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">logic_error</span></span></span> – If any block has an active override. </p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">
@@ -276,8 +325,19 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn21GroupsetBlockedVector6AssignENSt4spanIKdEE">
 <span class="target" id="classopensn_1_1_groupset_blocked_vector_1a90647c80d302bfb6300c6e9abae52718"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">Assign</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">span</span></span><span class="p"><span class="pre">&lt;</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">values</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn21GroupsetBlockedVector6AssignENSt4spanIKdEE" title="Link to this definition"></a><br /></dt>
-<dd><p>Copies <code class="docutils literal notranslate"><span class="pre">values</span></code> into the whole buffer; <code class="docutils literal notranslate"><span class="pre">values</span></code> may be the buffer itself, but must not otherwise overlap it. </p>
-<p>Throws std::invalid_argument unless <code class="docutils literal notranslate"><span class="pre">values</span></code> has <a class="reference internal" href="#classopensn_1_1_groupset_blocked_vector_1a7b4bee4c5517c90fbdb664819e528faa"><span class="std std-ref">Size()</span></a> entries, and std::logic_error while a block is redirected. </p>
+<dd><p>Copy flux-moment block entries from another vector. </p>
+<p>Copy the blocks and preserve the padding. The source may be the owned buffer itself. Any other overlap is invalid.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>values</strong> – Whole vector with the same block offsets. </p>
+</dd>
+<dt class="field-even">Throws<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">invalid_argument</span></span></span> – If values does not contain <a class="reference internal" href="#classopensn_1_1_groupset_blocked_vector_1a7b4bee4c5517c90fbdb664819e528faa"><span class="std std-ref">Size()</span></a> entries. </p></li>
+<li><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">logic_error</span></span></span> – If any block has an active override. </p></li>
+</ul>
+</dd>
+</dl>
 </dd></dl>
 
 </div>

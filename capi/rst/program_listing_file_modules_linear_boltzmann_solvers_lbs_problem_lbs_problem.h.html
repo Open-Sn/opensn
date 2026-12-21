@@ -223,8 +223,9 @@
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Supported solution-vector operations. Those on phi and the source moments act on the whole</span>
 <span class="cm">   * owned vectors and throw std::logic_error while a block is redirected (see</span>
-<span class="cm">   * GroupsetBlockedVector). The SetFrom operations throw std::invalid_argument unless the input has</span>
-<span class="cm">   * one entry per local flux-moment unknown.</span>
+<span class="cm">   * GroupsetBlockedVector). The SetFrom operations throw std::invalid_argument unless the input is</span>
+<span class="cm">   * a whole vector in the flux-moment layout, with FluxMomentLayout::GetStorageSize() entries.</span>
+<span class="cm">   * They copy the block entries and preserve the existing padding.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ZeroPhi</span><span class="p">();</span>
 <span class="w">  </span><span class="cm">/**</span>
@@ -407,7 +408,9 @@
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Returns the index map of the local flux-moment vectors (phi, q, external-source moments, and</span>
 <span class="cm">   * temporaries of the same size). Index these vectors only through this map or</span>
-<span class="cm">   * CellLBSView::MapDOF, which uses it. Valid after the problem is built.</span>
+<span class="cm">   * CellLBSView::MapDOF, which uses it. A whole vector has FluxMomentLayout::GetStorageSize()</span>
+<span class="cm">   * entries, which include zero pad entries between the groupset blocks. Valid after the problem</span>
+<span class="cm">   * is built.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">FluxMomentLayout</span><span class="o">&amp;</span><span class="w"> </span><span class="nf">GetFluxMomentLayout</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">flux_moment_layout_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 

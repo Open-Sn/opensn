@@ -1,0 +1,17 @@
+.. _exhale_class_classopensn_1_1_mass_weighted_source_storage:
+
+Class MassWeightedSourceStorage
+===============================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_chunks_mass_weighted_source.h`
+
+
+Class Documentation
+-------------------
+
+
+.. doxygenclass:: opensn::MassWeightedSourceStorage
+   :project: opensn
+   :members:
+   :protected-members:
+   :undoc-members:

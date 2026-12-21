@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a5d2c5802a38a4fa75b9c646b981d3399:
+
+Function opensn::ComputeMassWeightedSource
+==========================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_chunks_mass_weighted_source.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::ComputeMassWeightedSource(const std::vector<UnitCellMatrices>&, const std::vector<CellLBSView>&, std::span<const double>, unsigned int, unsigned int, std::size_t, std::span<double>, std::size_t, SPMD_ThreadPool *)
+   :project: opensn

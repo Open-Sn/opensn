@@ -36,6 +36,8 @@ Includes
 
 - ``cstdint``
 
+- ``framework/simd/simd_allocator.h`` (:ref:`file_framework_simd_simd_allocator.h`)
+
 - ``span``
 
 - ``type_traits``

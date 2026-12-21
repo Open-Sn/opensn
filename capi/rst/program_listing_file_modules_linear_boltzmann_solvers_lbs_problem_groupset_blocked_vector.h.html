@@ -90,6 +90,7 @@
 
 <span class="cp">#pragma once</span>
 
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/simd/simd_allocator.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cassert&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstddef&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span>
@@ -108,6 +109,12 @@
 <span class="cm"> * Owner of a local flux-moment vector, such as the scalar flux or the source moments: one</span>
 <span class="cm"> * contiguous buffer split into blocks, one per groupset, in the order of FluxMomentLayout.</span>
 <span class="cm"> *</span>
+<span class="cm"> * The buffer and each block start on a SIMD-width boundary. Block offsets follow</span>
+<span class="cm"> * FluxMomentLayout::ComputeBlockOffsets. Up to FluxMomentLayout::GetBlockAlignment() - 1 pad</span>
+<span class="cm"> * entries come before each block after the first. Resize zeros the pad entries. Fill and Assign</span>
+<span class="cm"> * preserve them, and Scale keeps them zero for a finite factor. Code that writes through Data</span>
+<span class="cm"> * must also preserve zero padding.</span>
+<span class="cm"> *</span>
 <span class="cm"> * Block(b) returns the current storage of block b. That is the owned storage, unless a</span>
 <span class="cm"> * ScopedBlockOverride redirects the block to other memory of the same size for the guard's</span>
 <span class="cm"> * lifetime, for example to let a transport sweep write directly into a solver's vector. Code that</span>
@@ -121,7 +128,7 @@
 <span class="cm"> * The buffer can also hold a tail: spare entries directly after the last block, which a solver</span>
 <span class="cm"> * can use to extend the last block's storage with unknowns that are not flux moments (see</span>
 <span class="cm"> * ReserveTail and OwnedBlockWithTail). The tail is not part of the vector: Size, Empty, Data, Fill,</span>
-<span class="cm"> * Scale and Assign cover the blocks only.</span>
+<span class="cm"> * Scale and Assign cover the blocks and the pad entries between them only.</span>
 <span class="cm"> *</span>
 <span class="cm"> * Fill, Scale and Assign keep the buffer address. Only Resize and ReserveTail can reallocate the</span>
 <span class="cm"> * buffer, and they then increment GetGeneration, so holders of pointers into the owned storage can</span>
@@ -136,7 +143,14 @@
 
 <span class="w">  </span><span class="n">GroupsetBlockedVector</span><span class="p">()</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">default</span><span class="p">;</span>
 
-<span class="w">  </span><span class="c1">/// Allocates zero-filled blocks with the given entry counts.</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Zero-filled vector with a specified block layout.</span>
+<span class="cm">   *</span>
+<span class="cm">   * Use the offsets from FluxMomentLayout::ComputeBlockOffsets.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param block_sizes Entry count of each groupset block.</span>
+<span class="cm">   * \throw std::length_error If the block layout exceeds the vector size limit.</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="k">explicit</span><span class="w"> </span><span class="n">GroupsetBlockedVector</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">block_sizes</span><span class="p">);</span>
 
 <span class="w">  </span><span class="c1">// Overrides point at the vector, so it can be neither copied nor moved.</span>
@@ -147,9 +161,15 @@
 <span class="w">  </span><span class="o">~</span><span class="n">GroupsetBlockedVector</span><span class="p">()</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">default</span><span class="p">;</span>
 
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Sets the block entry counts and every entry, including the tail, to zero. Keeps the tail</span>
-<span class="cm">   * capacity. The generation changes when the block sizes or the buffer address change. Throws</span>
-<span class="cm">   * std::logic_error while a block is redirected.</span>
+<span class="cm">   * Resize the blocks and zero the storage.</span>
+<span class="cm">   *</span>
+<span class="cm">   * Use the offsets from FluxMomentLayout::ComputeBlockOffsets and retain the tail capacity.</span>
+<span class="cm">   * Zero the block entries, padding, and tail. The generation changes when the layout or address</span>
+<span class="cm">   * changes.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param block_sizes New entry count of each groupset block.</span>
+<span class="cm">   * \throw std::logic_error If any block has an active override.</span>
+<span class="cm">   * \throw std::length_error If the block layout and tail exceed the vector size limit.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Resize</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">block_sizes</span><span class="p">);</span>
 
@@ -173,13 +193,24 @@
 <span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">block_offset_</span><span class="p">[</span><span class="n">block</span><span class="p">];</span>
 <span class="w">  </span><span class="p">}</span>
 
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return the entry count of a groupset block.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param block Valid zero-based block index.</span>
+<span class="cm">   * \return Number of entries in the block, excluding padding.</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">GetBlockSize</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">block</span><span class="p">)</span><span class="w"> </span><span class="k">const</span>
 <span class="w">  </span><span class="p">{</span>
 <span class="w">    </span><span class="n">assert</span><span class="p">(</span><span class="n">block</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">GetNumBlocks</span><span class="p">()</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="s">"GroupsetBlockedVector: block out of range."</span><span class="p">);</span>
-<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">block_offset_</span><span class="p">[</span><span class="n">block</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">block_offset_</span><span class="p">[</span><span class="n">block</span><span class="p">];</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">block_size_</span><span class="p">[</span><span class="n">block</span><span class="p">];</span>
 <span class="w">  </span><span class="p">}</span>
 
-<span class="w">  </span><span class="c1">/// Total entry count of all blocks, without the tail.</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return the size of the whole vector.</span>
+<span class="cm">   *</span>
+<span class="cm">   * Count the block entries and padding before the tail. For a FluxMomentLayout, this is</span>
+<span class="cm">   * GetStorageSize().</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">Size</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">block_offset_</span><span class="p">.</span><span class="n">back</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
 
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">Empty</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">Size</span><span class="p">()</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
@@ -234,7 +265,14 @@
 <span class="cm">   */</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">OwnedBlockWithTail</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">block</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">tail_size</span><span class="p">);</span>
 
-<span class="w">  </span><span class="c1">/// The whole owned vector, without the tail. Throws std::logic_error while a block is redirected.</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return the writable portion of the owned vector before the tail.</span>
+<span class="cm">   *</span>
+<span class="cm">   * The span includes padding. Writes must preserve zero padding.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \return Span of the owned block entries and padding.</span>
+<span class="cm">   * \throw std::logic_error If any block has an active override.</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">Data</span><span class="p">()</span>
 <span class="w">  </span><span class="p">{</span>
 <span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">IsRedirected</span><span class="p">())</span>
@@ -263,16 +301,28 @@
 <span class="cm">   */</span>
 <span class="w">  </span><span class="n">GroupsetBlockedSpan</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">ConstBlocks</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
-<span class="w">  </span><span class="c1">/// Sets every entry. Throws std::logic_error while a block is redirected.</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Fill every block with a value.</span>
+<span class="cm">   *</span>
+<span class="cm">   * Padding retains its value.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param value Value to write to each block entry.</span>
+<span class="cm">   * \throw std::logic_error If any block has an active override.</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Fill</span><span class="p">(</span><span class="kt">double</span><span class="w"> </span><span class="n">value</span><span class="p">);</span>
 
 <span class="w">  </span><span class="c1">/// Multiplies every entry by `factor`. Throws std::logic_error while a block is redirected.</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Scale</span><span class="p">(</span><span class="kt">double</span><span class="w"> </span><span class="n">factor</span><span class="p">);</span>
 
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Copies `values` into the whole buffer; `values` may be the buffer itself, but must not</span>
-<span class="cm">   * otherwise overlap it. Throws std::invalid_argument unless `values` has Size() entries, and</span>
-<span class="cm">   * std::logic_error while a block is redirected.</span>
+<span class="cm">   * Copy flux-moment block entries from another vector.</span>
+<span class="cm">   *</span>
+<span class="cm">   * Copy the blocks and preserve the padding. The source may be the owned buffer itself. Any other</span>
+<span class="cm">   * overlap is invalid.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param values Whole vector with the same block offsets.</span>
+<span class="cm">   * \throw std::invalid_argument If values does not contain Size() entries.</span>
+<span class="cm">   * \throw std::logic_error If any block has an active override.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Assign</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">values</span><span class="p">);</span>
 
@@ -290,10 +340,17 @@
 <span class="w">  </span><span class="p">[[</span><span class="na">noreturn</span><span class="p">]]</span><span class="w"> </span><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">ThrowReadOnlyBlock</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">block</span><span class="p">);</span>
 <span class="w">  </span><span class="p">[[</span><span class="na">noreturn</span><span class="p">]]</span><span class="w"> </span><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">ThrowRedirected</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="o">*</span><span class="w"> </span><span class="n">operation</span><span class="p">);</span>
 
-<span class="w">  </span><span class="c1">/// The blocks, in order, followed by the tail.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">data_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Offset of each block, followed by the total entry count of the blocks.</span>
+<span class="w">  </span><span class="c1">/// The blocks, in order, followed by the tail. The buffer starts on a SIMD-width boundary.</span>
+<span class="w">  </span><span class="n">SimdVector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">data_</span><span class="p">;</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Offsets of the blocks followed by the end of the last block.</span>
+<span class="cm">   *</span>
+<span class="cm">   * See FluxMomentLayout::ComputeBlockOffsets.</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">block_offset_</span><span class="p">{</span><span class="mi">0</span><span class="p">};</span>
+<span class="w">  </span><span class="c1">/// Entry count of each block, without pad entries.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">block_size_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Current override for each groupset block.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">Redirect</span><span class="o">&gt;</span><span class="w"> </span><span class="n">redirect_</span><span class="p">;</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_redirected_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">generation_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
@@ -387,7 +444,7 @@
 
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Blocks of `buffer`, a whole vector in the order of `layout`. Throws std::invalid_argument</span>
-<span class="cm">   * unless `buffer` has layout.GetNumLocalDOFs() entries.</span>
+<span class="cm">   * unless `buffer` has layout.GetStorageSize() entries.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="n">GroupsetBlockedSpan</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;</span><span class="w"> </span><span class="n">buffer</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">FluxMomentLayout</span><span class="o">&amp;</span><span class="w"> </span><span class="n">layout</span><span class="p">);</span>
 

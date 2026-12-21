@@ -42,6 +42,8 @@ Includes
 
 - ``framework/mesh/mesh/mesh.h`` (:ref:`file_framework_mesh_mesh_mesh.h`)
 
+- ``framework/simd/simd_allocator.h`` (:ref:`file_framework_simd_simd_allocator.h`)
+
 - ``framework/utils/error.h`` (:ref:`file_framework_utils_error.h`)
 
 - ``modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_discrete_ordinates_problem.h`)
@@ -57,6 +59,8 @@ Includes
 - ``modules/linear_boltzmann_solvers/lbs_problem/lbs_structs.h`` (:ref:`file_modules_linear_boltzmann_solvers_lbs_problem_lbs_structs.h`)
 
 - ``modules/linear_boltzmann_solvers/lbs_problem/lbs_view.h`` (:ref:`file_modules_linear_boltzmann_solvers_lbs_problem_lbs_view.h`)
+
+- ``span``
 
 
 
@@ -86,6 +90,4 @@ Functions
 - :ref:`exhale_function_namespaceopensn_1aa9b93a1e6b8cdf6eda2f96c2848de8c2`
 
 - :ref:`exhale_function_namespaceopensn_1a911885d7f796205c4c7581a5d8ae68a6`
-
-- :ref:`exhale_function_namespaceopensn_1ab0d087da54d00a5eda5a44f10aa0e792`
 

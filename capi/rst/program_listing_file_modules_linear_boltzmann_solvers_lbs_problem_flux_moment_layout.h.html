@@ -116,6 +116,12 @@
 <span class="cm"> * groupset order. Local nodes are numbered cell by cell, so a block is also in [cell][node] order.</span>
 <span class="cm"> * With one groupset this is [node][moment][group].</span>
 <span class="cm"> *</span>
+<span class="cm"> * Each block starts at a multiple of the SIMD width in doubles (GetBlockAlignment()).</span>
+<span class="cm"> * With SIMD-aligned storage, such as GroupsetBlockedVector, each block is aligned.</span>
+<span class="cm"> * Up to GetBlockAlignment() - 1 zero pad entries sit between blocks. Index maps skip</span>
+<span class="cm"> * these entries, and the zeros contribute nothing to whole-vector norms and dot products.</span>
+<span class="cm"> * Each block contains only its groupset's unknowns, so a solver can alias it directly.</span>
+<span class="cm"> *</span>
 <span class="cm"> * MapDOF gives the index in the whole vector. MapBlockDOF gives the index within the block of the</span>
 <span class="cm"> * group's groupset, for code that holds one block, such as a GroupsetBlockedVector block. The</span>
 <span class="cm"> * index in the whole vector is the block-relative index plus GetBlockOffset of that block.</span>
@@ -142,8 +148,19 @@
 <span class="w">                   </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">num_groups</span><span class="p">,</span>
 <span class="w">                   </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">GroupRange</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">groupsets</span><span class="p">);</span>
 
-<span class="w">  </span><span class="c1">/// Number of local entries: nodes x moments x groups.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">GetNumLocalDOFs</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">num_local_dofs_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return the entry count for allocating a whole local vector.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \return Number of block entries and intervening padding.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">GetStorageSize</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">block_offset_</span><span class="p">.</span><span class="n">back</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Count the local flux-moment unknowns.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \return Product of the node, moment, and group counts, excluding padding.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">GetNumLocalDOFs</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">num_local_unknowns_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="nf">GetNumLocalNodes</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">num_local_nodes_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
@@ -154,19 +171,50 @@
 <span class="w">  </span><span class="c1">/// Number of blocks: one per groupset, in groupset order.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">GetNumBlocks</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">block_offset_</span><span class="p">.</span><span class="n">size</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
-<span class="w">  </span><span class="c1">/// Index in the whole vector of the first entry of block `block`.</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Locate a groupset block in the whole vector.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param block Valid zero-based groupset block index.</span>
+<span class="cm">   * \return Starting offset, a multiple of GetBlockAlignment().</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">GetBlockOffset</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">block</span><span class="p">)</span><span class="w"> </span><span class="k">const</span>
 <span class="w">  </span><span class="p">{</span>
 <span class="w">    </span><span class="n">assert</span><span class="p">(</span><span class="n">block</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">GetNumBlocks</span><span class="p">()</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="s">"FluxMomentLayout::GetBlockOffset block out of range."</span><span class="p">);</span>
 <span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">block_offset_</span><span class="p">[</span><span class="n">block</span><span class="p">];</span>
 <span class="w">  </span><span class="p">}</span>
 
-<span class="w">  </span><span class="c1">/// Number of entries of block `block`: nodes x moments x (groups of its groupset).</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Count the entries in a groupset block.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param block Valid zero-based groupset block index.</span>
+<span class="cm">   * \return Product of the node, moment, and groupset group counts, excluding padding.</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">GetBlockSize</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">block</span><span class="p">)</span><span class="w"> </span><span class="k">const</span>
 <span class="w">  </span><span class="p">{</span>
 <span class="w">    </span><span class="n">assert</span><span class="p">(</span><span class="n">block</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">GetNumBlocks</span><span class="p">()</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="s">"FluxMomentLayout::GetBlockSize block out of range."</span><span class="p">);</span>
-<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">block_offset_</span><span class="p">[</span><span class="n">block</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">block_offset_</span><span class="p">[</span><span class="n">block</span><span class="p">];</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">block_size_</span><span class="p">[</span><span class="n">block</span><span class="p">];</span>
 <span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return the alignment of each block offset.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \return SIMD width in doubles, as used by SimdAllocator, or 1 in a build without SIMD</span>
+<span class="cm">   * instructions.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">GetBlockAlignment</span><span class="p">();</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Compute the aligned offsets of groupset blocks.</span>
+<span class="cm">   *</span>
+<span class="cm">   * Each block starts at the end of the previous block, rounded up to a multiple of</span>
+<span class="cm">   * GetBlockAlignment().</span>
+<span class="cm">   * FluxMomentLayout and GroupsetBlockedVector both use these offsets.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param block_sizes Entry count of each block, in order.</span>
+<span class="cm">   * \return Block offsets followed by the end of the last block, which is the whole-vector size.</span>
+<span class="cm">   * \throw std::length_error If aligned offsets exceed the index range.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">ComputeBlockOffsets</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">block_sizes</span><span class="p">);</span>
 
 <span class="w">  </span><span class="c1">/// Entry count of every block, in block order.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">GetBlockSizes</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
@@ -217,15 +265,23 @@
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">IsNodeMomentGroupOrder</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">node_moment_group_order_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Returns a copy of `values`, given in this layout, in [node][moment][group] order: the order of</span>
-<span class="cm">   * flux-moment files and of the Python flux accessors. Throws std::invalid_argument when</span>
-<span class="cm">   * `values` does not have GetNumLocalDOFs() entries.</span>
+<span class="cm">   * Copy flux moments into node, moment, and group order.</span>
+<span class="cm">   *</span>
+<span class="cm">   * Flux-moment files and Python flux accessors use this order.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param values Input in this layout, with GetStorageSize() entries.</span>
+<span class="cm">   * \return Copy in node, moment, and group order with GetNumLocalDOFs() entries and no</span>
+<span class="cm">   * padding.</span>
+<span class="cm">   * \throw std::invalid_argument If values has a different size.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">ToNodeMomentGroupOrder</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">values</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Returns a copy of `values`, given in [node][moment][group] order, in this layout. Throws</span>
-<span class="cm">   * std::invalid_argument when `values` does not have GetNumLocalDOFs() entries.</span>
+<span class="cm">   * Copy flux moments into this layout.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param values Input in node, moment, and group order, with GetNumLocalDOFs() entries.</span>
+<span class="cm">   * \return Copy in this layout with GetStorageSize() entries and zero padding.</span>
+<span class="cm">   * \throw std::invalid_argument If values has a different size.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">FromNodeMomentGroupOrder</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">values</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
@@ -233,7 +289,7 @@
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">num_local_nodes_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">num_moments_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">num_groups_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_local_dofs_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_local_unknowns_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">node_moment_group_order_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">true</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Index of node 0, moment 0 for each group.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">group_base_</span><span class="p">;</span>
@@ -243,8 +299,10 @@
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">group_block_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Index of node 0, moment 0 for each group, within its block.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">group_block_base_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Offset of each block, followed by the total entry count.</span>
+<span class="w">  </span><span class="c1">/// Offset of each block, followed by the whole-vector size. See ComputeBlockOffsets.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">block_offset_</span><span class="p">{</span><span class="mi">0</span><span class="p">};</span>
+<span class="w">  </span><span class="c1">/// Entry count of each block, without pad entries.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">block_size_</span><span class="p">;</span>
 <span class="p">};</span>
 
 <span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn</span>

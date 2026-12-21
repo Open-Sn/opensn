@@ -17,6 +17,7 @@ Files
 -----
 
 - :ref:`file_framework_simd_simd.h`
+- :ref:`file_framework_simd_simd_allocator.h`
 - :ref:`file_framework_simd_simd_avx.h`
 - :ref:`file_framework_simd_simd_avx512.h`
 - :ref:`file_framework_simd_simd_impl.h`

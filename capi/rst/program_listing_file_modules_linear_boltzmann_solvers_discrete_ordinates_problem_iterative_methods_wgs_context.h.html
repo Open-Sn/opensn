@@ -231,8 +231,11 @@
 <span class="cm">   */</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">GetSourceScratch</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">size</span><span class="p">);</span>
 
-<span class="w">  </span><span class="c1">/// Frees the scratch buffer. Call only when no guard is active and no caller holds its address.</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ReleaseSourceScratch</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">source_scratch_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Frees the scratch buffer and the problem's mass-weighted source. Call only between sweeps, when</span>
+<span class="cm">   * no guard is active and no caller holds the address of the scratch buffer.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ReleaseSourceScratch</span><span class="p">();</span>
 
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * BUILD_SOURCE_MOMENTS_ON_DEVICE when GPU source moments are enabled and the source moments are</span>

@@ -30,6 +30,8 @@ Includes
 --------
 
 
+- ``cmath``
+
 - ``cstdint``
 
 - ``framework/simd/simd_scalar.h`` (:ref:`file_framework_simd_simd_scalar.h`)
@@ -40,7 +42,18 @@ Included By
 -----------
 
 
+- :ref:`file_framework_simd_simd_allocator.h`
+
 - :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_chunks_avx_sweep_chunk_utils.h`
 
+- :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_chunks_sweep_chunk.h`
 
+
+
+
+Namespaces
+----------
+
+
+- :ref:`namespace_opensn`
 

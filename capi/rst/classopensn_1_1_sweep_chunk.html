@@ -250,19 +250,25 @@
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn10SweepChunk10BeginSweepEv">
 <span class="target" id="classopensn_1_1_sweep_chunk_1a532cd6dc5a5a09543767a550d932726c"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">BeginSweep</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn10SweepChunk10BeginSweepEv" title="Link to this definition"></a><br /></dt>
 <dd><p>Prepares the chunk for a sweep. </p>
-<p>The sweep scheduler calls this before the first angle set of a sweep, after the destination flux moments of the groupset are zeroed. A chunk with compact groupset moments copies the groupset’s source moments here. </p>
+<p>The sweep scheduler calls this before the first angle set of a sweep, after the destination flux moments of the groupset are zeroed. A chunk with the mass-weighted source computes it here from the current source moments. Otherwise a chunk with compact groupset moments copies the groupset’s source moments here. </p>
 </dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn10SweepChunk8EndSweepEv">
 <span class="target" id="classopensn_1_1_sweep_chunk_1af180a78ae99ed25d8ac502167994d212"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">EndSweep</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn10SweepChunk8EndSweepEv" title="Link to this definition"></a><br /></dt>
 <dd><p>Finishes a sweep of the chunk. </p>
-<p>The sweep scheduler calls this after the last angle set of a sweep. A chunk with compact groupset moments copies the groupset’s flux moments to the destination here. </p>
+<p>The sweep scheduler calls this after the last angle set of a sweep. A chunk with compact groupset moments copies the groupset’s flux moments to the destination here. A chunk with the mass-weighted source releases its storage here. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn10SweepChunk25ReleaseMassWeightedSourceEv">
+<span class="target" id="classopensn_1_1_sweep_chunk_1aa8b7a44b4e9fa3a135b94c12dc49c5a4"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ReleaseMassWeightedSource</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">noexcept</span></span><a class="headerlink" href="#_CPPv4N6opensn10SweepChunk25ReleaseMassWeightedSourceEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Release the mass source without publishing incomplete flux. </p>
 </dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn10SweepChunkD0Ev">
-<span class="target" id="classopensn_1_1_sweep_chunk_1a8688d3682670c7a8981d384f74972399"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">~SweepChunk</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">default</span></span><a class="headerlink" href="#_CPPv4N6opensn10SweepChunkD0Ev" title="Link to this definition"></a><br /></dt>
+<span class="target" id="classopensn_1_1_sweep_chunk_1ae8f71d9e93df40229b042efbf077b227"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">~SweepChunk</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn10SweepChunkD0Ev" title="Link to this definition"></a><br /></dt>
 <dd></dd></dl>
 
 </div>
@@ -290,6 +296,45 @@
 <span class="target" id="classopensn_1_1_sweep_chunk_1ab8ba20f277fa67635c3f98502ad3024a"></span><a class="reference internal" href="#_CPPv4N6opensn10SweepChunk15GroupsetMomentsE" title="opensn::SweepChunk::GroupsetMoments"><span class="n"><span class="pre">GroupsetMoments</span></span></a><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetGroupsetMoments</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn10SweepChunk18GetGroupsetMomentsEv" title="Link to this definition"></a><br /></dt>
 <dd><p>Where the current sweep reads the source moments and adds the flux moments, within the groupset blocks fetched by FetchFluxBlocks. </p>
 <p>Call it during a sweep. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn10SweepChunk24EnableMassWeightedSourceENSt10shared_ptrI25MassWeightedSourceStorageEE">
+<span class="target" id="classopensn_1_1_sweep_chunk_1acc40aa653ed2dc553ec31a01083975b7"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">EnableMassWeightedSource</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">shared_ptr</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="classopensn_1_1_mass_weighted_source_storage.html#_CPPv4N6opensn25MassWeightedSourceStorageE" title="opensn::MassWeightedSourceStorage"><span class="n"><span class="pre">MassWeightedSourceStorage</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">storage</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn10SweepChunk24EnableMassWeightedSourceENSt10shared_ptrI25MassWeightedSourceStorageEE" title="Link to this definition"></a><br /></dt>
+<dd><p>Make the sweeps of this chunk apply the cell mass matrices to the source moments one time. </p>
+<p>Each sweep then computes M q for each cell, moment and group in <a class="reference internal" href="#classopensn_1_1_sweep_chunk_1a532cd6dc5a5a09543767a550d932726c"><span class="std std-ref">BeginSweep()</span></a>, see <a class="reference internal" href="function_namespaceopensn_1a5d2c5802a38a4fa75b9c646b981d3399.html#namespaceopensn_1a5d2c5802a38a4fa75b9c646b981d3399"><span class="std std-ref">ComputeMassWeightedSource()</span></a>. The kernels read the angular source of a direction from M q and do not apply M to it. This is the same equation, with a different order of sums. In curvilinear geometry M includes the coordinate weight r or r^2. The time-dependent term M psi^n / (v theta dt) depends on the direction, so the kernels still apply M to it for each direction. The chunk uses this only if <a class="reference internal" href="function_namespaceopensn_1a390bf623999843d1aacc31b9c7a5454a.html#namespaceopensn_1a390bf623999843d1aacc31b9c7a5454a"><span class="std std-ref">MassWeightedSourceSavesWork()</span></a> is true for the directions of the groupset, the moments and the smallest cell. Otherwise this function does nothing. A chunk calls this only if every kernel that it runs reads <a class="reference internal" href="#classopensn_1_1_sweep_chunk_1a78ffd9d44df8da2c1b54e91151ee74c2"><span class="std std-ref">GetMassWeightedSource()</span></a> when it is not empty.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>storage</strong> – Storage that the host chunks of the problem share. A sweep holds it. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn10SweepChunk21GetMassWeightedSourceEv">
+<span class="target" id="classopensn_1_1_sweep_chunk_1a78ffd9d44df8da2c1b54e91151ee74c2"></span><a class="reference internal" href="#_CPPv4N6opensn10SweepChunk15GroupsetMomentsE" title="opensn::SweepChunk::GroupsetMoments"><span class="n"><span class="pre">GroupsetMoments</span></span></a><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetMassWeightedSource</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn10SweepChunk21GetMassWeightedSourceEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Mass-weighted source of the current sweep. </p>
+<p>Entry Index(n, m) + g holds M q of moment m and group g of the groupset at node n. Here n is the node index of <a class="reference internal" href="#classopensn_1_1_sweep_chunk_1ab8ba20f277fa67635c3f98502ad3024a"><span class="std std-ref">GetGroupsetMoments()</span></a>, or <a class="reference internal" href="#classopensn_1_1_sweep_chunk_1ac929a61d5b1ca4c5e0ef85c46999255b"><span class="std std-ref">MassWeightedSourceNode()</span></a> for a kernel that reads transport views. <code class="docutils literal notranslate"><span class="pre">phi</span></code> is nullptr.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The view, or a view with a null <code class="docutils literal notranslate"><span class="pre">source</span></code> if this sweep does not use the mass-weighted source. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn10SweepChunk22MassWeightedSourceNodeERK11CellLBSView">
+<span class="target" id="classopensn_1_1_sweep_chunk_1ac929a61d5b1ca4c5e0ef85c46999255b"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">MassWeightedSourceNode</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_cell_l_b_s_view.html#_CPPv4N6opensn11CellLBSViewE" title="opensn::CellLBSView"><span class="n"><span class="pre">CellLBSView</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">cell_transport_view</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn10SweepChunk22MassWeightedSourceNodeERK11CellLBSView" title="Link to this definition"></a><br /></dt>
+<dd><p>Locate the start of a cell in the mass-weighted source. </p>
+<p>Call only when the sweep has a mass-weighted source.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>cell_transport_view</strong> – Transport view of the local cell. </p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Index of the cell’s first node in <a class="reference internal" href="#classopensn_1_1_sweep_chunk_1a78ffd9d44df8da2c1b54e91151ee74c2"><span class="std std-ref">GetMassWeightedSource()</span></a>. </p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">
@@ -431,7 +476,7 @@
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn10SweepChunk15GroupsetMomentsE">
 <span class="target" id="structopensn_1_1_sweep_chunk_1_1_groupset_moments"></span><span class="k"><span class="pre">struct</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GroupsetMoments</span></span></span><a class="headerlink" href="#_CPPv4N6opensn10SweepChunk15GroupsetMomentsE" title="Link to this definition"></a><br /></dt>
 <dd><p>Where a sweep reads the groupset’s source moments and adds its flux moments. </p>
-<p>Moment m of group g of the groupset at node n is entry n * node_stride + m * moment_stride + group_offset + g of both arrays. Initialize it with braces, which zero any members left out. </p>
+<p>Moment m of group g of the groupset at node n is entry n * node_stride + m * moment_stride + group_offset + g of both arrays. Initialize it with braces, which zero any members left out. A chunk with the mass-weighted source does not read <code class="docutils literal notranslate"><a class="reference internal" href="structopensn_1_1_sweep_chunk_1_1_groupset_moments.html#structopensn_1_1_sweep_chunk_1_1_groupset_moments_1ad1255bb107361d920310b435d6d5e7a1"><span class="std std-ref"><span class="pre">source</span></span></a></code>. It can be nullptr then. </p>
 <div class="breathe-sectiondef docutils container">
 <p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-functions">Public Functions</p>
 <dl class="cpp function">

@@ -1,0 +1,14 @@
+.. _exhale_variable_namespaceopensn_1a2ca325e530f55bbb26cc446ef0e60af6:
+
+Variable opensn::simd_byte_width
+================================
+
+- Defined in :ref:`file_framework_simd_simd_allocator.h`
+
+
+Variable Documentation
+----------------------
+
+
+.. doxygenvariable:: opensn::simd_byte_width
+   :project: opensn

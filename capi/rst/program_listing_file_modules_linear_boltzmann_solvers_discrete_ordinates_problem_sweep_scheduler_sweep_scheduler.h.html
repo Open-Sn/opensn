@@ -150,6 +150,7 @@
 <span class="w">                 </span><span class="n">SweepChunk</span><span class="o">&amp;</span><span class="w"> </span><span class="n">sweep_chunk</span><span class="p">,</span>
 <span class="w">                 </span><span class="kt">bool</span><span class="w"> </span><span class="n">deterministic_sweeps</span><span class="p">);</span>
 
+<span class="w">  </span><span class="c1">/// Runs a sweep. A failure to prepare it on any rank aborts a parallel run.</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Sweep</span><span class="p">();</span>
 
 <span class="w">  </span><span class="c1">/// Prepares the next sweep. `zero_destination_phi` false leaves the host destination flux as is,</span>

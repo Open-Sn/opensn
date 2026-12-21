@@ -228,8 +228,9 @@
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn10WGSContext20ReleaseSourceScratchEv">
-<span class="target" id="structopensn_1_1_w_g_s_context_1a360f685d24695d6ee10f6f1980c217fc"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ReleaseSourceScratch</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn10WGSContext20ReleaseSourceScratchEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Frees the scratch buffer. Call only when no guard is active and no caller holds its address. </p>
+<span class="target" id="structopensn_1_1_w_g_s_context_1a360f685d24695d6ee10f6f1980c217fc"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ReleaseSourceScratch</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn10WGSContext20ReleaseSourceScratchEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Frees the scratch buffer and the problem’s mass-weighted source. </p>
+<p>Call only between sweeps, when no guard is active and no caller holds the address of the scratch buffer. </p>
 </dd></dl>
 
 <dl class="cpp function">

@@ -58,6 +58,8 @@ Included By
 
 - :ref:`file_framework_utils_collective_error.h`
 
+- :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_sweep_setup_error.h`
+
 - :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_io_moment_order.h`
 
 - :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_iterative_methods_iteration_logging.h`
