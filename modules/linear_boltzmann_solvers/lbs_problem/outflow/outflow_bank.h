@@ -54,6 +54,18 @@ public:
   /// Return whether a face has contiguous outflow storage.
   bool HasOffset(std::uint32_t cell_local_idx, std::uint32_t face_idx) const;
 
+  /**
+   * Return whether the bank stores outflow for faces of one kind.
+   * If this is false, no face of this kind has storage, and the caller need not read the cell view.
+   *
+   * \param has_neighbor Whether the face has a neighbor cell.
+   * \return False if the bank stores no outflow for this kind of face.
+   */
+  bool StoresOutflow(bool has_neighbor) const noexcept
+  {
+    return include_internal_faces_ or not has_neighbor;
+  }
+
   /// Return the number of contiguous outflow values.
   std::size_t GetSize() const { return outflows_.size(); }
 
@@ -72,6 +84,8 @@ private:
 
   /// Cell-local views into the contiguous outflow storage.
   std::vector<CellOutflowView> views_;
+  /// Whether the bank stores outflow for faces that have a neighbor cell.
+  bool include_internal_faces_ = false;
 };
 
 } // namespace opensn

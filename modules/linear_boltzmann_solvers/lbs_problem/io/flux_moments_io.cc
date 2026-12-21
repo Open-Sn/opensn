@@ -51,12 +51,14 @@ LBSSolverIO::WriteFluxMoments(
   auto num_groups = lbs_problem.GetNumGroups();
   auto num_local_cells = grid->GetLocalCellCount();
   auto num_local_nodes = discretization.GetNumLocalNodes();
+  // The file omits padding and orders unknowns by node, moment and group.
   auto num_local_dofs = num_local_nodes * num_moments * num_groups;
-  OpenSnLogicalErrorIf(src.size() != num_local_dofs,
+  const auto num_vector_entries = lbs_problem.GetFluxMomentLayout().GetStorageSize();
+  OpenSnLogicalErrorIf(src.size() != num_vector_entries,
                        "Rank " + std::to_string(opensn::mpi_comm.rank()) +
                          ": the flux moments vector has " + std::to_string(src.size()) +
-                         " values, but the problem has " + std::to_string(num_local_dofs) +
-                         " local flux moments.");
+                         " values, but the problem has " + std::to_string(num_vector_entries) +
+                         " local flux moments, including padding.");
 
   const auto harmonics = detail::MomentHarmonics(lbs_problem);
 
@@ -330,7 +332,7 @@ LBSSolverIO::ReadFluxMoments(LBSProblem& lbs_problem,
           values.begin(), values.end(), [](double value) { return not std::isfinite(value); }),
         "The flux-moment values in " + file_name + " contain a non-finite value.");
 
-      result.assign(lbs_problem.GetFluxMomentLayout().GetNumLocalDOFs(), 0.0);
+      result.assign(lbs_problem.GetFluxMomentLayout().GetStorageSize(), 0.0);
       uint64_t v = 0;
       for (size_t c = 0; c < mesh.cell_ids.size(); ++c)
       {

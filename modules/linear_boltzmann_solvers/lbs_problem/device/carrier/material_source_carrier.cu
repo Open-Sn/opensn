@@ -215,9 +215,9 @@ MaterialSourceCarrier::MaterialSourceCarrier(const LBSProblem& lbs_problem)
     throw std::overflow_error(
       "Too many groups, moments, materials, or nodes for GPU material sources.");
 
-  for (std::size_t b = 0; b <= layout.GetNumBlocks(); ++b)
-    block_offsets_.push_back(b < layout.GetNumBlocks() ? layout.GetBlockOffset(b)
-                                                       : layout.GetNumLocalDOFs());
+  block_sizes_ = layout.GetBlockSizes();
+  for (std::size_t b = 0; b < layout.GetNumBlocks(); ++b)
+    block_offsets_.push_back(layout.GetBlockOffset(b));
   std::vector<std::uint64_t> group_base(num_groups_);
   std::vector<std::uint32_t> group_stride(num_groups_);
   group_block_.resize(num_groups_);
@@ -323,7 +323,7 @@ MaterialSourceCarrier::MaterialSourceCarrier(const LBSProblem& lbs_problem)
   ell_values_ = crb::DeviceMemory<std::uint32_t>(std::max<std::size_t>(num_moments_, 1));
   ell_moment_offsets_ = crb::DeviceMemory<std::uint32_t>(num_moments_ + 1);
   ell_moments_ = crb::DeviceMemory<std::uint32_t>(std::max<std::size_t>(num_moments_, 1));
-  phi_ = crb::DeviceMemory<double>(std::max<std::size_t>(layout.GetNumLocalDOFs(), 1));
+  phi_ = crb::DeviceMemory<double>(std::max<std::size_t>(layout.GetStorageSize(), 1));
 }
 
 bool
@@ -374,7 +374,7 @@ MaterialSourceCarrier::Apply(const LBSGroupset& groupset,
   const bool suppress_wg_scatter = terms & SUPPRESS_WG_SCATTER;
   if (q_device == nullptr)
     throw std::invalid_argument("GPU material sources: the destination pointer is null.");
-  if (phi.GetNumBlocks() + 1 != block_offsets_.size())
+  if (phi.GetNumBlocks() != block_offsets_.size())
     throw std::invalid_argument("GPU material sources: the flux has the wrong number of blocks.");
 
   const auto& moment_map = groupset.quadrature->GetMomentToHarmonicsIndexMap();
@@ -413,7 +413,7 @@ MaterialSourceCarrier::Apply(const LBSGroupset& groupset,
            (fission and any_fissionable_);
   };
   const auto own_offset = block_offsets_[own_block];
-  const auto own_size = block_offsets_[own_block + 1] - own_offset;
+  const auto own_size = block_sizes_[own_block];
   if (not initial_block.empty() and initial_block.size() != own_size)
     throw std::invalid_argument("GPU material sources: the initial block has the wrong size.");
   if (not initial_block.empty() and initial_block_device != nullptr)
@@ -432,7 +432,7 @@ MaterialSourceCarrier::Apply(const LBSGroupset& groupset,
     for (std::size_t b = 0; b < num_blocks; ++b)
       if (reads_block(b))
       {
-        const auto size = block_offsets_[b + 1] - block_offsets_[b];
+        const auto size = block_sizes_[b];
         if (size == 0)
           continue;
         if (b == own_block and own_block_device != nullptr)

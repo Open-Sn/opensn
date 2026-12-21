@@ -299,6 +299,13 @@ WGSContext::GetSourceScratch(std::size_t size)
   return {source_scratch_.data(), size};
 }
 
+void
+WGSContext::ReleaseSourceScratch()
+{
+  source_scratch_ = std::vector<double>();
+  do_problem.FreeMassWeightedSource();
+}
+
 ScopedRestore
 WGSContext::OverrideSourceScopes(DiscreteOrdinatesProblem& do_problem,
                                  const SourceScopeModifier& modify)

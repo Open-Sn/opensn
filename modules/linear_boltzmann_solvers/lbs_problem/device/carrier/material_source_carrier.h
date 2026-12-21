@@ -83,8 +83,10 @@ private:
   bool any_fissionable_ = false;
   /// Cross sections of each material and their revision when the carrier copied them.
   std::vector<std::pair<const MultiGroupXS*, std::uint64_t>> xs_revisions_;
-  /// Offset of each block in the whole flux-moment vector, plus the total.
+  /// Offset of each block in the whole flux-moment vector.
   std::vector<std::size_t> block_offsets_;
+  /// Number of entries in each block, excluding padding between blocks.
+  std::vector<std::size_t> block_sizes_;
   /// Block of each group.
   std::vector<std::size_t> group_block_;
   /// Whether a transfer matrix of any material has a nonzero entry from a group of the second

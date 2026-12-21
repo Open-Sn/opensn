@@ -136,8 +136,9 @@ public:
   /**
    * Supported solution-vector operations. Those on phi and the source moments act on the whole
    * owned vectors and throw std::logic_error while a block is redirected (see
-   * GroupsetBlockedVector). The SetFrom operations throw std::invalid_argument unless the input has
-   * one entry per local flux-moment unknown.
+   * GroupsetBlockedVector). The SetFrom operations throw std::invalid_argument unless the input is
+   * a whole vector in the flux-moment layout, with FluxMomentLayout::GetStorageSize() entries.
+   * They copy the block entries and preserve the existing padding.
    */
   void ZeroPhi();
   /**
@@ -320,7 +321,9 @@ public:
   /**
    * Returns the index map of the local flux-moment vectors (phi, q, external-source moments, and
    * temporaries of the same size). Index these vectors only through this map or
-   * CellLBSView::MapDOF, which uses it. Valid after the problem is built.
+   * CellLBSView::MapDOF, which uses it. A whole vector has FluxMomentLayout::GetStorageSize()
+   * entries, which include zero pad entries between the groupset blocks. Valid after the problem
+   * is built.
    */
   const FluxMomentLayout& GetFluxMomentLayout() const { return flux_moment_layout_; }
 
