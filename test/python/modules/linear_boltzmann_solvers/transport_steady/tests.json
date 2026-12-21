@@ -1,5 +1,150 @@
 [
   {
+    "file": "restart_moment_order.py",
+    "comment": "Flux moments read from a restart follow their harmonic when the standard and Galerkin rules order the P1 harmonics differently (exact comparison)",
+    "num_procs": 1,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RESTART_MOMENT_ORDER=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ]
+  },
+  {
+    "file": "restart_shards_write.py",
+    "comment": "Write a steady-state restart of a reflecting absorber with unit flux on four ranks for restart_shards_read.py",
+    "num_procs": 4,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RESTART_SHARDS_WRITE=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ]
+  },
+  {
+    "file": "restart_shards_read.py",
+    "comment": "Two ranks read a four-rank restart with unit flux. All ranks reject a restart in which one file has another format version, node coordinate, harmonic label or quadrature, and a file without harmonic labels is still read",
+    "num_procs": 2,
+    "weight_class": "short",
+    "dependency": "restart_shards_write.py",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RESTART_SHARDS_READ=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ]
+  },
+  {
+    "file": "restart_quadrature.py",
+    "outfileprefix": "restart_quadrature_aah_1",
+    "comment": "Reading a steady-state restart keeps the scalar flux exactly, also with other directions or another number of directions (AAH, one rank)",
+    "args": [
+      "sweep_type=\"AAH\""
+    ],
+    "num_procs": 1,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RESTART_QUADRATURE_PASS=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ]
+  },
+  {
+    "file": "restart_quadrature.py",
+    "outfileprefix": "restart_quadrature_aah_2",
+    "comment": "Reading a steady-state restart keeps the scalar flux exactly, also with other directions or another number of directions (AAH, two ranks)",
+    "args": [
+      "sweep_type=\"AAH\""
+    ],
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RESTART_QUADRATURE_PASS=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ]
+  },
+  {
+    "file": "restart_quadrature.py",
+    "outfileprefix": "restart_quadrature_cbc_2",
+    "comment": "Reading a steady-state restart keeps the scalar flux exactly, also with other directions or another number of directions (CBC, two ranks)",
+    "args": [
+      "sweep_type=\"CBC\""
+    ],
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "RESTART_QUADRATURE_PASS=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ]
+  },
+  {
+    "file": "groupset_moment_layout.py",
+    "comment": "Reject groupsets whose quadratures list different harmonics or order them differently",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "LAYOUT_P1_REJECTED_RANKS=", "goldvalue": 2, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "LAYOUT_P2_REJECTED_RANKS=", "goldvalue": 2, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "restart_lagged_flux_roundtrip.py",
+    "outfileprefix": "restart_lagged_flux_reset",
+    "args": ["reset=True"],
+    "comment": "A steady-state restart whose lagged angular flux has another layout or partition starts from zero lagged angular flux, also on a problem that holds lagged flux from an earlier solve (anchor: a new problem that reads a restart without lagged flux)",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "LAGGED_RESET_LAYOUT_REL_DIFF=", "goldvalue": 0.0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "LAGGED_RESET_PARTITION_REL_DIFF=", "goldvalue": 0.0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "LAGGED_RESET_SENSITIVE=", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "restart_lagged_flux_roundtrip.py",
+    "comment": "A restart keeps the lagged angular flux of opposing reflecting boundaries: one sweep from the restart gives the converged flux of an uninterrupted host AAH solve (host AAH)",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "LAGGED_ROUNDTRIP_REL_DIFF=", "goldvalue": 0.0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "LAGGED_ROUNDTRIP_SENSITIVE=", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "restart_lagged_flux_roundtrip.py",
+    "comment": "A restart keeps the lagged angular flux of opposing reflecting boundaries: one sweep from the restart gives the converged flux of an uninterrupted host AAH solve (device AAH)",
+    "outfileprefix": "restart_lagged_flux_roundtrip_gpu",
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "use_gpus=True"
+    ],
+    "checks": [
+      {"type": "KeyValuePair", "key": "LAGGED_ROUNDTRIP_REL_DIFF=", "goldvalue": 0.0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "LAGGED_ROUNDTRIP_SENSITIVE=", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
     "file": "balance_inactive_transfer.py",
     "comment": "Transfer beyond the modeled energy interval appears separately from material absorption",
     "num_procs": 2,

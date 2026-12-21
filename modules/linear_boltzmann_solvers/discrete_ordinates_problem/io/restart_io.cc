@@ -4,6 +4,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/io/discrete_ordinates_problem_io.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/groupset/lbs_groupset.h"
+#include "modules/linear_boltzmann_solvers/lbs_problem/io/lbs_problem_io.h"
 #include "framework/math/quadratures/angular/angular_quadrature.h"
 #include "framework/utils/error.h"
 #include "framework/utils/collective_error.h"
@@ -13,6 +14,7 @@
 #include <cmath>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -28,17 +30,14 @@ ReadSizedDoubleVector(hid_t file_id,
                       size_t expected_size,
                       const std::string& problem_name)
 {
-  std::vector<double> values;
-  const bool success = H5ReadDataset1D<double>(file_id, dataset_name, values);
-  if (success)
-  {
-    OpenSnInvalidArgumentIf(values.size() != expected_size,
-                            problem_name + ": restart dataset `" + dataset_name + "` has size " +
-                              std::to_string(values.size()) + " but expected " +
-                              std::to_string(expected_size) + ".");
-    destination = std::move(values);
-  }
-  return success;
+  std::uint64_t size = 0;
+  if (not H5GetDataset1DSize(file_id, dataset_name, size))
+    return false;
+  OpenSnInvalidArgumentIf(size != expected_size,
+                          problem_name + ": restart dataset `" + dataset_name + "` has size " +
+                            std::to_string(size) + " but expected " +
+                            std::to_string(expected_size) + ".");
+  return H5ReadDataset1D(file_id, dataset_name, destination);
 }
 
 /**
@@ -104,14 +103,42 @@ AngularLayoutMatches(hid_t file_id, const LBSGroupset& gs)
   return true;
 }
 
+// A rank with no angular data for this groupset has no layout to compare. A steady
+// checkpoint may store only delayed flux, with different nonempty groupsets on each rank.
+RestartLayoutStatus
+CheckStoredLayout(hid_t file_id, const LBSGroupset& gs, size_t num_groupsets)
+{
+  const auto id = std::to_string(gs.id);
+  if (not H5Has(file_id, "psi_new_gs" + id) and not H5Has(file_id, "psi_old_gs" + id) and
+      not H5Has(file_id, "delayed_psi_old_gs" + id))
+    return RestartLayoutStatus::NO_DATA;
+  const auto has_layout = H5Aexists(file_id, "psi_num_groupsets");
+  if (has_layout == 0)
+    return RestartLayoutStatus::UNVERIFIED;
+  std::uint64_t stored_groupsets = 0;
+  ThrowInvalidArgumentIf(has_layout < 0 or
+                           not H5ReadAttribute(file_id, "psi_num_groupsets", stored_groupsets),
+                         "Failed to read the restart groupset count.");
+  return stored_groupsets == num_groupsets and AngularLayoutMatches(file_id, gs)
+           ? RestartLayoutStatus::MATCHES
+           : RestartLayoutStatus::DIFFERS;
+}
+
 } // namespace
+
+RestartLayoutStatus
+DiscreteOrdinatesProblem::CheckRestartLayout(hid_t file_id, const LBSGroupset& gs) const
+{
+  return CheckStoredLayout(file_id, gs, GetNumGroupsets());
+}
 
 bool
 DiscreteOrdinatesProblemIO::ReadRestartData(DiscreteOrdinatesProblem& do_problem,
                                             hid_t file_id,
                                             bool allow_transient_initialization_from_steady,
                                             bool repartitioned,
-                                            bool& angular_flux_replaced)
+                                            bool& angular_flux_replaced,
+                                            std::optional<bool> layout)
 {
   angular_flux_replaced = false;
   const auto& groupsets = do_problem.GetGroupsets();
@@ -121,7 +148,11 @@ DiscreteOrdinatesProblemIO::ReadRestartData(DiscreteOrdinatesProblem& do_problem
   // and checked all of them, so that a failed read leaves them as they were.
   std::vector<std::optional<std::vector<double>>> staged_psi(groupsets.size());
   std::vector<std::optional<std::vector<double>>> staged_delayed_psi(groupsets.size());
-  std::vector<bool> angular_layout_matches(groupsets.size(), true);
+  bool discard_angular_flux = false;
+
+  // After the four common flags comes one flag per groupset for angular data without a layout.
+  constexpr size_t num_common_flags = 4;
+  std::vector<int> local_flags(num_common_flags + groupsets.size());
 
   // Each rank reads its own file. Its checks and its angular-flux reads run first, without
   // communication, and their failure is carried in the reduction that agrees on the time-dependent
@@ -159,35 +190,27 @@ DiscreteOrdinatesProblemIO::ReadRestartData(DiscreteOrdinatesProblem& do_problem
           ": repartitioning a transient restart is not supported because delayed and local "
           "angular flux state depends on the original decomposition.");
 
-      if (not repartitioned)
-      {
-        std::uint64_t stored_groupsets = 0;
-        const bool has_layout = H5Aexists(file_id, "psi_num_groupsets") > 0;
-        if (has_layout)
-          success &= H5ReadAttribute(file_id, "psi_num_groupsets", stored_groupsets);
+      if (layout)
+        discard_angular_flux = not layout.value();
+      else
         for (size_t gsid = 0; gsid < groupsets.size(); ++gsid)
         {
-          const auto id = std::to_string(gsid);
-          const bool use_psi = full_time_dependent_restart or
-                               (do_problem.GetOptions().save_angular_flux and
-                                psi_local.IsAllocated(gsid) and H5Has(file_id, "psi_new_gs" + id));
-          if (not use_psi and not H5Has(file_id, "delayed_psi_old_gs" + id))
-            continue;
-          if (not has_layout)
-          {
-            log.Log0Warning() << do_problem.GetName() << ": restart has no angular quadrature for "
-                              << "groupset " << gsid
-                              << ". Verify that directions and groups match.";
-            continue;
-          }
-          angular_layout_matches[gsid] =
-            stored_groupsets == groupsets.size() and AngularLayoutMatches(file_id, groupsets[gsid]);
-          ThrowInvalidArgumentIf(use_psi and not angular_layout_matches[gsid],
-                                 do_problem.GetName() +
-                                   ": restart angular quadrature or energy "
-                                   "range does not match groupset " +
-                                   id + ".");
+          const auto status = CheckStoredLayout(file_id, groupsets[gsid], groupsets.size());
+          if (status == RestartLayoutStatus::DIFFERS)
+            discard_angular_flux = true;
+          else if (status == RestartLayoutStatus::UNVERIFIED)
+            local_flags[num_common_flags + gsid] = 1;
         }
+
+      // A steady initial condition is read before the switch to time-dependent mode.
+      ThrowInvalidArgumentIf(discard_angular_flux and
+                               (file_time_dependent or do_problem.IsTimeDependent() or
+                                allow_transient_initialization_from_steady),
+                             do_problem.GetName() + ": restart angular quadrature or energy "
+                                                    "range does not match the transient problem.");
+
+      if (not repartitioned and not discard_angular_flux)
+      {
         if (full_time_dependent_restart)
         {
           // The files hold the nodal order; the storage converts it to its own layout. Between
@@ -243,23 +266,33 @@ DiscreteOrdinatesProblemIO::ReadRestartData(DiscreteOrdinatesProblem& do_problem
     });
 
   // Every rank's file must come from the same mode, so that all ranks take the same path below.
-  int local_flags[3] = {
-    local_error ? 1 : 0, file_time_dependent ? 1 : 0, file_time_dependent ? 0 : 1};
-  int flags[3] = {0, 0, 0};
-  opensn::mpi_comm.all_reduce(local_flags, 3, flags, mpi::op::max<int>());
+  local_flags[0] = local_error ? 1 : 0;
+  local_flags[1] = file_time_dependent ? 1 : 0;
+  local_flags[2] = file_time_dependent ? 0 : 1;
+  local_flags[3] = discard_angular_flux ? 1 : 0;
+  std::vector<int> flags(local_flags.size());
+  opensn::mpi_comm.all_reduce(
+    local_flags.data(), static_cast<int>(local_flags.size()), flags.data(), mpi::op::max<int>());
   OpenSnInvalidArgumentIf(flags[1] == 1 and flags[2] == 1,
                           do_problem.GetName() +
                             ": some restart files are time-dependent and others are not.");
   if (flags[0] != 0)
     ThrowLocalErrorOnEveryRank<std::invalid_argument>(local_error);
+  LBSSolverIO::WarnUnverifiedRestartLayouts(std::span(flags).subspan(num_common_flags));
 
-  if (repartitioned)
+  if (repartitioned or flags[3])
   {
-    // The angular flux and the lagged angular flux of the files follow the writer's partition and
-    // are not read. The ones that the problem holds from an earlier solve do not match the loaded
-    // flux moments. Clear them, so that a transient reconstructs its angular flux from the moments.
+    // The angular flux and the lagged angular flux of the files follow the writer's partition or
+    // angular layout and are not read. The ones that the problem holds from an earlier solve do not
+    // match the loaded flux moments. Clear them, so that a transient reconstructs its angular flux
+    // from the moments.
     do_problem.ZeroPsi();
     do_problem.ZeroIncomingDelayedPsi();
+    if (flags[3])
+      log.Log0Warning() << do_problem.GetName()
+                        << ": the restart angular quadrature or energy range differs. The solve "
+                           "keeps the flux moments and discards local and delayed angular flux.";
+
     do_problem.NormalizeLoadedAdjointSolutionOrientation(file_adjoint_solution_reoriented);
     return true;
   }
@@ -276,30 +309,43 @@ DiscreteOrdinatesProblemIO::ReadRestartData(DiscreteOrdinatesProblem& do_problem
       const auto delayed_name = "delayed_psi_old_gs" + std::to_string(gs_id);
       const auto layout_name = "delayed_psi_layout_gs" + std::to_string(gs_id);
       const size_t expected_delayed_size = gs.angle_agg->GetNumDelayedAngularDOFs().first;
-      const bool has_psi = H5Has(file_id, delayed_name);
-      // A layout or size that differs on one rank is agreed on below, like a different layout. A
-      // dataset or attribute that cannot be read is an error, carried in the same reduction.
-      std::optional<std::string> read_error;
+      bool has_psi = false;
+      bool layout_matches = true;
       std::vector<double> psi;
-      bool layout_matches = angular_layout_matches[gs_id];
-      if (H5Aexists(file_id, layout_name.c_str()) > 0)
-      {
-        std::uint64_t file_layout = 0;
-        if (H5ReadAttribute<std::uint64_t>(file_id, layout_name, file_layout))
-          layout_matches =
-            layout_matches and file_layout == gs.angle_agg->GetDelayedAngularDOFLayoutFingerprint();
-        else
-          read_error =
-            do_problem.GetName() + ": failed to read the restart attribute `" + layout_name + "`.";
-      }
-      if (has_psi and not read_error)
-      {
-        if (H5ReadDataset1D<double>(file_id, delayed_name, psi))
-          layout_matches = layout_matches and psi.size() == expected_delayed_size;
-        else
-          read_error =
-            do_problem.GetName() + ": failed to read the restart dataset `" + delayed_name + "`.";
-      }
+      const auto read_error = CaptureLocalError(
+        [&]()
+        {
+          const auto dataset_exists = H5Lexists(file_id, delayed_name.c_str(), H5P_DEFAULT);
+          const auto layout_exists = H5Aexists(file_id, layout_name.c_str());
+          ThrowInvalidArgumentIf(dataset_exists < 0 or layout_exists < 0,
+                                 do_problem.GetName() +
+                                   ": failed to inspect the restart dataset `" + delayed_name +
+                                   "` or its layout.");
+          has_psi = dataset_exists > 0;
+          // Older files without angular metadata predate the layout fingerprint.
+          ThrowInvalidArgumentIf(
+            has_psi and layout_exists == 0 and H5Aexists(file_id, "psi_num_groupsets") > 0,
+            do_problem.GetName() + ": missing restart attribute `" + layout_name + "`.");
+          if (layout_exists > 0)
+          {
+            std::uint64_t file_layout = 0;
+            ThrowInvalidArgumentIf(not H5ReadAttribute(file_id, layout_name, file_layout),
+                                   do_problem.GetName() +
+                                     ": failed to read the restart attribute `" + layout_name +
+                                     "`.");
+            layout_matches = file_layout == gs.angle_agg->GetDelayedAngularDOFLayoutFingerprint();
+          }
+          if (has_psi)
+          {
+            std::uint64_t size = 0;
+            const auto message =
+              do_problem.GetName() + ": failed to read the restart dataset `" + delayed_name + "`.";
+            ThrowInvalidArgumentIf(not H5GetDataset1DSize(file_id, delayed_name, size), message);
+            layout_matches = layout_matches and size == expected_delayed_size;
+            if (layout_matches)
+              ThrowInvalidArgumentIf(not H5ReadDataset1D(file_id, delayed_name, psi), message);
+          }
+        });
       if (full_time_dependent_restart and expected_delayed_size > 0 and not has_psi)
         layout_matches = false;
 

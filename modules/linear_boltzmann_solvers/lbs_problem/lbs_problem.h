@@ -43,6 +43,15 @@ class MaterialSourceCarrier;
 template <typename T>
 class DeviceVectorMirror;
 
+/// Result of comparing the angular layout of one groupset in a restart file with the problem.
+enum class RestartLayoutStatus : unsigned int
+{
+  NO_DATA = 0,    ///< The file holds no angular data for the groupset.
+  UNVERIFIED = 1, ///< The file holds angular data but no layout, as in older files.
+  MATCHES = 2,
+  DIFFERS = 3
+};
+
 /// Throws std::invalid_argument listing `errors`, if there are any, prefixed by `name`.
 void ThrowConfigurationErrors(const std::string& name, const std::vector<std::string>& errors);
 
@@ -601,9 +610,12 @@ protected:
                                   double power_normalization_target);
   virtual std::optional<std::vector<double>>
   ComputeDerivedFieldFunctionData(const std::string& xs_name) const;
+  /// Checks the angular layout of one groupset in one writer file, without MPI or logging.
+  virtual RestartLayoutStatus CheckRestartLayout(hid_t file_id, const LBSGroupset& gs) const;
   virtual bool ReadProblemRestartData(hid_t file_id,
                                       bool allow_transient_initialization_from_steady,
-                                      bool repartitioned);
+                                      bool repartitioned,
+                                      std::optional<bool> layout);
   virtual bool WriteProblemRestartData(hid_t file_id) const;
 
   /// A rank-local solution vector that restart data hold cell by cell, like the flux moments.
