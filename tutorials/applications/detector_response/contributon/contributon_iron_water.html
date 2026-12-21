@@ -1,0 +1,987 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>6.2.7. Contributon Channels in an Iron-Water Shield &mdash; OpenSn 1.0.1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/sphinx-design.min.css?v=6a604523" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/nbsphinx-code-cells.css?v=2aa19091" />
+      <link rel="stylesheet" type="text/css" href="../../../../_static/pyopensn.css?v=59501074" />
+
+  
+      <script src="../../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../../_static/documentation_options.js?v=292eb321"></script>
+      <script src="../../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../../../_static/design-tabs.js?v=fcb327ea"></script>
+      <script src="../../../../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
+      <script src="../../../../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
+      <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+      <script>window.MathJax = {"tex": {"inlineMath": [["$", "$"], ["\\(", "\\)"]], "processEscapes": true}, "options": {"ignoreHtmlClass": "tex2jax_ignore|mathjax_ignore|document", "processHtmlClass": "tex2jax_process|mathjax_process|math|output_area"}}</script>
+      <script defer="defer" src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-mml-chtml.js"></script>
+    <script src="../../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../../search.html" />
+    <link rel="next" title="C++ API" href="../../../../capi/rst/index.html" />
+    <link rel="prev" title="6.2.6. Contributon Flux and Current in a Source-Detector Problem" href="contributon_source_detector.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../../index.html" class="icon icon-home">
+            OpenSn
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../../../../install/index.html">Quick Install Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../userguide/index.html">OpenSn User Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../theory/index.html">Theory Manual</a></li>
+<li class="toctree-l1 current"><a class="reference internal" href="../../../index.html">Tutorials</a><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="../../../foundations/index.html">1. Foundations</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../modeling/index.html">2. Modeling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../problems/index.html">3. Problems</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../workflows/index.html">4. Workflows</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../../numerical_methods/index.html">5. Numerical Methods</a></li>
+<li class="toctree-l2 current"><a class="reference internal" href="../../index.html">6. Applications</a><ul class="current">
+<li class="toctree-l3"><a class="reference internal" href="../../shielding/index.html">6.1. Radiation Shielding</a></li>
+<li class="toctree-l3 current"><a class="reference internal" href="../index.html">6.2. Detector Response</a><ul class="current">
+<li class="toctree-l4"><a class="reference internal" href="../detector_forward/detector.html">6.2.1. A Multigroup 1D Detector</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../detector_adjoint/detector_adj.html">6.2.2. A Multigroup Adjoint Response</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../glovebox_forward/glovebox.html">6.2.3. A Multigroup 2D Glovebox</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../glovebox_adjoint/glovebox_adj.html">6.2.4. Adjoint Method with Multiple Detector Responses</a></li>
+<li class="toctree-l4"><a class="reference internal" href="../surface_response/surface_resp.html">6.2.5. Detector Responses from Surface Angular Fluxes</a></li>
+<li class="toctree-l4"><a class="reference internal" href="contributon_source_detector.html">6.2.6. Contributon Flux and Current in a Source-Detector Problem</a></li>
+<li class="toctree-l4 current"><a class="current reference internal" href="#">6.2.7. Contributon Channels in an Iron-Water Shield</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../capi/rst/index.html">C++ API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../pyapi/index.html">Python API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../devguide/index.html">Developer’s Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../appendices/index.html">Appendices</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../../gallery/index.html">Gallery</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../../index.html">OpenSn</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../../index.html">Tutorials</a></li>
+          <li class="breadcrumb-item"><a href="../../index.html"><span class="section-number">6. </span>Applications</a></li>
+          <li class="breadcrumb-item"><a href="../index.html"><span class="section-number">6.2. </span>Detector Response</a></li>
+      <li class="breadcrumb-item active"><span class="section-number">6.2.7. </span>Contributon Channels in an Iron-Water Shield</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="Contributon-Channels-in-an-Iron-Water-Shield">
+<h1><span class="section-number">6.2.7. </span>Contributon Channels in an Iron-Water Shield<a class="headerlink" href="#Contributon-Channels-in-an-Iron-Water-Shield" title="Link to this heading"></a></h1>
+<p>Five iron blocks in water separate a source band at the bottom of a 10 cm by 15 cm domain from a detector band at the top. The mean flux in the detector band is about twelve decades below the mean flux in the source band. A forward flux map shows the attenuation and an adjoint flux map shows the importance, but the design question is which water channels carry the response, and neither map answers it. The contributon current does: its flow through a channel is the share of the response that the
+channel carries.</p>
+<p>This is Test Problem 5 of Yousefi et al. (see <a class="reference internal" href="#References"><span class="std std-ref">References</span></a>). The post-processing is that of <a class="reference internal" href="contributon_source_detector.html"><span class="doc">Contributon Flux and Current in a Source-Detector Problem</span></a>, which gives the theory and the OpenSn conventions. This tutorial adds anisotropic scattering, diffusion synthetic acceleration, and the solver settings that a deep-penetration response needs.</p>
+<p><strong>Audience:</strong> users who want to rank the streaming paths of a shield.</p>
+<p><strong>Prerequisites:</strong> <a class="reference internal" href="contributon_source_detector.html"><span class="doc">Contributon Flux and Current in a Source-Detector Problem</span></a>.</p>
+<p><strong>Expected output:</strong> a map of the contributon density with streamlines of the contributon current, the share of the response carried by each channel, and verification lines of the form <code class="docutils literal notranslate"><span class="pre">key=value</span></code>. The default run takes about one minute on four processes.</p>
+<section id="Learning-objectives">
+<h2><span class="section-number">6.2.7.1. </span>Learning objectives<a class="headerlink" href="#Learning-objectives" title="Link to this heading"></a></h2>
+<p>By the end of this tutorial, you will be able to:</p>
+<ul class="simple">
+<li><p>converge forward and adjoint solutions well enough to evaluate a response when the flux at the detector is many decades below the flux at the source;</p></li>
+<li><p>measure the share of a response carried by each channel of a shield from the contributon current;</p></li>
+<li><p>check a contributon calculation with anisotropic scattering by the conservation of the contributon current.</p></li>
+</ul>
+<p>To run the notebook from a terminal, convert it and run the script, in serial or in parallel:</p>
+<p><code class="docutils literal notranslate"><span class="pre">jupyter</span> <span class="pre">nbconvert</span> <span class="pre">--to</span> <span class="pre">python</span> <span class="pre">contributon_iron_water.ipynb</span></code></p>
+<p><code class="docutils literal notranslate"><span class="pre">mpiexec</span> <span class="pre">-n</span> <span class="pre">4</span> <span class="pre">python</span> <span class="pre">contributon_iron_water.py</span></code></p>
+</section>
+<section id="Problem-data,-and-what-the-paper-leaves-open">
+<h2><span class="section-number">6.2.7.2. </span>Problem data, and what the paper leaves open<a class="headerlink" href="#Problem-data,-and-what-the-paper-leaves-open" title="Link to this heading"></a></h2>
+<p>The paper gives the block layout in a figure, one-group cross sections with a <span class="math notranslate nohighlight">\(P_1\)</span> scattering moment, isotropic source bands 0.25 cm thick on the lower and upper faces, bare boundaries, a mesh of 0.125 cm squares, and a <span class="math notranslate nohighlight">\(P_9\)</span> angular approximation. It reports no detector reading. Four items are not specified or are ambiguous, and this tutorial makes the following choices:</p>
+<ol class="arabic simple">
+<li><p><strong>Height of the domain.</strong> The axis labels of the geometry figure of the paper give a height of 14 cm, with the upper blocks between 11 and 12 cm. The drawing itself, measured against the other labels, and the contributon map of the paper correspond to a height of 15 cm with the upper blocks between 11 and 13 cm, which makes the layout symmetric about mid-height. This tutorial uses 15 cm.</p></li>
+<li><p><strong>Source strengths.</strong> They are not given. Both the forward source and the adjoint source have unit strength here, so the response is the scalar flux integrated over the detector band, per unit source density. Per centimeter of height, the forward source is 1 cm<span class="math notranslate nohighlight">\(^{-3}\)</span> s<span class="math notranslate nohighlight">\(^{-1}\)</span>, the forward flux is in cm<span class="math notranslate nohighlight">\(^{-2}\)</span> s<span class="math notranslate nohighlight">\(^{-1}\)</span>, and <span class="math notranslate nohighlight">\(R\)</span>, a track length per unit time, is in s<span class="math notranslate nohighlight">\(^{-1}\)</span>. The adjoint source has no unit, so <span class="math notranslate nohighlight">\(\psi^\dagger\)</span> is in cm, and the
+contributon density <span class="math notranslate nohighlight">\(C\)</span> is in cm<span class="math notranslate nohighlight">\(^{-1}\)</span> s<span class="math notranslate nohighlight">\(^{-1}\)</span>.</p></li>
+<li><p><strong>Convention of :math:`sigma_{s1}`.</strong> The values are used as the Legendre moments <span class="math notranslate nohighlight">\(\sigma_{s,\ell}\)</span> of the OpenSn convention, in which the scattering source of degree <span class="math notranslate nohighlight">\(\ell\)</span> is <span class="math notranslate nohighlight">\((2\ell+1)\,\sigma_{s,\ell}\,\phi_{\ell m}Y_{\ell m}\)</span> divided by the weight sum.</p></li>
+<li><p><strong>Reference value.</strong> None is published, so the verification below uses identities only.</p></li>
+</ol>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Material</p></th>
+<th class="head"><p><span class="math notranslate nohighlight">\(\sigma_t\)</span> (cm<span class="math notranslate nohighlight">\(^{-1}\)</span>)</p></th>
+<th class="head"><p><span class="math notranslate nohighlight">\(\sigma_{s0}\)</span> (cm<span class="math notranslate nohighlight">\(^{-1}\)</span>)</p></th>
+<th class="head"><p><span class="math notranslate nohighlight">\(\sigma_{s1}\)</span> (cm<span class="math notranslate nohighlight">\(^{-1}\)</span>)</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Water</p></td>
+<td><p>3.2759</p></td>
+<td><p>3.2565</p></td>
+<td><p>0.9097</p></td>
+</tr>
+<tr class="row-odd"><td><p>Iron</p></td>
+<td><p>11.228</p></td>
+<td><p>1.9</p></td>
+<td><p>0.309</p></td>
+</tr>
+</tbody>
+</table>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[1]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">h5py</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">matplotlib.colors</span><span class="w"> </span><span class="kn">import</span> <span class="n">LogNorm</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">matplotlib.patches</span><span class="w"> </span><span class="kn">import</span> <span class="n">Rectangle</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">mpi4py</span><span class="w"> </span><span class="kn">import</span> <span class="n">MPI</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.aquad</span><span class="w"> </span><span class="kn">import</span> <span class="n">GLCProductQuadrature2DXY</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.fieldfunc</span><span class="w"> </span><span class="kn">import</span> <span class="n">FieldFunctionInterpolationVolume</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.logvol</span><span class="w"> </span><span class="kn">import</span> <span class="n">RPPLogicalVolume</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.mesh</span><span class="w"> </span><span class="kn">import</span> <span class="n">OrthogonalMeshGenerator</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.post</span><span class="w"> </span><span class="kn">import</span> <span class="n">CrossSectionSensitivityPostprocessor</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.response</span><span class="w"> </span><span class="kn">import</span> <span class="n">ResponseEvaluator</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.solver</span><span class="w"> </span><span class="kn">import</span> <span class="n">DiscreteOrdinatesProblem</span><span class="p">,</span> <span class="n">SteadyStateSourceSolver</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.source</span><span class="w"> </span><span class="kn">import</span> <span class="n">VolumetricSource</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pyopensn.xs</span><span class="w"> </span><span class="kn">import</span> <span class="n">MultiGroupXS</span>
+
+<span class="n">comm</span> <span class="o">=</span> <span class="n">MPI</span><span class="o">.</span><span class="n">COMM_WORLD</span>
+<span class="n">rank</span> <span class="o">=</span> <span class="n">comm</span><span class="o">.</span><span class="n">rank</span>
+</pre></div>
+</div>
+</div>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[2]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">WIDTH</span><span class="p">,</span> <span class="n">HEIGHT</span> <span class="o">=</span> <span class="mf">10.0</span><span class="p">,</span> <span class="mf">15.0</span>
+<span class="n">IRON_BLOCKS</span> <span class="o">=</span> <span class="p">[</span>  <span class="c1"># xmin, xmax, ymin, ymax</span>
+    <span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">4.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="mf">4.0</span><span class="p">),</span>
+    <span class="p">(</span><span class="mf">6.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="mf">4.0</span><span class="p">),</span>
+    <span class="p">(</span><span class="mf">2.0</span><span class="p">,</span> <span class="mf">8.0</span><span class="p">,</span> <span class="mf">5.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">),</span>
+    <span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">4.0</span><span class="p">,</span> <span class="mf">11.0</span><span class="p">,</span> <span class="mf">13.0</span><span class="p">),</span>
+    <span class="p">(</span><span class="mf">6.0</span><span class="p">,</span> <span class="mf">10.0</span><span class="p">,</span> <span class="mf">11.0</span><span class="p">,</span> <span class="mf">13.0</span><span class="p">),</span>
+<span class="p">]</span>
+<span class="n">SOURCE_BAND</span> <span class="o">=</span> <span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">WIDTH</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.25</span><span class="p">)</span>
+<span class="n">DETECTOR_BAND</span> <span class="o">=</span> <span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">WIDTH</span><span class="p">,</span> <span class="n">HEIGHT</span> <span class="o">-</span> <span class="mf">0.25</span><span class="p">,</span> <span class="n">HEIGHT</span><span class="p">)</span>
+<span class="n">SIGMA_T</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"water"</span><span class="p">:</span> <span class="mf">3.2759</span><span class="p">,</span> <span class="s2">"iron"</span><span class="p">:</span> <span class="mf">11.228</span><span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">box</span><span class="p">(</span><span class="n">xmin</span><span class="p">,</span> <span class="n">xmax</span><span class="p">,</span> <span class="n">ymin</span><span class="p">,</span> <span class="n">ymax</span><span class="p">):</span>
+    <span class="k">return</span> <span class="n">RPPLogicalVolume</span><span class="p">(</span><span class="n">xmin</span><span class="o">=</span><span class="n">xmin</span><span class="p">,</span> <span class="n">xmax</span><span class="o">=</span><span class="n">xmax</span><span class="p">,</span> <span class="n">ymin</span><span class="o">=</span><span class="n">ymin</span><span class="p">,</span> <span class="n">ymax</span><span class="o">=</span><span class="n">ymax</span><span class="p">,</span> <span class="n">infz</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+
+<span class="n">source_volume</span> <span class="o">=</span> <span class="n">box</span><span class="p">(</span><span class="o">*</span><span class="n">SOURCE_BAND</span><span class="p">)</span>
+<span class="n">detector_volume</span> <span class="o">=</span> <span class="n">box</span><span class="p">(</span><span class="o">*</span><span class="n">DETECTOR_BAND</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">make_grid</span><span class="p">(</span><span class="n">h</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Uniform grid of square cells of side h. Block 0 is water and block 1 is iron."""</span>
+    <span class="n">x_nodes</span> <span class="o">=</span> <span class="p">[</span><span class="n">i</span> <span class="o">*</span> <span class="n">h</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">WIDTH</span> <span class="o">/</span> <span class="n">h</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)]</span>
+    <span class="n">y_nodes</span> <span class="o">=</span> <span class="p">[</span><span class="n">i</span> <span class="o">*</span> <span class="n">h</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">HEIGHT</span> <span class="o">/</span> <span class="n">h</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)]</span>
+    <span class="n">grid</span> <span class="o">=</span> <span class="n">OrthogonalMeshGenerator</span><span class="p">(</span><span class="n">node_sets</span><span class="o">=</span><span class="p">[</span><span class="n">x_nodes</span><span class="p">,</span> <span class="n">y_nodes</span><span class="p">])</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
+    <span class="n">grid</span><span class="o">.</span><span class="n">SetOrthogonalBoundaries</span><span class="p">()</span>
+    <span class="n">grid</span><span class="o">.</span><span class="n">SetUniformBlockID</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">block</span> <span class="ow">in</span> <span class="n">IRON_BLOCKS</span><span class="p">:</span>
+        <span class="n">grid</span><span class="o">.</span><span class="n">SetBlockIDFromLogicalVolume</span><span class="p">(</span><span class="n">box</span><span class="p">(</span><span class="o">*</span><span class="n">block</span><span class="p">),</span> <span class="mi">1</span><span class="p">,</span> <span class="kc">True</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">grid</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">load_xs</span><span class="p">(</span><span class="n">file_name</span><span class="p">):</span>
+    <span class="n">xs</span> <span class="o">=</span> <span class="n">MultiGroupXS</span><span class="p">()</span>
+    <span class="n">xs</span><span class="o">.</span><span class="n">LoadFromOpenSn</span><span class="p">(</span><span class="n">file_name</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">xs</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">absorber</span><span class="p">(</span><span class="n">sigma_t</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Same total cross section, no scattering (for the uncollided parts)."""</span>
+    <span class="n">xs</span> <span class="o">=</span> <span class="n">MultiGroupXS</span><span class="p">()</span>
+    <span class="n">xs</span><span class="o">.</span><span class="n">CreateSimpleOneGroup</span><span class="p">(</span><span class="n">sigma_t</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">xs</span>
+
+
+<span class="n">xs_map</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="p">{</span><span class="s2">"block_ids"</span><span class="p">:</span> <span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">"xs"</span><span class="p">:</span> <span class="n">load_xs</span><span class="p">(</span><span class="s2">"iron_water_shield_water.xs"</span><span class="p">)},</span>
+    <span class="p">{</span><span class="s2">"block_ids"</span><span class="p">:</span> <span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="s2">"xs"</span><span class="p">:</span> <span class="n">load_xs</span><span class="p">(</span><span class="s2">"iron_water_shield_iron.xs"</span><span class="p">)},</span>
+<span class="p">]</span>
+<span class="n">xs_map_no_scattering</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="p">{</span><span class="s2">"block_ids"</span><span class="p">:</span> <span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">"xs"</span><span class="p">:</span> <span class="n">absorber</span><span class="p">(</span><span class="n">SIGMA_T</span><span class="p">[</span><span class="s2">"water"</span><span class="p">])},</span>
+    <span class="p">{</span><span class="s2">"block_ids"</span><span class="p">:</span> <span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="s2">"xs"</span><span class="p">:</span> <span class="n">absorber</span><span class="p">(</span><span class="n">SIGMA_T</span><span class="p">[</span><span class="s2">"iron"</span><span class="p">])},</span>
+<span class="p">]</span>
+</pre></div>
+</div>
+</div>
+</section>
+<section id="Solver-settings-for-a-deep-penetration-response">
+<h2><span class="section-number">6.2.7.3. </span>Solver settings for a deep-penetration response<a class="headerlink" href="#Solver-settings-for-a-deep-penetration-response" title="Link to this heading"></a></h2>
+<p>Water scatters 99.4% of the particles that collide in it and the domain is 33 water mean free paths wide, so the within-group iteration uses diffusion synthetic acceleration (<code class="docutils literal notranslate"><span class="pre">apply_wgdsa</span></code>).</p>
+<p>The mean flux in the detector band is about <span class="math notranslate nohighlight">\(10^{-12}\)</span> of the mean flux in the source band. The duality and conservation identities are checked relative to the response, so the flux at the detector must be converged relative to its own size. A residual norm, which is dominated by the cells near the source, reaches the size of the detector flux only when it has been reduced by many more decades than a usual tolerance asks for. Two settings provide that:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">l_abs_tol</span></code> is set to <span class="math notranslate nohighlight">\(10^{-18}\)</span>;</p></li>
+<li><p>GMRES restarts every 20 iterations. A restart recomputes the residual from the current iterate, in which the small components far from the source keep their relative accuracy, while the residual updated inside a GMRES cycle cannot fall much below <span class="math notranslate nohighlight">\(10^{-16}\)</span> times its initial norm.</p></li>
+</ul>
+<p>The cell below also defines the quadrature. Its <code class="docutils literal notranslate"><span class="pre">scattering_order</span></code> of 3 exceeds the <span class="math notranslate nohighlight">\(P_1\)</span> order of the cross sections, so that the moments needed for the truncated expansion <span class="math notranslate nohighlight">\(C_3\)</span> are stored. OpenSn prints a warning that the flux is computed with more moments than the cross sections have; that is intended here.</p>
+<div class="nbinput nblast docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[3]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">MAX_DEGREE</span> <span class="o">=</span> <span class="mi">3</span>
+<span class="n">quadrature</span> <span class="o">=</span> <span class="n">GLCProductQuadrature2DXY</span><span class="p">(</span><span class="n">n_polar</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span> <span class="n">n_azimuthal</span><span class="o">=</span><span class="mi">32</span><span class="p">,</span> <span class="n">scattering_order</span><span class="o">=</span><span class="n">MAX_DEGREE</span><span class="p">)</span>
+<span class="n">weights</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">quadrature</span><span class="o">.</span><span class="n">weights</span><span class="p">)</span>
+<span class="n">W</span> <span class="o">=</span> <span class="n">weights</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
+<span class="n">omegas</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="n">omega</span><span class="o">.</span><span class="n">x</span><span class="p">,</span> <span class="n">omega</span><span class="o">.</span><span class="n">y</span><span class="p">]</span> <span class="k">for</span> <span class="n">omega</span> <span class="ow">in</span> <span class="n">quadrature</span><span class="o">.</span><span class="n">omegas</span><span class="p">])</span>
+<span class="n">num_directions</span> <span class="o">=</span> <span class="n">quadrature</span><span class="o">.</span><span class="n">GetNumAngles</span><span class="p">()</span>
+<span class="n">num_moments</span> <span class="o">=</span> <span class="n">quadrature</span><span class="o">.</span><span class="n">GetNumMoments</span><span class="p">()</span>
+<span class="n">degree</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">harmonic</span><span class="o">.</span><span class="n">ell</span> <span class="k">for</span> <span class="n">harmonic</span> <span class="ow">in</span> <span class="n">quadrature</span><span class="o">.</span><span class="n">GetMomentToHarmonicsIndexMap</span><span class="p">()])</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">solve</span><span class="p">(</span><span class="n">grid</span><span class="p">,</span> <span class="n">adjoint</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">scattering</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">source_moments</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Solve a forward or adjoint problem and return it.</span>
+
+<span class="sd">    source: logical volume of the unit volumetric source, or None.</span>
+<span class="sd">    source_moments: prefix of a flux-moment file; the problem is then driven by the scattering</span>
+<span class="sd">        source of that flux (used for the collided parts below).</span>
+<span class="sd">    """</span>
+    <span class="n">sources</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">if</span> <span class="n">source</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">sources</span> <span class="o">=</span> <span class="p">[</span><span class="n">VolumetricSource</span><span class="p">(</span><span class="n">logical_volume</span><span class="o">=</span><span class="n">source</span><span class="p">,</span> <span class="n">group_strength</span><span class="o">=</span><span class="p">[</span><span class="mf">1.0</span><span class="p">])]</span>
+    <span class="n">groupset</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"groups_from_to"</span><span class="p">:</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span>
+        <span class="s2">"angular_quadrature"</span><span class="p">:</span> <span class="n">quadrature</span><span class="p">,</span>
+        <span class="s2">"inner_linear_method"</span><span class="p">:</span> <span class="s2">"petsc_gmres"</span><span class="p">,</span>
+        <span class="s2">"l_abs_tol"</span><span class="p">:</span> <span class="mf">1.0e-18</span><span class="p">,</span>
+        <span class="s2">"l_max_its"</span><span class="p">:</span> <span class="mi">500</span><span class="p">,</span>
+        <span class="s2">"gmres_restart_interval"</span><span class="p">:</span> <span class="mi">20</span><span class="p">,</span>
+    <span class="p">}</span>
+    <span class="k">if</span> <span class="n">scattering</span><span class="p">:</span>
+        <span class="n">groupset</span><span class="o">.</span><span class="n">update</span><span class="p">({</span><span class="s2">"apply_wgdsa"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span> <span class="s2">"wgdsa_l_abs_tol"</span><span class="p">:</span> <span class="mf">1.0e-9</span><span class="p">,</span> <span class="s2">"wgdsa_l_max_its"</span><span class="p">:</span> <span class="mi">200</span><span class="p">})</span>
+    <span class="n">problem</span> <span class="o">=</span> <span class="n">DiscreteOrdinatesProblem</span><span class="p">(</span>
+        <span class="n">mesh</span><span class="o">=</span><span class="n">grid</span><span class="p">,</span>
+        <span class="n">num_groups</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+        <span class="n">groupsets</span><span class="o">=</span><span class="p">[</span><span class="n">groupset</span><span class="p">],</span>
+        <span class="n">xs_map</span><span class="o">=</span><span class="n">xs_map</span> <span class="k">if</span> <span class="n">scattering</span> <span class="k">else</span> <span class="n">xs_map_no_scattering</span><span class="p">,</span>
+        <span class="n">volumetric_sources</span><span class="o">=</span><span class="n">sources</span><span class="p">,</span>
+        <span class="n">options</span><span class="o">=</span><span class="p">{</span>
+            <span class="s2">"adjoint"</span><span class="p">:</span> <span class="n">adjoint</span><span class="p">,</span>
+            <span class="s2">"save_angular_flux"</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+            <span class="s2">"use_source_moments"</span><span class="p">:</span> <span class="n">source_moments</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="s2">"verbose_inner_iterations"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+        <span class="p">},</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">source_moments</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">problem</span><span class="o">.</span><span class="n">ReadFluxMomentsAndMakeSourceMoments</span><span class="p">(</span><span class="n">source_moments</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span>
+    <span class="n">solver</span> <span class="o">=</span> <span class="n">SteadyStateSourceSolver</span><span class="p">(</span><span class="n">problem</span><span class="o">=</span><span class="n">problem</span><span class="p">)</span>
+    <span class="n">solver</span><span class="o">.</span><span class="n">Initialize</span><span class="p">()</span>
+    <span class="n">solver</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
+    <span class="k">return</span> <span class="n">problem</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">integrate_scalar_flux</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">volume</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Integral of the scalar flux over a logical volume (all processes)."""</span>
+    <span class="n">ffi</span> <span class="o">=</span> <span class="n">FieldFunctionInterpolationVolume</span><span class="p">()</span>
+    <span class="n">ffi</span><span class="o">.</span><span class="n">SetOperationType</span><span class="p">(</span><span class="s2">"sum"</span><span class="p">)</span>
+    <span class="n">ffi</span><span class="o">.</span><span class="n">SetLogicalVolume</span><span class="p">(</span><span class="n">volume</span><span class="p">)</span>
+    <span class="n">ffi</span><span class="o">.</span><span class="n">AddFieldFunction</span><span class="p">(</span><span class="n">problem</span><span class="o">.</span><span class="n">GetScalarFluxFieldFunction</span><span class="p">()[</span><span class="mi">0</span><span class="p">])</span>
+    <span class="n">ffi</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
+    <span class="k">return</span> <span class="n">ffi</span><span class="o">.</span><span class="n">GetValue</span><span class="p">()</span>
+</pre></div>
+</div>
+</div>
+</section>
+<section id="Forward-and-adjoint-solves">
+<h2><span class="section-number">6.2.7.4. </span>Forward and adjoint solves<a class="headerlink" href="#Forward-and-adjoint-solves" title="Link to this heading"></a></h2>
+<p>The mesh is that of the paper, squares of 0.125 cm. The forward source is the lower band and the adjoint source is the upper band.</p>
+<div class="nbinput docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[4]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">H_FINE</span> <span class="o">=</span> <span class="mf">0.125</span>
+<span class="n">grid</span> <span class="o">=</span> <span class="n">make_grid</span><span class="p">(</span><span class="n">H_FINE</span><span class="p">)</span>
+<span class="n">forward</span> <span class="o">=</span> <span class="n">solve</span><span class="p">(</span><span class="n">grid</span><span class="p">,</span> <span class="n">adjoint</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="n">source_volume</span><span class="p">)</span>
+<span class="n">adjoint</span> <span class="o">=</span> <span class="n">solve</span><span class="p">(</span><span class="n">grid</span><span class="p">,</span> <span class="n">adjoint</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="n">detector_volume</span><span class="p">)</span>
+
+<span class="n">response_forward</span> <span class="o">=</span> <span class="n">integrate_scalar_flux</span><span class="p">(</span><span class="n">forward</span><span class="p">,</span> <span class="n">detector_volume</span><span class="p">)</span>
+<span class="n">response_adjoint</span> <span class="o">=</span> <span class="n">integrate_scalar_flux</span><span class="p">(</span><span class="n">adjoint</span><span class="p">,</span> <span class="n">source_volume</span><span class="p">)</span>
+<span class="n">duality_rel_diff</span> <span class="o">=</span> <span class="nb">abs</span><span class="p">(</span><span class="n">response_adjoint</span> <span class="o">/</span> <span class="n">response_forward</span> <span class="o">-</span> <span class="mf">1.0</span><span class="p">)</span>
+<span class="k">if</span> <span class="n">rank</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"R from the forward flux = </span><span class="si">{</span><span class="n">response_forward</span><span class="si">:</span><span class="s2">.10e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"R from the adjoint flux = </span><span class="si">{</span><span class="n">response_adjoint</span><span class="si">:</span><span class="s2">.10e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"relative difference     = </span><span class="si">{</span><span class="n">duality_rel_diff</span><span class="si">:</span><span class="s2">.2e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area docutils container">
+<div class="highlight"><pre>
+R from the forward flux = 6.7009651032e-13
+R from the adjoint flux = 6.7009651032e-13
+relative difference     = 6.26e-12
+</pre></div></div>
+</div>
+</section>
+<section id="Contributon-density-and-current">
+<h2><span class="section-number">6.2.7.5. </span>Contributon density and current<a class="headerlink" href="#Contributon-density-and-current" title="Link to this heading"></a></h2>
+<p>The helper functions are those of the source-detector tutorial: <code class="docutils literal notranslate"><span class="pre">collect</span></code> gathers the angular fluxes, flux moments, and node coordinates of all processes on process 0, <code class="docutils literal notranslate"><span class="pre">pwld_mass_matrices</span></code> builds the cell mass matrices, and <code class="docutils literal notranslate"><span class="pre">contributon_from_angular_fluxes</span></code> evaluates the cell averages</p>
+<div class="math notranslate nohighlight">
+\[C_K=\frac{W}{V_K}\sum_n w_n\,\psi_n^T M_K\,\psi^\dagger_n,\qquad
+\vec J_{c,K}=\frac{W}{V_K}\sum_n w_n\,\vec\Omega_n\,\psi_n^T M_K\,\psi^\dagger_n .\]</div>
+<p>The integral of <span class="math notranslate nohighlight">\(C\)</span> is checked against <span class="math notranslate nohighlight">\(-\partial R/\partial\sigma_t\)</span> (scattering cross sections and sources held fixed) from <code class="docutils literal notranslate"><span class="pre">CrossSectionSensitivityPostprocessor</span></code>, here the sum of the sensitivities to the total cross sections of water and of iron. The two are evaluated separately: the postprocessor adds the contributions of all cells to one running sum, and the contribution of an iron cell is many decades smaller than that of a water cell near the source. With a single call the
+iron cells lose digits, and the relative difference printed below rises from <span class="math notranslate nohighlight">\(2\times10^{-13}\)</span> to <span class="math notranslate nohighlight">\(10^{-11}\)</span> in a serial run.</p>
+<div class="nbinput docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[5]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">collect</span><span class="p">(</span><span class="n">problem</span><span class="p">,</span> <span class="n">tag</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Node coordinates, angular flux, and flux moments of all cells, on process 0."""</span>
+    <span class="n">problem</span><span class="o">.</span><span class="n">WriteAngularFluxes</span><span class="p">(</span><span class="n">tag</span> <span class="o">+</span> <span class="s2">"_psi"</span><span class="p">)</span>
+    <span class="n">problem</span><span class="o">.</span><span class="n">WriteFluxMoments</span><span class="p">(</span><span class="n">tag</span> <span class="o">+</span> <span class="s2">"_phi"</span><span class="p">)</span>
+    <span class="n">comm</span><span class="o">.</span><span class="n">Barrier</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">rank</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">ids</span><span class="p">,</span> <span class="n">nodes</span><span class="p">,</span> <span class="n">psi</span><span class="p">,</span> <span class="n">phi</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[],</span> <span class="p">[],</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">process</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">comm</span><span class="o">.</span><span class="n">size</span><span class="p">):</span>
+        <span class="k">with</span> <span class="n">h5py</span><span class="o">.</span><span class="n">File</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">tag</span><span class="si">}</span><span class="s2">_psi</span><span class="si">{</span><span class="n">process</span><span class="si">}</span><span class="s2">.h5"</span><span class="p">,</span> <span class="s2">"r"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+            <span class="k">assert</span> <span class="p">(</span><span class="n">f</span><span class="p">[</span><span class="s2">"mesh/num_cell_nodes"</span><span class="p">][:]</span> <span class="o">==</span> <span class="mi">4</span><span class="p">)</span><span class="o">.</span><span class="n">all</span><span class="p">()</span>
+            <span class="n">ids</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">f</span><span class="p">[</span><span class="s2">"mesh/cell_ids"</span><span class="p">][:])</span>
+            <span class="n">xy</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">stack</span><span class="p">([</span><span class="n">f</span><span class="p">[</span><span class="s2">"mesh/nodes_x"</span><span class="p">][:],</span> <span class="n">f</span><span class="p">[</span><span class="s2">"mesh/nodes_y"</span><span class="p">][:]],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+            <span class="n">nodes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">xy</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>
+            <span class="n">psi</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">f</span><span class="p">[</span><span class="s2">"groupset_0/values"</span><span class="p">][:]</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="n">num_directions</span><span class="p">))</span>
+        <span class="k">with</span> <span class="n">h5py</span><span class="o">.</span><span class="n">File</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">tag</span><span class="si">}</span><span class="s2">_phi</span><span class="si">{</span><span class="n">process</span><span class="si">}</span><span class="s2">.h5"</span><span class="p">,</span> <span class="s2">"r"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+            <span class="n">phi</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">f</span><span class="p">[</span><span class="s2">"values"</span><span class="p">][:]</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="n">num_moments</span><span class="p">))</span>
+        <span class="n">os</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">tag</span><span class="si">}</span><span class="s2">_psi</span><span class="si">{</span><span class="n">process</span><span class="si">}</span><span class="s2">.h5"</span><span class="p">)</span>
+        <span class="n">os</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">tag</span><span class="si">}</span><span class="s2">_phi</span><span class="si">{</span><span class="n">process</span><span class="si">}</span><span class="s2">.h5"</span><span class="p">)</span>
+    <span class="n">order</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span><span class="n">ids</span><span class="p">))</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"nodes"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span><span class="n">nodes</span><span class="p">)[</span><span class="n">order</span><span class="p">],</span>
+        <span class="s2">"psi"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span><span class="n">psi</span><span class="p">)[</span><span class="n">order</span><span class="p">],</span>
+        <span class="s2">"phi"</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span><span class="n">phi</span><span class="p">)[</span><span class="n">order</span><span class="p">],</span>
+    <span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">pwld_mass_matrices</span><span class="p">(</span><span class="n">nodes</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""PWLD mass matrices of polygonal cells; nodes[cell, vertex, xy], counter-clockwise."""</span>
+    <span class="n">num_cells</span><span class="p">,</span> <span class="n">num_vertices</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">nodes</span><span class="o">.</span><span class="n">shape</span>
+    <span class="n">center</span> <span class="o">=</span> <span class="n">nodes</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+    <span class="n">linear_mass</span> <span class="o">=</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">((</span><span class="mi">3</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="mi">3</span><span class="p">))</span> <span class="o">/</span> <span class="mf">12.0</span>  <span class="c1"># times the triangle area</span>
+    <span class="n">mass</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">num_cells</span><span class="p">,</span> <span class="n">num_vertices</span><span class="p">,</span> <span class="n">num_vertices</span><span class="p">))</span>
+    <span class="k">for</span> <span class="n">side</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">num_vertices</span><span class="p">):</span>
+        <span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="o">=</span> <span class="n">nodes</span><span class="p">[:,</span> <span class="n">side</span><span class="p">],</span> <span class="n">nodes</span><span class="p">[:,</span> <span class="p">(</span><span class="n">side</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">%</span> <span class="n">num_vertices</span><span class="p">]</span>
+        <span class="n">area</span> <span class="o">=</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span>
+            <span class="p">(</span><span class="n">a</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="n">center</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">])</span> <span class="o">*</span> <span class="p">(</span><span class="n">b</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">center</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">])</span>
+            <span class="o">-</span> <span class="p">(</span><span class="n">a</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">center</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">])</span> <span class="o">*</span> <span class="p">(</span><span class="n">b</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="n">center</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">])</span>
+        <span class="p">)</span>
+        <span class="c1"># Coefficients of each cell basis function on the triangle (a, b, center).</span>
+        <span class="n">coefficients</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">num_vertices</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span>
+        <span class="n">coefficients</span><span class="p">[</span><span class="n">side</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="mf">1.0</span>
+        <span class="n">coefficients</span><span class="p">[(</span><span class="n">side</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">%</span> <span class="n">num_vertices</span><span class="p">,</span> <span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="mf">1.0</span>
+        <span class="n">coefficients</span><span class="p">[:,</span> <span class="mi">2</span><span class="p">]</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="n">num_vertices</span>
+        <span class="n">mass</span> <span class="o">+=</span> <span class="n">area</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span><span class="n">coefficients</span> <span class="o">@</span> <span class="n">linear_mass</span> <span class="o">@</span> <span class="n">coefficients</span><span class="o">.</span><span class="n">T</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">mass</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">cell_geometry</span><span class="p">(</span><span class="n">nodes</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Mass matrices, volumes, and centroids of the cells."""</span>
+    <span class="n">mass</span> <span class="o">=</span> <span class="n">pwld_mass_matrices</span><span class="p">(</span><span class="n">nodes</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">"mass"</span><span class="p">:</span> <span class="n">mass</span><span class="p">,</span> <span class="s2">"volume"</span><span class="p">:</span> <span class="n">mass</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">)),</span> <span class="s2">"centroid"</span><span class="p">:</span> <span class="n">nodes</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">contributon_from_angular_fluxes</span><span class="p">(</span><span class="n">cells</span><span class="p">,</span> <span class="n">psi_forward</span><span class="p">,</span> <span class="n">psi_adjoint</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Cell averages of C and J_c."""</span>
+    <span class="n">mass_times_adjoint</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">einsum</span><span class="p">(</span><span class="s2">"kij,kjn-&gt;kin"</span><span class="p">,</span> <span class="n">cells</span><span class="p">[</span><span class="s2">"mass"</span><span class="p">],</span> <span class="n">psi_adjoint</span><span class="p">)</span>
+    <span class="n">per_direction</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">einsum</span><span class="p">(</span><span class="s2">"kin,kin-&gt;kn"</span><span class="p">,</span> <span class="n">psi_forward</span><span class="p">,</span> <span class="n">mass_times_adjoint</span><span class="p">)</span>
+    <span class="n">density</span> <span class="o">=</span> <span class="n">W</span> <span class="o">*</span> <span class="n">per_direction</span> <span class="o">@</span> <span class="n">weights</span> <span class="o">/</span> <span class="n">cells</span><span class="p">[</span><span class="s2">"volume"</span><span class="p">]</span>
+    <span class="n">current</span> <span class="o">=</span> <span class="n">W</span> <span class="o">*</span> <span class="n">per_direction</span> <span class="o">@</span> <span class="p">(</span><span class="n">weights</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="n">omegas</span><span class="p">)</span> <span class="o">/</span> <span class="n">cells</span><span class="p">[</span><span class="s2">"volume"</span><span class="p">][:,</span> <span class="kc">None</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">density</span><span class="p">,</span> <span class="n">current</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">remove_files</span><span class="p">(</span><span class="o">*</span><span class="n">file_bases</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Remove the files file_base + process + ".h5" that a writer created for each file base."""</span>
+    <span class="n">comm</span><span class="o">.</span><span class="n">Barrier</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">rank</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">file_base</span> <span class="ow">in</span> <span class="n">file_bases</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">process</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">comm</span><span class="o">.</span><span class="n">size</span><span class="p">):</span>
+                <span class="n">os</span><span class="o">.</span><span class="n">remove</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">file_base</span><span class="si">}{</span><span class="n">process</span><span class="si">}</span><span class="s2">.h5"</span><span class="p">)</span>
+
+
+<span class="n">forward_data</span> <span class="o">=</span> <span class="n">collect</span><span class="p">(</span><span class="n">forward</span><span class="p">,</span> <span class="s2">"iron_water_forward"</span><span class="p">)</span>
+<span class="n">adjoint_data</span> <span class="o">=</span> <span class="n">collect</span><span class="p">(</span><span class="n">adjoint</span><span class="p">,</span> <span class="s2">"iron_water_adjoint"</span><span class="p">)</span>
+
+<span class="n">forward</span><span class="o">.</span><span class="n">WriteAngularFluxes</span><span class="p">(</span><span class="s2">"iron_water_forward_psi"</span><span class="p">)</span>
+<span class="n">minus_dr_dsigma_t</span> <span class="o">=</span> <span class="mf">0.0</span>
+<span class="k">for</span> <span class="n">block</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">):</span>  <span class="c1"># water, iron</span>
+    <span class="n">sensitivity</span> <span class="o">=</span> <span class="n">CrossSectionSensitivityPostprocessor</span><span class="p">(</span>
+        <span class="n">problem</span><span class="o">=</span><span class="n">adjoint</span><span class="p">,</span>
+        <span class="n">sensitivity_type</span><span class="o">=</span><span class="s2">"sigma_t"</span><span class="p">,</span>
+        <span class="n">group</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+        <span class="n">block_ids</span><span class="o">=</span><span class="p">[</span><span class="n">block</span><span class="p">],</span>
+        <span class="n">forward_angular_fluxes</span><span class="o">=</span><span class="s2">"iron_water_forward_psi"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">sensitivity</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
+    <span class="n">minus_dr_dsigma_t</span> <span class="o">-=</span> <span class="nb">float</span><span class="p">(</span><span class="n">sensitivity</span><span class="o">.</span><span class="n">GetValue</span><span class="p">()[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">])</span>
+<span class="n">remove_files</span><span class="p">(</span><span class="s2">"iron_water_forward_psi"</span><span class="p">)</span>
+
+<span class="k">if</span> <span class="n">rank</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+    <span class="n">cells</span> <span class="o">=</span> <span class="n">cell_geometry</span><span class="p">(</span><span class="n">forward_data</span><span class="p">[</span><span class="s2">"nodes"</span><span class="p">])</span>
+    <span class="n">volume</span> <span class="o">=</span> <span class="n">cells</span><span class="p">[</span><span class="s2">"volume"</span><span class="p">]</span>
+    <span class="n">density</span><span class="p">,</span> <span class="n">current</span> <span class="o">=</span> <span class="n">contributon_from_angular_fluxes</span><span class="p">(</span>
+        <span class="n">cells</span><span class="p">,</span> <span class="n">forward_data</span><span class="p">[</span><span class="s2">"psi"</span><span class="p">],</span> <span class="n">adjoint_data</span><span class="p">[</span><span class="s2">"psi"</span><span class="p">]</span>
+    <span class="p">)</span>
+    <span class="n">density_integral</span> <span class="o">=</span> <span class="p">(</span><span class="n">density</span> <span class="o">*</span> <span class="n">volume</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
+    <span class="n">mass_matrix_rel_diff</span> <span class="o">=</span> <span class="nb">abs</span><span class="p">(</span><span class="n">density_integral</span> <span class="o">/</span> <span class="n">minus_dr_dsigma_t</span> <span class="o">-</span> <span class="mf">1.0</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"cells = </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">volume</span><span class="p">)</span><span class="si">}</span><span class="s2">, directions = </span><span class="si">{</span><span class="n">num_directions</span><span class="si">}</span><span class="s2">, moments = </span><span class="si">{</span><span class="n">num_moments</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"integral of C over the domain = </span><span class="si">{</span><span class="n">density_integral</span><span class="si">:</span><span class="s2">.10e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"-dR/dsigma_t from OpenSn      = </span><span class="si">{</span><span class="n">minus_dr_dsigma_t</span><span class="si">:</span><span class="s2">.10e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"relative difference           = </span><span class="si">{</span><span class="n">mass_matrix_rel_diff</span><span class="si">:</span><span class="s2">.2e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"cells with a negative density = </span><span class="si">{</span><span class="p">(</span><span class="n">density</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="mf">0.0</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area docutils container">
+<div class="highlight"><pre>
+cells = 9600, directions = 128, moments = 10
+integral of C over the domain = 3.8147298347e-11
+-dR/dsigma_t from OpenSn      = 3.8147298347e-11
+relative difference           = 1.95e-13
+cells with a negative density = 0
+</pre></div></div>
+</div>
+<p>The plot shows the density on a logarithmic scale over six decades; lower values are shown at the lower limit of the color scale. On a coarser mesh the PWLD solution has small negative values in some cells of the iron blocks, where the flux falls by several decades over a few cells. The count printed above shows that there are none on this mesh.</p>
+<div class="nbinput docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[6]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">to_image</span><span class="p">(</span><span class="n">cells</span><span class="p">,</span> <span class="n">values</span><span class="p">,</span> <span class="n">h</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Cell values as an array indexed [row along y, column along x]."""</span>
+    <span class="n">column</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">rint</span><span class="p">((</span><span class="n">cells</span><span class="p">[</span><span class="s2">"centroid"</span><span class="p">][:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="n">h</span><span class="p">)</span> <span class="o">/</span> <span class="n">h</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span>
+    <span class="n">row</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">rint</span><span class="p">((</span><span class="n">cells</span><span class="p">[</span><span class="s2">"centroid"</span><span class="p">][:,</span> <span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="n">h</span><span class="p">)</span> <span class="o">/</span> <span class="n">h</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span>
+    <span class="n">image</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="nb">round</span><span class="p">(</span><span class="n">HEIGHT</span> <span class="o">/</span> <span class="n">h</span><span class="p">),</span> <span class="nb">round</span><span class="p">(</span><span class="n">WIDTH</span> <span class="o">/</span> <span class="n">h</span><span class="p">)))</span>
+    <span class="n">image</span><span class="p">[</span><span class="n">row</span><span class="p">,</span> <span class="n">column</span><span class="p">]</span> <span class="o">=</span> <span class="n">values</span>
+    <span class="k">return</span> <span class="n">image</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">outline_blocks</span><span class="p">(</span><span class="n">axis</span><span class="p">,</span> <span class="n">color</span><span class="p">):</span>
+    <span class="k">for</span> <span class="n">xmin</span><span class="p">,</span> <span class="n">xmax</span><span class="p">,</span> <span class="n">ymin</span><span class="p">,</span> <span class="n">ymax</span> <span class="ow">in</span> <span class="n">IRON_BLOCKS</span><span class="p">:</span>
+        <span class="n">axis</span><span class="o">.</span><span class="n">add_patch</span><span class="p">(</span>
+            <span class="n">Rectangle</span><span class="p">((</span><span class="n">xmin</span><span class="p">,</span> <span class="n">ymin</span><span class="p">),</span> <span class="n">xmax</span> <span class="o">-</span> <span class="n">xmin</span><span class="p">,</span> <span class="n">ymax</span> <span class="o">-</span> <span class="n">ymin</span><span class="p">,</span> <span class="n">fill</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">edgecolor</span><span class="o">=</span><span class="n">color</span><span class="p">,</span> <span class="n">lw</span><span class="o">=</span><span class="mf">1.0</span><span class="p">)</span>
+        <span class="p">)</span>
+
+
+<span class="k">if</span> <span class="n">rank</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+    <span class="n">figure</span><span class="p">,</span> <span class="n">axis</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mf">6.0</span><span class="p">,</span> <span class="mf">7.4</span><span class="p">))</span>
+    <span class="n">image</span> <span class="o">=</span> <span class="n">to_image</span><span class="p">(</span><span class="n">cells</span><span class="p">,</span> <span class="n">density</span><span class="p">,</span> <span class="n">H_FINE</span><span class="p">)</span>
+    <span class="n">floor</span> <span class="o">=</span> <span class="n">image</span><span class="o">.</span><span class="n">max</span><span class="p">()</span> <span class="o">*</span> <span class="mf">1.0e-6</span>
+    <span class="n">mesh</span> <span class="o">=</span> <span class="n">axis</span><span class="o">.</span><span class="n">imshow</span><span class="p">(</span>
+        <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">image</span><span class="p">,</span> <span class="n">floor</span><span class="p">),</span>
+        <span class="n">origin</span><span class="o">=</span><span class="s2">"lower"</span><span class="p">,</span>
+        <span class="n">extent</span><span class="o">=</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">WIDTH</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="n">HEIGHT</span><span class="p">),</span>
+        <span class="n">norm</span><span class="o">=</span><span class="n">LogNorm</span><span class="p">(</span><span class="n">vmin</span><span class="o">=</span><span class="n">floor</span><span class="p">,</span> <span class="n">vmax</span><span class="o">=</span><span class="n">image</span><span class="o">.</span><span class="n">max</span><span class="p">()),</span>
+        <span class="n">cmap</span><span class="o">=</span><span class="s2">"viridis"</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">x_centers</span> <span class="o">=</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">WIDTH</span> <span class="o">/</span> <span class="n">H_FINE</span><span class="p">))</span> <span class="o">+</span> <span class="mf">0.5</span><span class="p">)</span> <span class="o">*</span> <span class="n">H_FINE</span>
+    <span class="n">y_centers</span> <span class="o">=</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">HEIGHT</span> <span class="o">/</span> <span class="n">H_FINE</span><span class="p">))</span> <span class="o">+</span> <span class="mf">0.5</span><span class="p">)</span> <span class="o">*</span> <span class="n">H_FINE</span>
+    <span class="n">jx</span><span class="p">,</span> <span class="n">jy</span> <span class="o">=</span> <span class="n">to_image</span><span class="p">(</span><span class="n">cells</span><span class="p">,</span> <span class="n">current</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">],</span> <span class="n">H_FINE</span><span class="p">),</span> <span class="n">to_image</span><span class="p">(</span><span class="n">cells</span><span class="p">,</span> <span class="n">current</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">],</span> <span class="n">H_FINE</span><span class="p">)</span>
+    <span class="n">speed</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">hypot</span><span class="p">(</span><span class="n">jx</span><span class="p">,</span> <span class="n">jy</span><span class="p">)</span>
+    <span class="n">width</span> <span class="o">=</span> <span class="mf">0.4</span> <span class="o">+</span> <span class="mf">1.8</span> <span class="o">*</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">log10</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">speed</span> <span class="o">/</span> <span class="n">speed</span><span class="o">.</span><span class="n">max</span><span class="p">(),</span> <span class="mf">1.0e-6</span><span class="p">))</span> <span class="o">+</span> <span class="mf">6.0</span><span class="p">)</span> <span class="o">/</span> <span class="mf">6.0</span>
+    <span class="n">axis</span><span class="o">.</span><span class="n">streamplot</span><span class="p">(</span><span class="n">x_centers</span><span class="p">,</span> <span class="n">y_centers</span><span class="p">,</span> <span class="n">jx</span><span class="p">,</span> <span class="n">jy</span><span class="p">,</span> <span class="n">density</span><span class="o">=</span><span class="mf">1.2</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"white"</span><span class="p">,</span> <span class="n">linewidth</span><span class="o">=</span><span class="n">width</span><span class="p">,</span>
+                    <span class="n">arrowsize</span><span class="o">=</span><span class="mf">0.8</span><span class="p">)</span>
+    <span class="n">outline_blocks</span><span class="p">(</span><span class="n">axis</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s2">"red"</span><span class="p">)</span>
+    <span class="n">axis</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="s2">"x (cm)"</span><span class="p">)</span>
+    <span class="n">axis</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="s2">"y (cm)"</span><span class="p">)</span>
+    <span class="n">axis</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s2">"Contributon density (log scale) and streamlines of the current"</span><span class="p">)</span>
+    <span class="n">figure</span><span class="o">.</span><span class="n">colorbar</span><span class="p">(</span><span class="n">mesh</span><span class="p">,</span> <span class="n">ax</span><span class="o">=</span><span class="n">axis</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="sa">r</span><span class="s2">"contributon density $C$ (cm$^{-1}$ s$^{-1}$)"</span><span class="p">)</span>
+    <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+</pre></div>
+</div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area docutils container">
+<img alt="../../../../_images/tutorials_applications_detector_response_contributon_contributon_iron_water_11_0.png" src="../../../../_images/tutorials_applications_detector_response_contributon_contributon_iron_water_11_0.png" />
+</div>
+</div>
+</section>
+<section id="Share-of-the-response-carried-by-each-channel">
+<h2><span class="section-number">6.2.7.6. </span>Share of the response carried by each channel<a class="headerlink" href="#Share-of-the-response-carried-by-each-channel" title="Link to this heading"></a></h2>
+<p>The flow of the contributon current through a horizontal line is the response, and the part of that flow that crosses a segment of the line is the share of the response carried by the corresponding channel. Two lines are used: <span class="math notranslate nohighlight">\(y=3\)</span> cm, across the two lower blocks and the duct between them, and <span class="math notranslate nohighlight">\(y=7.5\)</span> cm, across the central block and the two side channels. The lines and their segments are computed from <code class="docutils literal notranslate"><span class="pre">IRON_BLOCKS</span></code>, so they follow a change of the layout; each line is moved to the
+nearest cell face, because the flow is evaluated in the layer of cells above a face.</p>
+<div class="nbinput docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[7]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">flow_by_segment</span><span class="p">(</span><span class="n">cells</span><span class="p">,</span> <span class="n">current</span><span class="p">,</span> <span class="n">h</span><span class="p">,</span> <span class="n">y_line</span><span class="p">,</span> <span class="n">segments</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Flow of the cell-average current through segments of the line y = y_line."""</span>
+    <span class="n">layer</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">cells</span><span class="p">[</span><span class="s2">"centroid"</span><span class="p">][:,</span> <span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="p">(</span><span class="n">y_line</span> <span class="o">+</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="n">h</span><span class="p">))</span> <span class="o">&lt;</span> <span class="mf">1.0e-6</span> <span class="o">*</span> <span class="n">h</span>
+    <span class="n">x</span> <span class="o">=</span> <span class="n">cells</span><span class="p">[</span><span class="s2">"centroid"</span><span class="p">][</span><span class="n">layer</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span>
+    <span class="n">flow</span> <span class="o">=</span> <span class="n">current</span><span class="p">[</span><span class="n">layer</span><span class="p">,</span> <span class="mi">1</span><span class="p">]</span> <span class="o">*</span> <span class="n">cells</span><span class="p">[</span><span class="s2">"volume"</span><span class="p">][</span><span class="n">layer</span><span class="p">]</span> <span class="o">/</span> <span class="n">h</span>
+    <span class="k">return</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="n">flow</span><span class="p">[(</span><span class="n">x</span> <span class="o">&gt;</span> <span class="n">xmin</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">x</span> <span class="o">&lt;</span> <span class="n">xmax</span><span class="p">)]</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="p">(</span><span class="n">xmin</span><span class="p">,</span> <span class="n">xmax</span><span class="p">)</span> <span class="ow">in</span> <span class="n">segments</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">nearest_face</span><span class="p">(</span><span class="n">y</span><span class="p">):</span>
+    <span class="k">return</span> <span class="n">H_FINE</span> <span class="o">*</span> <span class="nb">round</span><span class="p">(</span><span class="n">y</span> <span class="o">/</span> <span class="n">H_FINE</span><span class="p">)</span>
+
+
+<span class="n">LOWER_LEFT</span><span class="p">,</span> <span class="n">LOWER_RIGHT</span><span class="p">,</span> <span class="n">CENTRAL</span> <span class="o">=</span> <span class="n">IRON_BLOCKS</span><span class="p">[:</span><span class="mi">3</span><span class="p">]</span>
+<span class="n">LINES</span> <span class="o">=</span> <span class="p">{</span>  <span class="c1"># at mid-height of the lower blocks and of the central block</span>
+    <span class="n">nearest_face</span><span class="p">(</span><span class="mf">0.5</span> <span class="o">*</span> <span class="p">(</span><span class="n">LOWER_LEFT</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">+</span> <span class="n">LOWER_LEFT</span><span class="p">[</span><span class="mi">3</span><span class="p">])):</span> <span class="p">{</span>
+        <span class="s2">"left block (iron)"</span><span class="p">:</span> <span class="p">(</span><span class="n">LOWER_LEFT</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">LOWER_LEFT</span><span class="p">[</span><span class="mi">1</span><span class="p">]),</span>
+        <span class="s2">"duct (water)"</span><span class="p">:</span> <span class="p">(</span><span class="n">LOWER_LEFT</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">LOWER_RIGHT</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span>
+        <span class="s2">"right block (iron)"</span><span class="p">:</span> <span class="p">(</span><span class="n">LOWER_RIGHT</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">LOWER_RIGHT</span><span class="p">[</span><span class="mi">1</span><span class="p">]),</span>
+    <span class="p">},</span>
+    <span class="n">nearest_face</span><span class="p">(</span><span class="mf">0.5</span> <span class="o">*</span> <span class="p">(</span><span class="n">CENTRAL</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">+</span> <span class="n">CENTRAL</span><span class="p">[</span><span class="mi">3</span><span class="p">])):</span> <span class="p">{</span>
+        <span class="s2">"left channel (water)"</span><span class="p">:</span> <span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">CENTRAL</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span>
+        <span class="s2">"central block (iron)"</span><span class="p">:</span> <span class="p">(</span><span class="n">CENTRAL</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">CENTRAL</span><span class="p">[</span><span class="mi">1</span><span class="p">]),</span>
+        <span class="s2">"right channel (water)"</span><span class="p">:</span> <span class="p">(</span><span class="n">CENTRAL</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">WIDTH</span><span class="p">),</span>
+    <span class="p">},</span>
+<span class="p">}</span>
+<span class="k">if</span> <span class="n">rank</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+    <span class="n">shares</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">y_line</span><span class="p">,</span> <span class="n">segments</span> <span class="ow">in</span> <span class="n">LINES</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="n">flows</span> <span class="o">=</span> <span class="n">flow_by_segment</span><span class="p">(</span><span class="n">cells</span><span class="p">,</span> <span class="n">current</span><span class="p">,</span> <span class="n">H_FINE</span><span class="p">,</span> <span class="n">y_line</span><span class="p">,</span> <span class="n">segments</span><span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"share of the response that crosses y = </span><span class="si">{</span><span class="n">y_line</span><span class="si">}</span><span class="s2"> cm"</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">flow</span> <span class="ow">in</span> <span class="n">flows</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="n">shares</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="n">flow</span> <span class="o">/</span> <span class="n">response_forward</span>
+            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">name</span><span class="si">:</span><span class="s2">24s</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="n">shares</span><span class="p">[</span><span class="n">name</span><span class="p">]</span><span class="si">:</span><span class="s2">10.4%</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="s1">'sum'</span><span class="si">:</span><span class="s2">24s</span><span class="si">}</span><span class="s2"> </span><span class="si">{</span><span class="nb">sum</span><span class="p">(</span><span class="n">flows</span><span class="o">.</span><span class="n">values</span><span class="p">())</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">response_forward</span><span class="si">:</span><span class="s2">10.4%</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="n">iron_share</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span>
+        <span class="nb">sum</span><span class="p">(</span><span class="n">shares</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">segments</span> <span class="k">if</span> <span class="s2">"iron"</span> <span class="ow">in</span> <span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">segments</span> <span class="ow">in</span> <span class="n">LINES</span><span class="o">.</span><span class="n">values</span><span class="p">()</span>
+    <span class="p">)</span>
+    <span class="n">left</span><span class="p">,</span> <span class="n">right</span> <span class="o">=</span> <span class="n">shares</span><span class="p">[</span><span class="s2">"left channel (water)"</span><span class="p">],</span> <span class="n">shares</span><span class="p">[</span><span class="s2">"right channel (water)"</span><span class="p">]</span>
+    <span class="n">channel_symmetry_rel_diff</span> <span class="o">=</span> <span class="nb">abs</span><span class="p">(</span><span class="n">left</span> <span class="o">-</span> <span class="n">right</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="n">left</span> <span class="o">+</span> <span class="n">right</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area docutils container">
+<div class="highlight"><pre>
+share of the response that crosses y = 3.0 cm
+  left block (iron)           0.0196%
+  duct (water)               99.9925%
+  right block (iron)          0.0196%
+  sum                       100.0318%
+share of the response that crosses y = 7.5 cm
+  left channel (water)       50.0055%
+  central block (iron)        0.0209%
+  right channel (water)      50.0055%
+  sum                       100.0319%
+</pre></div></div>
+</div>
+<p>At <span class="math notranslate nohighlight">\(y=3\)</span> cm the duct between the lower blocks carries 99.99% of the response and each block 0.02%. At <span class="math notranslate nohighlight">\(y=7.5\)</span> cm each side channel carries half of the response and the central block 0.02%. The two channels carry equal shares because the layout is symmetric about <span class="math notranslate nohighlight">\(x=5\)</span> cm; the difference between them is printed with the verification lines. The sums exceed 100% by 0.03%, which is the discretization error of the cell-average current quantified in the next section.</p>
+<p>The lower blocks are 22 mean free paths thick and the central block 56, so the response does not cross them: it follows the water, through the duct, around the central block on both sides, and through the upper duct. The streamlines show the same path. This is the conclusion that Yousefi et al. draw from their density map; the current gives it as a number for each channel.</p>
+</section>
+<section id="Verify-the-conservation-law">
+<h2><span class="section-number">6.2.7.7. </span>Verify the conservation law<a class="headerlink" href="#Verify-the-conservation-law" title="Link to this heading"></a></h2>
+<p>The flow of the contributon current through each of five horizontal planes between the source band and the detector band must equal <span class="math notranslate nohighlight">\(R\)</span>. With upwind traces (<code class="docutils literal notranslate"><span class="pre">EvaluateSurfaceResponse</span></code>) the identity holds to the solver tolerance. With the cell-average current it holds to a discretization error, which is evaluated on the mesh above and on a mesh with cells twice as large.</p>
+<div class="nbinput docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[8]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">PLANES</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"y1"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"y"</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">),</span> <span class="s2">"y4.5"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"y"</span><span class="p">,</span> <span class="mf">4.5</span><span class="p">),</span> <span class="s2">"y7.5"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"y"</span><span class="p">,</span> <span class="mf">7.5</span><span class="p">),</span> <span class="s2">"y10.5"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"y"</span><span class="p">,</span> <span class="mf">10.5</span><span class="p">),</span>
+          <span class="s2">"y14"</span><span class="p">:</span> <span class="p">(</span><span class="s2">"y"</span><span class="p">,</span> <span class="mf">14.0</span><span class="p">)}</span>
+<span class="n">plane_names</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">PLANES</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">surface_data</span><span class="p">(</span><span class="n">name</span><span class="p">):</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"name"</span><span class="p">:</span> <span class="n">name</span><span class="p">,</span>
+        <span class="s2">"file_prefixes"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"surface_angular_fluxes"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"iron_water_surface_</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">_"</span><span class="p">},</span>
+        <span class="s2">"surfaces"</span><span class="p">:</span> <span class="n">plane_names</span><span class="p">,</span>
+    <span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">cell_flow</span><span class="p">(</span><span class="n">cells</span><span class="p">,</span> <span class="n">current</span><span class="p">,</span> <span class="n">h</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Flow of the cell-average current through the layer of cells above each plane."""</span>
+    <span class="n">flows</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="p">(</span><span class="n">_</span><span class="p">,</span> <span class="n">position</span><span class="p">)</span> <span class="ow">in</span> <span class="n">PLANES</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="n">layer</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">cells</span><span class="p">[</span><span class="s2">"centroid"</span><span class="p">][:,</span> <span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="p">(</span><span class="n">position</span> <span class="o">+</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="n">h</span><span class="p">))</span> <span class="o">&lt;</span> <span class="mf">1.0e-6</span> <span class="o">*</span> <span class="n">h</span>
+        <span class="n">flows</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">current</span><span class="p">[</span><span class="n">layer</span><span class="p">,</span> <span class="mi">1</span><span class="p">]</span> <span class="o">*</span> <span class="n">cells</span><span class="p">[</span><span class="s2">"volume"</span><span class="p">][</span><span class="n">layer</span><span class="p">])</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="o">/</span> <span class="n">h</span>
+    <span class="k">return</span> <span class="n">flows</span>
+
+
+<span class="n">forward</span><span class="o">.</span><span class="n">WriteSurfaceAngularFluxes</span><span class="p">(</span><span class="s2">"iron_water_surface_F_"</span><span class="p">,</span> <span class="n">interior_surfaces</span><span class="o">=</span><span class="n">PLANES</span><span class="p">)</span>
+<span class="n">adjoint</span><span class="o">.</span><span class="n">WriteSurfaceAngularFluxes</span><span class="p">(</span><span class="s2">"iron_water_surface_A_"</span><span class="p">,</span> <span class="n">interior_surfaces</span><span class="o">=</span><span class="n">PLANES</span><span class="p">)</span>
+<span class="n">evaluator</span> <span class="o">=</span> <span class="n">ResponseEvaluator</span><span class="p">(</span><span class="n">problem</span><span class="o">=</span><span class="n">forward</span><span class="p">)</span>
+<span class="n">evaluator</span><span class="o">.</span><span class="n">SetOptions</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="p">[</span><span class="n">surface_data</span><span class="p">(</span><span class="s2">"F"</span><span class="p">),</span> <span class="n">surface_data</span><span class="p">(</span><span class="s2">"A"</span><span class="p">)])</span>
+<span class="n">surface_flow</span> <span class="o">=</span> <span class="n">evaluator</span><span class="o">.</span><span class="n">EvaluateSurfaceResponse</span><span class="p">(</span><span class="s2">"F"</span><span class="p">,</span> <span class="s2">"A"</span><span class="p">,</span> <span class="n">plane_names</span><span class="p">)</span>
+<span class="n">plane_flow_rel_diff</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span>
+    <span class="nb">abs</span><span class="p">(</span><span class="n">surface_flow</span><span class="p">[</span><span class="n">name</span><span class="p">][</span><span class="s2">"total"</span><span class="p">]</span> <span class="o">/</span> <span class="n">response_forward</span> <span class="o">-</span> <span class="mf">1.0</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">plane_names</span>
+<span class="p">)</span>
+
+<span class="n">H_COARSE</span> <span class="o">=</span> <span class="mf">2.0</span> <span class="o">*</span> <span class="n">H_FINE</span>
+<span class="n">coarse_grid</span> <span class="o">=</span> <span class="n">make_grid</span><span class="p">(</span><span class="n">H_COARSE</span><span class="p">)</span>
+<span class="n">coarse_forward</span> <span class="o">=</span> <span class="n">solve</span><span class="p">(</span><span class="n">coarse_grid</span><span class="p">,</span> <span class="n">adjoint</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="n">source_volume</span><span class="p">)</span>
+<span class="n">coarse_adjoint</span> <span class="o">=</span> <span class="n">solve</span><span class="p">(</span><span class="n">coarse_grid</span><span class="p">,</span> <span class="n">adjoint</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="n">detector_volume</span><span class="p">)</span>
+<span class="n">coarse_response</span> <span class="o">=</span> <span class="n">integrate_scalar_flux</span><span class="p">(</span><span class="n">coarse_forward</span><span class="p">,</span> <span class="n">detector_volume</span><span class="p">)</span>
+<span class="n">coarse_forward_data</span> <span class="o">=</span> <span class="n">collect</span><span class="p">(</span><span class="n">coarse_forward</span><span class="p">,</span> <span class="s2">"iron_water_coarse_forward"</span><span class="p">)</span>
+<span class="n">coarse_adjoint_data</span> <span class="o">=</span> <span class="n">collect</span><span class="p">(</span><span class="n">coarse_adjoint</span><span class="p">,</span> <span class="s2">"iron_water_coarse_adjoint"</span><span class="p">)</span>
+
+<span class="k">if</span> <span class="n">rank</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+    <span class="n">fine_flows</span> <span class="o">=</span> <span class="n">cell_flow</span><span class="p">(</span><span class="n">cells</span><span class="p">,</span> <span class="n">current</span><span class="p">,</span> <span class="n">H_FINE</span><span class="p">)</span>
+    <span class="n">coarse_cells</span> <span class="o">=</span> <span class="n">cell_geometry</span><span class="p">(</span><span class="n">coarse_forward_data</span><span class="p">[</span><span class="s2">"nodes"</span><span class="p">])</span>
+    <span class="n">_</span><span class="p">,</span> <span class="n">coarse_current</span> <span class="o">=</span> <span class="n">contributon_from_angular_fluxes</span><span class="p">(</span>
+        <span class="n">coarse_cells</span><span class="p">,</span> <span class="n">coarse_forward_data</span><span class="p">[</span><span class="s2">"psi"</span><span class="p">],</span> <span class="n">coarse_adjoint_data</span><span class="p">[</span><span class="s2">"psi"</span><span class="p">]</span>
+    <span class="p">)</span>
+    <span class="n">coarse_flows</span> <span class="o">=</span> <span class="n">cell_flow</span><span class="p">(</span><span class="n">coarse_cells</span><span class="p">,</span> <span class="n">coarse_current</span><span class="p">,</span> <span class="n">H_COARSE</span><span class="p">)</span>
+    <span class="n">coarse_errors</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="nb">abs</span><span class="p">(</span><span class="n">coarse_flows</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">/</span> <span class="n">coarse_response</span> <span class="o">-</span> <span class="mf">1.0</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">plane_names</span><span class="p">}</span>
+    <span class="n">fine_errors</span> <span class="o">=</span> <span class="p">{</span><span class="n">name</span><span class="p">:</span> <span class="nb">abs</span><span class="p">(</span><span class="n">fine_flows</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">/</span> <span class="n">response_forward</span> <span class="o">-</span> <span class="mf">1.0</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">plane_names</span><span class="p">}</span>
+    <span class="n">coarse_error</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">coarse_errors</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
+    <span class="n">cell_flow_rel_diff</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">fine_errors</span><span class="o">.</span><span class="n">values</span><span class="p">())</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"R on the coarse mesh = </span><span class="si">{</span><span class="n">coarse_response</span><span class="si">:</span><span class="s2">.6e</span><span class="si">}</span><span class="s2">, on the fine mesh = </span><span class="si">{</span><span class="n">response_forward</span><span class="si">:</span><span class="s2">.6e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"plane   upwind traces   cell average, h = 0.25 cm   cell average, h = 0.125 cm"</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">plane_names</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">:</span><span class="s2">6s</span><span class="si">}</span><span class="s2">  </span><span class="si">{</span><span class="n">surface_flow</span><span class="p">[</span><span class="n">name</span><span class="p">][</span><span class="s1">'total'</span><span class="p">]</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">response_forward</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">1.0</span><span class="si">:</span><span class="s2">+.2e</span><span class="si">}</span><span class="s2">"</span>
+            <span class="sa">f</span><span class="s2">"       </span><span class="si">{</span><span class="n">coarse_flows</span><span class="p">[</span><span class="n">name</span><span class="p">]</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">coarse_response</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">1.0</span><span class="si">:</span><span class="s2">+.3e</span><span class="si">}</span><span class="s2">"</span>
+            <span class="sa">f</span><span class="s2">"                  </span><span class="si">{</span><span class="n">fine_flows</span><span class="p">[</span><span class="n">name</span><span class="p">]</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">response_forward</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">1.0</span><span class="si">:</span><span class="s2">+.3e</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"largest cell-average error: </span><span class="si">{</span><span class="n">coarse_error</span><span class="si">:</span><span class="s2">.3e</span><span class="si">}</span><span class="s2"> -&gt; </span><span class="si">{</span><span class="n">cell_flow_rel_diff</span><span class="si">:</span><span class="s2">.3e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area docutils container">
+<div class="highlight"><pre>
+R on the coarse mesh = 6.192928e-13, on the fine mesh = 6.700965e-13
+plane   upwind traces   cell average, h = 0.25 cm   cell average, h = 0.125 cm
+y1      +4.63e-12       +1.930e-04                  +2.675e-05
+y4.5    +1.22e-11       -3.023e-03                  -3.771e-04
+y7.5    +1.21e-11       +2.360e-03                  +3.194e-04
+y10.5   +1.27e-11       -3.022e-03                  -3.770e-04
+y14     +9.22e-12       +2.212e-04                  +2.836e-05
+largest cell-average error: 3.023e-03 -&gt; 3.771e-04
+</pre></div></div>
+</div>
+</section>
+<section id="Truncated-flux-moment-expansions">
+<h2><span class="section-number">6.2.7.8. </span>Truncated flux-moment expansions<a class="headerlink" href="#Truncated-flux-moment-expansions" title="Link to this heading"></a></h2>
+<p>The truncated expansions <span class="math notranslate nohighlight">\(C_L\)</span> and the truncated current use the flux moments only (see the source-detector tutorial for the formulas). The table gives their error against the angular-flux result, and the error of the flow of the truncated current through the five planes.</p>
+<div class="nbinput docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[9]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">moment_to_discrete</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">quadrature</span><span class="o">.</span><span class="n">GetMomentToDiscreteOperator</span><span class="p">())</span>
+<span class="n">gram</span> <span class="o">=</span> <span class="n">W</span> <span class="o">*</span> <span class="n">moment_to_discrete</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="p">(</span><span class="n">weights</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="n">moment_to_discrete</span><span class="p">)</span>
+<span class="n">gram_diagonal</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">diag</span><span class="p">(</span><span class="n">gram</span><span class="p">)</span>
+<span class="n">current_tensor</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">stack</span><span class="p">(</span>
+    <span class="p">[</span>
+        <span class="n">W</span> <span class="o">*</span> <span class="n">moment_to_discrete</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="p">((</span><span class="n">weights</span> <span class="o">*</span> <span class="n">omegas</span><span class="p">[:,</span> <span class="n">d</span><span class="p">])[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="n">moment_to_discrete</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
+    <span class="p">]</span>
+<span class="p">)</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">contributon_from_moments</span><span class="p">(</span><span class="n">cells</span><span class="p">,</span> <span class="n">phi_forward</span><span class="p">,</span> <span class="n">phi_adjoint</span><span class="p">,</span> <span class="n">max_degree</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Cell averages of C_L and of the current truncated at degree L."""</span>
+    <span class="n">kept</span> <span class="o">=</span> <span class="n">degree</span> <span class="o">&lt;=</span> <span class="n">max_degree</span>
+    <span class="n">mass_times_adjoint</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">einsum</span><span class="p">(</span><span class="s2">"kij,kjm-&gt;kim"</span><span class="p">,</span> <span class="n">cells</span><span class="p">[</span><span class="s2">"mass"</span><span class="p">],</span> <span class="n">phi_adjoint</span><span class="p">)</span>
+    <span class="n">density</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">einsum</span><span class="p">(</span><span class="s2">"kim,kim,m-&gt;k"</span><span class="p">,</span> <span class="n">phi_forward</span><span class="p">,</span> <span class="n">mass_times_adjoint</span><span class="p">,</span> <span class="n">gram_diagonal</span> <span class="o">*</span> <span class="n">kept</span><span class="p">)</span>
+    <span class="n">tensor</span> <span class="o">=</span> <span class="n">current_tensor</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">outer</span><span class="p">(</span><span class="n">kept</span><span class="p">,</span> <span class="n">kept</span><span class="p">)</span>
+    <span class="n">current</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">einsum</span><span class="p">(</span><span class="s2">"kim,dmp,kip-&gt;kd"</span><span class="p">,</span> <span class="n">phi_forward</span><span class="p">,</span> <span class="n">tensor</span><span class="p">,</span> <span class="n">mass_times_adjoint</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">density</span> <span class="o">/</span> <span class="n">cells</span><span class="p">[</span><span class="s2">"volume"</span><span class="p">],</span> <span class="n">current</span> <span class="o">/</span> <span class="n">cells</span><span class="p">[</span><span class="s2">"volume"</span><span class="p">][:,</span> <span class="kc">None</span><span class="p">]</span>
+
+<span class="k">if</span> <span class="n">rank</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+    <span class="n">density_norm</span> <span class="o">=</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">density</span><span class="p">)</span> <span class="o">*</span> <span class="n">volume</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
+    <span class="n">current_norm</span> <span class="o">=</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">hypot</span><span class="p">(</span><span class="n">current</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">],</span> <span class="n">current</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">])</span> <span class="o">*</span> <span class="n">volume</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
+    <span class="n">truncation_error</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">truncation_current_error</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"  L   ||C_L - C||_1 / ||C||_1   ||J_L - J_c||_1 / ||J_c||_1   largest flow/R - 1"</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">max_degree</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">):</span>
+        <span class="n">density_l</span><span class="p">,</span> <span class="n">current_l</span> <span class="o">=</span> <span class="n">contributon_from_moments</span><span class="p">(</span>
+            <span class="n">cells</span><span class="p">,</span> <span class="n">forward_data</span><span class="p">[</span><span class="s2">"phi"</span><span class="p">],</span> <span class="n">adjoint_data</span><span class="p">[</span><span class="s2">"phi"</span><span class="p">],</span> <span class="n">max_degree</span>
+        <span class="p">)</span>
+        <span class="n">truncation_error</span><span class="p">[</span><span class="n">max_degree</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">density_l</span> <span class="o">-</span> <span class="n">density</span><span class="p">)</span> <span class="o">*</span> <span class="n">volume</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="o">/</span> <span class="n">density_norm</span>
+        <span class="n">current_error</span> <span class="o">=</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">hypot</span><span class="p">(</span><span class="o">*</span><span class="p">(</span><span class="n">current_l</span> <span class="o">-</span> <span class="n">current</span><span class="p">)</span><span class="o">.</span><span class="n">T</span><span class="p">)</span> <span class="o">*</span> <span class="n">volume</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="o">/</span> <span class="n">current_norm</span>
+        <span class="n">truncation_current_error</span><span class="p">[</span><span class="n">max_degree</span><span class="p">]</span> <span class="o">=</span> <span class="n">current_error</span>
+        <span class="n">flows</span> <span class="o">=</span> <span class="n">cell_flow</span><span class="p">(</span><span class="n">cells</span><span class="p">,</span> <span class="n">current_l</span><span class="p">,</span> <span class="n">H_FINE</span><span class="p">)</span>
+        <span class="n">flow_error</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="nb">abs</span><span class="p">(</span><span class="n">flows</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">/</span> <span class="n">response_forward</span> <span class="o">-</span> <span class="mf">1.0</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">plane_names</span><span class="p">)</span>
+        <span class="nb">print</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">max_degree</span><span class="si">}</span><span class="s2">   </span><span class="si">{</span><span class="n">truncation_error</span><span class="p">[</span><span class="n">max_degree</span><span class="p">]</span><span class="si">:</span><span class="s2">.3e</span><span class="si">}</span><span class="s2">"</span>
+            <span class="sa">f</span><span class="s2">"                 </span><span class="si">{</span><span class="n">current_error</span><span class="si">:</span><span class="s2">.3e</span><span class="si">}</span><span class="s2">                     </span><span class="si">{</span><span class="n">flow_error</span><span class="si">:</span><span class="s2">.3e</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area docutils container">
+<div class="highlight"><pre>
+  L   ||C_L - C||_1 / ||C||_1   ||J_L - J_c||_1 / ||J_c||_1   largest flow/R - 1
+  0   9.567e-02                 1.000e+00                     1.000e+00
+  1   1.437e-02                 1.012e-01                     3.333e-02
+  3   1.291e-03                 5.844e-03                     1.123e-03
+</pre></div></div>
+</div>
+<p>The product of the scalar fluxes, <span class="math notranslate nohighlight">\(C_0\)</span>, differs from <span class="math notranslate nohighlight">\(C\)</span> by 10% in the norm of the table, <span class="math notranslate nohighlight">\(C_1\)</span> by 1.4%, and <span class="math notranslate nohighlight">\(C_3\)</span> by 0.13%. The current truncated at <span class="math notranslate nohighlight">\(L=1\)</span>, <span class="math notranslate nohighlight">\(\phi\vec J^\dagger+\phi^\dagger\vec J\)</span>, differs from the angular-flux current by 10%, and its flow through the planes is off by up to 3%. These errors are smaller than those of the source-detector tutorial at the same degree: the water channels are 6.6 mean free paths wide with a scattering ratio of
+0.994, so the angular fluxes in the channels are close to linear in direction.</p>
+</section>
+<section id="Uncollided-and-collided-parts">
+<h2><span class="section-number">6.2.7.9. </span>Uncollided and collided parts<a class="headerlink" href="#Uncollided-and-collided-parts" title="Link to this heading"></a></h2>
+<p>The forward and adjoint fluxes are split into uncollided and collided parts as in the source-detector tutorial: the uncollided problem has the same total cross sections and no scattering, and the collided problem is driven by the scattering source of the uncollided flux, which here has an <span class="math notranslate nohighlight">\(\ell=1\)</span> part. For the adjoint, the uncollided part is the last-flight importance, and the process is the same. The four products of a forward part and an adjoint part give the flow of the contributons
+that have not collided at all (uu), have not collided yet (uc), are on their last flight (cu), or are between their first and last collisions (cc).</p>
+<div class="nbinput docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[10]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">solve_split</span><span class="p">(</span><span class="n">adjoint</span><span class="p">,</span> <span class="n">source</span><span class="p">,</span> <span class="n">tag</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Uncollided and collided problems of a forward or adjoint source."""</span>
+    <span class="n">uncollided</span> <span class="o">=</span> <span class="n">solve</span><span class="p">(</span><span class="n">grid</span><span class="p">,</span> <span class="n">adjoint</span><span class="o">=</span><span class="n">adjoint</span><span class="p">,</span> <span class="n">source</span><span class="o">=</span><span class="n">source</span><span class="p">,</span> <span class="n">scattering</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="n">uncollided</span><span class="o">.</span><span class="n">WriteFluxMoments</span><span class="p">(</span><span class="n">tag</span><span class="p">)</span>
+    <span class="n">collided</span> <span class="o">=</span> <span class="n">solve</span><span class="p">(</span><span class="n">grid</span><span class="p">,</span> <span class="n">adjoint</span><span class="o">=</span><span class="n">adjoint</span><span class="p">,</span> <span class="n">source_moments</span><span class="o">=</span><span class="n">tag</span><span class="p">)</span>
+    <span class="n">remove_files</span><span class="p">(</span><span class="n">tag</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">uncollided</span><span class="p">,</span> <span class="n">collided</span>
+
+
+<span class="n">forward_u</span><span class="p">,</span> <span class="n">forward_c</span> <span class="o">=</span> <span class="n">solve_split</span><span class="p">(</span><span class="kc">False</span><span class="p">,</span> <span class="n">source_volume</span><span class="p">,</span> <span class="s2">"iron_water_split_forward_"</span><span class="p">)</span>
+<span class="n">adjoint_u</span><span class="p">,</span> <span class="n">adjoint_c</span> <span class="o">=</span> <span class="n">solve_split</span><span class="p">(</span><span class="kc">True</span><span class="p">,</span> <span class="n">detector_volume</span><span class="p">,</span> <span class="s2">"iron_water_split_adjoint_"</span><span class="p">)</span>
+<span class="n">parts</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"Fu"</span><span class="p">:</span> <span class="n">collect</span><span class="p">(</span><span class="n">forward_u</span><span class="p">,</span> <span class="s2">"iron_water_Fu"</span><span class="p">),</span>
+    <span class="s2">"Fc"</span><span class="p">:</span> <span class="n">collect</span><span class="p">(</span><span class="n">forward_c</span><span class="p">,</span> <span class="s2">"iron_water_Fc"</span><span class="p">),</span>
+    <span class="s2">"Au"</span><span class="p">:</span> <span class="n">collect</span><span class="p">(</span><span class="n">adjoint_u</span><span class="p">,</span> <span class="s2">"iron_water_Au"</span><span class="p">),</span>
+    <span class="s2">"Ac"</span><span class="p">:</span> <span class="n">collect</span><span class="p">(</span><span class="n">adjoint_c</span><span class="p">,</span> <span class="s2">"iron_water_Ac"</span><span class="p">),</span>
+<span class="p">}</span>
+<span class="n">response_u</span> <span class="o">=</span> <span class="n">integrate_scalar_flux</span><span class="p">(</span><span class="n">forward_u</span><span class="p">,</span> <span class="n">detector_volume</span><span class="p">)</span>
+
+<span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">problem</span> <span class="ow">in</span> <span class="p">((</span><span class="s2">"Fu"</span><span class="p">,</span> <span class="n">forward_u</span><span class="p">),</span> <span class="p">(</span><span class="s2">"Fc"</span><span class="p">,</span> <span class="n">forward_c</span><span class="p">),</span> <span class="p">(</span><span class="s2">"Au"</span><span class="p">,</span> <span class="n">adjoint_u</span><span class="p">),</span> <span class="p">(</span><span class="s2">"Ac"</span><span class="p">,</span> <span class="n">adjoint_c</span><span class="p">)):</span>
+    <span class="n">problem</span><span class="o">.</span><span class="n">WriteSurfaceAngularFluxes</span><span class="p">(</span><span class="sa">f</span><span class="s2">"iron_water_surface_</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">_"</span><span class="p">,</span> <span class="n">interior_surfaces</span><span class="o">=</span><span class="n">PLANES</span><span class="p">)</span>
+<span class="n">evaluator</span><span class="o">.</span><span class="n">SetOptions</span><span class="p">(</span><span class="n">data</span><span class="o">=</span><span class="p">[</span><span class="n">surface_data</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"Fu"</span><span class="p">,</span> <span class="s2">"Fc"</span><span class="p">,</span> <span class="s2">"Au"</span><span class="p">,</span> <span class="s2">"Ac"</span><span class="p">)])</span>
+<span class="n">part_flow</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="n">f</span> <span class="o">+</span> <span class="n">a</span><span class="p">:</span> <span class="n">evaluator</span><span class="o">.</span><span class="n">EvaluateSurfaceResponse</span><span class="p">(</span><span class="s2">"F"</span> <span class="o">+</span> <span class="n">f</span><span class="p">,</span> <span class="s2">"A"</span> <span class="o">+</span> <span class="n">a</span><span class="p">,</span> <span class="n">plane_names</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="s2">"uc"</span>
+    <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="s2">"uc"</span>
+<span class="p">}</span>
+<span class="n">remove_files</span><span class="p">(</span><span class="o">*</span><span class="p">(</span><span class="sa">f</span><span class="s2">"iron_water_surface_</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">_"</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"F"</span><span class="p">,</span> <span class="s2">"A"</span><span class="p">,</span> <span class="s2">"Fu"</span><span class="p">,</span> <span class="s2">"Fc"</span><span class="p">,</span> <span class="s2">"Au"</span><span class="p">,</span> <span class="s2">"Ac"</span><span class="p">)))</span>
+<span class="n">split_flow_sum_rel_diff</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span>
+    <span class="nb">abs</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="n">part_flow</span><span class="p">[</span><span class="n">key</span><span class="p">][</span><span class="n">name</span><span class="p">][</span><span class="s2">"total"</span><span class="p">]</span> <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">part_flow</span><span class="p">)</span> <span class="o">/</span> <span class="n">response_forward</span> <span class="o">-</span> <span class="mf">1.0</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">plane_names</span>
+<span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">split_error</span><span class="p">(</span><span class="n">total</span><span class="p">,</span> <span class="n">uncollided</span><span class="p">,</span> <span class="n">collided</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Largest difference between a solution and the sum of its parts, relative to its maximum."""</span>
+    <span class="k">return</span> <span class="nb">max</span><span class="p">(</span>
+        <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">total</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">-</span> <span class="n">uncollided</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">-</span> <span class="n">collided</span><span class="p">[</span><span class="n">key</span><span class="p">])</span><span class="o">.</span><span class="n">max</span><span class="p">()</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">total</span><span class="p">[</span><span class="n">key</span><span class="p">])</span><span class="o">.</span><span class="n">max</span><span class="p">()</span>
+        <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"psi"</span><span class="p">,</span> <span class="s2">"phi"</span><span class="p">)</span>
+    <span class="p">)</span>
+
+
+<span class="k">if</span> <span class="n">rank</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+    <span class="n">split_forward_error</span> <span class="o">=</span> <span class="n">split_error</span><span class="p">(</span><span class="n">forward_data</span><span class="p">,</span> <span class="n">parts</span><span class="p">[</span><span class="s2">"Fu"</span><span class="p">],</span> <span class="n">parts</span><span class="p">[</span><span class="s2">"Fc"</span><span class="p">])</span>
+    <span class="n">split_adjoint_error</span> <span class="o">=</span> <span class="n">split_error</span><span class="p">(</span><span class="n">adjoint_data</span><span class="p">,</span> <span class="n">parts</span><span class="p">[</span><span class="s2">"Au"</span><span class="p">],</span> <span class="n">parts</span><span class="p">[</span><span class="s2">"Ac"</span><span class="p">])</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"forward: max |psi - psi_u - psi_c| / max |psi| = </span><span class="si">{</span><span class="n">split_forward_error</span><span class="si">:</span><span class="s2">.2e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"adjoint: max |psi - psi_u - psi_c| / max |psi| = </span><span class="si">{</span><span class="n">split_adjoint_error</span><span class="si">:</span><span class="s2">.2e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"R_u / R = </span><span class="si">{</span><span class="n">response_u</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">response_forward</span><span class="si">:</span><span class="s2">.3e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"fraction of R carried by each part"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"plane   uu          uc          cu          cc          sum - 1"</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">plane_names</span><span class="p">:</span>
+        <span class="n">fractions</span> <span class="o">=</span> <span class="p">[</span><span class="n">part_flow</span><span class="p">[</span><span class="n">key</span><span class="p">][</span><span class="n">name</span><span class="p">][</span><span class="s2">"total"</span><span class="p">]</span> <span class="o">/</span> <span class="n">response_forward</span> <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">part_flow</span><span class="p">]</span>
+        <span class="nb">print</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">:</span><span class="s2">6s</span><span class="si">}</span><span class="s2">  "</span> <span class="o">+</span> <span class="s2">"  "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">value</span><span class="si">:</span><span class="s2">.4e</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">fractions</span><span class="p">)</span>
+            <span class="o">+</span> <span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="nb">sum</span><span class="p">(</span><span class="n">fractions</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mf">1.0</span><span class="si">:</span><span class="s2">+.1e</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area docutils container">
+<div class="highlight"><pre>
+forward: max |psi - psi_u - psi_c| / max |psi| = 1.61e-15
+adjoint: max |psi - psi_u - psi_c| / max |psi| = 1.61e-15
+R_u / R = 2.552e-27
+fraction of R carried by each part
+plane   uu          uc          cu          cc          sum - 1
+y1      2.5519e-27  2.8121e-02  6.0209e-26  9.7188e-01  +3.7e-12
+y4.5    2.5519e-27  9.4686e-07  1.0596e-17  1.0000e+00  +1.2e-11
+y7.5    2.5519e-27  2.5230e-14  2.5230e-14  1.0000e+00  +1.2e-11
+y10.5   2.5519e-27  1.0596e-17  9.4686e-07  1.0000e+00  +1.3e-11
+y14     2.5519e-27  6.0209e-26  2.8121e-02  9.7188e-01  +1.0e-11
+</pre></div></div>
+</div>
+<p>The parts add up to the direct solutions to round-off. The uncollided response is <span class="math notranslate nohighlight">\(10^{-27}\)</span> of <span class="math notranslate nohighlight">\(R\)</span>: no straight path from the source band to the detector band stays in the water, and a path through the central block is about 90 mean free paths long. At <span class="math notranslate nohighlight">\(y=1\)</span> cm, 2.8% of the response is still carried by particles that have not collided (uc), and at <span class="math notranslate nohighlight">\(y=14\)</span> cm the same fraction is on its last flight (cu). The two fractions are equal because, with a height of 15 cm and unit
+sources, the adjoint problem is the mirror image of the forward problem about mid-height. On the three planes in between, the response is carried by particles between their first and last collisions.</p>
+</section>
+<section id="Verify-and-interpret-the-result">
+<h2><span class="section-number">6.2.7.10. </span>Verify and interpret the result<a class="headerlink" href="#Verify-and-interpret-the-result" title="Link to this heading"></a></h2>
+<p>No reference value is published for this problem, and none is taken from this implementation. The following are identities of the discrete solution. Each is checked as a relative difference below <span class="math notranslate nohighlight">\(10^{-8}\)</span>, or below <span class="math notranslate nohighlight">\(10^{-10}\)</span> for the integral of <span class="math notranslate nohighlight">\(C\)</span>; these bounds are fixed in the test and are not the residual tolerance of the solver:</p>
+<ul class="simple">
+<li><p>the forward and adjoint evaluations of <span class="math notranslate nohighlight">\(R\)</span> agree;</p></li>
+<li><p>the contributon flow through each of the five planes, with upwind traces, equals <span class="math notranslate nohighlight">\(R\)</span>;</p></li>
+<li><p>the integral of <span class="math notranslate nohighlight">\(C\)</span> computed with the Python mass matrices equals <span class="math notranslate nohighlight">\(-\partial R/\partial\sigma_t\)</span> computed by OpenSn;</p></li>
+<li><p>the uncollided and collided parts add up to the direct solutions, and the four parts of the flow add up to <span class="math notranslate nohighlight">\(R\)</span>;</p></li>
+<li><p>the two side channels, which are mirror images of each other, carry equal shares.</p></li>
+</ul>
+<p>The following are results observed for this problem, checked as such:</p>
+<ul class="simple">
+<li><p>the flow of the cell-average current through each plane differs from <span class="math notranslate nohighlight">\(R\)</span> by less than 0.2%, and the difference decreases by more than a factor of two on each plane when the cells are halved;</p></li>
+<li><p>the errors of the truncated expansion <span class="math notranslate nohighlight">\(C_L\)</span> and of the truncated current decrease as <span class="math notranslate nohighlight">\(L\)</span> grows.</p></li>
+</ul>
+<div class="nbinput docutils container">
+<div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[11]:
+</pre></div>
+</div>
+<div class="input_area highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="k">if</span> <span class="n">rank</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+    <span class="n">cell_flow_tightens</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span>
+        <span class="nb">all</span><span class="p">(</span><span class="n">fine_errors</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="n">coarse_errors</span><span class="p">[</span><span class="n">name</span><span class="p">]</span> <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">plane_names</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="n">degrees</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">truncation_error</span><span class="p">)</span>
+    <span class="n">truncation_decreases</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span>
+        <span class="nb">all</span><span class="p">(</span>
+            <span class="n">errors</span><span class="p">[</span><span class="n">a</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">errors</span><span class="p">[</span><span class="n">b</span><span class="p">]</span>
+            <span class="k">for</span> <span class="n">errors</span> <span class="ow">in</span> <span class="p">(</span><span class="n">truncation_error</span><span class="p">,</span> <span class="n">truncation_current_error</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">degrees</span><span class="p">,</span> <span class="n">degrees</span><span class="p">[</span><span class="mi">1</span><span class="p">:])</span>
+        <span class="p">)</span>
+    <span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"IRON_WATER_RESPONSE=</span><span class="si">{</span><span class="n">response_forward</span><span class="si">:</span><span class="s2">.8e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"IRON_WATER_DUALITY_REL_DIFF=</span><span class="si">{</span><span class="n">duality_rel_diff</span><span class="si">:</span><span class="s2">.6e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"IRON_WATER_PLANE_FLOW_REL_DIFF=</span><span class="si">{</span><span class="n">plane_flow_rel_diff</span><span class="si">:</span><span class="s2">.6e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"IRON_WATER_CELL_FLOW_REL_DIFF=</span><span class="si">{</span><span class="n">cell_flow_rel_diff</span><span class="si">:</span><span class="s2">.6e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"IRON_WATER_CELL_FLOW_COARSE_REL_DIFF=</span><span class="si">{</span><span class="n">coarse_error</span><span class="si">:</span><span class="s2">.6e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"IRON_WATER_CELL_FLOW_TIGHTENS=</span><span class="si">{</span><span class="n">cell_flow_tightens</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"IRON_WATER_MASS_MATRIX_REL_DIFF=</span><span class="si">{</span><span class="n">mass_matrix_rel_diff</span><span class="si">:</span><span class="s2">.6e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"IRON_WATER_TRUNCATION_DECREASES=</span><span class="si">{</span><span class="n">truncation_decreases</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"IRON_WATER_SPLIT_FORWARD_ERR=</span><span class="si">{</span><span class="n">split_forward_error</span><span class="si">:</span><span class="s2">.6e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"IRON_WATER_SPLIT_ADJOINT_ERR=</span><span class="si">{</span><span class="n">split_adjoint_error</span><span class="si">:</span><span class="s2">.6e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"IRON_WATER_SPLIT_FLOW_SUM_REL_DIFF=</span><span class="si">{</span><span class="n">split_flow_sum_rel_diff</span><span class="si">:</span><span class="s2">.6e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"IRON_WATER_CHANNEL_SYMMETRY_REL_DIFF=</span><span class="si">{</span><span class="n">channel_symmetry_rel_diff</span><span class="si">:</span><span class="s2">.6e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"IRON_WATER_LARGEST_IRON_SHARE=</span><span class="si">{</span><span class="n">iron_share</span><span class="si">:</span><span class="s2">.6e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="k">assert</span> <span class="n">duality_rel_diff</span> <span class="o">&lt;</span> <span class="mf">1.0e-8</span>
+    <span class="k">assert</span> <span class="n">plane_flow_rel_diff</span> <span class="o">&lt;</span> <span class="mf">1.0e-8</span>
+    <span class="k">assert</span> <span class="n">cell_flow_rel_diff</span> <span class="o">&lt;</span> <span class="mf">2.0e-3</span> <span class="ow">and</span> <span class="n">cell_flow_tightens</span> <span class="o">==</span> <span class="mi">1</span>
+    <span class="k">assert</span> <span class="n">mass_matrix_rel_diff</span> <span class="o">&lt;</span> <span class="mf">1.0e-10</span>
+    <span class="k">assert</span> <span class="n">truncation_decreases</span> <span class="o">==</span> <span class="mi">1</span>
+    <span class="k">assert</span> <span class="nb">max</span><span class="p">(</span><span class="n">split_forward_error</span><span class="p">,</span> <span class="n">split_adjoint_error</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1.0e-8</span>
+    <span class="k">assert</span> <span class="n">split_flow_sum_rel_diff</span> <span class="o">&lt;</span> <span class="mf">1.0e-8</span>
+    <span class="k">assert</span> <span class="n">channel_symmetry_rel_diff</span> <span class="o">&lt;</span> <span class="mf">1.0e-8</span>
+</pre></div>
+</div>
+</div>
+<div class="nboutput nblast docutils container">
+<div class="prompt empty docutils container">
+</div>
+<div class="output_area docutils container">
+<div class="highlight"><pre>
+IRON_WATER_RESPONSE=6.70096510e-13
+IRON_WATER_DUALITY_REL_DIFF=6.257994e-12
+IRON_WATER_PLANE_FLOW_REL_DIFF=1.266609e-11
+IRON_WATER_CELL_FLOW_REL_DIFF=3.770924e-04
+IRON_WATER_CELL_FLOW_COARSE_REL_DIFF=3.023093e-03
+IRON_WATER_CELL_FLOW_TIGHTENS=1
+IRON_WATER_MASS_MATRIX_REL_DIFF=1.948441e-13
+IRON_WATER_TRUNCATION_DECREASES=1
+IRON_WATER_SPLIT_FORWARD_ERR=1.612365e-15
+IRON_WATER_SPLIT_ADJOINT_ERR=1.613984e-15
+IRON_WATER_SPLIT_FLOW_SUM_REL_DIFF=1.298139e-11
+IRON_WATER_CHANNEL_SYMMETRY_REL_DIFF=2.442220e-15
+IRON_WATER_LARGEST_IRON_SHARE=3.923268e-04
+</pre></div></div>
+</div>
+</section>
+<section id="Next-steps">
+<h2><span class="section-number">6.2.7.11. </span>Next steps<a class="headerlink" href="#Next-steps" title="Link to this heading"></a></h2>
+<p>Change the layout and rerun: narrow the duct between the lower blocks, or move the central block, and compare the shares of the channels. The symmetry check of the verification cell applies to a layout that is symmetric about <span class="math notranslate nohighlight">\(x=5\)</span> cm only. Comparing the shares of the two layouts shows how the change redistributes the response among the channels, which the total response alone does not show.</p>
+</section>
+<section id="References">
+<h2><span class="section-number">6.2.7.12. </span>References<a class="headerlink" href="#References" title="Link to this heading"></a></h2>
+<ol class="arabic simple">
+<li><ol class="upperalpha simple" start="13">
+<li><p>Yousefi, A. Zolfaghari, A. Minuchehr, M. Abbassi, “Even-parity Boltzmann transport equation applied for response (contributon) flux calculation based on the spatial channel theory,” <em>Computers &amp; Mathematics with Applications</em> <strong>75</strong> (2018) 4378-4396. <a class="reference external" href="https://doi.org/10.1016/j.camwa.2018.03.036">https://doi.org/10.1016/j.camwa.2018.03.036</a></p></li>
+</ol>
+</li>
+<li><ol class="upperalpha simple" start="13">
+<li><ol class="upperalpha simple" start="12">
+<li><p>Williams, W. W. Engle, Jr., “The concept of spatial channel theory applied to reactor shielding analysis,” <em>Nuclear Science and Engineering</em> <strong>62</strong> (1977) 92-104. <a class="reference external" href="https://doi.org/10.13182/NSE77-A26941">https://doi.org/10.13182/NSE77-A26941</a></p></li>
+</ol>
+</li>
+</ol>
+</li>
+<li><ol class="upperroman simple">
+<li><p>Abu-Shumays, M. Hunter, R. Martz, J. Risner, “Generalization of spatial channel theory to three-dimensional XYZ transport computations,” Bettis Atomic Power Laboratory, West Mifflin, PA (2002). Cited by reference 1 as the source of the cross sections; not consulted for this tutorial.</p></li>
+</ol>
+</li>
+</ol>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="contributon_source_detector.html" class="btn btn-neutral float-left" title="6.2.6. Contributon Flux and Current in a Source-Detector Problem" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="../../../../capi/rst/index.html" class="btn btn-neutral float-right" title="C++ API" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023-present, OpenSn team.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>
