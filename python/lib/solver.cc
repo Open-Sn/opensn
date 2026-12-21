@@ -2157,7 +2157,12 @@ WrapLBS(py::module& slv)
       return psi_list;
     },
     R"(
-    Return psi as a list of NumPy arrays (float64).
+    Return psi as a list of NumPy arrays (float64), one per groupset.
+
+    The values in each array are ordered by node, then direction, then group: the nodes of
+    the local cells in the order of the ``node_locations`` of :meth:`GetLocalCellData`, the
+    directions of the groupset's quadrature, and the groups of the groupset. The array of a
+    groupset whose angular flux is not stored is empty.
 
     The arrays are copies of the current angular-flux state. Mutating them does not
     mutate the problem. With an uncollided flux they hold only the collided part.
