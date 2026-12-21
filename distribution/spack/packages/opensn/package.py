@@ -18,6 +18,11 @@ class Opensn(CMakePackage):
     variant("hip", default=False, description="Enable HIP support")
     variant("sycl", default=False, description="Enable SYCL support")
     variant(
+        "tcmalloc",
+        default=False,
+        description="Link the console and unit tests with TCMalloc from gperftools",
+    )
+    variant(
         "native",
         default=False,
         description="Build with OpenSn's native optimized CMake configuration",
@@ -65,6 +70,7 @@ class Opensn(CMakePackage):
 
     depends_on("cuda@12:", when="+cuda")
     depends_on("hip", when="+hip")
+    depends_on("gperftools", when="+tcmalloc")
 
     depends_on("python@3.9:", when="+python")
     depends_on("py-pybind11", when="+python")
@@ -87,6 +93,7 @@ class Opensn(CMakePackage):
             self.define_from_variant("OPENSN_WITH_CUDA", "cuda"),
             self.define_from_variant("OPENSN_WITH_HIP", "hip"),
             self.define_from_variant("OPENSN_WITH_SYCL", "sycl"),
+            self.define("OPENSN_USE_TCMALLOC", "ON" if "+tcmalloc" in spec else "OFF"),
         ]
 
         if "+python" in spec:
