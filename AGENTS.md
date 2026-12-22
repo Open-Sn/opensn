@@ -251,12 +251,22 @@ third-party false positive, and scope the suppression narrowly.
   program run by `RunConsole` also aborts every rank. The module installs a `sys.excepthook`
   that prints the traceback and, with more than one rank, aborts. Without the
   abort, the other ranks would wait for the failed rank in a collective.
+- Library code aborts through `opensn::AbortRun` (`framework/runtime.h`). It
+  flushes the C++ and C output and waits for one second, because some MPI
+  launchers discard output that has not reached them when a rank aborts. The
+  console and the module abort through `opensnpy::AbortRun`
+  (`python/lib/startup.h`), which flushes Python's output first. Do not call
+  `abort` on a communicator directly.
+- The launcher chooses the exit code of an aborted run. `mpiexec` returns the code
+  passed to `MPI_Abort`. Flux returns that code for one rank, but 255 for several
+  ranks. A test of such a run on several ranks uses `"error_code": "nonzero"` in
+  its `ErrorCode` check.
 - `SystemExit`, which `sys.exit()` raises, differs. The console reports it like
   any other exception and aborts every rank with exit code 1, whatever the exit
   code. Python does not pass it to `sys.excepthook`, so in the module a rank
   that calls `sys.exit()` exits normally, and ranks in a collective wait for it.
   To stop a run from one rank, raise an exception or call
-  `MPI.COMM_WORLD.Abort()`.
+  `MPI.COMM_WORLD.Abort(1)`.
 
 ### Memory, scalability, and resources
 

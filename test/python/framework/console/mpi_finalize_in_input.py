@@ -8,8 +8,9 @@ The console and the module finalize OpenSn, PETSc, and MPI themselves, after the
 are destroyed. Here a groupset solved with PETSc GMRES is still alive when the input finalizes MPI,
 and the input logs a message after the call. Both would call MPI after it is finalized and abort
 with an unrelated message. Instead, MPI_Finalize stops the run when it begins: the console and the
-module exit with code 1 and an error that tells the user to remove the call. The input reports
-that it reached the call before it makes it.
+module abort every rank with an error that tells the user to remove the call. The MPI launcher
+chooses the exit code after an abort, so the test accepts any nonzero code. The input reports that
+it reached the call before it makes it.
 """
 
 from mpi4py import MPI

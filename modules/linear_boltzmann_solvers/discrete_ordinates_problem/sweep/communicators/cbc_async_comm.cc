@@ -248,8 +248,7 @@ CBC_AsynchronousCommunicator::QueueDownwindMessage(std::size_t peer_index,
                                outgoing_face_psi.subspan(offset, chunk_size));
       }
     },
-    "CBC ordinary face packing",
-    receive_comm_);
+    "CBC ordinary face packing");
 }
 
 bool
@@ -323,8 +322,7 @@ CBC_AsynchronousCommunicator::SendData()
   bool done = false;
   detail::RunSweepCollectiveSequence(
     [&] { done = SendMessages(normal_sends_, send_peer_ranks_, message_tag_); },
-    "CBC ordinary send",
-    receive_comm_);
+    "CBC ordinary send");
   return done;
 }
 
@@ -363,8 +361,7 @@ CBC_AsynchronousCommunicator::FlushSendBuffers()
           peer.rank, message_tag_, data.data() + peer.offset, static_cast<int>(peer.posted_count));
       }
     },
-    "CBC delayed send",
-    delayed_comm_);
+    "CBC delayed send");
   return done;
 }
 
@@ -474,8 +471,7 @@ CBC_AsynchronousCommunicator::ReceiveAvailableMessages(
         UnpackBuffer(receive_buffer_, source_rank, cells_who_received_data);
       }
     },
-    "CBC ordinary receive",
-    receive_comm_);
+    "CBC ordinary receive");
 }
 
 void
@@ -520,8 +516,7 @@ CBC_AsynchronousCommunicator::ReceiveDelayedData()
           peer.rank, message_tag_, data.data() + peer.offset, static_cast<int>(peer.posted_count));
       }
     },
-    "CBC delayed receive",
-    delayed_comm_);
+    "CBC delayed receive");
   return remaining_delayed_prelocs_ == 0;
 }
 

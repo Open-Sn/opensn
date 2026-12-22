@@ -5,6 +5,8 @@
 #include "python/lib/py_env.h"
 #include "framework/runtime.h"
 #include "petsc.h"
+#include <memory>
+#include <utility>
 
 PYBIND11_MODULE(pyopensn, pyopensn)
 {
@@ -13,8 +15,10 @@ PYBIND11_MODULE(pyopensn, pyopensn)
   // Environment
   if (not PyEnv::p_default_env)
   {
-    PyEnv::p_default_env = std::make_unique<PyEnv>();
-    ::Py_AtExit([]() noexcept { PyEnv::p_default_env.reset(); });
+    PyEnv::p_default_env = std::make_unique<PyEnv>().release();
+    ::Py_AtExit(
+      []() noexcept
+      { const std::unique_ptr<PyEnv> env(std::exchange(PyEnv::p_default_env, nullptr)); });
   }
 
   py_pyopensn(pyopensn);

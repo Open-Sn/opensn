@@ -196,5 +196,16 @@
         "abs_tol": 0.0
       }
     ]
+  },
+  {
+    "file": "split_mesh_exit.py",
+    "comment": "Writing a split mesh with more parts than ranks ends the run with exit code 0, and the messages logged just before the abort reach the output",
+    "num_procs": 1,
+    "weight_class": "short",
+    "checks": [
+      {"type": "StrCompare", "key": "Split-mesh with 2 parts successfully created"},
+      {"type": "StrCompare", "key": "the program will now auto terminate"},
+      {"type": "ErrorCode", "error_code": 0}
+    ]
   }
 ]

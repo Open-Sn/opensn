@@ -1134,7 +1134,7 @@ CBC_SPDS::ProcessCellGraphBatch(std::span<const std::shared_ptr<CBC_SPDS>> order
     }
   };
   // The ranks exchange messages in every step, so a peer can already wait when one rank fails.
-  RunSweepCollectiveSequence(Process, "CBC cell graph setup", comm);
+  RunSweepCollectiveSequence(Process, "CBC cell graph setup");
   comm.free();
   return first_cycle;
 }
