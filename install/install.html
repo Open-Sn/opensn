@@ -221,18 +221,24 @@ reports them:</p>
 <div class="highlight-shell notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-c<span class="w"> </span><span class="s2">"from mpi4py import MPI; print(MPI.Get_library_version())"</span>
 </pre></div>
 </div>
-<p>Rebuild <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> whenever OpenSn moves to another MPI, by rerunning the
-dependency build or with the command above.</p>
-<p>When you configure OpenSn, CMake compares the MPI library that <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> loads
-with the one that builds OpenSn, each in its own process, and stops if they
-differ. <code class="docutils literal notranslate"><span class="pre">-DOPENSN_CHECK_MPI4PY=OFF</span></code> skips the check. The console checks
-<code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> again at startup, before it initializes MPI, and the module checks
-it when it is imported. If <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> loads, and was built with a different MPI
-library, both stop with an error that names the <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> and the MPI library
-that OpenSn uses. If <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> cannot be imported, for example because the MPI
-library it was built with cannot be found, the console runs the input, and the
-input’s own import of <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> reports the error. The console also prints the
-MPI library that OpenSn uses at startup.</p>
+<p>Rebuild <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> whenever OpenSn moves to another MPI library, by rerunning
+the dependency build or with the command above. An <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> built with another
+release of the same MPI library can work without a rebuild, if the library keeps
+its binary interface between releases, as MPICH and the libraries derived from
+it do. OpenSn checks this when it starts. On Linux, the process then uses the
+release that loads first. The console loads OpenSn’s. In the module, an input
+that imports <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> before <code class="docutils literal notranslate"><span class="pre">pyopensn</span></code> loads the release that <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code>
+finds, which <code class="docutils literal notranslate"><span class="pre">LD_LIBRARY_PATH</span></code> can override. If that release is older than the
+one that built OpenSn, importing <code class="docutils literal notranslate"><span class="pre">pyopensn</span></code> can fail with an undefined symbol.</p>
+<p>The console checks <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> after it initializes MPI, and the module checks it
+when it is imported, with the same check. If <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> was built with an MPI
+library of another binary interface, or calls a second MPI library in the
+process, both stop with the same error, which names the <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> and the MPI
+library that OpenSn uses. If <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> cannot be imported, for example because
+the MPI library it was built with cannot be found or lacks a function that
+<code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> uses, the console runs the input, and the input’s own import of
+<code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> reports the error. The console also prints the MPI library that
+OpenSn uses at startup.</p>
 </section>
 <section id="clone-opensn">
 <h2>Clone OpenSn<a class="headerlink" href="#clone-opensn" title="Link to this heading"></a></h2>
@@ -397,10 +403,10 @@ or absolute. Add the directory to <code class="docutils literal notranslate"><sp
 own Python module uses this installation, not pip’s (see
 <a class="reference internal" href="../devguide/applications.html"><span class="doc">Developing Applications</span></a>).</p>
 <p>By default, pip builds in a separate environment with packages that it
-downloads, including <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> from a binary package. The build would then
-check and compile against that <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> instead of the one built with the MPI
-that builds OpenSn, and the check can stop the build if the two use different
-MPI libraries.</p>
+downloads, including <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> from a binary package. The module would then
+compile against that <code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> instead of the one built with the MPI that
+builds OpenSn, and the build would not report it. The module checks the
+<code class="docutils literal notranslate"><span class="pre">mpi4py</span></code> that it runs with when it is imported.</p>
 <p>For developers, it is recommended to use the following command to install the
 additional packages required for running regression tests:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>--no-build-isolation<span class="w"> </span>.<span class="o">[</span>dev<span class="o">]</span>
