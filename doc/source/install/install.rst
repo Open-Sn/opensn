@@ -134,19 +134,25 @@ reports them:
 
    python -c "from mpi4py import MPI; print(MPI.Get_library_version())"
 
-Rebuild ``mpi4py`` whenever OpenSn moves to another MPI, by rerunning the
-dependency build or with the command above.
+Rebuild ``mpi4py`` whenever OpenSn moves to another MPI library, by rerunning
+the dependency build or with the command above. An ``mpi4py`` built with another
+release of the same MPI library can work without a rebuild, if the library keeps
+its binary interface between releases, as MPICH and the libraries derived from
+it do. OpenSn checks this when it starts. On Linux, the process then uses the
+release that loads first. The console loads OpenSn's. In the module, an input
+that imports ``mpi4py`` before ``pyopensn`` loads the release that ``mpi4py``
+finds, which ``LD_LIBRARY_PATH`` can override. If that release is older than the
+one that built OpenSn, importing ``pyopensn`` can fail with an undefined symbol.
 
-When you configure OpenSn, CMake compares the MPI library that ``mpi4py`` loads
-with the one that builds OpenSn, each in its own process, and stops if they
-differ. ``-DOPENSN_CHECK_MPI4PY=OFF`` skips the check. The console checks
-``mpi4py`` again at startup, before it initializes MPI, and the module checks
-it when it is imported. If ``mpi4py`` loads, and was built with a different MPI
-library, both stop with an error that names the ``mpi4py`` and the MPI library
-that OpenSn uses. If ``mpi4py`` cannot be imported, for example because the MPI
-library it was built with cannot be found, the console runs the input, and the
-input's own import of ``mpi4py`` reports the error. The console also prints the
-MPI library that OpenSn uses at startup.
+The console checks ``mpi4py`` after it initializes MPI, and the module checks it
+when it is imported, with the same check. If ``mpi4py`` was built with an MPI
+library of another binary interface, or calls a second MPI library in the
+process, both stop with the same error, which names the ``mpi4py`` and the MPI
+library that OpenSn uses. If ``mpi4py`` cannot be imported, for example because
+the MPI library it was built with cannot be found or lacks a function that
+``mpi4py`` uses, the console runs the input, and the input's own import of
+``mpi4py`` reports the error. The console also prints the MPI library that
+OpenSn uses at startup.
 
 Clone OpenSn
 ------------
@@ -344,10 +350,10 @@ own Python module uses this installation, not pip's (see
 :doc:`../devguide/applications`).
 
 By default, pip builds in a separate environment with packages that it
-downloads, including ``mpi4py`` from a binary package. The build would then
-check and compile against that ``mpi4py`` instead of the one built with the MPI
-that builds OpenSn, and the check can stop the build if the two use different
-MPI libraries.
+downloads, including ``mpi4py`` from a binary package. The module would then
+compile against that ``mpi4py`` instead of the one built with the MPI that
+builds OpenSn, and the build would not report it. The module checks the
+``mpi4py`` that it runs with when it is imported.
 
 For developers, it is recommended to use the following command to install the
 additional packages required for running regression tests:
