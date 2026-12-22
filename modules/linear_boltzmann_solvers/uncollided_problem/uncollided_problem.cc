@@ -2070,13 +2070,9 @@ UncollidedProblem::BuildMaterialHull()
     try
     {
       source_point.hull_excluded_triangles = hull_->FindEndPointExclusions(source_point.location);
-      HullSegmentTracer::CheckExcludedTriangles(source_point.hull_excluded_triangles);
       if (unfolded_hull_)
-      {
         source_point.unfolded_excluded_triangles =
           unfolded_hull_->FindEndPointExclusions(source_point.location);
-        HullSegmentTracer::CheckExcludedTriangles(source_point.unfolded_excluded_triangles);
-      }
     }
     catch (const std::invalid_argument&)
     {
@@ -2085,6 +2081,9 @@ UncollidedProblem::BuildMaterialHull()
                             " lies on an interface between two materials, which the "
                             "material-hull ray tracer does not support.");
     }
+    // Checked after the catch above, which would report an unsorted list as a misplaced source.
+    HullSegmentTracer::CheckExcludedTriangles(source_point.hull_excluded_triangles);
+    HullSegmentTracer::CheckExcludedTriangles(source_point.unfolded_excluded_triangles);
 
     // The cells of a source can be on any rank. They must all be of one material.
     unsigned int lowest_material = std::numeric_limits<unsigned int>::max();
