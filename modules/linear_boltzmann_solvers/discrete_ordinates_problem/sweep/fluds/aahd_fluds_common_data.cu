@@ -58,6 +58,9 @@ AAHD_FLUDSCommonData::ComputeNodeIndexForBoundaryFaces(
           {
             std::uint64_t offset = boundary.GetOffsetToAngleset(fn, *angleset, false);
             angleset->AddBoundaryOffset(offset);
+            if (boundary.DelayedAngularSlopeEnabled())
+              angleset->AddBoundarySlopeOffset(
+                offset + boundary.GetAngularSlopeShift(angleset->GetGroupsetID()));
           }
           SetNodeIndex(fn,
                        AAHD_NodeIndex(incremental_boundary_index,
@@ -77,6 +80,9 @@ AAHD_FLUDSCommonData::ComputeNodeIndexForBoundaryFaces(
           {
             std::uint64_t offset = boundary.GetOffsetToAngleset(fn, *angleset, true);
             angleset->AddBoundaryOffset(offset);
+            if (boundary.DelayedAngularSlopeEnabled())
+              angleset->AddBoundarySlopeOffset(
+                offset + boundary.GetAngularSlopeShift(angleset->GetGroupsetID()));
           }
           SetNodeIndex(fn, AAHD_NodeIndex(incremental_boundary_index, true, true, true, true));
           ++incremental_boundary_index;

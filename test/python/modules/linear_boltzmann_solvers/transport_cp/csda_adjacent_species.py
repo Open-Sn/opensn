@@ -11,6 +11,8 @@ units, so the low-edge current is 7/4 times the integral. Particle conservation
 then gives phi = 4/11 and F = 7/11. With no pair production the positron and
 photon fluxes must vanish. The same solution holds with a groupset boundary
 between the charges. Allow 1e-9 absolute for 1e-12 iterative tolerances.
+
+With use_gpus=True the sweeps run on the GPU.
 """
 
 import math
@@ -83,6 +85,7 @@ for ranges, dsa in [([(0, 2)], False), ([(0, 2)], True), ([(0, 1), (2, 2)], Fals
         xs_map=[dict(block_ids=[0], xs=xs)],
         volumetric_sources=[VolumetricSource(block_ids=[0], group_strength=[0.0, 1.0, 0.0])],
         boundary_conditions=[dict(name=name, type="reflecting") for name in ("zmin", "zmax")],
+        **({"use_gpus": True} if globals().get("use_gpus", False) else {}),
         options=dict(csda_enabled=True),
     )
     solver = SteadyStateSourceSolver(problem=problem, ags_tolerance=1e-10)

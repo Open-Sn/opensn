@@ -21,6 +21,8 @@ struct AAHD_BatchSlot
   const std::uint32_t* __restrict__ directions = nullptr;
   /// Device pointer to this angle set's boundary offset table.
   const std::uint64_t* __restrict__ boundary_offset = nullptr;
+  /// Device pointer to this angle set's boundary energy-slope offset table (nullptr without CSDA).
+  const std::uint64_t* __restrict__ boundary_slope_offset = nullptr;
   /// Number of angles in this angle set.
   std::uint32_t angleset_size = 0;
   /// Device pointer to this angle set's FLUDS common node-index table.

@@ -27,13 +27,13 @@ AAHDSweepChunkTD::BeginSweep()
 void
 AAHDSweepChunkTD::Sweep(AngleSet& angle_set)
 {
-  SweepAngleSet<true>(angle_set);
+  SweepAngleSet<AAHDKernel::TIME_DEPENDENT>(angle_set);
 }
 
 void
 AAHDSweepChunkTD::SubmitBatchRun(std::size_t lane, const std::vector<AAHD_AngleSet*>& batch)
 {
-  SubmitFusedBatchRun<true>(lane, batch);
+  SubmitFusedBatchRun<AAHDKernel::TIME_DEPENDENT>(lane, batch);
 }
 
 PsiLocalStorage*

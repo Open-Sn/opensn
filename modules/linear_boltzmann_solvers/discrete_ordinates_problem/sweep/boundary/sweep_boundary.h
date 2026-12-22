@@ -251,6 +251,13 @@ public:
     return std::numeric_limits<std::uint64_t>::max();
   }
 
+  /**
+   * Distance in the boundary flux storage of a groupset from an angular flux that
+   * GetOffsetToAngleset locates to its CSDA energy slope, or 0 for a boundary that stores no
+   * slopes.
+   */
+  virtual std::uint64_t GetAngularSlopeShift(int groupset_id) const { return 0; }
+
   double* ZeroFlux(int groupset_id, unsigned int group_num)
   {
     auto& data = bank_[groupset_id];
