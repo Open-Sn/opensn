@@ -298,10 +298,10 @@ DiscreteOrdinatesProblem::SetSweepChunk(LBSGroupset& groupset)
   switch (ParseSweepKind(sweep_type_, GetName()))
   {
     case SweepKind::AAH:
-      if (options_.csda_enabled)
-        return std::make_shared<AAHCSDASweepChunk>(*this, groupset);
       if (use_gpus_)
         return CreateAAHD_SweepChunk(groupset, use_time_dependent_chunk);
+      if (options_.csda_enabled)
+        return std::make_shared<AAHCSDASweepChunk>(*this, groupset);
       if (use_time_dependent_chunk)
         return std::make_shared<AAHSweepChunkTD>(*this, groupset);
       return std::make_shared<AAHSweepChunk>(*this, groupset);

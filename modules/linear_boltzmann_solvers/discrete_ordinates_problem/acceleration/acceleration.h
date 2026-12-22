@@ -148,11 +148,13 @@ PackGroupsetXS(const DiscreteOrdinatesProblem& do_problem,
  * update that corrects phi but not these fluxes leaves their error to re-enter on the next sweep,
  * which can make source iteration with DSA diverge.
  *
- * `delta_phi_local` is the groupset's block of a flux-moment vector.
+ * `delta_phi_local` is the groupset's block of a flux-moment vector, or, when packed,
+ * scalar moments only in local node and groupset group order.
  */
 void ApplyDSACorrectionToDelayedAngularFlux(DiscreteOrdinatesProblem& do_problem,
                                             const LBSGroupset& groupset,
-                                            std::span<const double> delta_phi_local);
+                                            std::span<const double> delta_phi_local,
+                                            bool packed = false);
 
 /**
  * Returns D / (1 + 3 D tau), the diffusion coefficient with time absorption tau added to

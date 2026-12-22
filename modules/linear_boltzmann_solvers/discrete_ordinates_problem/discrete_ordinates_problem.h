@@ -737,7 +737,8 @@ private:
                       std::map<uint64_t, std::shared_ptr<SweepBoundary>>& boundaries,
                       int maximum_message_size,
                       const SweepCommunicator& sweep_communicator);
-  /// Creates the device AAH sweep chunk, the time-dependent one if `time_dependent`.
+  /// Creates the device AAH sweep chunk: the time-dependent one if `time_dependent`, otherwise the
+  /// CSDA one if CSDA is enabled.
   std::shared_ptr<SweepChunk> CreateAAHD_SweepChunk(LBSGroupset& groupset, bool time_dependent);
 
   std::shared_ptr<FLUDS> CreateCBCD_FLUDS(std::size_t num_groups,

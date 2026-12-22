@@ -668,8 +668,10 @@ DiscreteOrdinatesProblem::CheckCSDA(std::vector<std::string>& errors) const
                         "used in time-dependent mode.");
   if (options_.adjoint)
     errors.emplace_back("CSDA is not supported for adjoint problems.");
-  if (use_gpus_)
-    errors.emplace_back("CSDA is not supported on GPUs.");
+  // The device sweep does not store the energy slope of each direction, which rebuilding the
+  // slope moments in a fixed order needs.
+  if (use_gpus_ and options_.deterministic_sweeps)
+    errors.emplace_back("CSDA is not supported on GPUs with deterministic_sweeps.");
   if (sweep_type_ == "CBC")
     errors.emplace_back("CSDA is not supported with CBC sweeps.");
   if (geometry_type_ == GeometryType::TWOD_CYLINDRICAL)
