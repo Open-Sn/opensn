@@ -1,0 +1,17 @@
+.. _exhale_class_classopensn_1_1_factorization_communicator:
+
+Class FactorizationCommunicator
+===============================
+
+- Defined in :ref:`file_modules_diffusion_superlu_dist_grid_workaround.h`
+
+
+Class Documentation
+-------------------
+
+
+.. doxygenclass:: opensn::FactorizationCommunicator
+   :project: opensn
+   :members:
+   :protected-members:
+   :undoc-members:

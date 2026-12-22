@@ -317,12 +317,12 @@ groups than requested. <code class="docutils literal notranslate"><span class="p
 coarse groups otherwise.</p></li>
 <li><p><strong>verbose</strong> (<em>bool</em><em>, </em><em>default=False</em>) – If true, prints the coarse-cell optical thickness, operator sign counts, balance
 residuals, correction metrics and timings.</p></li>
-<li><p><strong>petsc_options</strong> (<em>str</em><em>, </em><em>default=&quot;&quot;</em>) – PETSc options for the coarse linear solver. They reach only the coarse solver of this
-accelerator. Their prefix is the accelerator <code class="docutils literal notranslate"><span class="pre">name</span></code>
-with nothing in between, so with <code class="docutils literal notranslate"><span class="pre">name=&quot;cmfd_&quot;</span></code> the KSP type is
-<code class="docutils literal notranslate"><span class="pre">&quot;-cmfd_ksp_type</span> <span class="pre">fgmres&quot;</span></code>. They are applied after the automatic choice and replace it
-where they overlap.</p></li>
-<li><p><strong>name</strong> (<em>str</em><em>, </em><em>default=&quot;CMFDAcceleration&quot;</em>) – Name of the accelerator, and the PETSc options prefix of its coarse linear solver.</p></li>
+<li><p><strong>petsc_options</strong> (<em>str</em><em>, </em><em>default=&quot;&quot;</em>) – PETSc options for the coarse linear solver, without the options prefix, for example
+<code class="docutils literal notranslate"><span class="pre">&quot;-ksp_type</span> <span class="pre">fgmres</span> <span class="pre">-pc_type</span> <span class="pre">asm&quot;</span></code>. They reach only the coarse solver of this
+accelerator. They are applied after the automatic choice and replace it where they
+overlap.</p></li>
+<li><p><strong>name</strong> (<em>str</em><em>, </em><em>default=&quot;CMFDAcceleration&quot;</em>) – Name of the accelerator. Followed by <code class="docutils literal notranslate"><span class="pre">_</span></code>, it is the PETSc options prefix of its coarse
+linear solver.</p></li>
 </ul>
 </dd>
 </dl>

@@ -20,5 +20,6 @@ Files
 - :ref:`file_modules_diffusion_diffusion.h`
 - :ref:`file_modules_diffusion_diffusion_mip_solver.h`
 - :ref:`file_modules_diffusion_diffusion_pwlc_solver.h`
+- :ref:`file_modules_diffusion_superlu_dist_grid_workaround.h`
 
 

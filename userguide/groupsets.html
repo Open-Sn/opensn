@@ -550,24 +550,43 @@ process, <code class="docutils literal notranslate"><span class="pre">&quot;dire
 <code class="docutils literal notranslate"><span class="pre">&quot;petsc_options&quot;</span></code> lets <code class="docutils literal notranslate"><span class="pre">wgdsa_petsc_options</span></code> define the KSP/PC setup. The
 default threshold is <code class="docutils literal notranslate"><span class="pre">20000</span></code> global unknowns.</p>
 <p>OpenSn passes <code class="docutils literal notranslate"><span class="pre">wgdsa_petsc_options</span></code> to the groupset’s WGDSA solver with
-every policy. Each solver reads only options that carry its prefix. The
-prefix starts with the problem <code class="docutils literal notranslate"><span class="pre">name</span></code> followed by <code class="docutils literal notranslate"><span class="pre">_WGDSA</span></code> for a
-single WGDSA solver or <code class="docutils literal notranslate"><span class="pre">_TGDSA</span></code> for TGDSA. For a problem with the default
-name, <code class="docutils literal notranslate"><span class="pre">&quot;-DiscreteOrdinatesProblem_WGDSAksp_type</span> <span class="pre">gmres&quot;</span></code> selects GMRES for
-the single WGDSA solver.</p>
-<p>With <code class="docutils literal notranslate"><span class="pre">wgdsa_energy_coupling</span></code>, or with <code class="docutils literal notranslate"><span class="pre">csda_enabled</span></code> and charged-particle
-groups in the groupset, WGDSA uses one solver per group. Its prefix is the
-problem name followed by <code class="docutils literal notranslate"><span class="pre">_WGDSA_g</span></code> and the global group index. For
-example, in a groupset spanning groups 2 through 4,
-<code class="docutils literal notranslate"><span class="pre">&quot;-DiscreteOrdinatesProblem_WGDSA_g2ksp_type</span> <span class="pre">gmres&quot;</span></code> selects GMRES for
-the first group of the groupset.</p>
+every policy. The options are given without the options prefix, which OpenSn
+adds: <code class="docutils literal notranslate"><span class="pre">&quot;-ksp_type</span> <span class="pre">gmres</span> <span class="pre">-pc_type</span> <span class="pre">gamg&quot;</span></code> selects GMRES preconditioned by GAMG.
+With <code class="docutils literal notranslate"><span class="pre">wgdsa_energy_coupling</span></code>, or with <code class="docutils literal notranslate"><span class="pre">csda_enabled</span></code> and charged-particle
+groups in the groupset, WGDSA uses one solver per group, and the options apply
+to each. <code class="docutils literal notranslate"><span class="pre">-help</span></code> lists the options that the solver reads. <code class="docutils literal notranslate"><span class="pre">-ksp_rtol</span></code> and
+<code class="docutils literal notranslate"><span class="pre">-ksp_max_it</span></code> replace the tolerance and iteration limit that
+<code class="docutils literal notranslate"><span class="pre">wgdsa_l_abs_tol</span></code> and <code class="docutils literal notranslate"><span class="pre">wgdsa_l_max_its</span></code> set, and <code class="docutils literal notranslate"><span class="pre">-ksp_atol</span></code> adds an
+absolute tolerance. This holds for options given in <code class="docutils literal notranslate"><span class="pre">wgdsa_petsc_options</span></code>, in
+<code class="docutils literal notranslate"><span class="pre">PETSC_OPTIONS</span></code> or in a <code class="docutils literal notranslate"><span class="pre">.petscrc</span></code> file.</p>
+<p>The options prefix of a WGDSA solver is the problem <code class="docutils literal notranslate"><span class="pre">name</span></code>, <code class="docutils literal notranslate"><span class="pre">_gs</span></code>, the
+groupset index, and <code class="docutils literal notranslate"><span class="pre">_wgdsa_</span></code>. The groupset index is the position of the
+groupset in <code class="docutils literal notranslate"><span class="pre">groupsets</span></code>, starting at 0. With one solver per group, <code class="docutils literal notranslate"><span class="pre">g</span></code>, the
+global group index and <code class="docutils literal notranslate"><span class="pre">_</span></code> follow. For a problem with the default name, the
+WGDSA solver of the second groupset has the prefix
+<code class="docutils literal notranslate"><span class="pre">DiscreteOrdinatesProblem_gs1_wgdsa_</span></code>, and the solver of group 4 in it has
+<code class="docutils literal notranslate"><span class="pre">DiscreteOrdinatesProblem_gs1_wgdsa_g4_</span></code>. The prefix identifies the solver in
+PETSc output, such as that of <code class="docutils literal notranslate"><span class="pre">-ksp_view</span></code>, and in <code class="docutils literal notranslate"><span class="pre">PETSC_OPTIONS</span></code> and the
+<code class="docutils literal notranslate"><span class="pre">.petscrc</span></code> files, whose options apply to every solver with that prefix. The
+groupset options take precedence over them.</p>
+<p>The WGDSA solvers share the OpenSn communicator. Each has its own matrix and
+preconditioner. On one MPI rank, the direct solve uses PETSc’s own LU
+factorization.</p>
+<p>PETSc versions before 3.25.6 free the SuperLU_DIST process grid of a second
+factorization on a communicator twice. With such a PETSc built with
+SuperLU_DIST, a solver that can factor its matrix gets a communicator of its
+own. On more than one rank, that is a solver with the <code class="docutils literal notranslate"><span class="pre">&quot;direct&quot;</span></code> or
+<code class="docutils literal notranslate"><span class="pre">&quot;petsc_options&quot;</span></code> policy and one whose options, including those of
+<code class="docutils literal notranslate"><span class="pre">PETSC_OPTIONS</span></code> and the <code class="docutils literal notranslate"><span class="pre">.petscrc</span></code> files, set <code class="docutils literal notranslate"><span class="pre">-ksp_type</span></code> or
+<code class="docutils literal notranslate"><span class="pre">-pc_type</span></code>. On one rank, it is only such a solver whose options select
+SuperLU_DIST. An MPI implementation supports a limited number of communicators,
+so with one solver per group and many groups, such solvers can exhaust them
+even on a few ranks.</p>
 <p>Each solver puts its options in the PETSc options database only while
-it sets up or solves, so the options of one groupset do not reach the solvers
-of the other groupsets, which have the same prefix, or of a later problem with
-the same name. PETSc objects that the solver creates, such as the block solvers
-of <code class="docutils literal notranslate"><span class="pre">pc_type</span> <span class="pre">bjacobi</span></code> and direct solver packages, read the options too. The
-options of <code class="docutils literal notranslate"><span class="pre">PETSC_OPTIONS</span></code> and the <code class="docutils literal notranslate"><span class="pre">.petscrc</span></code> files apply to every solver,
-and the groupset options take precedence over them.</p>
+it sets up or solves, so they do not reach the solvers of a later problem with
+the same name, which have the same prefix. PETSc objects that the solver creates,
+such as the block solvers of <code class="docutils literal notranslate"><span class="pre">pc_type</span> <span class="pre">bjacobi</span></code> and direct solver packages, read
+the options too.</p>
 <p><code class="docutils literal notranslate"><span class="pre">wgdsa_boundary_closure</span></code> sets the boundary condition of the diffusion
 correction on every boundary where the incoming angular flux is prescribed
 (<code class="docutils literal notranslate"><span class="pre">&quot;vacuum&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;isotropic&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;arbitrary&quot;</span></code>): the incoming flux is the
@@ -674,8 +693,10 @@ story.</p>
 <p><code class="docutils literal notranslate"><span class="pre">tgdsa_solver_policy</span></code>, <code class="docutils literal notranslate"><span class="pre">tgdsa_direct_solve_threshold</span></code>, <code class="docutils literal notranslate"><span class="pre">tgdsa_l_abs_tol</span></code>,
 <code class="docutils literal notranslate"><span class="pre">tgdsa_l_max_its</span></code> and <code class="docutils literal notranslate"><span class="pre">tgdsa_petsc_options</span></code> have the same meaning for the
 TGDSA diffusion correction solve that the corresponding WGDSA options have for
-WGDSA. The TGDSA system has one unknown per spatial node, whatever the number of
-groups. The default threshold is <code class="docutils literal notranslate"><span class="pre">20000</span></code> global unknowns.</p>
+WGDSA. The options prefix of the TGDSA solver is the problem <code class="docutils literal notranslate"><span class="pre">name</span></code>, <code class="docutils literal notranslate"><span class="pre">_gs</span></code>,
+the groupset index, and <code class="docutils literal notranslate"><span class="pre">_tgdsa_</span></code>. The TGDSA system has one unknown per
+spatial node, whatever the number of groups. The default threshold is <code class="docutils literal notranslate"><span class="pre">20000</span></code>
+global unknowns.</p>
 <p>TGDSA follows the two-grid method of <span class="bibtex-citation" id="id1">Adams and Morel [<a class="reference internal" href="#id144" title="BT Adams and JE Morel. A two-grid acceleration scheme for the multigroup $s_n$ equations with neutron upscattering. Nuclear Science and Engineering, 115(3):253–264, 1993.">GSAM93</a>]</span> in the Jacobi
 form of <span class="bibtex-citation" id="id2">Hanus and Ragusa [<a class="reference internal" href="#id145" title="Milan Hanus and Jean C. Ragusa. Thermal upscattering acceleration schemes for parallel transport sweeps. Nuclear Science and Engineering, 194(10):873–893, 2020. URL: https://doi.org/10.1080/00295639.2020.1767436, doi:10.1080/00295639.2020.1767436.">GSHR20</a>]</span>. Each groupset iteration lags the
 scattering between groups. The slowest error mode of that iteration in an infinite medium is flat in space

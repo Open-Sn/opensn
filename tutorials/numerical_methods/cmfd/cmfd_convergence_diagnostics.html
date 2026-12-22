@@ -524,15 +524,12 @@ warning is not repeated.
 </pre></div>
 </div>
 <p>Here the cause is the rough first iterates, not thick cells, since the transport cells are at most 1.3 mean free paths thick. The first two corrections are skipped, and every later one is applied.</p>
-<p>A failed coarse linear solve can be forced with <code class="docutils literal notranslate"><span class="pre">petsc_options</span></code>, which passes PETSc options to the coarse linear solver after its automatic choice. The options prefix is the accelerator <code class="docutils literal notranslate"><span class="pre">name</span></code> (<code class="docutils literal notranslate"><span class="pre">&quot;CMFDAcceleration&quot;</span></code> by default) with nothing in between. A GMRES coarse solve limited to zero iterations never converges, so every correction is skipped. The solve is limited to 10 power iterations.</p>
+<p>A failed coarse linear solve can be forced with <code class="docutils literal notranslate"><span class="pre">petsc_options</span></code>, which passes PETSc options to the coarse linear solver after its automatic choice. The options are given without the options prefix. A GMRES coarse solve limited to zero iterations never converges, so every correction is skipped. The solve is limited to 10 power iterations.</p>
 <div class="nbinput nblast docutils container">
 <div class="prompt highlight-none notranslate"><div class="highlight"><pre><span></span>[ ]:
 </pre></div>
 </div>
-<div class="input_area highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">FAILING_COARSE_SOLVER</span> <span class="o">=</span> <span class="p">(</span>
-    <span class="s2">"-CMFDAccelerationksp_type gmres -CMFDAccelerationksp_max_it 0 "</span>
-    <span class="s2">"-CMFDAccelerationpc_type jacobi"</span>
-<span class="p">)</span>
+<div class="input_area highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">FAILING_COARSE_SOLVER</span> <span class="o">=</span> <span class="s2">"-ksp_type gmres -ksp_max_it 0 -pc_type jacobi"</span>
 <span class="n">skip_results</span> <span class="o">=</span> <span class="p">[</span>
     <span class="n">solve</span><span class="p">(</span>
         <span class="s2">"GMRES 3 update"</span><span class="p">,</span>

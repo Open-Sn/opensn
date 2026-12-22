@@ -468,22 +468,23 @@ linear solver: the solution is then the exact solution of a system within that r
 tolerance of the coarse one. A solve is also accepted when the norm of its true residual,
 <span class="math notranslate nohighlight">\(\|b - Ax\|_2\)</span>, is within the absolute tolerance of the linear solver, as in PETSc’s own
 test. The default absolute tolerance, <span class="math notranslate nohighlight">\(10^{-200}\)</span>, leaves only the backward-error test. A
-larger one set with <code class="docutils literal notranslate"><span class="pre">petsc_options</span></code>, for example <code class="docutils literal notranslate"><span class="pre">-cmfd_ksp_atol</span> <span class="pre">1e-8</span></code>, accepts a solve
+larger one set with <code class="docutils literal notranslate"><span class="pre">petsc_options</span></code>, for example <code class="docutils literal notranslate"><span class="pre">-ksp_atol</span> <span class="pre">1e-8</span></code>, accepts a solve
 with residual norm <span class="math notranslate nohighlight">\(10^{-9}\)</span> whatever its backward error, so choose it below the residual
 norms that a solve to the relative tolerance gives. The check uses the true residual, for
 iterative and direct solves alike. It does not bound the error of the solution, which can be large for an ill-conditioned
 operator. The shifted operator of the coarse eigensolve is nearly singular near convergence, but
 the eigensolve uses only the direction of each solution, which a backward stable solve gives
 accurately. A correction whose coarse solve fails is skipped.</p>
-<p><code class="docutils literal notranslate"><span class="pre">petsc_options</span></code> passes PETSc options to the coarse solver after the automatic choice. The
-options prefix is the accelerator <code class="docutils literal notranslate"><span class="pre">name</span></code> with nothing in between, for example
-<code class="docutils literal notranslate"><span class="pre">name=&quot;cmfd_&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">petsc_options=&quot;-cmfd_ksp_type</span> <span class="pre">fgmres</span> <span class="pre">-cmfd_pc_type</span> <span class="pre">asm&quot;</span></code>.</p>
+<p><code class="docutils literal notranslate"><span class="pre">petsc_options</span></code> passes PETSc options to the coarse solver after the automatic choice. They are
+given without the options prefix, for example <code class="docutils literal notranslate"><span class="pre">petsc_options=&quot;-ksp_type</span> <span class="pre">fgmres</span> <span class="pre">-pc_type</span> <span class="pre">asm&quot;</span></code>.
+The options prefix is the accelerator <code class="docutils literal notranslate"><span class="pre">name</span></code> followed by <code class="docutils literal notranslate"><span class="pre">_</span></code>, <code class="docutils literal notranslate"><span class="pre">CMFDAcceleration_</span></code> with the
+default name. It identifies the coarse solver in PETSc output and in <code class="docutils literal notranslate"><span class="pre">PETSC_OPTIONS</span></code>.</p>
 <p>On several MPI ranks, a SuperLU_DIST factorization and solve can differ in the last bits from run
 to run. <code class="docutils literal notranslate"><span class="pre">deterministic_sweeps</span></code> makes only the sweeps reproducible, so CMFD runs with a
 SuperLU_DIST coarse solver are not bitwise identical even with that option. Their differences
 stay at the round-off level. For bitwise identical runs, set both <code class="docutils literal notranslate"><span class="pre">deterministic_sweeps</span></code> and an
 iterative coarse solver without a factorization, as in the example above. Setting only
-<code class="docutils literal notranslate"><span class="pre">-cmfd_ksp_type</span></code> keeps the SuperLU_DIST factorization as the preconditioner.</p>
+<code class="docutils literal notranslate"><span class="pre">-ksp_type</span></code> keeps the SuperLU_DIST factorization as the preconditioner.</p>
 </section>
 <section id="multi-groupset-behavior">
 <h2><span class="section-number">9.7. </span>Multi-Groupset Behavior<a class="headerlink" href="#multi-groupset-behavior" title="Link to this heading"></a></h2>

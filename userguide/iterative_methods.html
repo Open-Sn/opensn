@@ -1272,10 +1272,12 @@ from <code class="docutils literal notranslate"><span class="pre">wgdsa_petsc_op
 for the automatic direct solve. The count is the number of spatial nodes times
 the number of groups in the groupset, or the number of spatial nodes for the
 per-group systems of an energy-coupled or CSDA groupset. The default is <code class="docutils literal notranslate"><span class="pre">20000</span></code>.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">wgdsa_petsc_options</span></code>: PETSc options for the diffusion solver. They must
-carry the solver’s prefix (see <a class="reference internal" href="groupsets.html"><span class="doc">Groupsets</span></a>).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">wgdsa_petsc_options</span></code>: PETSc options for the diffusion solver, without
+the options prefix, for example <code class="docutils literal notranslate"><span class="pre">&quot;-ksp_type</span> <span class="pre">gmres&quot;</span></code> (see <a class="reference internal" href="groupsets.html"><span class="doc">Groupsets</span></a>).</p></li>
 </ul>
-<p>The direct solve ignores <code class="docutils literal notranslate"><span class="pre">wgdsa_l_abs_tol</span></code> and <code class="docutils literal notranslate"><span class="pre">wgdsa_l_max_its</span></code>.</p>
+<p>The direct solve ignores <code class="docutils literal notranslate"><span class="pre">wgdsa_l_abs_tol</span></code> and <code class="docutils literal notranslate"><span class="pre">wgdsa_l_max_its</span></code>.
+<code class="docutils literal notranslate"><span class="pre">-ksp_rtol</span></code> and <code class="docutils literal notranslate"><span class="pre">-ksp_max_it</span></code> in <code class="docutils literal notranslate"><span class="pre">wgdsa_petsc_options</span></code> or
+<code class="docutils literal notranslate"><span class="pre">PETSC_OPTIONS</span></code> replace them.</p>
 <p>Reasonable values:</p>
 <ul class="simple">
 <li><p>start with <code class="docutils literal notranslate"><span class="pre">wgdsa_l_abs_tol=1.0e-4</span></code> and <code class="docutils literal notranslate"><span class="pre">wgdsa_l_max_its=30</span></code> with

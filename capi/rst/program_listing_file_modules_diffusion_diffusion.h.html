@@ -93,6 +93,7 @@
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/acceleration.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/math/unknown_manager/unknown_manager.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/math/petsc_utils/petsc_utils.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/diffusion/superlu_dist_grid_workaround.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"mpicpp-lite/mpicpp-lite.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"petscksp.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;memory&gt;</span>
@@ -149,6 +150,10 @@
 <span class="w">  </span><span class="p">}</span><span class="w"> </span><span class="n">options</span><span class="p">;</span>
 
 <span class="k">public</span><span class="o">:</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Creates the solver. `name` identifies the solver in messages, and `name` followed by `_` is the</span>
+<span class="cm">   * options prefix of its PETSc solver.</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="n">DiffusionSolver</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">name</span><span class="p">,</span>
 <span class="w">                  </span><span class="k">const</span><span class="w"> </span><span class="n">SpatialDiscretization</span><span class="o">&amp;</span><span class="w"> </span><span class="n">sdm</span><span class="p">,</span>
 <span class="w">                  </span><span class="k">const</span><span class="w"> </span><span class="n">UnknownManager</span><span class="o">&amp;</span><span class="w"> </span><span class="n">uk_man</span><span class="p">,</span>
@@ -185,8 +190,11 @@
 <span class="cm">   * sparsity pattern. Creating the RHS vector. Creating the KSP solver. Setting the very</span>
 <span class="cm">   * specialized parameters for Hypre's BooomerAMG. Note: `PCSetFromOptions` and `KSPSetFromOptions`</span>
 <span class="cm">   * are called at the end, with the options of PETSC_OPTIONS and the .petscrc files, then the</span>
-<span class="cm">   * BoomerAMG parameters, then `options.additional_options_string`. The options are in the global</span>
-<span class="cm">   * database only while this solver uses them, so they do not reach other solvers.</span>
+<span class="cm">   * BoomerAMG parameters, then `options.additional_options_string`, whose options are given without</span>
+<span class="cm">   * the options prefix. The options are in the global database only while this solver uses them, so</span>
+<span class="cm">   * they do not reach other solvers. The KSP tolerances and iteration limit are set from</span>
+<span class="cm">   * `options.residual_tolerance` and `options.max_iters` before `KSPSetFromOptions`, so PETSc</span>
+<span class="cm">   * options replace them. Changes to these two options after this call have no effect.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Initialize</span><span class="p">();</span>
 
@@ -221,6 +229,12 @@
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Solve</span><span class="p">(</span><span class="n">Vec</span><span class="w"> </span><span class="n">petsc_solution</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">use_initial_guess</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">);</span>
 
 <span class="k">protected</span><span class="o">:</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Logs the nonzeros used and allocated and the mallocs of the assembled matrix, if the solver is</span>
+<span class="cm">   * verbose. Collective over the solver's communicator.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="n">LogMatrixAssembly</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">name_</span><span class="p">;</span>
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">Mesh</span><span class="o">&gt;</span><span class="w"> </span><span class="n">grid_</span><span class="p">;</span>
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">SpatialDiscretization</span><span class="o">&amp;</span><span class="w"> </span><span class="n">sdm_</span><span class="p">;</span>
@@ -235,14 +249,8 @@
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">PetscInt</span><span class="w"> </span><span class="n">num_local_dofs_</span><span class="p">;</span>
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">PetscInt</span><span class="w"> </span><span class="n">num_global_dofs_</span><span class="p">;</span>
 
-<span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Duplicate of opensn::mpi_comm owned by this solver, on which the matrix and KSP are created.</span>
-<span class="cm">   * PETSc keeps one SuperLU_DIST process grid per matrix communicator, and PETSc releases (at</span>
-<span class="cm">   * least through 3.24.5) the grid of a second factorization on the same communicator twice.</span>
-<span class="cm">   * A communicator per solver keeps coexisting direct diffusion solvers (e.g. WGDSA and TGDSA)</span>
-<span class="cm">   * from sharing that grid.</span>
-<span class="cm">   */</span>
-<span class="w">  </span><span class="n">mpi</span><span class="o">::</span><span class="n">Communicator</span><span class="w"> </span><span class="n">petsc_comm_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">MPI_COMM_NULL</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Communicator of A_ and ksp_. See superlu_dist_grid_workaround.h.</span>
+<span class="w">  </span><span class="n">FactorizationCommunicator</span><span class="w"> </span><span class="n">factorization_comm_</span><span class="p">;</span>
 <span class="w">  </span><span class="n">Mat</span><span class="w"> </span><span class="n">A_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
 <span class="w">  </span><span class="n">Vec</span><span class="w"> </span><span class="n">rhs_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
 <span class="w">  </span><span class="n">Vec</span><span class="w"> </span><span class="n">x_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>

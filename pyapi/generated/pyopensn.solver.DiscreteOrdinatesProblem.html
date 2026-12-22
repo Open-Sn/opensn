@@ -1131,11 +1131,15 @@ right-hand side (the name is historical).</p>
 </dl>
 </li>
 <li><dl class="simple">
-<dt>wgdsa_petsc_options: str, default=’’</dt><dd><p>PETSc options string for the WGDSA solver. Options must carry the solver’s
-prefix, the problem name followed by <code class="docutils literal notranslate"><span class="pre">_WGDSA</span></code>. With <code class="docutils literal notranslate"><span class="pre">wgdsa_energy_coupling</span></code>, or
-with <code class="docutils literal notranslate"><span class="pre">csda_enabled</span></code> and charged-particle groups in the groupset, the groupset has
-one solver per group, whose prefix is the problem name followed by <code class="docutils literal notranslate"><span class="pre">_WGDSA_g</span></code> and
-the global group index. The options reach only the solvers of this groupset.</p>
+<dt>wgdsa_petsc_options: str, default=’’</dt><dd><p>PETSc options for the WGDSA solver of this groupset, without the options prefix,
+for example <code class="docutils literal notranslate"><span class="pre">'-ksp_type</span> <span class="pre">gmres'</span></code>. With <code class="docutils literal notranslate"><span class="pre">wgdsa_energy_coupling</span></code>, or with
+<code class="docutils literal notranslate"><span class="pre">csda_enabled</span></code> and charged-particle groups in the groupset, the groupset has one
+solver per group, and the options apply to each. The options reach only the
+solvers of this groupset. The options prefix of the solver is
+<code class="docutils literal notranslate"><span class="pre">&lt;problem</span> <span class="pre">name&gt;_gs&lt;groupset</span> <span class="pre">index&gt;_wgdsa_</span></code>, or
+<code class="docutils literal notranslate"><span class="pre">&lt;problem</span> <span class="pre">name&gt;_gs&lt;groupset</span> <span class="pre">index&gt;_wgdsa_g&lt;group</span> <span class="pre">index&gt;_</span></code> with one solver per
+group. <code class="docutils literal notranslate"><span class="pre">-ksp_rtol</span></code> and <code class="docutils literal notranslate"><span class="pre">-ksp_max_it</span></code> replace <code class="docutils literal notranslate"><span class="pre">wgdsa_l_abs_tol</span></code> and
+<code class="docutils literal notranslate"><span class="pre">wgdsa_l_max_its</span></code>.</p>
 </dd>
 </dl>
 </li>
@@ -1196,9 +1200,10 @@ right-hand side (the name is historical).</p>
 </dl>
 </li>
 <li><dl class="simple">
-<dt>tgdsa_petsc_options: str, default=’’</dt><dd><p>PETSc options string for the TGDSA solver. Options must carry the solver’s
-prefix, the problem name followed by <code class="docutils literal notranslate"><span class="pre">_TGDSA</span></code>. The options reach only the
-solver of this groupset.</p>
+<dt>tgdsa_petsc_options: str, default=’’</dt><dd><p>PETSc options for the TGDSA solver of this groupset, without the options prefix,
+for example <code class="docutils literal notranslate"><span class="pre">'-ksp_type</span> <span class="pre">gmres'</span></code>. The options reach only this solver. Its
+options prefix is <code class="docutils literal notranslate"><span class="pre">&lt;problem</span> <span class="pre">name&gt;_gs&lt;groupset</span> <span class="pre">index&gt;_tgdsa_</span></code>. <code class="docutils literal notranslate"><span class="pre">-ksp_rtol</span></code>
+and <code class="docutils literal notranslate"><span class="pre">-ksp_max_it</span></code> replace <code class="docutils literal notranslate"><span class="pre">tgdsa_l_abs_tol</span></code> and <code class="docutils literal notranslate"><span class="pre">tgdsa_l_max_its</span></code>.</p>
 </dd>
 </dl>
 </li>
@@ -1416,8 +1421,8 @@ The option covers the sweeps only. With CMFD on several ranks, a SuperLU_DIST
 coarse solve can still change the last bits. An iterative coarse solver without a
 factorization does not. Set both its Krylov method and its preconditioner with the
 <code class="docutils literal notranslate"><span class="pre">petsc_options</span></code> of <a class="reference internal" href="pyopensn.solver.CMFDAcceleration.html#pyopensn.solver.CMFDAcceleration" title="pyopensn.solver.CMFDAcceleration"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.CMFDAcceleration</span></code></a>, for example
-<code class="docutils literal notranslate"><span class="pre">-cmfd_ksp_type</span> <span class="pre">fgmres</span> <span class="pre">-cmfd_pc_type</span> <span class="pre">asm</span></code> with <code class="docutils literal notranslate"><span class="pre">name=&quot;cmfd_&quot;</span></code>. Setting only the
-Krylov method keeps the SuperLU_DIST factorization as its preconditioner.</p></li>
+<code class="docutils literal notranslate"><span class="pre">&quot;-ksp_type</span> <span class="pre">fgmres</span> <span class="pre">-pc_type</span> <span class="pre">asm&quot;</span></code>. Setting only the Krylov method keeps the
+SuperLU_DIST factorization as its preconditioner.</p></li>
 <li><p>adjoint: bool, default=False</p></li>
 <li><p>csda_enabled: bool, default=False
 Enable CSDA charged-particle transport for CEPXS data loaded with

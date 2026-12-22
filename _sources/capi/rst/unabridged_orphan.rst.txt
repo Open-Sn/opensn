@@ -1565,6 +1565,11 @@ Classes and Structs
 .. toctree::
    :maxdepth: 1
 
+   classopensn_1_1_factorization_communicator.rst
+
+.. toctree::
+   :maxdepth: 1
+
    classopensn_1_1_field_function.rst
 
 .. toctree::
@@ -4303,6 +4308,11 @@ Files
    :maxdepth: 1
 
    file_framework_logging_stringstream_color.h.rst
+
+.. toctree::
+   :maxdepth: 1
+
+   file_modules_diffusion_superlu_dist_grid_workaround.h.rst
 
 .. toctree::
    :maxdepth: 1

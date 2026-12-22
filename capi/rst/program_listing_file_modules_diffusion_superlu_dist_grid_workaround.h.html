@@ -1,0 +1,255 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Program Listing for File superlu_dist_grid_workaround.h &mdash; OpenSn 1.0.1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=6a604523" />
+      <link rel="stylesheet" type="text/css" href="../../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
+      <link rel="stylesheet" type="text/css" href="../../_static/pyopensn.css?v=59501074" />
+
+  
+      <script src="../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../_static/documentation_options.js?v=292eb321"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../_static/design-tabs.js?v=fcb327ea"></script>
+      <script src="../../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
+      <script src="../../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
+      <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script src="../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../index.html" class="icon icon-home">
+            OpenSn
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul>
+<li class="toctree-l1"><a class="reference internal" href="../../install/index.html">Quick Install Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../userguide/index.html">OpenSn User Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../theory/index.html">Theory Manual</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../tutorials/index.html">Tutorials</a></li>
+<li class="toctree-l1"><a class="reference internal" href="index.html">C++ API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../pyapi/index.html">Python API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../devguide/index.html">Developer’s Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../appendices/index.html">Appendices</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../gallery/index.html">Gallery</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">OpenSn</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Program Listing for File superlu_dist_grid_workaround.h</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="program-listing-for-file-superlu-dist-grid-workaround-h">
+<span id="program-listing-file-modules-diffusion-superlu-dist-grid-workaround-h"></span><h1>Program Listing for File superlu_dist_grid_workaround.h<a class="headerlink" href="#program-listing-for-file-superlu-dist-grid-workaround-h" title="Link to this heading"></a></h1>
+<p>↰ <a class="reference internal" href="file_modules_diffusion_superlu_dist_grid_workaround.h.html#file-modules-diffusion-superlu-dist-grid-workaround-h"><span class="std std-ref">Return to documentation for file</span></a> (<code class="docutils literal notranslate"><span class="pre">modules/diffusion/superlu_dist_grid_workaround.h</span></code>)</p>
+<div class="highlight-cpp notranslate"><div class="highlight"><pre><span></span><span class="c1">// SPDX-FileCopyrightText: 2026 The OpenSn Authors &lt;https://open-sn.github.io/opensn/&gt;</span>
+<span class="c1">// SPDX-License-Identifier: MIT</span>
+
+<span class="cp">#pragma once</span>
+
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/runtime.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/utils/error.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"mpicpp-lite/mpicpp-lite.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"petscsys.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"petscversion.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;sstream&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * \file</span>
+<span class="cm"> * Workaround for a defect of PETSc before 3.25.6. PETSc shares one SuperLU_DIST process grid</span>
+<span class="cm"> * among the factorizations on a communicator. When a second factorization is set up while another</span>
+<span class="cm"> * uses that grid, PETSc stores the second grid in place of the first, and destroying both</span>
+<span class="cm"> * factorizations frees one grid twice. Each diffusion solver that can factor its matrix with</span>
+<span class="cm"> * SuperLU_DIST therefore gets a communicator of its own. PETSc 3.25.6 and 3.26.0 have the upstream</span>
+<span class="cm"> * fix.</span>
+<span class="cm"> *</span>
+<span class="cm"> * Once the minimum PETSc version is 3.25.6 or later, remove the workaround:</span>
+<span class="cm"> * - delete this file and test/unit/diffusion/diffusion_superlu_dist_grid_workaround.cc,</span>
+<span class="cm"> * - in DiffusionSolver, delete the `factorization_comm_` member and its include, and create the</span>
+<span class="cm"> *   matrix and the KSP on opensn::mpi_comm,</span>
+<span class="cm"> * - delete the paragraph on PETSc before 3.25.6 in doc/source/userguide/groupsets.rst.</span>
+<span class="cm"> */</span>
+
+<span class="cp">#if defined(PETSC_HAVE_SUPERLU_DIST) &amp;&amp; PETSC_VERSION_LT(3, 25, 6)</span>
+<span class="cp">#define OPENSN_SUPERLU_DIST_GRID_WORKAROUND</span>
+<span class="cp">#endif</span>
+
+<span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span>
+<span class="p">{</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * The communicator of the matrix and the KSP of a diffusion solver. It is opensn::mpi_comm, except</span>
+<span class="cm"> * with the workaround for a solver that can factor its matrix, which owns a duplicate.</span>
+<span class="cm"> */</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">FactorizationCommunicator</span>
+<span class="p">{</span>
+<span class="k">public</span><span class="o">:</span>
+<span class="w">  </span><span class="n">FactorizationCommunicator</span><span class="p">()</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">default</span><span class="p">;</span>
+<span class="w">  </span><span class="o">~</span><span class="n">FactorizationCommunicator</span><span class="p">();</span>
+<span class="w">  </span><span class="n">FactorizationCommunicator</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">FactorizationCommunicator</span><span class="o">&amp;</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">delete</span><span class="p">;</span>
+<span class="w">  </span><span class="n">FactorizationCommunicator</span><span class="o">&amp;</span><span class="w"> </span><span class="k">operator</span><span class="o">=</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">FactorizationCommunicator</span><span class="o">&amp;</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">delete</span><span class="p">;</span>
+<span class="w">  </span><span class="n">FactorizationCommunicator</span><span class="p">(</span><span class="n">FactorizationCommunicator</span><span class="o">&amp;&amp;</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">delete</span><span class="p">;</span>
+<span class="w">  </span><span class="n">FactorizationCommunicator</span><span class="o">&amp;</span><span class="w"> </span><span class="k">operator</span><span class="o">=</span><span class="p">(</span><span class="n">FactorizationCommunicator</span><span class="o">&amp;&amp;</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">delete</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Chooses the communicator. `policy_factors` tells whether the solver policy can select a</span>
+<span class="cm">   * factorization. Options that set the KSP or PC type can select one too, so the options of the</span>
+<span class="cm">   * solver, with the prefix `options_prefix`, must be in the global database. On one MPI rank the</span>
+<span class="cm">   * matrix is sequential and its factorization is PETSc's own, so a solver gets a duplicate there</span>
+<span class="cm">   * only if an option in the global database selects SuperLU_DIST. Collective over</span>
+<span class="cm">   * opensn::mpi_comm, and the options must be the same on every rank, as PETSc requires. Call it</span>
+<span class="cm">   * before creating the matrix and the KSP. A solver that once got a duplicate keeps it.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Select</span><span class="p">(</span><span class="kt">bool</span><span class="w"> </span><span class="n">policy_factors</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">options_prefix</span><span class="p">);</span>
+
+<span class="w">  </span><span class="c1">/// The communicator chosen by Select.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">mpi</span><span class="o">::</span><span class="n">Communicator</span><span class="o">&amp;</span><span class="w"> </span><span class="nf">Get</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="k">private</span><span class="o">:</span>
+<span class="cp">#ifdef OPENSN_SUPERLU_DIST_GRID_WORKAROUND</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Whether an option in the global database has the value superlu_dist. The database holds the</span>
+<span class="cm">   * options of the solver being set up and those of PETSC_OPTIONS and the .petscrc files. Any</span>
+<span class="cm">   * option counts, whatever its name, so the check does not depend on how PETSc matches names and</span>
+<span class="cm">   * prefixes. An option of another solver at most adds a duplicate that is not needed.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">OptionsSelectSuperLUDist</span><span class="p">();</span>
+
+<span class="w">  </span><span class="n">mpi</span><span class="o">::</span><span class="n">Communicator</span><span class="w"> </span><span class="n">duplicate_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">MPI_COMM_NULL</span><span class="p">;</span>
+<span class="cp">#endif</span>
+<span class="p">};</span>
+
+<span class="kr">inline</span><span class="w"> </span><span class="n">FactorizationCommunicator</span><span class="o">::~</span><span class="n">FactorizationCommunicator</span><span class="p">()</span>
+<span class="p">{</span>
+<span class="cp">#ifdef OPENSN_SUPERLU_DIST_GRID_WORKAROUND</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">duplicate_</span><span class="p">.</span><span class="n">is_valid</span><span class="p">()</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="k">not</span><span class="w"> </span><span class="n">mpi</span><span class="o">::</span><span class="n">Environment</span><span class="o">::</span><span class="n">is_finalized</span><span class="p">())</span>
+<span class="w">    </span><span class="n">duplicate_</span><span class="p">.</span><span class="n">free</span><span class="p">();</span>
+<span class="cp">#endif</span>
+<span class="p">}</span>
+
+<span class="kr">inline</span><span class="w"> </span><span class="kt">void</span>
+<span class="n">FactorizationCommunicator</span><span class="o">::</span><span class="n">Select</span><span class="p">([[</span><span class="na">maybe_unused</span><span class="p">]]</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">policy_factors</span><span class="p">,</span>
+<span class="w">                                  </span><span class="p">[[</span><span class="na">maybe_unused</span><span class="p">]]</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">options_prefix</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="cp">#ifdef OPENSN_SUPERLU_DIST_GRID_WORKAROUND</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">duplicate_</span><span class="p">.</span><span class="n">is_valid</span><span class="p">())</span>
+<span class="w">    </span><span class="k">return</span><span class="p">;</span>
+<span class="w">  </span><span class="n">PetscBool</span><span class="w"> </span><span class="n">pc_override</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">PETSC_FALSE</span><span class="p">;</span>
+<span class="w">  </span><span class="n">PetscBool</span><span class="w"> </span><span class="n">ksp_override</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">PETSC_FALSE</span><span class="p">;</span>
+<span class="w">  </span><span class="n">OpenSnPETScCall</span><span class="p">(</span><span class="n">PetscOptionsHasName</span><span class="p">(</span><span class="nb">nullptr</span><span class="p">,</span><span class="w"> </span><span class="n">options_prefix</span><span class="p">.</span><span class="n">c_str</span><span class="p">(),</span><span class="w"> </span><span class="s">"-pc_type"</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">pc_override</span><span class="p">));</span>
+<span class="w">  </span><span class="n">OpenSnPETScCall</span><span class="p">(</span><span class="n">PetscOptionsHasName</span><span class="p">(</span><span class="nb">nullptr</span><span class="p">,</span><span class="w"> </span><span class="n">options_prefix</span><span class="p">.</span><span class="n">c_str</span><span class="p">(),</span><span class="w"> </span><span class="s">"-ksp_type"</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">ksp_override</span><span class="p">));</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">can_factor</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">policy_factors</span><span class="w"> </span><span class="k">or</span><span class="w"> </span><span class="n">pc_override</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">PETSC_TRUE</span><span class="w"> </span><span class="k">or</span><span class="w"> </span><span class="n">ksp_override</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">PETSC_TRUE</span><span class="p">;</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">can_factor</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="p">(</span><span class="n">opensn</span><span class="o">::</span><span class="n">mpi_comm</span><span class="p">.</span><span class="n">size</span><span class="p">()</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="k">or</span><span class="w"> </span><span class="n">OptionsSelectSuperLUDist</span><span class="p">()))</span>
+<span class="w">    </span><span class="n">duplicate_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">opensn</span><span class="o">::</span><span class="n">mpi_comm</span><span class="p">.</span><span class="n">duplicate</span><span class="p">();</span>
+<span class="cp">#endif</span>
+<span class="p">}</span>
+
+<span class="cp">#ifdef OPENSN_SUPERLU_DIST_GRID_WORKAROUND</span>
+<span class="kr">inline</span><span class="w"> </span><span class="kt">bool</span>
+<span class="n">FactorizationCommunicator</span><span class="o">::</span><span class="n">OptionsSelectSuperLUDist</span><span class="p">()</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="c1">// PETSc lists the options as "-name value".</span>
+<span class="w">  </span><span class="kt">char</span><span class="o">*</span><span class="w"> </span><span class="n">all</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
+<span class="w">  </span><span class="n">OpenSnPETScCall</span><span class="p">(</span><span class="n">PetscOptionsGetAll</span><span class="p">(</span><span class="nb">nullptr</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">all</span><span class="p">));</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">istringstream</span><span class="w"> </span><span class="n">options</span><span class="p">(</span><span class="n">all</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="nb">nullptr</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">all</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="s">""</span><span class="p">);</span>
+<span class="w">  </span><span class="n">OpenSnPETScCall</span><span class="p">(</span><span class="n">PetscFree</span><span class="p">(</span><span class="n">all</span><span class="p">));</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">token</span><span class="p">;</span>
+<span class="w">  </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">options</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">token</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="n">PetscBool</span><span class="w"> </span><span class="n">superlu_dist</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">PETSC_FALSE</span><span class="p">;</span>
+<span class="w">    </span><span class="n">OpenSnPETScCall</span><span class="p">(</span><span class="n">PetscStrcasecmp</span><span class="p">(</span><span class="n">token</span><span class="p">.</span><span class="n">c_str</span><span class="p">(),</span><span class="w"> </span><span class="s">"superlu_dist"</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">superlu_dist</span><span class="p">));</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">superlu_dist</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">PETSC_TRUE</span><span class="p">)</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="nb">true</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="p">}</span>
+<span class="cp">#endif</span>
+
+<span class="kr">inline</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">mpi</span><span class="o">::</span><span class="n">Communicator</span><span class="o">&amp;</span>
+<span class="n">FactorizationCommunicator</span><span class="o">::</span><span class="n">Get</span><span class="p">()</span><span class="w"> </span><span class="k">const</span>
+<span class="p">{</span>
+<span class="cp">#ifdef OPENSN_SUPERLU_DIST_GRID_WORKAROUND</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">duplicate_</span><span class="p">.</span><span class="n">is_valid</span><span class="p">())</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">duplicate_</span><span class="p">;</span>
+<span class="cp">#endif</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">opensn</span><span class="o">::</span><span class="n">mpi_comm</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn</span>
+</pre></div>
+</div>
+</section>
+
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023-present, OpenSn team.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

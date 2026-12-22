@@ -1,0 +1,91 @@
+
+.. _file_modules_diffusion_superlu_dist_grid_workaround.h:
+
+File superlu_dist_grid_workaround.h
+===================================
+
+|exhale_lsh| :ref:`Parent directory <dir_modules_diffusion>` (``modules/diffusion``)
+
+.. |exhale_lsh| unicode:: U+021B0 .. UPWARDS ARROW WITH TIP LEFTWARDS
+
+
+
+Workaround for a defect of PETSc before 3.25.6. 
+
+
+
+.. contents:: Contents
+   :local:
+   :backlinks: none
+
+Definition (``modules/diffusion/superlu_dist_grid_workaround.h``)
+-----------------------------------------------------------------
+
+
+.. toctree::
+   :maxdepth: 1
+
+   program_listing_file_modules_diffusion_superlu_dist_grid_workaround.h.rst
+
+
+
+Detailed Description
+--------------------
+
+PETSc shares one SuperLU_DIST process grid among the factorizations on a communicator. When a second factorization is set up while another uses that grid, PETSc stores the second grid in place of the first, and destroying both factorizations frees one grid twice. Each diffusion solver that can factor its matrix with SuperLU_DIST therefore gets a communicator of its own. PETSc 3.25.6 and 3.26.0 have the upstream fix.
+
+Once the minimum PETSc version is 3.25.6 or later, remove the workaround:
+
+- delete this file and test/unit/diffusion/diffusion_superlu_dist_grid_workaround.cc,
+
+- in DiffusionSolver, delete the ``factorization_comm_`` member and its include, and create the matrix and the KSP on :ref:`exhale_variable_namespaceopensn_1aa33be9e03229ef1f33db38c90a09e2d9`,
+
+- delete the paragraph on PETSc before 3.25.6 in doc/source/userguide/groupsets.rst. 
+
+
+
+
+
+
+Includes
+--------
+
+
+- ``framework/runtime.h`` (:ref:`file_framework_runtime.h`)
+
+- ``framework/utils/error.h`` (:ref:`file_framework_utils_error.h`)
+
+- ``mpicpp-lite/mpicpp-lite.h``
+
+- ``petscsys.h``
+
+- ``petscversion.h``
+
+- ``sstream``
+
+- ``string`` (:ref:`file_framework_logging_stringstream_color.h`)
+
+
+
+Included By
+-----------
+
+
+- :ref:`file_modules_diffusion_diffusion.h`
+
+
+
+
+Namespaces
+----------
+
+
+- :ref:`namespace_opensn`
+
+
+Classes
+-------
+
+
+- :ref:`exhale_class_classopensn_1_1_factorization_communicator`
+

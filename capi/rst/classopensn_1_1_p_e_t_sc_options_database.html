@@ -103,14 +103,15 @@
 <dl class="cpp class">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn20PETScOptionsDatabaseE">
 <span class="target" id="classopensn_1_1_p_e_t_sc_options_database"></span><span class="k"><span class="pre">class</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">PETScOptionsDatabase</span></span></span><a class="headerlink" href="#_CPPv4N6opensn20PETScOptionsDatabaseE" title="Link to this definition"></a><br /></dt>
-<dd><p>PETSc options that belong to one solver. </p>
-<p>Options inserted into the global database stay there and reach every later solver whose prefix they carry, such as the diffusion solvers of the other groupsets of a problem, which share one prefix, or the solvers of a later problem with the same name. The options held here are in the global database only while a <a class="reference internal" href="classopensn_1_1_p_e_t_sc_options_database_1_1_scope.html#classopensn_1_1_p_e_t_sc_options_database_1_1_scope"><span class="std std-ref">Scope</span></a> of this object exists, so the solver creates one around each of its PETSc calls that read options. Objects that PETSc creates inside those calls, such as the blocks of a block Jacobi preconditioner and direct solver packages, read the options too. </p>
+<dd><p>PETSc options that belong to one solver, the PETSc object with the options prefix of this database. </p>
+<p>Options inserted into the global database stay there and reach every later solver with the same prefix, such as the solvers of a later problem or accelerator with the same name. The options held here are in the global database only while a <a class="reference internal" href="classopensn_1_1_p_e_t_sc_options_database_1_1_scope.html#classopensn_1_1_p_e_t_sc_options_database_1_1_scope"><span class="std std-ref">Scope</span></a> of this object exists, so the solver creates one around each of its PETSc calls that read options. Objects that PETSc creates inside those calls, such as the blocks of a block Jacobi preconditioner and direct solver packages, read the options too. </p>
 <div class="breathe-sectiondef docutils container">
 <p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-functions">Public Functions</p>
 <dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn20PETScOptionsDatabase20PETScOptionsDatabaseEv">
-<span class="target" id="classopensn_1_1_p_e_t_sc_options_database_1a4bc9d63ed6c4bb857048733dabe40b29"></span><span class="sig-name descname"><span class="n"><span class="pre">PETScOptionsDatabase</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn20PETScOptionsDatabase20PETScOptionsDatabaseEv" title="Link to this definition"></a><br /></dt>
-<dd></dd></dl>
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn20PETScOptionsDatabase20PETScOptionsDatabaseENSt6stringE">
+<span class="target" id="classopensn_1_1_p_e_t_sc_options_database_1a197f139b5692b90595d391f6f39ff751"></span><span class="k"><span class="pre">explicit</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">PETScOptionsDatabase</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">string</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">prefix</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn20PETScOptionsDatabase20PETScOptionsDatabaseENSt6stringE" title="Link to this definition"></a><br /></dt>
+<dd><p>Creates an empty database for the solver with the options prefix <code class="docutils literal notranslate"><span class="pre">prefix</span></code>. </p>
+</dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn20PETScOptionsDatabaseD0Ev">
@@ -140,7 +141,8 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn20PETScOptionsDatabase6InsertERKNSt6stringE">
 <span class="target" id="classopensn_1_1_p_e_t_sc_options_database_1ae6c382896747e8069f9070801070eedf"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">Insert</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">string</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">options_string</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn20PETScOptionsDatabase6InsertERKNSt6stringE" title="Link to this definition"></a><br /></dt>
-<dd><p>Inserts options given in the form of a PETSc command line. Later values replace earlier ones. </p>
+<dd><p>Inserts options given in the form of a PETSc command line, without the options prefix, which the database adds to each name. </p>
+<p><code class="docutils literal notranslate"><span class="pre">-help</span></code> keeps its name. Later values replace earlier ones. </p>
 </dd></dl>
 
 </div>
