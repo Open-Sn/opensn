@@ -148,7 +148,7 @@
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn14CMFDCoarseMesh33CountFacesWithBothCentroidsOnFaceEv">
 <span class="target" id="classopensn_1_1_c_m_f_d_coarse_mesh_1a27b88d2bb364491ff7e97d9eae751b63"></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CountFacesWithBothCentroidsOnFace</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn14CMFDCoarseMesh33CountFacesWithBothCentroidsOnFaceEv" title="Link to this definition"></a><br /></dt>
 <dd><p>Number of sides of interior coarse faces on which both coarse-cell centroids lie, summed over all ranks. </p>
-<p>Such a face, between two nonconvex coarse cells, has no diffusion distance. A face counts once from each side. Collective. </p>
+<p>Such a face, between two nonconvex coarse cells, has no diffusion distance. A face side counts when each cell-to-face distance in the 1-norm is at most the sum of the two centroid rounding error bounds. Collective. </p>
 </dd></dl>
 
 <dl class="cpp function">

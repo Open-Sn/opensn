@@ -246,6 +246,12 @@ so they do not depend on the MPI decomposition. Each region gives one coarse cel
 face-connected part of the transport cells in it, so a region in two disconnected parts gives two
 coarse cells and an empty region gives none. A coarse cell may span ranks. It is owned by the
 rank owning its fine cell with the smallest global id.</p>
+<p>Two nonconvex coarse cells can have their centroids at the centroid of their common face.
+There is then no diffusion distance across the face, and CMFD rejects the mesh at setup.
+CMFD treats a centroid as on the face when its distance from the face centroid is within the
+rounding error of the two centroids. This error grows with the coordinate magnitude and with
+the number of transport cells in a coarse cell, so far from the origin a small separation can
+be indistinguishable from rounding. Moving the coordinate origin closer to the mesh can help.</p>
 <p>The lattice and Cartesian coarse meshes have planes, so CMFD checks them against the transport
 mesh at setup. Logical volumes have no planes and get neither check. CMFD logs the number of
 coarse cells and the number of fine faces between coarse cells that do not lie on a coarse-mesh

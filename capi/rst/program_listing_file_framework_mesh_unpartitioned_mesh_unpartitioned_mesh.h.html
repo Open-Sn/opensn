@@ -204,9 +204,9 @@
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Multiplies every coordinate of the mesh by a factor.</span>
 <span class="cm">   *</span>
-<span class="cm">   * Scales the vertices and everything stored from them: the centroids of the cells and of the</span>
-<span class="cm">   * boundary cells, and the bounding box. Throws std::invalid_argument unless the factor is</span>
-<span class="cm">   * positive and finite.</span>
+<span class="cm">   * Scales the vertices, the centroids of the boundary cells and the bounding box. Computes the</span>
+<span class="cm">   * cell centroids again from the scaled vertices, so that they have only the round-off of a mean.</span>
+<span class="cm">   * Throws std::invalid_argument unless the factor is positive and finite.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Scale</span><span class="p">(</span><span class="kt">double</span><span class="w"> </span><span class="n">factor</span><span class="p">);</span>
 

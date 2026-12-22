@@ -129,9 +129,9 @@ Program Listing for File unpartitioned_mesh.h
      /**
       * Multiplies every coordinate of the mesh by a factor.
       *
-      * Scales the vertices and everything stored from them: the centroids of the cells and of the
-      * boundary cells, and the bounding box. Throws std::invalid_argument unless the factor is
-      * positive and finite.
+      * Scales the vertices, the centroids of the boundary cells and the bounding box. Computes the
+      * cell centroids again from the scaled vertices, so that they have only the round-off of a mean.
+      * Throws std::invalid_argument unless the factor is positive and finite.
       */
      void Scale(double factor);
    

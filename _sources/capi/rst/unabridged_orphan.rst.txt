@@ -330,6 +330,11 @@ Classes and Structs
 .. toctree::
    :maxdepth: 1
 
+   structopensn_1_1_c_m_f_d_centroid_moments.rst
+
+.. toctree::
+   :maxdepth: 1
+
    structopensn_1_1_c_m_f_d_coarse_cell.rst
 
 .. toctree::
