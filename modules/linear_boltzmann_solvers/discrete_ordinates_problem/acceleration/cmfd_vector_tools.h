@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <petscsystypes.h>
 #include <cstddef>
 #include <map>
 #include <span>
@@ -28,6 +29,31 @@ double CMFDRelativeBalanceResidual(const std::vector<std::pair<double, double>>&
 
 class CMFDCoarseMesh;
 class DiscreteOrdinatesProblem;
+
+/// Number of entries of each local row of a coarse matrix, in the columns of the rank that stores
+/// the row and in those of the other ranks.
+struct CMFDCoarseRowSizes
+{
+  std::vector<PetscInt> diagonal;
+  std::vector<PetscInt> off_diagonal;
+};
+
+/**
+ * Count the entries of the coarse matrix rows that PETSc stores on this rank.
+ *
+ * Row `id * num_groups + g` holds group g of the coarse cell with that global id. It couples groups
+ * of its own cell and group g of each neighbor. PETSc stores the rows in order of the ids, so a
+ * rank can store rows of coarse cells that other ranks own. The owner of a cell sends the counts to
+ * the rank that stores its rows. Collective.
+ *
+ * \param coarse_mesh coarse mesh
+ * \param num_groups number of coarse groups
+ * \param num_coupled_groups for group g of the local coarse cell c, at `c * num_groups + g`, the
+ * number of groups of the same cell that its row couples, including g
+ */
+CMFDCoarseRowSizes CMFDCountCoarseRowEntries(const CMFDCoarseMesh& coarse_mesh,
+                                             unsigned int num_groups,
+                                             std::span<const unsigned int> num_coupled_groups);
 
 /**
  * Restrict the scalar flux moments from the transport grid to coarse-cell volume averages.

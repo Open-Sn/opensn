@@ -10,7 +10,9 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/cmfd_acceleration.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/solvers/pi_keigen_solver.h"
+#include "framework/utils/error.h"
 #include "gtest/gtest.h"
+#include <petscmat.h>
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/cmfd_vector_tools.h"
 #include <algorithm>
 #include <array>
@@ -637,6 +639,78 @@ TEST(CMFDCoarseMesh, CartesianOverlayReportsConformingInterfaces)
   EXPECT_DOUBLE_EQ(diagnostics.nonconforming_area, 0.0);
   EXPECT_EQ(diagnostics.num_thin_intervals, 0);
   EXPECT_DOUBLE_EQ(diagnostics.min_interval_width_ratio, 1.0);
+}
+
+TEST(CMFDCoarseMesh, RowSizesHoldEveryEntryOfTheCoarseMatrix)
+{
+  // The ids of the identity mesh and of the overlay do not follow the partition, so ranks assemble
+  // rows that other ranks store. PETSc reports a copy of the matrix for each row that is too short.
+  auto grid = BuildSquareMesh(8.0, 8, 0.0);
+  const std::vector<double> edges = {0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0};
+  const unsigned int num_groups = 16;
+  // Group g couples the groups up to g, as downscattering does, so the rows differ in size.
+  for (const auto& coarse_mesh : {CMFDCoarseMesh::BuildIdentity(*grid),
+                                  CMFDCoarseMesh::BuildCartesianOverlay(*grid, edges, edges, {}),
+                                  CMFDCoarseMesh::BuildGlobalAggregation(*grid, 4)})
+  {
+    std::vector<unsigned int> num_coupled_groups;
+    for (std::size_t c = 0; c < coarse_mesh.NumLocalCells(); ++c)
+      for (unsigned int g = 0; g < num_groups; ++g)
+        num_coupled_groups.push_back(g + 1);
+    const auto sizes = CMFDCountCoarseRowEntries(coarse_mesh, num_groups, num_coupled_groups);
+    ASSERT_EQ(sizes.diagonal.size(), coarse_mesh.NumLocalCells() * num_groups);
+    ASSERT_EQ(sizes.off_diagonal.size(), coarse_mesh.NumLocalCells() * num_groups);
+    const auto num_rows = static_cast<PetscInt>(sizes.diagonal.size());
+
+    Mat matrix = nullptr;
+    OpenSnPETScCall(MatCreate(opensn::mpi_comm, &matrix));
+    OpenSnPETScCall(MatSetType(matrix, MATAIJ));
+    OpenSnPETScCall(MatSetSizes(matrix, num_rows, num_rows, PETSC_DETERMINE, PETSC_DETERMINE));
+    OpenSnPETScCall(MatSeqAIJSetPreallocation(matrix, 0, sizes.diagonal.data()));
+    OpenSnPETScCall(
+      MatMPIAIJSetPreallocation(matrix, 0, sizes.diagonal.data(), 0, sizes.off_diagonal.data()));
+    OpenSnPETScCall(MatSetOption(matrix, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
+    for (const auto& coarse_cell : coarse_mesh.LocalCells())
+      for (unsigned int g = 0; g < num_groups; ++g)
+      {
+        const auto row = static_cast<PetscInt>(coarse_cell.global_id * num_groups + g);
+        for (unsigned int gp = 0; gp <= g; ++gp)
+          OpenSnPETScCall(MatSetValue(matrix, row, row - g + gp, 1.0, ADD_VALUES));
+        for (const auto& face : coarse_cell.faces)
+          if (face.has_neighbor)
+            OpenSnPETScCall(MatSetValue(matrix,
+                                        row,
+                                        static_cast<PetscInt>(face.neighbor_id * num_groups + g),
+                                        1.0,
+                                        ADD_VALUES));
+      }
+    OpenSnPETScCall(MatAssemblyBegin(matrix, MAT_FINAL_ASSEMBLY));
+    OpenSnPETScCall(MatAssemblyEnd(matrix, MAT_FINAL_ASSEMBLY));
+    MatInfo info;
+    OpenSnPETScCall(MatGetInfo(matrix, MAT_GLOBAL_SUM, &info));
+    EXPECT_EQ(info.mallocs, 0.0);
+    EXPECT_EQ(info.nz_unneeded, 0.0);
+    OpenSnPETScCall(MatDestroy(&matrix));
+  }
+}
+
+TEST(CMFDCoarseMesh, RowSizesCountACellThatIsItsOwnNeighborOnce)
+{
+  // PETSc rejects a row with more entries than the matrix has columns.
+  auto grid = BuildSquareMesh(4.0, 4, 0.0);
+  for (const auto& cell : grid->GetLocalCells())
+    for (auto& face : cell->faces)
+    {
+      face.has_neighbor = true;
+      face.neighbor_id = cell->global_id;
+    }
+  const auto coarse_mesh = CMFDCoarseMesh::BuildIdentity(*grid);
+  const std::vector<unsigned int> num_coupled_groups(coarse_mesh.NumLocalCells(), 1);
+  const auto sizes = CMFDCountCoarseRowEntries(coarse_mesh, 1, num_coupled_groups);
+  for (const auto size : sizes.diagonal)
+    EXPECT_EQ(size, 1);
+  for (const auto size : sizes.off_diagonal)
+    EXPECT_EQ(size, 0);
 }
 
 TEST(CMFDCoarseMesh, CartesianOverlayReportsNonconformingInterfaces)

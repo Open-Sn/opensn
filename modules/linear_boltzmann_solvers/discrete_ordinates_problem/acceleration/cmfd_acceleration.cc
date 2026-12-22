@@ -662,9 +662,9 @@ CMFDAcceleration::Initialize()
       " coarse-face sides lie between two coarse cells whose centroids are both on the face, so "
       "the face has no diffusion coupling. Split the nonconvex coarse regions.");
 
-  InitializeLinearSystem();
   InitializeHomogenization();
   BuildHomogenizedXS({}, false);
+  InitializeLinearSystem();
   BuildCoarseFluxCache(false);
   AssembleOperator(false);
 
@@ -1699,17 +1699,10 @@ CMFDAcceleration::InitializeLinearSystem()
   const auto local_unknowns = static_cast<PetscInt>(LocalUnknownCount());
   const auto global_unknowns = static_cast<PetscInt>(GlobalUnknownCount());
 
-  OpenSnPETScCall(MatCreate(opensn::mpi_comm, &A_));
-  // MATAIJ is sequential on one rank, where PETSc's own LU factors it. That LU does not take an
-  // MPI matrix, even on one rank.
-  OpenSnPETScCall(MatSetType(A_, MATAIJ));
-  OpenSnPETScCall(
-    MatSetSizes(A_, local_unknowns, local_unknowns, global_unknowns, global_unknowns));
-  OpenSnPETScCall(MatSeqAIJSetPreallocation(A_, 16, nullptr));
-  OpenSnPETScCall(MatMPIAIJSetPreallocation(A_, 16, nullptr, 16, nullptr));
-  OpenSnPETScCall(MatSetOption(A_, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
+  CMFDCoarseRowSizes row_sizes;
+  std::tie(row_sizes, shifted_row_sizes_) = CountCoarseMatrixEntries();
+  A_ = CreateCoarseMatrix(row_sizes);
   OpenSnPETScCall(MatSetOption(A_, MAT_IGNORE_ZERO_ENTRIES, PETSC_TRUE));
-  OpenSnPETScCall(MatSetUp(A_));
 
   OpenSnPETScCall(VecCreate(opensn::mpi_comm, &rhs_));
   OpenSnPETScCall(VecSetType(rhs_, VECMPI));
@@ -1739,6 +1732,57 @@ CMFDAcceleration::InitializeLinearSystem()
   OpenSnPETScCall(KSPGetTolerances(ksp_, &rel_tol, &abs_tol, nullptr, nullptr));
   linear_rel_tol_ = static_cast<double>(rel_tol);
   linear_abs_tol_ = static_cast<double>(abs_tol);
+}
+
+std::pair<CMFDCoarseRowSizes, CMFDCoarseRowSizes>
+CMFDAcceleration::CountCoarseMatrixEntries() const
+{
+  // The weights of the materials are volume fractions here, all positive, so a group coupling of
+  // any material of a coarse cell is not zero. Flux weights later give no other couplings.
+  std::vector<unsigned int> coupled(LocalUnknownCount(), 0);
+  std::vector<unsigned int> shifted(LocalUnknownCount(), 0);
+  std::vector<double> scattering;
+  std::vector<double> production;
+  for (const auto& coarse_cell : coarse_mesh_.LocalCells())
+  {
+    const auto& xs = homogenized_xs_.at(coarse_cell.local_id);
+    ComputeCoarseScattering(xs, scattering);
+    ComputeCoarseProduction(xs, production);
+    for (unsigned int cg = 0; cg < num_coarse_groups_; ++cg)
+    {
+      const auto row = coarse_cell.local_id * num_coarse_groups_ + cg;
+      for (unsigned int cgp = 0; cgp < num_coarse_groups_; ++cgp)
+      {
+        const auto entry = cg * num_coarse_groups_ + cgp;
+        const bool couples = cgp == cg or scattering[entry] != 0.0;
+        coupled[row] += couples ? 1 : 0;
+        shifted[row] += couples or production[entry] != 0.0 ? 1 : 0;
+      }
+    }
+  }
+  return {CMFDCountCoarseRowEntries(coarse_mesh_, num_coarse_groups_, coupled),
+          CMFDCountCoarseRowEntries(coarse_mesh_, num_coarse_groups_, shifted)};
+}
+
+Mat
+CMFDAcceleration::CreateCoarseMatrix(const CMFDCoarseRowSizes& row_sizes) const
+{
+  const auto local_unknowns = static_cast<PetscInt>(LocalUnknownCount());
+  const auto global_unknowns = static_cast<PetscInt>(GlobalUnknownCount());
+  const auto& [diagonal, off_diagonal] = row_sizes;
+
+  Mat matrix = nullptr;
+  OpenSnPETScCall(MatCreate(opensn::mpi_comm, &matrix));
+  // MATAIJ is sequential on one rank, where PETSc's own LU factors it. That LU does not take an
+  // MPI matrix, even on one rank.
+  OpenSnPETScCall(MatSetType(matrix, MATAIJ));
+  OpenSnPETScCall(
+    MatSetSizes(matrix, local_unknowns, local_unknowns, global_unknowns, global_unknowns));
+  OpenSnPETScCall(MatSeqAIJSetPreallocation(matrix, 0, diagonal.data()));
+  OpenSnPETScCall(MatMPIAIJSetPreallocation(matrix, 0, diagonal.data(), 0, off_diagonal.data()));
+  // Assembly drops unused space, and an entry that was zero before can appear in a later update.
+  OpenSnPETScCall(MatSetOption(matrix, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
+  return matrix;
 }
 
 void
@@ -2816,8 +2860,22 @@ CMFDAcceleration::SetShiftedOperator(const double k_shift)
   }
   if (A_shift_)
     OpenSnPETScCall(MatDestroy(&A_shift_));
-  OpenSnPETScCall(MatDuplicate(A_, MAT_COPY_VALUES, &A_shift_));
-  OpenSnPETScCall(MatSetOption(A_shift_, MAT_NEW_NONZERO_ALLOCATION_ERR, PETSC_FALSE));
+  // The assembly of A_ released its unused space, so a duplicate has no room for the production.
+  A_shift_ = CreateCoarseMatrix(shifted_row_sizes_);
+  PetscInt row_begin = 0;
+  PetscInt row_end = 0;
+  OpenSnPETScCall(MatGetOwnershipRange(A_, &row_begin, &row_end));
+  for (PetscInt row = row_begin; row < row_end; ++row)
+  {
+    PetscInt num_columns = 0;
+    const PetscInt* columns = nullptr;
+    const PetscScalar* values = nullptr;
+    OpenSnPETScCall(MatGetRow(A_, row, &num_columns, &columns, &values));
+    OpenSnPETScCall(MatSetValues(A_shift_, 1, &row, num_columns, columns, values, ADD_VALUES));
+    OpenSnPETScCall(MatRestoreRow(A_, row, &num_columns, &columns, &values));
+  }
+  // The copy keeps the stored zeros of A_. The production adds no zeros of its own.
+  OpenSnPETScCall(MatSetOption(A_shift_, MAT_IGNORE_ZERO_ENTRIES, PETSC_TRUE));
 
   // The operator couples homogenized coarse cells, so the shift subtracts the homogenized
   // production of each coarse cell, the same matrix the right-hand side uses.
