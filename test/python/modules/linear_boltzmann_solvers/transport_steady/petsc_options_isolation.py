@@ -4,10 +4,11 @@
 """
 PETSc options given to one solver reach only that solver.
 
-The WGDSA diffusion solvers of the groupsets of a problem share one options prefix, the problem
-name followed by _WGDSA, and the CMFD coarse solvers of accelerations with the same name share
-theirs. Each solver puts the options it is given in the PETSc options database only while it uses
-them, so they cannot change another solver with the same prefix.
+The options are given without the options prefix. The WGDSA diffusion solvers of the groupsets of
+a problem have different prefixes, but those of problems with the same name share theirs, as do the
+CMFD coarse solvers of accelerations with the same name. Each solver puts the options it is given in
+the PETSc options database only while it uses them, so they cannot change another solver with the
+same prefix.
 
 1. WGDSA. A 1D slab with reflecting boundaries is an infinite medium. Its two groups do not
    scatter into each other, and each is a groupset solved by classic Richardson with WGDSA by
@@ -72,9 +73,8 @@ SIGMA_T = np.array([1.0, 1.0])
 SIGMA_S = np.array([0.95, 0.9])
 SOURCE = np.array([1.0, 2.0])
 PHI_EXACT = SOURCE / (SIGMA_T - SIGMA_S)
-WGDSA_OPTIONS = ("-DiscreteOrdinatesProblem_WGDSAksp_type cg "
-                 "-DiscreteOrdinatesProblem_WGDSApc_type jacobi")
-CMFD_OPTIONS = "-CMFDAccelerationksp_type gmres -CMFDAccelerationpc_type jacobi"
+WGDSA_OPTIONS = "-ksp_type cg -pc_type jacobi"
+CMFD_OPTIONS = "-ksp_type gmres -pc_type jacobi"
 K_INF = 1.25
 
 
