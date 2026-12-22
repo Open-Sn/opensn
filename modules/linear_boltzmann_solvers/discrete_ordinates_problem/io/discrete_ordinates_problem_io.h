@@ -74,6 +74,8 @@ public:
    * stored angular flux of every groupset is set to zero, so that it does not keep the state of an
    * earlier solve, and a transient reconstructs it from the loaded flux moments. A repartitioned
    * read also sets the lagged angular flux to zero.
+   * The problem supplies the layout agreed on across all writer files. Without it, check the local
+   * file.
    *
    * The angular flux and the lagged angular flux are set only after every rank has read and
    * checked all of them. A failure on any rank throws std::invalid_argument on every rank, and a
@@ -83,12 +85,28 @@ public:
                               hid_t file_id,
                               bool allow_transient_initialization_from_steady,
                               bool repartitioned,
-                              bool& angular_flux_replaced);
+                              bool& angular_flux_replaced,
+                              std::optional<bool> layout = std::nullopt);
 
   static bool WriteRestartData(const DiscreteOrdinatesProblem& do_problem, hid_t file_id);
 
   /**
-   * Write an angular flux vector to a file.
+   * Write an angular flux vector to one file per rank, `<file_base><rank>.h5`.
+   *
+   * Each file holds the rank's local cells: their global ids, node counts, and node locations in
+   * the "mesh" group, and per groupset `groupset_<id>/values`, ordered by cell, node, direction,
+   * and group. The root attributes record the number of groupsets, the solution role and adjoint
+   * orientation, `num_partitions` (uint64), the number of files in the set, and `file_set_id`
+   * (uint64), a random identifier shared by the files of this write.
+   *
+   * Collective: every rank must pass the same `file_base`, `role`, and `orientation`, and either
+   * every rank or no rank passes `opt_src`. Every rank checks its source before any rank replaces
+   * its file, so a rejected source leaves an existing set untouched; then every rank writes its
+   * file. A source of the wrong size on any rank, as when the problem does not hold its angular
+   * flux, raises std::invalid_argument on every rank before any file is written. A failed write on
+   * any rank raises std::runtime_error on every rank, since the set is complete only if every file
+   * is. An uncollided problem without `opt_src`, or inconsistent `role` and `orientation`, raise
+   * std::invalid_argument before any file is written.
    *
    * \param do_problem Discrete ordinates problem
    * \param file_base File name base
@@ -107,7 +125,7 @@ public:
     AdjointFluxOrientation orientation = AdjointFluxOrientation::UNSPECIFIED);
 
   /**
-   * Read an angular flux vector from a file.
+   * Read an angular flux vector from a set of files written by WriteAngularFluxes.
    *
    * \param do_problem Discrete ordinates problem
    * \param file_base File name base
@@ -116,10 +134,15 @@ public:
    * \param expected_orientation Required orientation of a file that records the adjoint role, or
    * unspecified to accept any. Files of other roles, and files without provenance, pass.
    *
-   * The file must have been written with the same rank count, partition, and quadrature; files
-   * that record their quadrature are checked against the problem's. Collective: a file that
-   * cannot be read or does not match the problem raises an error on every rank, and the
-   * destination is left unchanged.
+   * The files may have been written by any number of ranks with any partitioning of the same mesh;
+   * ReadCellwiseFileSet sends each cell's values to the rank that owns it, so every rank of this
+   * run receives exactly its own cells. Files without `num_partitions`, written by earlier
+   * versions, form a set of as many files as this run has ranks. The quadrature must match the
+   * problem's: files that record `num_partitions` must record it and are checked, and older files
+   * without it are read with a warning. Collective: a file that cannot be read or does not match
+   * the problem, files of the set that record different write identifiers or solution provenance
+   * (roles, adjoint orientations, or whether they record them), or a local cell missing from the
+   * set, raises std::runtime_error on every rank, and the destination is left unchanged.
    */
   static void ReadAngularFluxes(
     DiscreteOrdinatesProblem& do_problem,

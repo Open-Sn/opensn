@@ -39,7 +39,10 @@ LBSGroupset::GetInputParameters()
                               "If this inner linear solver is gmres, sets the number of "
                               "iterations before a restart occurs.");
   params.AddOptionalParameter(
-    "allow_cycles", true, "Flag indicating whether cycles are to be allowed or not");
+    "allow_cycles",
+    true,
+    "Flag indicating whether cycles are to be allowed or not. GPU CBC requires "
+    "an acyclic cell graph with either setting.");
 
   // WG DSA options
   params.AddOptionalParameter("apply_wgdsa",
@@ -70,7 +73,11 @@ LBSGroupset::GetInputParameters()
                               "LU path.");
   params.AddOptionalParameter(
     "wgdsa_verbose", false, "If true, WGDSA routines will print verbosely");
-  params.AddOptionalParameter("wgdsa_petsc_options", "", "PETSc options to pass to WGDSA solver");
+  params.AddOptionalParameter(
+    "wgdsa_petsc_options",
+    "",
+    "PETSc options for the WGDSA solver, without the options prefix. "
+    "-ksp_rtol and -ksp_max_it replace the tolerance and iteration limit.");
   params.AddOptionalParameter("wgdsa_boundary_closure",
                               "closure_r",
                               "Boundary condition of the WGDSA diffusion correction on every "
@@ -108,7 +115,11 @@ LBSGroupset::GetInputParameters()
                               "LU path.");
   params.AddOptionalParameter(
     "tgdsa_verbose", false, "If true, TGDSA routines will print verbosely");
-  params.AddOptionalParameter("tgdsa_petsc_options", "", "PETSc options to pass to TGDSA solver");
+  params.AddOptionalParameter(
+    "tgdsa_petsc_options",
+    "",
+    "PETSc options for the TGDSA solver, without the options prefix. "
+    "-ksp_rtol and -ksp_max_it replace the tolerance and iteration limit.");
   params.AddOptionalParameter("tgdsa_boundary_closure",
                               "closure_r",
                               "Boundary condition of the TGDSA diffusion correction, with the "

@@ -184,7 +184,7 @@ mesh, source, or groupset definitions.
 This selects the sweep type:
 
 * ``"AAH"``: the aggregated sweeper with cycle breaking
-* ``"CBC"``: the cell-by-cell sweeper
+* ``"CBC"``: the cell-by-cell sweeper, with cycle breaking on the CPU
 
 ``use_gpus``
 ------------
@@ -322,6 +322,7 @@ the reading problem's layout differs on any rank, a steady-state restart logs a
 warning and starts from zero delayed angular flux, which affects only the
 initial iterate, and a full transient restart raises an error. Restart files
 written before the fingerprint was added are checked by size only.
+For CBC, the fingerprint also includes the cut faces and their vertex order.
 
 .. note::
 
@@ -386,6 +387,19 @@ The option covers the sweeps only. With CMFD acceleration on several MPI ranks,
 a SuperLU_DIST coarse solve can still change the last bits from run to run. See
 :ref:`cmfd-coarse-linear-solver` for a coarse solver that does not.
 
+Sweep setup threads
+-------------------
+
+Set ``sweep_setup_threads`` to limit host threads per rank for sweep ordering
+and FLUDS setup, including rebuilds. GPU CBC FLUDS setup is serial. The
+number of independent setup tasks also limits the thread count.
+
+The default, ``0``, uses the OpenSn thread count set by ``OPENSN_NUM_THREADS``
+(default ``1``). Positive values are capped at that count. To use two setup
+threads, set ``OPENSN_NUM_THREADS=2`` and leave the option at zero.
+The calling thread handles MPI. The option preserves the sweep
+orderings and FLUDS data.
+
 Setting options after construction
 ----------------------------------
 
@@ -424,8 +438,11 @@ Operationally, the two sweep types are different:
 
 * ``"AAH"`` is the more general aggregated sweeper and should be treated as the
   default production choice.
+  AAH starts an angle set when its ordinary upstream messages and boundary
+  dependencies are ready. The CPU sweeps local cells in dependency order. Both
+  AAH GPU schedulers use dependency levels.
 * ``"CBC"`` is a cell-by-cell sweeper that preserves exact cell-to-cell
-  dependencies.
+  dependencies on ordinary upwind faces.
 
 The practical differences are:
 
@@ -433,24 +450,29 @@ The practical differences are:
 * ``AAH`` can break both local and inter-partition sweep cycles by removing
   feedback-arc-set edges and lagging the corresponding angular-flux
   dependencies.
-* ``CBC`` does not support local sweep cycles.
+* Host CBC starts angle sets in configured order and starts more when all
+  active sets have to wait. Each ready cell runs when its required face values
+  are available. The host queues ordinary outgoing values as cells finish.
+* Host CBC cuts local cell dependencies and selected nonlocal faces in cell
+  cycles with ``allow_cycles=True``. It uses delayed angular flux on cut faces.
+  With an acyclic global cell graph, CBC needs no spatial cuts even if rank
+  dependencies are cyclic.
 
 .. note::
 
-   In the ``AAH`` implementation, the lagged data is tied specifically to
-   cycle-breaking dependencies. It is not a general statement that all angular
+   In the ``AAH`` implementation, spatial lagging is tied specifically to
+   cycle-breaking dependencies. Opposing reflecting boundaries can also lag
+   incoming angular flux. It is not a general statement that all angular
    fluxes are always lagged.
 
 Practical recommendation:
 
 * ``AAH`` remains the default production choice and is the safer option for
   most users, particularly for problems with cyclic sweep dependencies.
-* Both ``AAH`` and ``CBC`` support time-dependent (transient) mode.
+* Both ``AAH`` and ``CBC`` support time-dependent (transient) mode on the CPU.
 * Both ``AAH`` and ``CBC`` are available for CPU curvilinear
   :py:class:`pyopensn.solver.DiscreteOrdinatesCurvilinearProblem` solves.
-* Choose ``CBC`` only when the sweep graph is known to be acyclic or when
-  you have verified it meets the acyclicity requirement for your specific
-  problem.
+* GPU ``CBC`` requires an acyclic cell graph. GPU transient mode requires ``AAH``.
 
 Problem Modes
 =============
@@ -1450,6 +1472,8 @@ boundary sources and reflecting boundaries. ``ComputeLeakage()`` rejects an
 angular flux left mixed by a time step that failed after its sweeps began to
 overwrite it, until a solve completes.
 
+.. _userguide_transport_state_files:
+
 Writing and Reading Transport State
 ===================================
 
@@ -1478,37 +1502,70 @@ use the current solution.
 Use ``ReadFluxMomentsAndMakeSourceMoments`` to build source moments directly
 from a saved flux, or the restart interface to restore a solver state.
 
-Flux-moment and angular-flux files are written one per rank (``<file_base><rank>.h5``)
-and must be read with the same rank count and mesh partition. Flux and source
-moment files store the degree and order of every spherical harmonic in
-``moment_harmonics``. The reader matches these pairs to the current problem, so a
+Flux-moment and angular-flux files are written one per rank (``<file_base><rank>.h5``),
+and each file records the number of files in its set (``num_partitions``). They can
+be read with any number of ranks and any partitioning of the same mesh: file k is
+read on rank k mod P, and each cell's values are sent to the rank that owns it, so
+every rank receives exactly its own cells and computes with them. Cells are matched
+by global ID and nodes by location. The values are exchanged in rounds in which
+each rank sends up to 64 MiB (less on 256 or more ranks), and a cell larger than
+that is sent alone. MPI counts the values that one rank receives in a round with an
+``int``, so a read is rejected on every rank if a round would send one rank more
+than 2^31 - 1 values. That can happen only when single cells are larger than a
+round's budget, for example 8 nodes with 8,192 directions and 256 groups (128 MiB),
+and many ranks send such cells to the same rank. Files written before the number of
+files was recorded form a set of as many files as the reading run has ranks, so they must be
+read with the rank count that wrote them. A rank may read files that other nodes
+wrote, so the files must be on a file system that every rank can access, or each
+file staged where the rank that reads it can open it. All files of a set must come
+from one write: each file records the identifier of its write (``file_set_id``),
+and a set whose files record different identifiers or different solution
+provenance is rejected, for example after an interrupted overwrite. A writer
+checks every rank's data before any rank replaces its file, so a write whose data
+are rejected leaves an existing set untouched. A write that fails while the files
+are being written can leave the set partly replaced or incomplete. Such a set is
+usually rejected when read, because its files record different identifiers or
+cannot be read, but not always: a write that fails while flushing its last data
+can leave files that read without error. After a failed write, write the set
+again before reading it. ``ReadFluxMoments``, ``ReadSourceMoments``, and
+``ReadFluxMomentsAndMakeSourceMoments`` can also read a single file
+``<file_base>.h5`` (``single_file_flag=True``) on any number of ranks if it
+records no ``num_partitions`` or records 1. Writing is collective: every rank writes its
+file, and a failed write on any rank raises the error on every rank.
+
+Flux and source moment files store the degree and order of every spherical
+harmonic in ``moment_harmonics``. The reader matches these pairs to the current problem, so a
 different ordering of the same harmonics preserves the direction of the current.
 It rejects duplicate or incompatible pairs. For older files without labels, use
 the same moment order as the writer. The reader assumes this order and warns
-when there is more than one moment.
+when there is more than one moment. All files of a set must record the same
+labels, or all omit them; a set in which only some files record labels is rejected.
 
 Angular-flux files also record each groupset's quadrature directions and weights, and a file whose
 quadrature differs from the problem's is rejected even when the number of
 directions matches. Problem-owned solution files also record whether the solution
 is forward or adjoint and, for an adjoint, whether it is in the internal sweep or
 physical orientation. Response and sensitivity postprocessors require files with
-the expected role; adjoint files must have physical orientation. Files written before the quadrature
-was recorded are read with a warning by general-purpose readers, but they do not
-have enough provenance to be used as validated response or sensitivity inputs.
+the expected role; adjoint files must have physical orientation. Files written
+before the quadrature was recorded are read with a warning by general-purpose
+readers, but they do not have enough provenance to be used as validated response
+or sensitivity inputs. Files that record ``num_partitions`` must also record their
+quadrature.
 Reading is collective: a file that is missing, malformed, nonfinite, or incompatible
 on any rank raises the error on every rank, and the destination is left unchanged.
 
-Surface angular-flux files are also written one per rank, but they are not tied to
-the rank count or partition that wrote them. Each file records the number of files
-in its set, and :py:meth:`ReadSurfaceAngularFluxes` reads one file per call: this
+Surface angular-flux files are also written one per rank, record the number of
+files in their set, and are likewise not tied to the rank count or partition that
+wrote them. :py:meth:`ReadSurfaceAngularFluxes` reads one file per call: this
 rank's by default, or any file of the set with ``partition``. That call is not
 collective and does not check the data against the problem. To combine a whole
 set, on any number of ranks, and evaluate surface responses, pass the file prefix
 as ``surface_angular_fluxes`` in the ``data`` option of
 :py:class:`pyopensn.response.ResponseEvaluator` and call
-:py:meth:`pyopensn.response.ResponseEvaluator.EvaluateSurfaceResponse`. Any
-rank may read any file of the set, so all files must be on a file system that
-every reading rank can access.
+:py:meth:`pyopensn.response.ResponseEvaluator.EvaluateSurfaceResponse`. File k
+of the set is read on rank k mod P, so the files must be on a file system that
+every rank can access, or each file staged where the rank that reads it can open
+it.
 
 Surface Responses
 -----------------
@@ -1658,7 +1715,8 @@ Requirements and current limitations:
   support ``"azimuthal"``. In 1D spherical geometry ``"azimuthal"`` forms one
   inward and one outward angle set.
 * ``sweep_type`` may be ``"AAH"`` or ``"CBC"`` in both geometries on the CPU.
-  CBC requires an acyclic spatial sweep graph, which the 1D radial mesh satisfies.
+  The 1D radial mesh has an acyclic spatial sweep graph. Host CBC can break
+  spatial sweep cycles in RZ geometry with ``allow_cycles=True``.
   Both sweep types use the same angular redistribution, starting
   direction, and boundary treatment.
 * In ``r-z``, reflecting boundaries are supported only on the symmetry axis

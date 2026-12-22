@@ -198,6 +198,8 @@ Problem options available in Python include:
 * ``field_function_prefix``
 * ``fused_aao_sweep`` and ``fused_aao_lanes`` for GPU ``"AAH"`` sweeps (see
   :doc:`discrete_ordinates_problems`)
+* ``sweep_setup_threads`` for sweep ordering and supported FLUDS setup (see
+  :doc:`discrete_ordinates_problems`)
 
 ``use_precursors`` controls whether delayed-neutron precursor treatment is kept
 active for the problem. When it is not given, it is ``True`` if the active
@@ -247,10 +249,20 @@ whose layout depends on the sweep decomposition. Read such a restart with
 the same MPI rank count and partition used to write it. Restart files in
 the legacy rank-local format have the same restriction.
 
+A steady solve can use the saved moments as an initial guess with a
+different quadrature or groupset partition. If the stored angular layout
+does not match, the reader warns and clears both local and lagged angular
+flux for all groupsets. If only some writer files with angular data for
+a groupset match its layout, the reader rejects the inconsistent restart.
+A delayed-flux dataset in a file with angular metadata must also have
+its layout fingerprint.
+
 When reusing saved angular flux, use the same groupset energy ranges,
 ordered directions and quadrature weights. Two rules with the same number
 of angles can assign different directions to the stored values. This also
 applies to a steady restart that supplies angular flux to a transient.
+The reader rejects such a restart if its quadrature or groupset partition
+differs, also when the rank count or mesh partition changes.
 For a new quadrature, write a steady initial condition with both
 ``write_angular_flux_to_restart`` and ``write_delayed_psi_to_restart``
 disabled so the transient reconstructs its angular state from moments.
@@ -391,8 +403,9 @@ production workflows.
 
 CPU RZ and 1D spherical curvilinear solves support both ``sweep_type="AAH"`` and
 ``sweep_type="CBC"``. Use ``AAH`` as the default, particularly when cyclic sweep
-dependencies are possible. Choose ``CBC`` only for problems whose sweep graph
-satisfies CBC's acyclicity requirements.
+dependencies are possible. Both sweep types can break spatial sweep cycles with
+``allow_cycles=True``, as in Cartesian geometry. A 1D spherical mesh has no
+spatial sweep cycles. RZ meshes can have spatial sweep cycles.
 
 .. note::
 

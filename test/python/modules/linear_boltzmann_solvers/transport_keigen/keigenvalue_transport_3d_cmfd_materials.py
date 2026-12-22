@@ -96,9 +96,9 @@ problem = DiscreteOrdinatesProblem(
     boundary_conditions=[dict(name=name, type="reflecting")
                          for name in ["xmin", "xmax", "ymin", "ymax", "zmin", "zmax"]],
     options=dict(verbose_inner_iterations=False, verbose_outer_iterations=False), sweep_type="AAH")
-prefix = "mixed_material_"
+name = "mixed_material"
 acceleration = CMFDAcceleration(
-    problem=problem, name=prefix, coarse_mesh={"type": "local_aggregation", "size": 4},
+    problem=problem, name=name, coarse_mesh={"type": "local_aggregation", "size": 4},
     coarse_groups=2 // globals().get("energy_bin", 1))
 solver = PowerIterationKEigenSolver(
     problem=problem, acceleration=acceleration, max_iters=500, k_tol=1e-12,

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2024 The OpenSn Authors <https://open-sn.github.io/opensn/>
 // SPDX-License-Identifier: MIT
 
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/layout_hash.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_aggregation/angle_aggregation.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/groupset/lbs_groupset.h"
 #include "framework/mesh/mesh/mesh.h"
@@ -428,34 +429,25 @@ AngleAggregation::SetNewDelayedAngularDOFsFromSTLVector(const std::vector<double
 std::uint64_t
 AngleAggregation::GetDelayedAngularDOFLayoutFingerprint() const
 {
-  // FNV-1a over a sequence of 64-bit integers, each hashed byte by byte from least significant.
-  std::uint64_t hash = 14695981039346656037ULL;
-  const auto add = [&hash](const std::uint64_t value)
-  {
-    for (int byte = 0; byte < 8; ++byte)
-    {
-      hash ^= (value >> (8 * byte)) & 0xffULL;
-      hash *= 1099511628211ULL;
-    }
-  };
+  detail::LayoutHash hash;
 
-  add(csda_enabled_ ? 1 : 0);
+  hash.Add(csda_enabled_ ? 1 : 0);
 
-  add(grid_->GetLocalCellCount());
+  hash.Add(grid_->GetLocalCellCount());
   for (const auto& cell : grid_->GetLocalCells())
-    add(cell->global_id);
+    hash.Add(cell->global_id);
 
-  add(boundaries_.size());
+  hash.Add(boundaries_.size());
   for (const auto& [bid, bndry] : boundaries_)
   {
-    add(bid);
-    add(bndry->CountDelayedAngularDOFsOld(groupset_id_));
+    hash.Add(bid);
+    hash.Add(bndry->CountDelayedAngularDOFsOld(groupset_id_));
     // The slots follow the angle sets in sweep order, which the angle-set loop below does not
     // cover when no angle set has delayed unknowns of its own.
     const auto slots = bndry->GetDelayedAngularSlots(groupset_id_);
-    add(slots.size());
+    hash.Add(slots.size());
     for (const auto slot : slots)
-      add(slot);
+      hash.Add(slot);
   }
 
   // Angle sets without delayed unknowns add nothing to the layout.
@@ -469,37 +461,41 @@ AngleAggregation::GetDelayedAngularDOFLayoutFingerprint() const
       continue;
 
     const auto& angles = angle_set->GetAngleIndices();
-    add(angles.size());
+    hash.Add(angles.size());
     for (const auto angle : angles)
-      add(angle);
-    add(angle_set->GetNumGroups());
+      hash.Add(angle);
+    hash.Add(angle_set->GetNumGroups());
 
     const auto& spds = angle_set->GetSPDS();
     const auto& local_fas = spds.GetLocalSweepFAS();
-    add(local_fas.size());
+    hash.Add(local_fas.size());
     for (const auto& [from, to] : local_fas)
     {
-      add(from);
-      add(to);
+      hash.Add(from);
+      hash.Add(to);
     }
     const auto& delayed_dependencies = spds.GetDelayedLocationDependencies();
-    add(delayed_dependencies.size());
+    hash.Add(delayed_dependencies.size());
     for (const auto location : delayed_dependencies)
-      add(static_cast<std::uint64_t>(location));
+      hash.Add(static_cast<std::uint64_t>(location));
 
-    add(fluds.DelayedLocalPsiOld().size());
-    add(fluds.DelayedPrelocIOutgoingPsiOld().size());
+    const auto layout_id = fluds.GetDelayedPsiLayoutIdentifier();
+    if (layout_id != 0)
+      hash.Add(layout_id);
+
+    hash.Add(fluds.DelayedLocalPsiOld().size());
+    hash.Add(fluds.DelayedPrelocIOutgoingPsiOld().size());
     for (const auto& loc_vector : fluds.DelayedPrelocIOutgoingPsiOld())
-      add(loc_vector.size());
+      hash.Add(loc_vector.size());
     if (csda_enabled_)
     {
-      add(fluds.DelayedLocalPsiEOld().size());
+      hash.Add(fluds.DelayedLocalPsiEOld().size());
       for (const auto& loc_vector : fluds.DelayedPrelocIOutgoingPsiEOld())
-        add(loc_vector.size());
+        hash.Add(loc_vector.size());
     }
   }
 
-  return hash;
+  return hash.Get();
 }
 
 std::vector<double>

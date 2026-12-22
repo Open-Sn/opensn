@@ -722,14 +722,23 @@ Mesh::CheckPointInsideCellFace(const Cell& cell,
   // In-plane coordinates (x, y) of the vertices, with the point at the origin. The edges go from
   // vertex a to vertex b, starting with the edge that closes the polygon.
   const Vector3 to_last = GlobalVertex(face.vertex_ids.back()) - point;
-  double ax = to_last.Dot(tangent_1);
-  double ay = to_last.Dot(tangent_2);
+  // Reuse the closing vertex. Two evaluations of the same dot product can round to
+  // opposite sides of the ray when the compiler contracts different products.
+  const double last_x = to_last.Dot(tangent_1);
+  const double last_y = to_last.Dot(tangent_2);
+  double ax = last_x;
+  double ay = last_y;
   bool odd_crossings = false;
-  for (const auto vertex_id : face.vertex_ids)
+  for (std::size_t i = 0; i < face.vertex_ids.size(); ++i)
   {
-    const Vector3 to_vertex = GlobalVertex(vertex_id) - point;
-    const double bx = to_vertex.Dot(tangent_1);
-    const double by = to_vertex.Dot(tangent_2);
+    double bx = last_x;
+    double by = last_y;
+    if (i + 1 < face.vertex_ids.size())
+    {
+      const Vector3 to_vertex = GlobalVertex(face.vertex_ids[i]) - point;
+      bx = to_vertex.Dot(tangent_1);
+      by = to_vertex.Dot(tangent_2);
+    }
     const double ex = bx - ax;
     const double ey = by - ay;
 

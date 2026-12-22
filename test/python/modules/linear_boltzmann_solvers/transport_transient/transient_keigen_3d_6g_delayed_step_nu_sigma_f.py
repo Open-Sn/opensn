@@ -8,7 +8,11 @@
 source immediately and the delayed source through precursor evolution.
 
 FP_RATIO_ACTUAL = 1.2 from scaling all sigma_f by 1.2 between crit and super xs.
+The option sweep_type selects "AAH" (default) or "CBC".
 """
+
+# The change in neutron production gives the reference ratio of 1.2. The 1e-06 limit allows for
+# iteration and roundoff errors.
 
 import os
 import sys
@@ -77,6 +81,7 @@ if __name__ == "__main__":
             "verbose_inner_iterations": False,
             "verbose_outer_iterations": False,
         },
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
     keigen = PowerIterationKEigenSolver(problem=phys)

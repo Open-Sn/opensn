@@ -11,7 +11,11 @@ Uses a small orthogonal mesh with:
 The pulse is active for t <= 0.1. Boundary conditions are evaluated at
 t^{n+theta}, which is t^{n+1} for backward Euler, so with dt = 0.1 only the
 first step sees the pulse and the second step is source-free.
+The option sweep_type selects "AAH" (default) or "CBC".
 """
+
+# The gold 0.03673519342539 is a regression baseline from host AAH sweeps, not an independent
+# reference. The inner solves converge to 1e-10, below the 1e-8 limit of the check.
 
 import os
 import sys
@@ -74,7 +78,7 @@ if __name__ == "__main__":
                 "groups_from_to": (0, 0),
                 "angular_quadrature": quad,
                 "inner_linear_method": "petsc_richardson",
-                "l_abs_tol": 1.0e-8,
+                "l_abs_tol": 1.0e-10,
                 "l_max_its": 300,
             }
         ],
@@ -99,6 +103,7 @@ if __name__ == "__main__":
             "verbose_inner_iterations": False,
             "verbose_outer_iterations": False,
         },
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
     solver = TransientSolver(problem=problem, dt=0.1, theta=1.0, initial_state="zero")

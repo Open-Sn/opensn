@@ -47,6 +47,13 @@ bool InitializePETSc();
  */
 void StopRunIfInputFinalizesMPI();
 
+/**
+ * Aborts every rank with exit code EXIT_FAILURE after an error. The console and the module call it
+ * after they report the error. It flushes Python's output and then calls opensn::AbortRun, which
+ * flushes the output of C++ and C and waits before it aborts.
+ */
+void AbortRun() noexcept;
+
 /// Lets MPI_Finalize proceed. A program calls it before it finalizes MPI itself.
 void AllowMPIFinalize();
 

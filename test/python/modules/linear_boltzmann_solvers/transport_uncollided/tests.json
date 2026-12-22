@@ -2929,6 +2929,30 @@
     ]
   },
   {
+    "file": "uncollided_collided_3d_prism.py",
+    "outfileprefix": "uncollided_collided_3d_prism_cbc",
+    "args": [
+      "sweep_type=\"CBC\""
+    ],
+    "comment": "First-collision source and total flux on a 3D prism mesh (CBC)",
+    "num_procs": 1,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "UnstructuredCombinedBalance=",
+        "goldvalue": 0.0,
+        "abs_tol": 2e-05
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "UnstructuredCollidedFraction=",
+        "goldvalue": 0.2988837,
+        "abs_tol": 0.01
+      }
+    ]
+  },
+  {
     "file": "uncollided_file_rejections.py",
     "comment": "Uncollided file compatibility rejects insufficient moments and cross-section mismatches; a diagnostics file that is the flux file, under the same or another spelling of the path, is rejected before either file is written",
     "num_procs": 1,
@@ -5999,6 +6023,37 @@
     ]
   },
   {
+    "file": "uncollided_adjoint_point_detector_3d.py",
+    "comment": "Point detector in 3D (test case of Turcksin et al., 2010) with a ray-traced adjoint uncollided flux, 1 cm cells: the uncollided response against the analytic point-kernel integral, the collided response against its last-collision form (an identity), duality of the discrete-ordinates point value (an identity), and the response of the split against the discrete-ordinates response, which differ by the discretization near the detector.",
+    "num_procs": 4,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "PT3D_UNCOLLIDED_VS_ANALYTIC=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.0005
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PT3D_LAST_COLLISION_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PT3D_SN_DUALITY_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PT3D_SPLIT_VS_SN_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.15
+      }
+    ]
+  },
+  {
     "file": "uncollided_rates_by_group_many_sources.py",
     "comment": "Uncollided production and outflow totals of a file of 16385 point sources in one cell, (1, 0) then 16384 of (0, 2^-53): the writer writes each total as the sum of its rates by group in group order, so they agree exactly although the strengths summed over the sources would differ by 1.8e-12 relative, and a problem with particle types reads the file; long, as the sources are traced one by one",
     "num_procs": 1,
@@ -6027,6 +6082,42 @@
         "key": "RBGM_READ=",
         "goldvalue": 1,
         "abs_tol": 0.0
+      }
+    ]
+  },
+  {
+    "file": "uncollided_adjoint_point_detector_3d.py",
+    "comment": "Point detector in 3D (test case of Turcksin et al., 2010) with a ray-traced adjoint uncollided flux, 0.5 cm cells: the uncollided response against the analytic point-kernel integral, the collided response against its last-collision form (an identity), duality of the discrete-ordinates point value (an identity), and the response of the split against the discrete-ordinates response, which differ by the discretization near the detector. The difference between the two responses is smaller than with 1 cm cells.",
+    "outfileprefix": "uncollided_adjoint_point_detector_3d_h05",
+    "args": [
+      "h=0.5"
+    ],
+    "num_procs": 8,
+    "weight_class": "intermediate",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "PT3D_UNCOLLIDED_VS_ANALYTIC=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.0005
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PT3D_LAST_COLLISION_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PT3D_SN_DUALITY_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PT3D_SPLIT_VS_SN_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.06
       }
     ]
   }

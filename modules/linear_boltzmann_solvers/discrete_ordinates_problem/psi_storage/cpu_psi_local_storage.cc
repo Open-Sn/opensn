@@ -22,7 +22,7 @@ CpuPsiLocalStorage::Release(std::size_t groupset_id)
 {
   if (groupset_id >= data_.size())
     return;
-  std::vector<double>().swap(data_[groupset_id]);
+  SimdVector<double>().swap(data_[groupset_id]);
   allocated_[groupset_id] = false;
 }
 

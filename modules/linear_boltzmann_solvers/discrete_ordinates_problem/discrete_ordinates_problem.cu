@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
+#include "modules/linear_boltzmann_solvers/lbs_problem/device/carrier/total_xs_carrier.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/device/device_vector_mirror.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/outflow/outflow_carrier.h"
 #include "framework/utils/caliper_scopes.h"
@@ -15,6 +16,7 @@ DiscreteOrdinatesProblem::CopyPhiAndSrcToDevice(std::size_t flux_block)
   if (!use_gpus_)
     return;
   CaliperRegionScope cali_gpu_transfer_scope("GPUTransfer", CaliperGPUTransferScopeDepth());
+  total_xs_carrier_->Refresh(*this);
   auto* src = GetSourceMomentsPinner();
   if (not TakeSourceBlockOnDevice(flux_block))
     src->CopyBlockToDevice(flux_block);

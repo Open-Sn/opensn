@@ -36,6 +36,11 @@ WrapMultiGroupXS(py::module& xs)
       ``LoadFromOpenSn``, and ``LoadFromOpenMC`` populate an existing object.
     - ``Scale`` mutates the current object.
     - ``Combine`` returns a new cross-section object and does not mutate inputs.
+
+    After the problem is created, if you replace the contents of an assigned object with a
+    creation or loading method, call :py:meth:`pyopensn.solver.LBSProblem.SetXSMap`
+    on all ranks before the next accelerated solve. This rebuilds the diffusion
+    operators even when the block assignments stay the same.
     )"
   );
   multigroup_xs.def(
@@ -370,6 +375,10 @@ WrapMultiGroupXS(py::module& xs)
     Named custom 1D XS are scaled along with the standard 1D cross-section data.
     CEPXS stopping power and energy-deposition responses are also scaled;
     energy-group bounds are unchanged.
+
+    Scaling does not rebuild diffusion operators. If you scale an assigned object
+    after the problem is created, call :py:meth:`pyopensn.solver.LBSProblem.SetXSMap` with
+    the updated map on all ranks before the next accelerated solve.
     )",
     py::arg("factor")
   );

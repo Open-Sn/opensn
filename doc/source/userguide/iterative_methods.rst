@@ -426,6 +426,12 @@ Reasonable values:
   problems, but routinely hitting the cap usually means the method, groupset
   structure, or acceleration setup needs attention
 
+For ``AAH``, SMM and SCDSA k-eigenvalue acceleration reject ``l_max_its=1``.
+For ``CBC``, the restriction applies when the global count of delayed angular
+degrees of freedom is nonzero. This includes both local and remote cycle cuts
+and lagged reflecting boundaries. A rank with no delayed fluxes must use the
+same setting as the other ranks.
+
 What tolerance to choose
 ------------------------
 
@@ -471,11 +477,17 @@ Reasonable values:
 ``allow_cycles``
 ----------------
 
-``allow_cycles`` controls whether sweep cycles are allowed in the groupset.
+``allow_cycles`` permits cycle breaking if the sweep type supports it.
 
 For most users, this is not the first iterative-method parameter to tune, but it
 is part of the groupset solve setup and can matter on meshes whose sweep
 dependencies contain cycles.
+See :doc:`groupsets` for CBC cycle checks. AAH and CBC also lag the incoming
+angular flux on one boundary of each opposing reflecting pair regardless of
+``allow_cycles``. The iterative solver updates the delayed angular unknowns
+and the flux moments together.
+SCDSA and SMM k-eigenvalue acceleration need more than one sweep per
+iteration because of these lagged angular fluxes. See ``l_max_its`` above.
 
 Across-Groupset Iteration
 =========================
@@ -1164,10 +1176,12 @@ WGDSA controls:
   for the automatic direct solve. The count is the number of spatial nodes times
   the number of groups in the groupset, or the number of spatial nodes for the
   per-group systems of an energy-coupled or CSDA groupset. The default is ``20000``.
-- ``wgdsa_petsc_options``: PETSc options for the diffusion solver. They must
-  carry the solver's prefix (see :doc:`groupsets`).
+- ``wgdsa_petsc_options``: PETSc options for the diffusion solver, without
+  the options prefix, for example ``"-ksp_type gmres"`` (see :doc:`groupsets`).
 
 The direct solve ignores ``wgdsa_l_abs_tol`` and ``wgdsa_l_max_its``.
+``-ksp_rtol`` and ``-ksp_max_it`` in ``wgdsa_petsc_options`` or
+``PETSC_OPTIONS`` replace them.
 
 Reasonable values:
 

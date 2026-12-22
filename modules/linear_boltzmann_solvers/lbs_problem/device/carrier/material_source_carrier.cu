@@ -215,9 +215,9 @@ MaterialSourceCarrier::MaterialSourceCarrier(const LBSProblem& lbs_problem)
     throw std::overflow_error(
       "Too many groups, moments, materials, or nodes for GPU material sources.");
 
-  for (std::size_t b = 0; b <= layout.GetNumBlocks(); ++b)
-    block_offsets_.push_back(b < layout.GetNumBlocks() ? layout.GetBlockOffset(b)
-                                                       : layout.GetNumLocalDOFs());
+  block_sizes_ = layout.GetBlockSizes();
+  for (std::size_t b = 0; b < layout.GetNumBlocks(); ++b)
+    block_offsets_.push_back(layout.GetBlockOffset(b));
   std::vector<std::uint64_t> group_base(num_groups_);
   std::vector<std::uint32_t> group_stride(num_groups_);
   group_block_.resize(num_groups_);
@@ -252,6 +252,23 @@ MaterialSourceCarrier::MaterialSourceCarrier(const LBSProblem& lbs_problem)
   }
   num_cells_ = cell_materials.size();
 
+  cell_materials_ = MakeDeviceCopy(cell_materials);
+  cell_node_offsets_ = MakeDeviceCopy(cell_node_offsets);
+  group_base_ = MakeDeviceCopy(group_base);
+  group_stride_ = MakeDeviceCopy(group_stride);
+  ell_values_ = crb::DeviceMemory<std::uint32_t>(std::max<std::size_t>(num_moments_, 1));
+  ell_moment_offsets_ = crb::DeviceMemory<std::uint32_t>(num_moments_ + 1);
+  ell_moments_ = crb::DeviceMemory<std::uint32_t>(std::max<std::size_t>(num_moments_, 1));
+  phi_ = crb::DeviceMemory<double>(std::max<std::size_t>(layout.GetStorageSize(), 1));
+  materials_ = BuildMaterialData(lbs_problem);
+}
+
+MaterialSourceCarrier::MaterialData
+MaterialSourceCarrier::BuildMaterialData(const LBSProblem& lbs_problem) const
+{
+  MaterialData data;
+  const auto& layout = lbs_problem.GetFluxMomentLayout();
+  const auto& xs_map = lbs_problem.GetBlockID2XSMap();
   const std::size_t rows_per_material = num_moments_ * (num_groups_ + 1);
   std::vector<std::uint64_t> scatter_row_offsets(xs_map.size() * rows_per_material, 0);
   std::vector<std::uint32_t> scatter_columns;
@@ -261,12 +278,14 @@ MaterialSourceCarrier::MaterialSourceCarrier(const LBSProblem& lbs_problem)
   std::uint32_t num_fissionable = 0;
 
   const auto num_blocks = layout.GetNumBlocks();
-  scatter_couples_blocks_.assign(num_blocks * num_blocks, 0);
-  material_index = 0;
+  data.scatter_couples_blocks.assign(num_blocks * num_blocks, 0);
+  std::uint32_t material_index = 0;
   for (const auto& [block_id, xs] : xs_map)
   {
-    static_cast<void>(block_id);
-    xs_revisions_.emplace_back(xs.get(), xs->GetRevision());
+    if (xs->GetNumGroups() < num_groups_)
+      throw std::runtime_error("GPU material sources: too few groups for block " +
+                               std::to_string(block_id) + ".");
+    data.xs_revisions.emplace_back(xs.get(), xs->GetRevision());
     const auto& transfer_matrices = xs->GetTransferMatrices(adjoint_);
     for (std::size_t ell = 0; ell < num_moments_; ++ell)
     {
@@ -287,14 +306,13 @@ MaterialSourceCarrier::MaterialSourceCarrier(const LBSProblem& lbs_problem)
               continue;
             scatter_columns.push_back(static_cast<std::uint32_t>(source_group));
             scatter_values.push_back(value);
-            scatter_couples_blocks_[group_block_[group] * num_blocks + group_block_[source_group]] =
-              1;
+            data.scatter_couples_blocks[group_block_[group] * num_blocks +
+                                        group_block_[source_group]] = 1;
           }
       }
       scatter_row_offsets[row_base + num_groups_] = scatter_values.size();
     }
 
-    any_fissionable_ = any_fissionable_ or xs->IsFissionable();
     if (xs->IsFissionable())
     {
       // Only fissionable materials have a production matrix on the device. Only the columns of the
@@ -311,19 +329,13 @@ MaterialSourceCarrier::MaterialSourceCarrier(const LBSProblem& lbs_problem)
     ++material_index;
   }
 
-  cell_materials_ = MakeDeviceCopy(cell_materials);
-  cell_node_offsets_ = MakeDeviceCopy(cell_node_offsets);
-  group_base_ = MakeDeviceCopy(group_base);
-  group_stride_ = MakeDeviceCopy(group_stride);
-  scatter_row_offsets_ = MakeDeviceCopy(scatter_row_offsets);
-  scatter_columns_ = MakeDeviceCopy(scatter_columns);
-  scatter_values_ = MakeDeviceCopy(scatter_values);
-  production_ = MakeDeviceCopy(production);
-  production_index_ = MakeDeviceCopy(production_index);
-  ell_values_ = crb::DeviceMemory<std::uint32_t>(std::max<std::size_t>(num_moments_, 1));
-  ell_moment_offsets_ = crb::DeviceMemory<std::uint32_t>(num_moments_ + 1);
-  ell_moments_ = crb::DeviceMemory<std::uint32_t>(std::max<std::size_t>(num_moments_, 1));
-  phi_ = crb::DeviceMemory<double>(std::max<std::size_t>(layout.GetNumLocalDOFs(), 1));
+  data.scatter_row_offsets = MakeDeviceCopy(scatter_row_offsets);
+  data.scatter_columns = MakeDeviceCopy(scatter_columns);
+  data.scatter_values = MakeDeviceCopy(scatter_values);
+  data.production = MakeDeviceCopy(production);
+  data.production_index = MakeDeviceCopy(production_index);
+  data.any_fissionable = num_fissionable != 0;
+  return data;
 }
 
 bool
@@ -331,23 +343,26 @@ MaterialSourceCarrier::Supports(const LBSProblem& lbs_problem, SourceFlags terms
 {
   if (lbs_problem.GetOptions().adjoint != adjoint_ or lbs_problem.IsTimeDependent())
     return false;
-  // Cross sections changed in place since the carrier copied them are built on the host.
   const auto& xs_map = lbs_problem.GetBlockID2XSMap();
-  if (xs_map.size() != xs_revisions_.size())
+  if (xs_map.size() != materials_.xs_revisions.size())
     return false;
-  auto copied = xs_revisions_.begin();
+  auto copied = materials_.xs_revisions.begin();
   for (const auto& [block_id, xs] : xs_map)
   {
     static_cast<void>(block_id);
     if (xs.get() != copied->first or xs->GetRevision() != copied->second)
-      return false;
+    {
+      materials_ = BuildMaterialData(lbs_problem);
+      break;
+    }
     ++copied;
   }
   const bool scatter = (terms & APPLY_WGS_SCATTER_SOURCES) or (terms & APPLY_AGS_SCATTER_SOURCES);
   const bool fission = (terms & APPLY_WGS_FISSION_SOURCES) or (terms & APPLY_AGS_FISSION_SOURCES);
   // Delayed fission needs the precursors, which only the host computes. Without fissionable
   // materials the fission terms are zero, whatever the precursor setting.
-  if (not scatter or (fission and any_fissionable_ and lbs_problem.GetOptions().use_precursors))
+  if (not scatter or
+      (fission and materials_.any_fissionable and lbs_problem.GetOptions().use_precursors))
     return false;
   for (const auto type : {APPLY_WGS_SCATTER_SOURCES,
                           APPLY_AGS_SCATTER_SOURCES,
@@ -374,7 +389,7 @@ MaterialSourceCarrier::Apply(const LBSGroupset& groupset,
   const bool suppress_wg_scatter = terms & SUPPRESS_WG_SCATTER;
   if (q_device == nullptr)
     throw std::invalid_argument("GPU material sources: the destination pointer is null.");
-  if (phi.GetNumBlocks() + 1 != block_offsets_.size())
+  if (phi.GetNumBlocks() != block_offsets_.size())
     throw std::invalid_argument("GPU material sources: the flux has the wrong number of blocks.");
 
   const auto& moment_map = groupset.quadrature->GetMomentToHarmonicsIndexMap();
@@ -409,11 +424,11 @@ MaterialSourceCarrier::Apply(const LBSGroupset& groupset,
   {
     const bool scatter = b == own_block ? apply_wgs_scatter : apply_ags_scatter;
     const bool fission = b == own_block ? apply_wgs_fission : apply_ags_fission;
-    return (scatter and scatter_couples_blocks_[own_block * num_blocks + b] != 0) or
-           (fission and any_fissionable_);
+    return (scatter and materials_.scatter_couples_blocks[own_block * num_blocks + b] != 0) or
+           (fission and materials_.any_fissionable);
   };
   const auto own_offset = block_offsets_[own_block];
-  const auto own_size = block_offsets_[own_block + 1] - own_offset;
+  const auto own_size = block_sizes_[own_block];
   if (not initial_block.empty() and initial_block.size() != own_size)
     throw std::invalid_argument("GPU material sources: the initial block has the wrong size.");
   if (not initial_block.empty() and initial_block_device != nullptr)
@@ -432,7 +447,7 @@ MaterialSourceCarrier::Apply(const LBSGroupset& groupset,
     for (std::size_t b = 0; b < num_blocks; ++b)
       if (reads_block(b))
       {
-        const auto size = block_offsets_[b + 1] - block_offsets_[b];
+        const auto size = block_sizes_[b];
         if (size == 0)
           continue;
         if (b == own_block and own_block_device != nullptr)
@@ -459,11 +474,11 @@ MaterialSourceCarrier::Apply(const LBSGroupset& groupset,
                                      cell_node_offsets_.get(),
                                      group_base_.get(),
                                      group_stride_.get(),
-                                     scatter_row_offsets_.get(),
-                                     scatter_columns_.get(),
-                                     scatter_values_.get(),
-                                     production_.get(),
-                                     production_index_.get(),
+                                     materials_.scatter_row_offsets.get(),
+                                     materials_.scatter_columns.get(),
+                                     materials_.scatter_values.get(),
+                                     materials_.production.get(),
+                                     materials_.production_index.get(),
                                      ell_values_.get(),
                                      ell_moment_offsets_.get(),
                                      ell_moments_.get(),

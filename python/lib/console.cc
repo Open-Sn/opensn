@@ -3,12 +3,12 @@
 
 #include "python/lib/console.h"
 #include "python/lib/py_wrappers.h"
+#include "python/lib/startup.h"
 #include "framework/utils/utils.h"
 #include "framework/logging/log.h"
 #include "framework/runtime.h"
 #include <pybind11/stl.h>
 #include <cstddef>
-#include <cstdlib>
 #include <iostream>
 #include <map>
 #include <regex>
@@ -174,7 +174,7 @@ Console::InitConsole()
     catch (const py::error_already_set& e)
     {
       opensn::log.LogAllError() << e.what();
-      opensn::mpi_comm.abort(EXIT_FAILURE);
+      AbortRun();
     }
   }
 }
@@ -196,7 +196,7 @@ Console::ExecuteFile(const std::string& input_filename) const
   catch (const py::error_already_set& e)
   {
     opensn::log.LogAllError() << e.what();
-    opensn::mpi_comm.abort(EXIT_FAILURE);
+    AbortRun();
   }
 }
 

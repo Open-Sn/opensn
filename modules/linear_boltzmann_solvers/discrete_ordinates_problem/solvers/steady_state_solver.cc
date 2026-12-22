@@ -93,6 +93,7 @@ SteadyStateSourceSolver::ExecuteSolver()
     });
   do_problem_->RequireSourceMoments(read_error);
 
+  const auto sweep_buffers = PrepareSweepBuffers();
   const auto ags_settings = ApplyAGSSettings();
   do_problem_->GetAGSSolver()->Solve();
   converged_ = CheckTransportSolveConverged("The steady-state solve");

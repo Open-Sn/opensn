@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <cmath>
 #include <cstdint>
 
 #ifdef __AVX512F__
@@ -18,3 +19,19 @@
 #else
 #include "framework/simd/simd_scalar.h"
 #endif
+
+namespace opensn::detail
+{
+
+/// Use a fused scalar tail when the platform provides a fast double-precision FMA.
+inline double
+ScalarMultiplyAdd(double a, double b, double c)
+{
+#ifdef FP_FAST_FMA
+  return std::fma(a, b, c);
+#else
+  return a * b + c;
+#endif
+}
+
+} // namespace opensn::detail

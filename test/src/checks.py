@@ -634,23 +634,36 @@ class IntCompareCheck(Check):
 class ErrorCodeCheck(Check):
     """Purely compares the error_code of the simulation. Useful for seeing if
       the program just runs (not crashing) and for checking that programs fail
-      in a sane way"""
+      in a sane way. The expected error_code is an integer or "nonzero". Use
+      "nonzero" for a run that ends in MPI_Abort on several ranks, because the
+      MPI launcher chooses the exit code: mpiexec returns the code passed to
+      MPI_Abort, and Flux returns 255. On one rank, both return the code passed
+      to MPI_Abort. The exit code that ASAN_OPTIONS gives to sanitizer errors
+      does not pass as "nonzero"."""
 
     def __init__(self, params: dict, message_prefix: str):
         super().__init__()
-        self.error_code: int = 0
+        self.error_code: int | str = 0
 
         CheckUnknownFields(params, {"type", "error_code"}, message_prefix)
-        RequireInteger(params, "error_code", message_prefix)
+        if params.get("error_code") != "nonzero":
+            RequireInteger(params, "error_code", message_prefix)
 
         self.error_code = params["error_code"]
 
     def __str__(self):
         return f'error_code="{self.error_code}"'
 
+    def MatchesExpected(self, errorcode: int) -> bool:
+        """Returns whether the exit code is the one that the test expects"""
+        if self.error_code != "nonzero":
+            return errorcode == self.error_code
+        sanitizer = re.search(r"\bexitcode=(\d+)", os.environ.get("ASAN_OPTIONS", ""))
+        return errorcode != 0 and not (sanitizer and errorcode == int(sanitizer[1]))
+
     def PerformCheck(self, filename, errorcode, verbose: bool):
         try:
-            if errorcode == self.error_code:
+            if self.MatchesExpected(errorcode):
                 self.SetLastResultSummary(
                     f'ErrorCode expected={self.error_code} actual={errorcode} result=PASSED')
                 return True

@@ -23,7 +23,12 @@ DiscreteOrdinatesKEigenAcceleration::GetInputParameters()
   params.AddRequiredParameter<std::shared_ptr<Problem>>("problem",
                                                         "An existing discrete ordinates problem");
   params.AddOptionalParameter("verbose", false, "If true, enables verbose output");
-  params.AddOptionalParameter("petsc_options", std::string("ssss"), "Additional PETSc options");
+  params.AddOptionalParameter(
+    "petsc_options",
+    std::string(""),
+    "PETSc options for the linear solver of the acceleration, without the options prefix, which is "
+    "the accelerator name followed by \"_\". -ksp_rtol and -ksp_max_it replace l_abs_tol and "
+    "max_iters.");
 
   return params;
 }
@@ -76,15 +81,16 @@ DiscreteOrdinatesKEigenAcceleration::CheckRequirements(std::vector<std::string>&
 }
 
 void
-DiscreteOrdinatesKEigenAcceleration::RequireMultipleAAHSweeps(
-  std::vector<std::string>& errors) const
+DiscreteOrdinatesKEigenAcceleration::RequireMultipleSweeps(std::vector<std::string>& errors) const
 {
-  // If using the AAH solver with one sweep, a few iterations need to be done
-  // to get rid of the junk in the unconverged lagged angular fluxes.
+  const auto& sweep_type = do_problem_.GetSweepType();
   for (const auto& groupset : groupsets_)
-    if (do_problem_.GetSweepType() == "AAH" and groupset.max_iterations == 1)
+    if (groupset.max_iterations == 1 and
+        (sweep_type == "AAH" or
+         (sweep_type == "CBC" and groupset.angle_agg->GetNumDelayedAngularDOFs().second != 0)))
       errors.emplace_back(
-        GetName() + ": the AAH sweep is not stable with one sweep per iteration (groupset " +
+        GetName() + ": the " + sweep_type +
+        " sweep is not stable with one sweep per iteration (groupset " +
         std::to_string(groupset.id) +
         " has l_max_its=1) because of the lagged angular fluxes. Use more sweeps; the number "
         "required is problem dependent.");
@@ -317,7 +323,7 @@ DiscreteOrdinatesKEigenAcceleration::ProjectBackPhi0(const std::vector<double>& 
                                                      std::vector<double>& output) const
 {
   if (output.empty())
-    output.resize(do_problem_.GetFluxMomentLayout().GetNumLocalDOFs(), 0.0);
+    output.resize(do_problem_.GetFluxMomentLayout().GetStorageSize(), 0.0);
   ProjectBackPhi0(input, std::span<double>(output));
 }
 
@@ -337,7 +343,7 @@ DiscreteOrdinatesKEigenAcceleration::ProjectBackPhi0(const std::vector<double>& 
   OpenSnLogicalErrorIf(input.size() != diff_num_local_dofs,
                        "k-eigenvalue acceleration: the input vector has the wrong size.");
 
-  const auto output_size = do_problem_.GetFluxMomentLayout().GetNumLocalDOFs();
+  const auto output_size = do_problem_.GetFluxMomentLayout().GetStorageSize();
   OpenSnLogicalErrorIf(output.size() != output_size,
                        "k-eigenvalue acceleration: the output vector has the wrong size.");
 

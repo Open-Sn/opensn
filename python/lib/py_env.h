@@ -5,7 +5,6 @@
 
 #include <pybind11/pybind11.h>
 #include <pybind11/iostream.h>
-#include <memory>
 
 namespace py = pybind11;
 
@@ -20,8 +19,12 @@ public:
 
   ~PyEnv();
 
-  /// Default environement.
-  static std::unique_ptr<PyEnv> p_default_env;
+  /**
+   * Default environment. Only the function that the module registers with Py_AtExit destroys it.
+   * It is a plain pointer because MPI_Abort may call exit(), which destroys static objects. A smart
+   * pointer would then finalize the run, and so call MPI after the abort.
+   */
+  static PyEnv* p_default_env;
 };
 
 } // namespace opensn

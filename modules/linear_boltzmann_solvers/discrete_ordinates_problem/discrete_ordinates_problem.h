@@ -33,6 +33,7 @@ struct BalanceTable;
 struct WGSContext;
 class AngularFluxFunction;
 class BoundaryCarrier;
+class SourceFunction;
 
 /**
  * Base class for discrete ordinates solvers.
@@ -119,6 +120,13 @@ public:
 
   unsigned int GetFusedAAOLanes() const { return options_.fused_aao_lanes; }
 
+  /**
+   * Return the maximum number of host threads for sweep setup on this rank.
+   *
+   * \return The OpenSn thread count (at least 1), capped by `sweep_setup_threads` when positive.
+   */
+  unsigned int GetSweepSetupThreads() const;
+
   std::pair<std::uint64_t, std::uint64_t> GetNumPhiIterativeUnknowns() override;
 
   std::shared_ptr<AGSLinearSolver> GetAGSSolver();
@@ -141,6 +149,15 @@ public:
   [[nodiscard]] ScopedRestore PreserveTransportSolveSettings();
 
   WGSContext& GetWGSContext(int groupset_id);
+
+  /// Returns true if source is the active built-in source or a copy of it.
+  /// Only this source can be replaced by the device source kernel.
+  bool IsBuiltinSource(const SetSourceFunction& source) const
+  {
+    const auto* active = active_set_source_function_.target<BuiltinSource>();
+    const auto* candidate = source.target<BuiltinSource>();
+    return active and candidate and active->function == candidate->function;
+  }
   /** @} */
 
   /**
@@ -430,6 +447,24 @@ public:
    */
   const AAHCellSweepData& GetAAHCellSweepData();
 
+  /**
+   * Get the mass-weighted source storage shared by host sweep chunks.
+   *
+   * The problem creates the storage on the first call and gives it the OpenSn thread count.
+   * Host sweeps of this problem run in sequence on the calling thread. See
+   * MassWeightedSourceStorage.
+   *
+   * \return Shared storage used by all groupsets of this problem.
+   */
+  std::shared_ptr<MassWeightedSourceStorage> GetMassWeightedSourceStorage();
+
+  /**
+   * Free the memory of the mass-weighted source. The next sweep that needs it allocates it again.
+   *
+   * \throw std::logic_error If a sweep uses it.
+   */
+  void FreeMassWeightedSource();
+
 protected:
   /**
    * @name Construction and setup
@@ -454,6 +489,17 @@ protected:
 
   /// Sets the source function of the current (steady-state or time-dependent) mode.
   void InitializeSourceFunction();
+
+  /// Copies of a built-in callback share the same source object.
+  struct BuiltinSource
+  {
+    std::shared_ptr<SourceFunction> function;
+
+    void operator()(const LBSGroupset& groupset,
+                    const GroupsetBlockedSpan<double>& q,
+                    const GroupsetBlockedSpan<const double>& phi,
+                    SourceFlags flags) const;
+  };
 
   void InitializeBoundaries() override;
 
@@ -544,9 +590,11 @@ protected:
    * @{
    */
 
+  RestartLayoutStatus CheckRestartLayout(hid_t file_id, const LBSGroupset& gs) const override;
   bool ReadProblemRestartData(hid_t file_id,
                               bool allow_transient_initialization_from_steady,
-                              bool repartitioned) override;
+                              bool repartitioned,
+                              std::optional<bool> layout) override;
   bool WriteProblemRestartData(hid_t file_id) const override;
   /// The CSDA energy slope of each cell and group, and the annihilation source of each coupling.
   std::vector<RestartCellwiseVector> GetRestartCellwiseVectors() override;
@@ -650,6 +698,8 @@ protected:
 
   /// Cell data of the CPU AAH sweep kernels, see GetAAHCellSweepData().
   std::unique_ptr<AAHCellSweepData> aah_cell_sweep_data_;
+  /// Storage of the mass-weighted source, see GetMassWeightedSourceStorage().
+  std::shared_ptr<MassWeightedSourceStorage> mass_weighted_source_storage_;
 
   void InitializeFCS();
 

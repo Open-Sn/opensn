@@ -5,6 +5,9 @@
 8-rank 3D 2G heterogeneous qblock regression comparing PI with aggregated CMFD.
 """
 
+# Power iteration and CMFD target the same k = 0.5024441. The host AAH regression allows 5e-05
+# absolute error for iteration and rounding differences.
+
 import os
 import sys
 

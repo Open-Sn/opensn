@@ -11,7 +11,6 @@
 #include "mpi4py/mpi4py.h"
 #include "petscsys.h"
 #include <mpi.h>
-#include <cstdlib>
 #include <sstream>
 #include <stdexcept>
 
@@ -76,7 +75,7 @@ PyEnv::PyEnv()
       if (not attempt("sys.excepthook", [&] { previous(type, value, traceback); }))
         attempt("sys.__excepthook__", [&] { sys.attr("__excepthook__")(type, value, traceback); });
       attempt("Flushing sys.stderr", [&] { sys.attr("stderr").attr("flush")(); });
-      mpi_comm.abort(EXIT_FAILURE);
+      opensnpy::AbortRun();
     });
   log.Log() << no_prefix << program << " version " << GetVersionStr() << "\n"
             << Timer::GetLocalDateTimeString() << " Running " << program << " with "
@@ -121,6 +120,6 @@ PyEnv::~PyEnv()
   log.Log() << no_prefix << summary.str();
 }
 
-std::unique_ptr<PyEnv> PyEnv::p_default_env{};
+PyEnv* PyEnv::p_default_env = nullptr;
 
 } // namespace opensn

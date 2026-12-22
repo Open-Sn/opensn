@@ -160,14 +160,12 @@ if __name__ == "__main__":
     # unaccelerated power iteration with the same number of sweeps per update.
     reference = execute(make_problem(1, 1.0e-12), iterations=3)
     for petsc_options in (
-        "-CMFDAccelerationksp_type gmres -CMFDAccelerationksp_max_it 0 "
-        "-CMFDAccelerationpc_type jacobi",
+        "-ksp_type gmres -ksp_max_it 0 -pc_type jacobi",
         # PETSc reports this one-iteration Jacobi solve as converged because it computes no norm.
         # Its positive but inaccurate solution passes the other correction safeties, so only the
         # true-residual check rejects it. Without that check the result differs from the
         # unaccelerated reference.
-        "-CMFDAccelerationksp_type richardson -CMFDAccelerationksp_max_it 1 "
-        "-CMFDAccelerationksp_norm_type none -CMFDAccelerationpc_type jacobi",
+        "-ksp_type richardson -ksp_max_it 1 -ksp_norm_type none -pc_type jacobi",
     ):
         phys = make_problem()
         cmfd = CMFDAcceleration(problem=phys, petsc_options=petsc_options)
@@ -186,9 +184,8 @@ if __name__ == "__main__":
     # the acceptance this solve to 1e-6 would be rejected every time.
     phys = make_problem()
     cmfd = CMFDAcceleration(problem=phys,
-                            petsc_options="-CMFDAccelerationksp_type richardson "
-                            "-CMFDAccelerationpc_type jacobi -CMFDAccelerationksp_rtol 1e-6 "
-                            "-CMFDAccelerationksp_max_it 10000")
+                            petsc_options="-ksp_type richardson -pc_type jacobi -ksp_rtol 1e-6 "
+                            "-ksp_max_it 10000")
     execute(phys, cmfd, iterations=3)
     assert cmfd.GetNumSkippedCorrections() == 0, cmfd.GetNumSkippedCorrections()
 
@@ -196,7 +193,7 @@ if __name__ == "__main__":
     # neither SuperLU_DIST nor MUMPS. That LU takes only a sequential matrix.
     phys = make_problem()
     cmfd = CMFDAcceleration(problem=phys,
-                            petsc_options="-CMFDAccelerationpc_factor_mat_solver_type petsc")
+                            petsc_options="-pc_factor_mat_solver_type petsc")
     execute(phys, cmfd, iterations=3)
     assert cmfd.GetNumSkippedCorrections() == 0, cmfd.GetNumSkippedCorrections()
 

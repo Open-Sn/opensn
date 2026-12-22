@@ -24,7 +24,11 @@ coupling between the two ends:
    sum over mu > 0 of w exp(-2 (sigma_a + 1 / (v dt)) L / mu) / sum of w = 1.1e-3.
 
 STEADY_DEVIATION and TRANSIENT_DEVIATION are max |phi - Q/sigma_a| / (Q/sigma_a) over the slab.
+The option sweep_type selects "AAH" (default) or "CBC".
 """
+
+# The absorber solution fixes the flux independently of the initial lagged state. The 1e-10 limit
+# allows for iteration and roundoff errors.
 
 import os
 import sys
@@ -96,6 +100,7 @@ if __name__ == "__main__":
             "verbose_inner_iterations": False,
             "verbose_outer_iterations": False,
         },
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
     steady = SteadyStateSourceSolver(problem=phys)

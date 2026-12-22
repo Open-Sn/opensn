@@ -594,6 +594,72 @@
     ]
   },
   {
+    "file": "mode_switch_boundaries.py",
+    "outfileprefix": "mode_switch_boundaries_cbc",
+    "args": [
+      "sweep_type=\"CBC\""
+    ],
+    "comment": "A mode change keeps vacuum and reflecting boundaries and clears isotropic and arbitrary boundary sources. Kept reflecting boundaries give the exact infinite-medium flux in both modes. Without an adjoint source the cleared boundaries give an exactly zero adjoint flux. Cleared source moments make the adjoint solve fail until they are read again. (CBC)",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "MODE_SWITCH_FWD_REFLECTING_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "MODE_SWITCH_ADJ_REFLECTING_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "MODE_SWITCH_FWD_AGAIN_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "MODE_SWITCH_FWD_BOUNDARY_DRIVEN=",
+        "goldvalue": 1.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "MODE_SWITCH_ADJ_SOURCE_FREE_MAX=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "MODE_SWITCH_ADJ_VACUUM_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "MODE_SWITCH_SRC_MOMENTS_FWD_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "MODE_SWITCH_SRC_MOMENTS_CLEARED=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "MODE_SWITCH_SRC_MOMENTS_ADJ_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      }
+    ]
+  },
+  {
     "file": "mode_switch_forward_adjoint_forward.py",
     "comment": "Forward -> adjoint -> forward mode switching with source and boundary reset",
     "num_procs": 4,
@@ -1427,9 +1493,9 @@
       },
       {
         "type": "KeyValuePair",
-        "key": "RESP_PARTITION_REJECTED=",
-        "goldvalue": 1,
-        "abs_tol": 0
+        "key": "RESP_PARTITION_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
       },
       {
         "type": "KeyValuePair",
@@ -1811,6 +1877,619 @@
         "key": "MODE_SWITCH_SRC_MOMENTS_ADJ_ERR=",
         "goldvalue": 0.0,
         "abs_tol": 1e-09
+      }
+    ]
+  },
+  {
+    "file": "adjoint_orientation.py",
+    "comment": "Orientation of the stored adjoint solution, 1D: reciprocity psi_adj(Omega) = psi_tilde(-Omega) for the angular flux and (-1)^ell for every stored moment (P3 scattering, moments to ell = 3), a physical sign anchor for the ell = 1 moment, the stored moments against the discrete-to-moment operator applied to the stored angular flux, the contributon flow through three planes against the response, and the collided-uncollided split forward and adjoint. All are identities, checked to the solver tolerance.",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_DUALITY_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_RECIP_EVEN_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_RECIP_ODD_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_RECIP_PSI_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_SIGN_ANCHOR=",
+        "goldvalue": 1.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_D2M_EVEN_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_D2M_ODD_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_PLANE_MAX_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_OUTSIDE_PLANE_FRACTION=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_SPLIT_FWD_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_SPLIT_ADJ_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_UNCOLLIDED_DUALITY_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_UNCOLLIDED_PLANE_MAX_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_LAST_COLLISION_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_FIRST_COLLISION_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_ODD_MOMENTS_SIGNIFICANT=",
+        "goldvalue": 1.0,
+        "abs_tol": 0.0
+      }
+    ]
+  },
+  {
+    "file": "adjoint_orientation.py",
+    "comment": "Orientation of the stored adjoint solution, 2D: reciprocity psi_adj(Omega) = psi_tilde(-Omega) for the angular flux and (-1)^ell for every stored moment (P3 scattering, moments to ell = 3), a physical sign anchor for the ell = 1 moment, the stored moments against the discrete-to-moment operator applied to the stored angular flux, the contributon flow through three planes against the response, and the collided-uncollided split forward and adjoint. All are identities, checked to the solver tolerance.",
+    "outfileprefix": "adjoint_orientation_2d",
+    "args": [
+      "dim=2"
+    ],
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_DUALITY_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_RECIP_EVEN_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_RECIP_ODD_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_RECIP_PSI_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_SIGN_ANCHOR=",
+        "goldvalue": 1.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_D2M_EVEN_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_D2M_ODD_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_PLANE_MAX_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_OUTSIDE_PLANE_FRACTION=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_SPLIT_FWD_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_SPLIT_ADJ_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_UNCOLLIDED_DUALITY_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_UNCOLLIDED_PLANE_MAX_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_LAST_COLLISION_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_FIRST_COLLISION_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_ODD_MOMENTS_SIGNIFICANT=",
+        "goldvalue": 1.0,
+        "abs_tol": 0.0
+      }
+    ]
+  },
+  {
+    "file": "adjoint_orientation.py",
+    "comment": "Orientation of the stored adjoint solution, 3D: reciprocity psi_adj(Omega) = psi_tilde(-Omega) for the angular flux and (-1)^ell for every stored moment (P3 scattering, moments to ell = 3), a physical sign anchor for the ell = 1 moment, the stored moments against the discrete-to-moment operator applied to the stored angular flux, the contributon flow through three planes against the response, and the collided-uncollided split forward and adjoint. All are identities, checked to the solver tolerance.",
+    "outfileprefix": "adjoint_orientation_3d",
+    "args": [
+      "dim=3"
+    ],
+    "num_procs": 4,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_DUALITY_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_RECIP_EVEN_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_RECIP_ODD_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_RECIP_PSI_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_SIGN_ANCHOR=",
+        "goldvalue": 1.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_D2M_EVEN_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_D2M_ODD_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_PLANE_MAX_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_OUTSIDE_PLANE_FRACTION=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_SPLIT_FWD_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_SPLIT_ADJ_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_UNCOLLIDED_DUALITY_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_UNCOLLIDED_PLANE_MAX_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_LAST_COLLISION_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_FIRST_COLLISION_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ORIENT_ODD_MOMENTS_SIGNIFICANT=",
+        "goldvalue": 1.0,
+        "abs_tol": 0.0
+      }
+    ]
+  },
+  {
+    "file": "adjoint_scatter_sensitivity_fd.py",
+    "comment": "Fixed-source sensitivities of a detector response to the scattering moments ell = 0..3 from CrossSectionSensitivityPostprocessor against Richardson-extrapolated central differences of forward solves, 1D. The odd-ell sensitivities have the wrong sign if the adjoint moments are not reoriented.",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "XS_SENS_FD_L0_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "XS_SENS_FD_L1_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "XS_SENS_FD_L2_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "XS_SENS_FD_L3_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "XS_SENS_FD_CONVERGENCE_RATIO=",
+        "goldvalue": 4.0,
+        "abs_tol": 0.04
+      }
+    ]
+  },
+  {
+    "file": "adjoint_scatter_sensitivity_fd.py",
+    "comment": "Fixed-source sensitivities of a detector response to the scattering moments ell = 0..3 from CrossSectionSensitivityPostprocessor against Richardson-extrapolated central differences of forward solves, 2D. The odd-ell sensitivities have the wrong sign if the adjoint moments are not reoriented.",
+    "outfileprefix": "adjoint_scatter_sensitivity_fd_2d",
+    "args": [
+      "dim=2"
+    ],
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "XS_SENS_FD_L0_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "XS_SENS_FD_L1_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "XS_SENS_FD_L2_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "XS_SENS_FD_L3_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "XS_SENS_FD_CONVERGENCE_RATIO=",
+        "goldvalue": 4.0,
+        "abs_tol": 0.04
+      }
+    ]
+  },
+  {
+    "file": "adjoint_scatter_sensitivity_fd.py",
+    "comment": "Fixed-source sensitivities of a detector response to the scattering moments ell = 0..3 from CrossSectionSensitivityPostprocessor against Richardson-extrapolated central differences of forward solves, 3D. The odd-ell sensitivities have the wrong sign if the adjoint moments are not reoriented.",
+    "outfileprefix": "adjoint_scatter_sensitivity_fd_3d",
+    "args": [
+      "dim=3"
+    ],
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "XS_SENS_FD_L0_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "XS_SENS_FD_L1_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "XS_SENS_FD_L2_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "XS_SENS_FD_L3_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "XS_SENS_FD_CONVERGENCE_RATIO=",
+        "goldvalue": 4.0,
+        "abs_tol": 0.04
+      }
+    ]
+  },
+  {
+    "file": "response_boundary_source_1d_3d.py",
+    "comment": "Adjoint response to an isotropic boundary source in 1D, where opposite directions are paired as (Ox, Oy, -Oz): the boundary term evaluated from the stored adjoint angular flux equals the forward detector response to the solver tolerance.",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "BNDRY_SRC_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      }
+    ]
+  },
+  {
+    "file": "response_boundary_source_1d_3d.py",
+    "comment": "Adjoint response to an isotropic boundary source in 3D, where opposite directions are paired as -Omega: the boundary term evaluated from the stored adjoint angular flux equals the forward detector response to the solver tolerance.",
+    "outfileprefix": "response_boundary_source_3d",
+    "args": [
+      "dim=3"
+    ],
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "BNDRY_SRC_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      }
+    ]
+  },
+  {
+    "file": "adjoint_point_detector_split.py",
+    "comment": "Point detector on the two-dimensional test case of Turcksin et al. (2010), point of interest r1 = (19.1, 19.1) cm behind the absorber: duality of the point value, the uncollided (last-collided) and collided split of the adjoint flux of a point source, and the collided response written with the last and with the first collision. All are identities, checked to the solver tolerance.",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "PT_DUALITY_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PT_SPLIT_ADJ_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PT_UNCOLLIDED_DUALITY_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PT_LAST_COLLISION_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PT_FIRST_COLLISION_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PT_COLLISION_FORMS_SIGNIFICANT=",
+        "goldvalue": 1.0,
+        "abs_tol": 0.0
+      }
+    ]
+  },
+  {
+    "file": "adjoint_point_detector_split.py",
+    "comment": "Point detector on the two-dimensional test case of Turcksin et al. (2010), point of interest r2 = (7.1, 10.1) cm inside the absorber: duality of the point value, the uncollided (last-collided) and collided split of the adjoint flux of a point source, and the collided response written with the last and with the first collision. All are identities, checked to the solver tolerance.",
+    "outfileprefix": "adjoint_point_detector_split_2",
+    "args": [
+      "point=2"
+    ],
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "PT_DUALITY_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PT_SPLIT_ADJ_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PT_UNCOLLIDED_DUALITY_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PT_LAST_COLLISION_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PT_FIRST_COLLISION_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PT_COLLISION_FORMS_SIGNIFICANT=",
+        "goldvalue": 1.0,
+        "abs_tol": 0.0
+      }
+    ]
+  },
+  {
+    "file": "response_2d_repartition_write.py",
+    "comment": "Writes 4-file adjoint flux-moment and angular-flux sets read on 3 ranks by response_2d_repartition_read.py",
+    "num_procs": 4,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "REPARTITION_WRITE_DONE=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ]
+  },
+  {
+    "file": "response_2d_repartition_read.py",
+    "comment": "Boundary- and material-source adjoint responses on 3 ranks from adjoint data written on 4 ranks equal the forward QoIs",
+    "num_procs": 3,
+    "dependency": "response_2d_repartition_write.py",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "Boundary forward QoI=",
+        "goldvalue": 1.10891372e-02,
+        "rel_tol": 1e-6
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Boundary adjoint QoI=",
+        "goldvalue": 1.10891372e-02,
+        "rel_tol": 1e-6
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Boundary identity error=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Material forward QoI=",
+        "goldvalue": 3.79593306e-03,
+        "rel_tol": 1e-6
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Material adjoint QoI=",
+        "goldvalue": 3.79593306e-03,
+        "rel_tol": 1e-6
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Material identity error=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
       }
     ]
   }

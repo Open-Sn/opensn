@@ -31,6 +31,16 @@ SetSolverOptions(DiffusionMIPSolver& solver, const LBSGroupset& groupset)
                                         groupset.quadrature->GetWeights());
 }
 
+/**
+ * Name of the WGDSA diffusion solver of a groupset, which with `_` appended is its PETSc options
+ * prefix. The solvers of a groupset with one solver per group append `_g` and the group index.
+ */
+std::string
+WGDSASolverName(const DiscreteOrdinatesProblem& do_problem, const LBSGroupset& groupset)
+{
+  return do_problem.GetName() + "_gs" + std::to_string(groupset.id) + "_wgdsa";
+}
+
 /// True when this location holds angular fluxes of the groupset that the sweep lags by one sweep.
 bool
 HasDelayedAngularFlux(const LBSGroupset& groupset)
@@ -138,8 +148,8 @@ InitEnergyOrdered(DiscreteOrdinatesProblem& do_problem,
       xs_g.sigR[0] += removal;
     }
 
-    auto solver = std::make_shared<DiffusionMIPSolver>(std::string(do_problem.GetName()) +
-                                                         "_WGDSA_g" + std::to_string(g),
+    auto solver = std::make_shared<DiffusionMIPSolver>(WGDSASolverName(do_problem, groupset) +
+                                                         "_g" + std::to_string(g),
                                                        sdm,
                                                        uk_man,
                                                        bcs,
@@ -317,8 +327,7 @@ WGDSA::Init(DiscreteOrdinatesProblem& do_problem, LBSGroupset& groupset)
 
     // Create solver
     const auto& sdm = do_problem.GetSpatialDiscretization();
-    auto lbs_name = do_problem.GetName();
-    auto solver = std::make_shared<DiffusionMIPSolver>(std::string(lbs_name + "_WGDSA"),
+    auto solver = std::make_shared<DiffusionMIPSolver>(WGDSASolverName(do_problem, groupset),
                                                        sdm,
                                                        uk_man,
                                                        bcs,

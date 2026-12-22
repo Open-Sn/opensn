@@ -10,6 +10,8 @@ Both power iteration and CMFD are checked against an eigenvalue computed indepen
 script, without OpenSn, from the same linear discontinuous S32 discretization.
 """
 
+# The independent discrete eigenvalue agrees with the 0.9945456 gold within 5e-6.
+
 import os
 import sys
 
@@ -184,7 +186,7 @@ if __name__ == "__main__":
             problem=phys,
             coarse_mesh=coarse_mesh,
             verbose=get_option("cmfd_verbose", False),
-            petsc_options="-CMFDAccelerationksp_type gmres -CMFDAccelerationpc_type jacobi",
+            petsc_options="-ksp_type gmres -pc_type jacobi",
         )
         cmfd = CMFDAcceleration(**cmfd_kwargs)
         solver = PowerIterationKEigenSolver(

@@ -41,9 +41,9 @@ public:
   /**
    * Whether Apply computes every term of `terms` for `lbs_problem`. Apply computes the within- and
    * across-groupset scattering and prompt fission sources of a steady-state problem in the mode the
-   * carrier was built for, and needs at least one scattering term. It also needs the cross sections
-   * the carrier copied: the problem must have the same cross-section objects, and none of them may
-   * have changed in place (MultiGroupXS::GetRevision) since the carrier was built.
+   * carrier was built for, and needs at least one scattering term. Refreshes the cached matrices
+   * when the cross-section objects or their revisions change. Call before Apply on the same thread.
+   * \throw std::runtime_error If a material no longer covers all problem groups.
    */
   bool Supports(const LBSProblem& lbs_problem, SourceFlags terms) const;
 
@@ -75,22 +75,43 @@ public:
              const double* initial_block_device = nullptr);
 
 private:
+  /// Data that must change together when the cross sections change.
+  struct MaterialData
+  {
+    /// Whether any material is fissionable.
+    bool any_fissionable = false;
+    /// Cross sections of each material and their revision when the carrier copied them.
+    std::vector<std::pair<const MultiGroupXS*, std::uint64_t>> xs_revisions;
+    /// Whether a transfer matrix of any material has a nonzero entry from a group of the second
+    /// block to a group of the first, by first block and then second block.
+    std::vector<std::uint8_t> scatter_couples_blocks;
+
+    /// Start of each (material, moment, group) row in the sparse transfer matrices, plus the end.
+    crb::DeviceMemory<std::uint64_t> scatter_row_offsets;
+    /// Source group of each sparse transfer-matrix entry.
+    crb::DeviceMemory<std::uint32_t> scatter_columns;
+    /// Value of each sparse transfer-matrix entry.
+    crb::DeviceMemory<double> scatter_values;
+    /// Dense production matrix of each fissionable material, by destination and then source group.
+    crb::DeviceMemory<double> production;
+    /// Index of each material's matrix in production, or the largest uint32 value for a material
+    /// that is not fissionable.
+    crb::DeviceMemory<std::uint32_t> production_index;
+  };
+
+  MaterialData BuildMaterialData(const LBSProblem& lbs_problem) const;
+  mutable MaterialData materials_;
+
   std::size_t num_groups_ = 0;
   std::size_t num_moments_ = 0;
   std::size_t num_cells_ = 0;
   bool adjoint_ = false;
-  /// Whether any material is fissionable.
-  bool any_fissionable_ = false;
-  /// Cross sections of each material and their revision when the carrier copied them.
-  std::vector<std::pair<const MultiGroupXS*, std::uint64_t>> xs_revisions_;
-  /// Offset of each block in the whole flux-moment vector, plus the total.
+  /// Offset of each block in the whole flux-moment vector.
   std::vector<std::size_t> block_offsets_;
+  /// Number of entries in each block, excluding padding between blocks.
+  std::vector<std::size_t> block_sizes_;
   /// Block of each group.
   std::vector<std::size_t> group_block_;
-  /// Whether a transfer matrix of any material has a nonzero entry from a group of the second
-  /// block to a group of the first, by first block and then second block.
-  std::vector<std::uint8_t> scatter_couples_blocks_;
-
   /// Material index of each local cell.
   crb::DeviceMemory<std::uint32_t> cell_materials_;
   /// Local node index of each local cell's first node, plus the node count.
@@ -99,17 +120,6 @@ private:
   crb::DeviceMemory<std::uint64_t> group_base_;
   /// FluxMomentLayout::GetMomentStride(g) of each group g.
   crb::DeviceMemory<std::uint32_t> group_stride_;
-  /// Start of each (material, moment, group) row in the sparse transfer matrices, plus the end.
-  crb::DeviceMemory<std::uint64_t> scatter_row_offsets_;
-  /// Source group of each sparse transfer-matrix entry.
-  crb::DeviceMemory<std::uint32_t> scatter_columns_;
-  /// Value of each sparse transfer-matrix entry.
-  crb::DeviceMemory<double> scatter_values_;
-  /// Dense production matrix of each fissionable material, by destination and then source group.
-  crb::DeviceMemory<double> production_;
-  /// Index of each material's matrix in production_, or the largest uint32 value for a material
-  /// that is not fissionable.
-  crb::DeviceMemory<std::uint32_t> production_index_;
   /// Harmonic degree of each moment group, the first moment of each, and the moments by degree.
   crb::DeviceMemory<std::uint32_t> ell_values_;
   crb::DeviceMemory<std::uint32_t> ell_moment_offsets_;

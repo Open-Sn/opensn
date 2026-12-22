@@ -154,6 +154,51 @@ ReferenceSourceMoments(const LBSProblem& problem, const std::vector<double>& phi
   return q;
 }
 
+// Returns the error of a problem with four groups and one groupset for each quadrature.
+std::string
+ConfigurationError(const std::vector<std::shared_ptr<AngularQuadrature>>& quadratures)
+{
+  constexpr int num_groups = 4;
+  const int groupset_size = num_groups / static_cast<int>(quadratures.size());
+  auto grid = BuildBoxMesh(1.0, 2, 0.0);
+  grid->SetUniformBlockID(0);
+  ParameterBlock groupsets("groupsets");
+  for (std::size_t gs = 0; gs < quadratures.size(); ++gs)
+  {
+    const int first = static_cast<int>(gs) * groupset_size;
+    ParameterBlock groupset(std::to_string(gs));
+    groupset.AddParameter(
+      ParameterBlock("groups_from_to", std::vector<int>{first, first + groupset_size - 1}));
+    groupset.AddParameter("angular_quadrature", quadratures[gs]);
+    groupsets.AddParameter(groupset);
+  }
+  groupsets.ChangeToArray();
+
+  ParameterBlock xs_entry("0");
+  xs_entry.AddParameter(ParameterBlock("block_ids", std::vector<int>{0}));
+  xs_entry.AddParameter("xs",
+                        LoadXS("NUM_GROUPS 4\nNUM_MOMENTS 1\n"
+                               "SIGMA_T_BEGIN\n0 1.0\n1 1.0\n2 1.0\n3 1.0\nSIGMA_T_END\n"));
+  ParameterBlock xs_map("xs_map");
+  xs_map.AddParameter(xs_entry);
+  xs_map.ChangeToArray();
+  ParameterBlock params;
+  params.AddParameter("mesh", grid);
+  params.AddParameter("num_groups", num_groups);
+  params.AddParameter(groupsets);
+  params.AddParameter(xs_map);
+
+  try
+  {
+    DiscreteOrdinatesProblem::Create(params);
+  }
+  catch (const std::invalid_argument& error)
+  {
+    return error.what();
+  }
+  return {};
+}
+
 } // namespace
 
 // Groupsets whose quadratures list different spherical harmonics, or the same harmonics in a
@@ -175,6 +220,22 @@ TEST(MakeSourceMomentsFromPhiTest, RejectsDifferentHarmonicsBetweenGroupsets)
   ASSERT_NE(standard->GetMomentToHarmonicsIndexMap(), galerkin->GetMomentToHarmonicsIndexMap());
   EXPECT_THROW(MakeProblem(standard, galerkin), std::invalid_argument);
   EXPECT_NO_THROW(MakeProblem(standard, standard));
+}
+
+// The error lists every groupset with other harmonics.
+TEST(MakeSourceMomentsFromPhiTest, ListsEveryGroupsetWithDifferentHarmonics)
+{
+  const auto standard = std::make_shared<GLCProductQuadrature3DXYZ>(4, 8, 1);
+  const auto galerkin = std::make_shared<GLCProductQuadrature3DXYZ>(
+    4, 8, 1, false, OperatorConstructionMethod::GALERKIN_THREE);
+  ASSERT_NE(standard->GetMomentToHarmonicsIndexMap(), galerkin->GetMomentToHarmonicsIndexMap());
+
+  const auto message = ConfigurationError({standard, galerkin, galerkin, standard});
+  for (int gs = 0; gs < 4; ++gs)
+  {
+    const auto text = "Groupset " + std::to_string(gs) + ": its quadrature selects different";
+    EXPECT_EQ(message.find(text) != std::string::npos, gs == 1 or gs == 2) << message;
+  }
 }
 
 // The form without an argument makes the source moments from phi_new: with phi_old different from

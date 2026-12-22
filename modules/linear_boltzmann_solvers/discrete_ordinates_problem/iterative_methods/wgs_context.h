@@ -73,10 +73,10 @@ struct WGSContext : public LinearSystemContext
 
   /**
    * Computes the transport part of the operator action, DL^-1 M S v, entirely on the GPU when the
-   * Krylov vectors live in device memory and the GPU builds the sources: the flux part of `v`
-   * feeds the source kernel directly, the sweep keeps its flux on the device, and only the delayed
-   * angular unknowns pass through the host. Returns false, changing nothing, when that path does
-   * not apply.
+   * Krylov vectors live in device memory and the GPU builds the built-in source. The flux part of
+   * `v` feeds the source kernel directly, the sweep keeps its flux on the device, and only the
+   * delayed angular unknowns pass through the host. Returns false, changing nothing, when that path
+   * does not apply.
    */
   bool DeviceTransportAction(Vec action_vector, Vec action);
 
@@ -144,11 +144,14 @@ struct WGSContext : public LinearSystemContext
    */
   std::span<double> GetSourceScratch(std::size_t size);
 
-  /// Frees the scratch buffer. Call only when no guard is active and no caller holds its address.
-  void ReleaseSourceScratch() { source_scratch_ = std::vector<double>(); }
+  /**
+   * Frees the scratch buffer and the problem's mass-weighted source. Call only between sweeps, when
+   * no guard is active and no caller holds the address of the scratch buffer.
+   */
+  void ReleaseSourceScratch();
 
   /**
-   * BUILD_SOURCE_MOMENTS_ON_DEVICE when GPU source moments are enabled and the source moments are
+   * BUILD_SOURCE_MOMENTS_ON_DEVICE when the built-in source uses the GPU and its moments are
    * redirected to scratch, so that the stale host block a GPU build leaves is discarded. Otherwise
    * no flags. Add the result only to the flags of the source function, not to those of the sweep.
    */

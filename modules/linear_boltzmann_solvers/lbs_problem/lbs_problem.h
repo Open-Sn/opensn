@@ -43,6 +43,15 @@ class MaterialSourceCarrier;
 template <typename T>
 class DeviceVectorMirror;
 
+/// Result of comparing the angular layout of one groupset in a restart file with the problem.
+enum class RestartLayoutStatus : unsigned int
+{
+  NO_DATA = 0,    ///< The file holds no angular data for the groupset.
+  UNVERIFIED = 1, ///< The file holds angular data but no layout, as in older files.
+  MATCHES = 2,
+  DIFFERS = 3
+};
+
 /// Throws std::invalid_argument listing `errors`, if there are any, prefixed by `name`.
 void ThrowConfigurationErrors(const std::string& name, const std::vector<std::string>& errors);
 
@@ -127,8 +136,9 @@ public:
   /**
    * Supported solution-vector operations. Those on phi and the source moments act on the whole
    * owned vectors and throw std::logic_error while a block is redirected (see
-   * GroupsetBlockedVector). The SetFrom operations throw std::invalid_argument unless the input has
-   * one entry per local flux-moment unknown.
+   * GroupsetBlockedVector). The SetFrom operations throw std::invalid_argument unless the input is
+   * a whole vector in the flux-moment layout, with FluxMomentLayout::GetStorageSize() entries.
+   * They copy the block entries and preserve the existing padding.
    */
   void ZeroPhi();
   /**
@@ -359,7 +369,9 @@ public:
   /**
    * Returns the index map of the local flux-moment vectors (phi, q, external-source moments, and
    * temporaries of the same size). Index these vectors only through this map or
-   * CellLBSView::MapDOF, which uses it. Valid after the problem is built.
+   * CellLBSView::MapDOF, which uses it. A whole vector has FluxMomentLayout::GetStorageSize()
+   * entries, which include zero pad entries between the groupset blocks. Valid after the problem
+   * is built.
    */
   const FluxMomentLayout& GetFluxMomentLayout() const { return flux_moment_layout_; }
 
@@ -639,6 +651,13 @@ protected:
   /// Initializes boundaries.
   virtual void InitializeBoundaries() {}
 
+  /**
+   * Installs a source that persists across runtime rebuilds and mode changes. An empty source
+   * restores the built-in source at the next rebuild. A custom source that wraps the built-in one
+   * keeps the built-in source of the mode in which it was created. To wrap the one of a new mode,
+   * change the mode, install an empty source, call RebuildRuntimeObjects, and create a new wrapper
+   * from GetActiveSetSourceFunction.
+   */
   void SetActiveSetSourceFunction(SetSourceFunction source_function);
 
   std::shared_ptr<FieldFunctionGridBased> CreateEmptyFieldFunction(const std::string& name) const;
@@ -649,9 +668,12 @@ protected:
                                   double power_normalization_target);
   virtual std::optional<std::vector<double>>
   ComputeDerivedFieldFunctionData(const std::string& xs_name) const;
+  /// Checks the angular layout of one groupset in one writer file, without MPI or logging.
+  virtual RestartLayoutStatus CheckRestartLayout(hid_t file_id, const LBSGroupset& gs) const;
   virtual bool ReadProblemRestartData(hid_t file_id,
                                       bool allow_transient_initialization_from_steady,
-                                      bool repartitioned);
+                                      bool repartitioned,
+                                      std::optional<bool> layout);
   virtual bool WriteProblemRestartData(hid_t file_id) const;
 
   /// A rank-local solution vector that restart data hold cell by cell, like the flux moments.

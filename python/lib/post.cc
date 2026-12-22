@@ -182,10 +182,9 @@ WrapPostprocessors(py::module& post)
         angular flux. The file must have been written by an adjoint problem after its solver
         finished.
     flux_moments_single_file : bool, optional
-        Read flux moments from the single file ``<prefix>.h5`` instead of the per-rank file
-        ``<prefix><rank>.h5``. Default False. Serial runs only: in a multi-rank run, reading the
-        flux moments (``Execute`` or ``ApplyKEigenvalueScaling``) raises ``ValueError`` before
-        any file is opened.
+        Read flux moments from the single file ``<prefix>.h5`` instead of the file set
+        ``<prefix><k>.h5``. Default False. A single file can be read on any number of ranks; it
+        must not record a set of more than one file.
 
     Raises
     ------
@@ -206,12 +205,17 @@ WrapPostprocessors(py::module& post)
     Notes
     -----
     Construction, :meth:`Execute`, and :meth:`ApplyKEigenvalueScaling` are collective. Every MPI
-    rank must construct the postprocessor with the same selections and call them together.
+    rank must construct the postprocessor with the same selections and call them together. The
+    flux-moment and angular-flux files may have been written by any number of ranks with any
+    partitioning of the same mesh; see :ref:`userguide_transport_state_files`.
 
     A term from the current state is read in place, not copied. A term read from a file is held
     in memory until :meth:`Execute` or :meth:`ApplyKEigenvalueScaling` returns: the angular flux
     of every groupset for sigma_t, or the flux moments otherwise. While the file is read, the
-    reader also holds the values as stored in the file.
+    ranks exchange its values in rounds. In each round a rank packs up to 64 MiB of values to
+    send, or the values of one cell if that cell alone is larger. While it packs them it holds
+    them up to three times (as read from the file, as records, and packed), so its peak is about
+    three times the packed amount, plus the values that the other ranks send it.
     )"
   );
   xs_sens.def(

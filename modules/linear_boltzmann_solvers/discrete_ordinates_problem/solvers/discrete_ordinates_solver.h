@@ -71,6 +71,9 @@ protected:
    */
   [[nodiscard]] ScopedRestore ApplyAGSSettings() const;
 
+  /// Reserve sweep buffers for the solve. The guard frees them on exit.
+  [[nodiscard]] ScopedRestore PrepareSweepBuffers() const;
+
   /**
    * Returns whether `phi` can be the fundamental k-eigenvalue mode: the fraction of the cell
    * fission productions with the less common sign is at most kFundamentalModeTolerance. Otherwise

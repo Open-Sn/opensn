@@ -7,7 +7,11 @@ Time-dependent boundary-condition regression tests.
 The cases use small absorber problems and compare equivalent boundary formulations where possible.
 Zero-inflow and validation cases provide analytic checks for the inactive-boundary behavior and
 input.
+The option sweep_type selects "AAH" (default) or "CBC".
 """
+
+# Equivalent boundary inputs must give the same flux within 1e-10, inactive boundaries must give
+# zero flux, and invalid input must be rejected.
 
 import math
 import os
@@ -107,6 +111,7 @@ def make_1d_problem(boundary_conditions, num_groups=1, n_polar=4):
             "verbose_inner_iterations": False,
             "verbose_outer_iterations": False,
         },
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
 

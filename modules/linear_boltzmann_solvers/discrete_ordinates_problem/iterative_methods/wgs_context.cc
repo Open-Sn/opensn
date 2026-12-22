@@ -161,6 +161,7 @@ bool
 WGSContext::DeviceTransportAction(Vec action_vector, Vec action)
 {
   if (not device_krylov or not KeepsSweepFluxOnDevice() or
+      not do_problem.IsBuiltinSource(set_source_function) or
       not UseDeviceSourceMoments(do_problem.UseGPUs()) or
       not do_problem.SupportsDeviceSourceMoments(lhs_src_scope_))
     return false;
@@ -285,7 +286,9 @@ WGSContext::RedirectSourceMoments(bool zero,
 SourceFlags
 WGSContext::DeviceSourceFlags() const
 {
-  if (UseDeviceSourceMoments(do_problem.UseGPUs()) and do_problem.GetQMomentsLocal().IsRedirected())
+  if (UseDeviceSourceMoments(do_problem.UseGPUs()) and
+      do_problem.IsBuiltinSource(set_source_function) and
+      do_problem.GetQMomentsLocal().IsRedirected())
     return BUILD_SOURCE_MOMENTS_ON_DEVICE;
   return {};
 }
@@ -297,6 +300,13 @@ WGSContext::GetSourceScratch(std::size_t size)
   if (source_scratch_.size() < size)
     source_scratch_ = std::vector<double>(size, 0.0);
   return {source_scratch_.data(), size};
+}
+
+void
+WGSContext::ReleaseSourceScratch()
+{
+  source_scratch_ = std::vector<double>();
+  do_problem.FreeMassWeightedSource();
 }
 
 ScopedRestore

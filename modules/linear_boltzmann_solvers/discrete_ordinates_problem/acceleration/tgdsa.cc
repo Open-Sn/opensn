@@ -71,9 +71,10 @@ TGDSA::Init(DiscreteOrdinatesProblem& do_problem, LBSGroupset& groupset)
     }
 
     // Create solver
-    const auto lbs_name = do_problem.GetName();
+    // With `_` appended, the name is the PETSc options prefix of the solver.
     const auto& unit_cell_matrices = do_problem.GetUnitCellMatrices();
-    auto solver = std::make_shared<DiffusionMIPSolver>(std::string(lbs_name + "_TGDSA"),
+    auto solver = std::make_shared<DiffusionMIPSolver>(do_problem.GetName() + "_gs" +
+                                                         std::to_string(groupset.id) + "_tgdsa",
                                                        sdm,
                                                        uk_man,
                                                        bcs,
