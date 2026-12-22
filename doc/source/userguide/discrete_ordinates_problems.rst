@@ -1248,8 +1248,11 @@ first-collision source. The generating and consuming problems must have:
 * sufficient stored moment order for the collided scattering order.
 
 The mesh may be repartitioned for the collided calculation because matching is
-performed using global cell IDs. Cross sections cannot be replaced through
-``SetXSMap`` after a problem has loaded an uncollided file.
+performed using global cell IDs. A file that is missing, not HDF5, or
+incompatible on one rank only is refused on every rank, with the error of the
+lowest failing rank, both when the problem is constructed and when the file is
+read again during and after the solve. Cross sections cannot be replaced
+through ``SetXSMap`` after a problem has loaded an uncollided file.
 
 Supported problem mode
 ----------------------
@@ -1286,13 +1289,50 @@ recombined total:
    \Phi = \Phi^u + \Phi^c.
 
 The uncollided HDF5 file also stores its production, removal, and outflow
-rates. The steady-state solver incorporates the uncollided production and
-outflow when reporting the combined problem balance. Reflected image sources
-are projected directly from ray traces evaluated at every finite-element
-volume quadrature point and are not near-source corrected. The generator
-stores the integrated vacuum outflow for combined balance accounting. The
-near-source correction rescales the physical source's uncollided flux moments
-and outgoing currents together, as specified by the published algorithm.
+rates as scalar attributes. The steady-state solver incorporates the uncollided
+production and outflow when reporting the combined problem balance. Reflected
+image sources are projected directly from ray traces evaluated at every
+finite-element volume quadrature point and are not near-source corrected. The
+generator stores the integrated vacuum outflow for combined balance accounting.
+The near-source correction rescales the physical source's uncollided flux
+moments and outgoing currents together, as specified by the published
+algorithm.
+
+The generator also writes the production and outflow rates in each group, as
+the datasets ``production by group`` and ``out-flow by group``, one entry per
+group. The scalar attributes are the sums of these entries over the groups,
+taken in group order, so a reader that sums them in that order finds them
+equal. A problem whose groups have particle types (see :doc:`materials_xs`)
+uses them to split the uncollided rates by species: the
+uncollided source in a species' groups is added to that species'
+``production_rate``, and the uncollided outflow in those groups to its
+``outflow_rate``, which is also reported on its own as the species'
+``uncollided_outflow_rate``, in the table of
+:py:meth:`ComputeBalanceTable` and in its Python dictionary. The species'
+``uncollided_outflow_rate`` values add up to the total's for a file that
+OpenSn generated. For a loaded file, the total is the scalar attribute and the
+species rows sum the dataset entries, which the reader accepts when they agree
+as described below, so near a cancellation the sum over the species can differ
+from the total by more than 1e-12 of the net outflow. As in the total,
+neither uncollided rate is scaled by the integral measure of the call.
+
+A file that holds neither dataset, as one written before they existed does, is
+refused when the collided problem loads it if the problem's groups have
+particle types; regenerate the file. A problem without particle types accepts
+such a file and ignores the datasets of one that has them. A file that holds
+only one of the two datasets, or a dataset whose length differs from the number
+of groups, is refused for every problem. So is a file in which an entry of
+either dataset is not finite (a negative outflow is accepted), or in which the
+entries of a dataset do not sum to the scalar attribute (``production`` or
+``out-flow``) within a relative difference of 1e-12 of the larger of the
+attribute and the sum of the magnitudes of the entries. The comparison is made
+on values scaled by a power of two, so a dataset whose plain sum would overflow
+is still compared. A problem whose groups have particle types also refuses a
+file in which the entries of a dataset, summed over the groups of one species
+in group order, are not finite; the error names the dataset and the species.
+Only the datasets are read; an attribute of the same name is never used in
+their place. A refusal is raised on every rank, with the error of the lowest
+rank that failed.
 
 The PWLD flux can be negative on the outgoing faces of optically thick cells at
 a vacuum boundary, far from the source where the uncollided flux is small. The
@@ -1372,6 +1412,9 @@ rate from simulated groups into the omitted groups, using the transposed
 matrix for an adjoint solve. The balance subtracts this loss separately
 from ``absorption_rate``, which still refers to the full material. If all
 material groups are simulated, the table omits this entry.
+In a typed problem each species table holds its own share, the transfers into
+omitted groups of the same species, and the total absorption is net of the
+transfers into omitted groups of other species (see :doc:`solvers`).
 
 Example:
 

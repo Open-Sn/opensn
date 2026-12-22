@@ -850,5 +850,279 @@
         "abs_tol": 0.5
       }
     ]
+  },
+  {
+    "file": "transport_1d_cepxs_species_balance.py",
+    "comment": "Balance tables per particle species of the coupled CEPXS tungsten library of iv1a (electron, photon and positron groups, labeled) under a normal electron beam, without CSDA: the total balance first (converged solve), then each species closes and the species add up to the totals",
+    "outfileprefix": "transport_1d_cepxs_species_balance_w",
+    "num_procs": 1,
+    "args": ["library=\"W\""],
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "CSB_W_TOTAL_BALANCE_REL=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "CSB_W_SPECIES_ORDER=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSB_W_INFLOW=", "goldvalue": 1.0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CSB_W_CLOSURE_MAX=", "goldvalue": 0, "abs_tol": 1e-08},
+      {"type": "KeyValuePair", "key": "CSB_W_IDENTITY_MAX=", "goldvalue": 0, "abs_tol": 1e-12}
+    ]
+  },
+  {
+    "file": "transport_1d_cepxs_species_balance.py",
+    "comment": "Same as transport_1d_cepxs_species_balance_w on two ranks",
+    "outfileprefix": "transport_1d_cepxs_species_balance_w_np2",
+    "num_procs": 2,
+    "args": ["library=\"W\""],
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "CSB_W_TOTAL_BALANCE_REL=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "CSB_W_SPECIES_ORDER=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSB_W_INFLOW=", "goldvalue": 1.0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CSB_W_CLOSURE_MAX=", "goldvalue": 0, "abs_tol": 1e-08},
+      {"type": "KeyValuePair", "key": "CSB_W_IDENTITY_MAX=", "goldvalue": 0, "abs_tol": 1e-12}
+    ]
+  },
+  {
+    "file": "transport_1d_cepxs_species_balance.py",
+    "comment": "Balance tables per particle species of the standard copper library of ii3d (electron and photon groups, labeled) under a normal electron beam, without CSDA: the total balance, each species closes and the species add up to the totals",
+    "outfileprefix": "transport_1d_cepxs_species_balance_cu",
+    "num_procs": 1,
+    "args": ["library=\"CU\""],
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "CSB_CU_TOTAL_BALANCE_REL=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "CSB_CU_SPECIES_ORDER=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSB_CU_INFLOW=", "goldvalue": 1.0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CSB_CU_CLOSURE_MAX=", "goldvalue": 0, "abs_tol": 1e-08},
+      {"type": "KeyValuePair", "key": "CSB_CU_IDENTITY_MAX=", "goldvalue": 0, "abs_tol": 1e-12}
+    ]
+  },
+  {
+    "file": "transport_1d_cepxs_species_balance.py",
+    "comment": "Same as transport_1d_cepxs_species_balance_cu on two ranks",
+    "outfileprefix": "transport_1d_cepxs_species_balance_cu_np2",
+    "num_procs": 2,
+    "args": ["library=\"CU\""],
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "CSB_CU_TOTAL_BALANCE_REL=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "CSB_CU_SPECIES_ORDER=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSB_CU_INFLOW=", "goldvalue": 1.0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CSB_CU_CLOSURE_MAX=", "goldvalue": 0, "abs_tol": 1e-08},
+      {"type": "KeyValuePair", "key": "CSB_CU_IDENTITY_MAX=", "goldvalue": 0, "abs_tol": 1e-12}
+    ]
+  },
+  {
+    "file": "transport_1d_cepxs_species_balance.py",
+    "comment": "CSDA particle balance of the CSDA copper library of ii3d labeled electron and photon under a normal electron beam: the total absorption stays net of the transfers between species, so the balance vanishes",
+    "outfileprefix": "transport_1d_cepxs_species_balance_cu_csda",
+    "num_procs": 1,
+    "args": ["library=\"CU_CSDA\""],
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "CSB_CU_CSDA_PARTICLE_BALANCE=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "CSB_CU_CSDA_INFLOW=", "goldvalue": 1.0, "abs_tol": 1e-12}
+    ]
+  },
+  {
+    "file": "transport_1d_cepxs_species_balance.py",
+    "comment": "Same as transport_1d_cepxs_species_balance_cu_csda on two ranks",
+    "outfileprefix": "transport_1d_cepxs_species_balance_cu_csda_np2",
+    "num_procs": 2,
+    "args": ["library=\"CU_CSDA\""],
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "CSB_CU_CSDA_PARTICLE_BALANCE=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "CSB_CU_CSDA_INFLOW=", "goldvalue": 1.0, "abs_tol": 1e-12}
+    ]
+  },
+  {
+    "file": "csda_species_balance.py",
+    "comment": "CSDA balance entries per particle species: the labeled Cu CSDA library of ii3d (electron, photon) under a beam, the csda_charge_sign fixture (electron, photon, positron; positron source), and a fixture whose photon net cross-species transfer is negative (a negative positron-to-photon entry); species particle and energy balances, the deposition and energy identities, the dictionary layout, rates against flux integrals, the relative balances with the sources halved, and the logged CSDA lines",
+    "num_procs": 1,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "CSS_CU_LAYOUT=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSS_CU_PARTICLE_BALANCE_RATIO=", "goldvalue": 0, "abs_tol": 1.0},
+      {"type": "KeyValuePair", "key": "CSS_CU_ENERGY_BALANCE_RATIO=", "goldvalue": 0, "abs_tol": 1.0},
+      {"type": "KeyValuePair", "key": "CSS_CU_IDENTITY_MAX=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CSS_SIGN_LAYOUT=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSS_SIGN_PARTICLE_BALANCE_RATIO=", "goldvalue": 0, "abs_tol": 1.0},
+      {"type": "KeyValuePair", "key": "CSS_SIGN_ENERGY_BALANCE_RATIO=", "goldvalue": 0, "abs_tol": 1.0},
+      {"type": "KeyValuePair", "key": "CSS_SIGN_IDENTITY_MAX=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CSS_SIGN_SPECIES_BALANCE_MAX=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "CSS_NEG_LAYOUT=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSS_NEG_PARTICLE_BALANCE_RATIO=", "goldvalue": 0, "abs_tol": 1.0},
+      {"type": "KeyValuePair", "key": "CSS_NEG_ENERGY_BALANCE_RATIO=", "goldvalue": 0, "abs_tol": 1.0},
+      {"type": "KeyValuePair", "key": "CSS_NEG_IDENTITY_MAX=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CSS_NEG_SPECIES_BALANCE_MAX=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "CSS_SIGN_DEPOSITION_SPLIT=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CSS_NEG_PHOTON_TRANSFER_NEGATIVE=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSS_NEG_HAND_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "CSS_NEG_DEFICIT_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "FloatCompare", "key": "Cross-species transfer rate", "wordnum": 7, "gold": -0.6657878434415, "rel_tol": 1e-06, "skip_lines_until": "Balance table, photon:"},
+      {"type": "FloatCompare", "key": "CSDA particle balance", "wordnum": 7, "gold": 0.0, "abs_tol": 1e-09, "skip_lines_until": "Balance table, photon:"},
+      {"type": "FloatCompare", "key": "CSDA energy balance", "wordnum": 7, "gold": 0.0, "abs_tol": 1e-09, "skip_lines_until": "Balance table, positron:"},
+      {"type": "KeyValuePair", "key": "CSS_ONE_DISTINCT=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "FloatCompare", "key": "CSDA particle balance", "wordnum": 7, "gold": 0.2802843, "rel_tol": 1e-06, "skip_lines_until": "Balance table, electron:"},
+      {"type": "FloatCompare", "key": "CSDA energy balance", "wordnum": 7, "gold": 0.204655, "rel_tol": 1e-06, "skip_lines_until": "Balance table, electron:"}
+    ]
+  },
+  {
+    "file": "csda_species_balance.py",
+    "comment": "Same as csda_species_balance on two ranks",
+    "num_procs": 2,
+    "outfileprefix": "csda_species_balance_np2",
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "CSS_CU_LAYOUT=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSS_CU_PARTICLE_BALANCE_RATIO=", "goldvalue": 0, "abs_tol": 1.0},
+      {"type": "KeyValuePair", "key": "CSS_CU_ENERGY_BALANCE_RATIO=", "goldvalue": 0, "abs_tol": 1.0},
+      {"type": "KeyValuePair", "key": "CSS_CU_IDENTITY_MAX=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CSS_SIGN_LAYOUT=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSS_SIGN_PARTICLE_BALANCE_RATIO=", "goldvalue": 0, "abs_tol": 1.0},
+      {"type": "KeyValuePair", "key": "CSS_SIGN_ENERGY_BALANCE_RATIO=", "goldvalue": 0, "abs_tol": 1.0},
+      {"type": "KeyValuePair", "key": "CSS_SIGN_IDENTITY_MAX=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CSS_SIGN_SPECIES_BALANCE_MAX=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "CSS_NEG_LAYOUT=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSS_NEG_PARTICLE_BALANCE_RATIO=", "goldvalue": 0, "abs_tol": 1.0},
+      {"type": "KeyValuePair", "key": "CSS_NEG_ENERGY_BALANCE_RATIO=", "goldvalue": 0, "abs_tol": 1.0},
+      {"type": "KeyValuePair", "key": "CSS_NEG_IDENTITY_MAX=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CSS_NEG_SPECIES_BALANCE_MAX=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "CSS_SIGN_DEPOSITION_SPLIT=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CSS_NEG_PHOTON_TRANSFER_NEGATIVE=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSS_NEG_HAND_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "CSS_NEG_DEFICIT_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "FloatCompare", "key": "Cross-species transfer rate", "wordnum": 7, "gold": -0.6657878434415, "rel_tol": 1e-06, "skip_lines_until": "Balance table, photon:"},
+      {"type": "FloatCompare", "key": "CSDA particle balance", "wordnum": 7, "gold": 0.0, "abs_tol": 1e-09, "skip_lines_until": "Balance table, photon:"},
+      {"type": "FloatCompare", "key": "CSDA energy balance", "wordnum": 7, "gold": 0.0, "abs_tol": 1e-09, "skip_lines_until": "Balance table, positron:"},
+      {"type": "KeyValuePair", "key": "CSS_ONE_DISTINCT=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "FloatCompare", "key": "CSDA particle balance", "wordnum": 7, "gold": 0.2802843, "rel_tol": 1e-06, "skip_lines_until": "Balance table, electron:"},
+      {"type": "FloatCompare", "key": "CSDA energy balance", "wordnum": 7, "gold": 0.204655, "rel_tol": 1e-06, "skip_lines_until": "Balance table, electron:"}
+    ]
+  },
+  {
+    "file": "csda_annihilation_species.py",
+    "comment": "Positron annihilation photons in the species balance tables: a cross-species transfer of the photon species at the photon group's center energy, counted once in the totals, keys on the photon only, against flux integrals; the species map labels an untyped block, splits adjacent electron and positron groups, and is left unknown when materials conflict",
+    "num_procs": 1,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "CAS_ANN_LAYOUT=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CAS_ANN_HAND_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CAS_ANN_PAIR_ERR=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CAS_ANN_TOTAL_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CAS_ANN_BALANCE_MAX=", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "CAS_ANN_ANNIHILATION=", "goldvalue": 1.718125357051, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "CAS_ELE_LAYOUT=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CAS_ELE_SOURCE_ERR=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CAS_ELE_DEPOSITION_POSITIVE=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CAS_ELE_POSITRON_MAX=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CAS_ELE_HAS_KEY=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CAS_ELE_BALANCE_MAX=", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "CAS_REF_PREFIX=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CAS_REF_CONFLICT=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CAS_REF_SPLIT=", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "csda_annihilation_species.py",
+    "comment": "Same as csda_annihilation_species on two ranks",
+    "num_procs": 2,
+    "outfileprefix": "csda_annihilation_species_np2",
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "CAS_ANN_LAYOUT=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CAS_ANN_HAND_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CAS_ANN_PAIR_ERR=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CAS_ANN_TOTAL_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CAS_ANN_BALANCE_MAX=", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "CAS_ANN_ANNIHILATION=", "goldvalue": 1.718125357051, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "CAS_ELE_LAYOUT=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CAS_ELE_SOURCE_ERR=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CAS_ELE_DEPOSITION_POSITIVE=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CAS_ELE_POSITRON_MAX=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CAS_ELE_HAS_KEY=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CAS_ELE_BALANCE_MAX=", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "CAS_REF_PREFIX=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CAS_REF_CONFLICT=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CAS_REF_SPLIT=", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "csda_annihilation_species.py",
+    "comment": "Same as csda_annihilation_species on four ranks",
+    "num_procs": 4,
+    "outfileprefix": "csda_annihilation_species_np4",
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "CAS_ANN_LAYOUT=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CAS_ANN_HAND_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CAS_ANN_PAIR_ERR=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CAS_ANN_TOTAL_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CAS_ANN_BALANCE_MAX=", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "CAS_ANN_ANNIHILATION=", "goldvalue": 1.718125357051, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "CAS_ELE_LAYOUT=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CAS_ELE_SOURCE_ERR=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CAS_ELE_DEPOSITION_POSITIVE=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CAS_ELE_POSITRON_MAX=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "CAS_ELE_HAS_KEY=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CAS_ELE_BALANCE_MAX=", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "CAS_REF_PREFIX=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CAS_REF_CONFLICT=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CAS_REF_SPLIT=", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "csda_particle_types_reload.py",
+    "comment": "A cross section reloaded in place after initialization and the CSDA charge-deposition fields of the csda_charge_sign problem: a reload that keeps the species gives bitwise equal fields; a reload that swaps the electron and positron blocks is refused by the nodal and cell-averaged charge terms, csda_charge_deposition, a field update, and the balance table, and a reload of one material only is refused; after SetXSMap and a new solve the terms change sign",
+    "num_procs": 1,
+    "outfileprefix": "csda_particle_types_reload_np1",
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "CSDA_RL_SAME_BITWISE=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_TERM_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_TERM_CELLAVG_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_CHARGE_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_UPDATE_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_TABLE_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_MIXED_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_RESTORED_BITWISE=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_SETXSMAP_SIGN=", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "csda_particle_types_reload.py",
+    "comment": "Same as csda_particle_types_reload on two ranks",
+    "num_procs": 2,
+    "outfileprefix": "csda_particle_types_reload_np2",
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "CSDA_RL_SAME_BITWISE=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_TERM_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_TERM_CELLAVG_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_CHARGE_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_UPDATE_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_TABLE_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_MIXED_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_RESTORED_BITWISE=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_SETXSMAP_SIGN=", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "csda_particle_types_reload.py",
+    "comment": "Same as csda_particle_types_reload on four ranks",
+    "num_procs": 4,
+    "outfileprefix": "csda_particle_types_reload_np4",
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "CSDA_RL_SAME_BITWISE=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_TERM_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_TERM_CELLAVG_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_CHARGE_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_UPDATE_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_TABLE_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_MIXED_REFUSED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_RESTORED_BITWISE=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CSDA_RL_SETXSMAP_SIGN=", "goldvalue": 1, "abs_tol": 0}
+    ]
   }
 ]

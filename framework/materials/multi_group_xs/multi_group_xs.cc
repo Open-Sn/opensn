@@ -6,12 +6,46 @@
 #include "framework/logging/log.h"
 #include <algorithm>
 #include <cmath>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <utility>
 
 namespace opensn
 {
+
+std::string
+ParticleTypeName(const ParticleType type)
+{
+  switch (type)
+  {
+    case ParticleType::NEUTRON:
+      return "neutron";
+    case ParticleType::PHOTON:
+      return "photon";
+    case ParticleType::ELECTRON:
+      return "electron";
+    case ParticleType::POSITRON:
+      return "positron";
+    case ParticleType::UNKNOWN:
+      break;
+  }
+  return "unknown";
+}
+
+std::optional<ParticleType>
+ParticleTypeFromName(const std::string& name)
+{
+  if (name == "neutron")
+    return ParticleType::NEUTRON;
+  if (name == "photon")
+    return ParticleType::PHOTON;
+  if (name == "electron")
+    return ParticleType::ELECTRON;
+  if (name == "positron")
+    return ParticleType::POSITRON;
+  return std::nullopt;
+}
 
 bool
 MultiGroupXS::EnergyGroupBoundsMatch(const std::pair<double, double>& a,
@@ -128,6 +162,34 @@ MultiGroupXS::Combine(
     if (xs->IsFissionable())
       n_precs += xs->GetPrecursors().size();
   } // for cross section
+
+  // Combined with typed inputs, an input without particle types must not transfer between groups
+  // of different species: an absorption inferred without particle types subtracts such a transfer
+  // as scattering, where the combined species make it a loss of the sending species. The rule
+  // applies whether or not the absorption was given, which an input does not record. Unknown
+  // entries form a species of their own.
+  const auto is_unknown = [](const ParticleType type) { return type == ParticleType::UNKNOWN; };
+  if (not std::all_of(mgxs.particle_types_.begin(), mgxs.particle_types_.end(), is_unknown))
+    for (size_t x = 0; x < xsecs.size(); ++x)
+    {
+      const auto& types = xsecs[x]->particle_types_;
+      if (types.size() == n_grps and not std::all_of(types.begin(), types.end(), is_unknown))
+        continue;
+      const auto& transfer_matrices = xsecs[x]->GetTransferMatrices(false);
+      if (transfer_matrices.empty())
+        continue;
+      const auto& S0 = transfer_matrices.front();
+      for (unsigned int g_to = 0; g_to < n_grps; ++g_to)
+        for (const auto& [_, g_from, value] : S0.Row(g_to))
+          OpenSnLogicalErrorIf(
+            value != 0.0 and mgxs.particle_types_[g_from] != mgxs.particle_types_[g_to],
+            "Cross section " + std::to_string(x) +
+              " of the combination has no particle types but transfers from group " +
+              std::to_string(g_from) + " to group " + std::to_string(g_to) + ", between " +
+              ParticleTypeName(mgxs.particle_types_[g_from]) + " and " +
+              ParticleTypeName(mgxs.particle_types_[g_to]) +
+              " groups of the combined cross section; label it.");
+    }
 
   // Check that the fissile and precursor densities are greater than
   // machine precision. If this condition is not met, the material is assumed
@@ -310,6 +372,22 @@ MultiGroupXS::Combine(
       }
     }
   } // for cross sections
+
+  // An input without particle types takes the species of the others, so its fission data must,
+  // like those of a typed input, vanish outside the neutron groups of the combination.
+  if (not std::all_of(mgxs.particle_types_.begin(), mgxs.particle_types_.end(), is_unknown))
+  {
+    try
+    {
+      mgxs.CheckFissionData(mgxs.particle_types_);
+    }
+    catch (const std::invalid_argument& err)
+    {
+      throw std::invalid_argument(std::string("Combined cross sections: ") + err.what() +
+                                  " An input without particle types takes the species of the "
+                                  "others.");
+    }
+  }
 
   mgxs.custom_xs_ = std::move(combined_custom_xs);
   if (not has_energy_deposition)
@@ -549,48 +627,123 @@ MultiGroupXS::GetByName(const std::string& xs_name) const
 }
 
 void
+MultiGroupXS::CheckFissionParticleTypes(
+  const std::vector<ParticleType>& particle_types,
+  const std::vector<std::pair<std::string, const std::vector<double>*>>& data,
+  const std::string& matrix_name,
+  const std::vector<std::vector<double>>& matrix)
+{
+  if (particle_types.empty())
+    return;
+  // Groups of a known species other than neutron. Unknown entries, and groups beyond
+  // particle_types, are not checked.
+  const auto is_excluded = [&particle_types](const size_t g)
+  {
+    return g < particle_types.size() and particle_types[g] != ParticleType::UNKNOWN and
+           particle_types[g] != ParticleType::NEUTRON;
+  };
+
+  for (const auto& [what, values] : data)
+    for (size_t g = 0; g < values->size(); ++g)
+      if ((*values)[g] != 0.0 and is_excluded(g))
+      {
+        const auto species = ParticleTypeName(particle_types[g]);
+        const char* const article = species == "electron" ? "an " : "a ";
+        std::ostringstream err;
+        err << what << " is nonzero in group " << g << ", " << article << species
+            << " group. Fission data must vanish outside the neutron groups.";
+        throw std::invalid_argument(err.str());
+      }
+
+  for (size_t i = 0; i < matrix.size(); ++i)
+    for (size_t j = 0; j < matrix[i].size(); ++j)
+      if (matrix[i][j] != 0.0 and (is_excluded(i) or is_excluded(j)))
+      {
+        std::ostringstream err;
+        err << matrix_name << " entry (" << i << ", " << j
+            << ") is nonzero outside the neutron groups. Fission data must vanish outside the "
+               "neutron groups.";
+        throw std::invalid_argument(err.str());
+      }
+}
+
+void
+MultiGroupXS::CheckFissionData(const std::vector<ParticleType>& particle_types) const
+{
+  std::vector<std::pair<std::string, const std::vector<double>*>> data = {
+    {"sigma_f", &sigma_f_},
+    {"nu_sigma_f", &nu_sigma_f_},
+    {"nu_prompt_sigma_f", &nu_prompt_sigma_f_},
+    {"nu_delayed_sigma_f", &nu_delayed_sigma_f_},
+    {"chi", &chi_}};
+  for (size_t j = 0; j < precursors_.size(); ++j)
+    data.emplace_back("chi_delayed of precursor " + std::to_string(j),
+                      &precursors_[j].emission_spectrum);
+  CheckFissionParticleTypes(particle_types, data, "production matrix", production_matrix_);
+}
+
+void
 MultiGroupXS::ComputeAbsorption()
 {
-  sigma_a_.assign(num_groups_, 0.0);
+  if (not transfer_matrices_.empty())
+    log.Log0Warning() << "Estimating absorption from the transfer matrices";
+
+  sigma_a_ = InferAbsorption(particle_types_);
+
+  // TODO: Should negative absorption be allowed?
+  if (not transfer_matrices_.empty())
+    for (unsigned int g = 0; g < num_groups_; ++g)
+      if (sigma_a_[g] < 0.0)
+        log.Log0Warning() << "Negative absorption cross section encountered in group " << g
+                          << " when estimating from the transfer matrices";
+}
+
+std::vector<double>
+MultiGroupXS::InferAbsorption(const std::vector<ParticleType>& particle_types) const
+{
+  std::vector<double> sigma_a(num_groups_, 0.0);
 
   // Compute for a pure absorber
   if (transfer_matrices_.empty())
   {
     for (unsigned int g = 0; g < num_groups_; ++g)
-      sigma_a_[g] = sigma_t_[g];
+      sigma_a[g] = sigma_t_[g];
+    return sigma_a;
   }
 
-  // Estimate from a transfer matrix
-  else
-  {
-    log.Log0Warning() << "Estimating absorption from the transfer matrices";
+  // Estimate from a transfer matrix. With particle types, a transfer to a group of another species
+  // is a production of that species, not scattering, so only the transfers to groups of the same
+  // species are subtracted. Unknown entries form a species of their own.
+  const bool typed =
+    std::any_of(particle_types.begin(),
+                particle_types.end(),
+                [](const ParticleType type) { return type != ParticleType::UNKNOWN; });
+  OpenSnLogicalErrorIf(typed and particle_types.size() != num_groups_,
+                       "Particle types must have one entry per group.");
 
-    const auto& S0 = transfer_matrices_.front();
-    for (unsigned int g = 0; g < num_groups_; ++g)
+  const auto& S0 = transfer_matrices_.front();
+  for (unsigned int g = 0; g < num_groups_; ++g)
+  {
+    // Estimate the scattering cross section
+    double sigma_s = 0.0;
+    for (size_t row = 0; row < S0.GetNumRows(); ++row)
     {
-      // Estimate the scattering cross section
-      double sigma_s = 0.0;
-      for (size_t row = 0; row < S0.GetNumRows(); ++row)
+      if (typed and particle_types[row] != particle_types[g])
+        continue;
+      const auto& cols = S0.rowI_indices[row];
+      const auto& vals = S0.rowI_values[row];
+      for (size_t t = 0; t < cols.size(); ++t)
       {
-        const auto& cols = S0.rowI_indices[row];
-        const auto& vals = S0.rowI_values[row];
-        for (size_t t = 0; t < cols.size(); ++t)
+        if (cols[t] == g)
         {
-          if (cols[t] == g)
-          {
-            sigma_s += vals[t];
-            break;
-          }
+          sigma_s += vals[t];
+          break;
         }
       }
-      sigma_a_[g] = sigma_t_[g] - sigma_s;
-
-      // TODO: Should negative absorption be allowed?
-      if (sigma_a_[g] < 0.0)
-        log.Log0Warning() << "Negative absorption cross section encountered in group " << g
-                          << " when estimating from the transfer matrices";
-    } // for g
-  } // if scattering present
+    }
+    sigma_a[g] = sigma_t_[g] - sigma_s;
+  } // for g
+  return sigma_a;
 }
 
 void

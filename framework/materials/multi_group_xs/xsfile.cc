@@ -64,6 +64,21 @@ XSFile::Read()
   const auto IsFinite = [](double x) { return std::isfinite(x); };
   const auto IsFiniteVector = [&](const std::vector<double>& v)
   { return std::all_of(v.begin(), v.end(), IsFinite); };
+  // Divides a nonnegative spectrum with a nonzero entry by its sum. A spectrum whose sum overflows
+  // is first divided by its largest entry, so that its sum is finite and its largest entry stays
+  // nonzero; the arithmetic of any other spectrum is unchanged.
+  const auto normalize = [](std::vector<double>& spectrum)
+  {
+    if (not std::isfinite(std::accumulate(spectrum.begin(), spectrum.end(), 0.0)))
+    {
+      const double largest = *std::max_element(spectrum.begin(), spectrum.end());
+      for (auto& x : spectrum)
+        x /= largest;
+    }
+    const auto sum = std::accumulate(spectrum.begin(), spectrum.end(), 0.0);
+    std::transform(
+      spectrum.begin(), spectrum.end(), spectrum.begin(), [sum](double& x) { return x / sum; });
+  };
 
   while (std::getline(file_, line))
   {
@@ -167,6 +182,17 @@ XSFile::Read()
         // Compute inverse velocity
         for (unsigned int g = 0; g < num_groups_; ++g)
           inv_velocity_[g] = 1.0 / inv_velocity_[g];
+      }
+
+      //
+      // Particle species of the groups
+      //
+
+      if (fw == "PARTICLE_TYPES_BEGIN")
+      {
+        require_num_groups();
+        mark_unique_section("PARTICLE_TYPES");
+        ReadParticleTypes("PARTICLE_TYPES", particle_types_, num_groups_, f, ls, ln);
       }
 
       //
@@ -366,9 +392,7 @@ XSFile::Read()
                              "Steady-state fission spectrum values must be finite.");
 
         // Normalizing
-        const auto sum = std::accumulate(chi_.begin(), chi_.end(), 0.0);
-        std::transform(
-          chi_.begin(), chi_.end(), chi_.begin(), [sum](double& x) { return x / sum; });
+        normalize(chi_);
       } // if chi
 
       if (fw == "CHI_PROMPT_BEGIN")
@@ -384,11 +408,7 @@ XSFile::Read()
                              "Prompt fission spectrum values must be finite.");
 
         // Normalizing
-        const auto sum = std::accumulate(chi_prompt_.begin(), chi_prompt_.end(), 0.0);
-        std::transform(chi_prompt_.begin(),
-                       chi_prompt_.end(),
-                       chi_prompt_.begin(),
-                       [sum](double& x) { return x / sum; });
+        normalize(chi_prompt_);
 
       } // if prompt chi
 
@@ -420,12 +440,7 @@ XSFile::Read()
                                  " must be finite.");
 
           // normalizing
-          const auto sum =
-            std::accumulate(emission_spectra_[j].begin(), emission_spectra_[j].end(), 0.0);
-          std::transform(emission_spectra_[j].begin(),
-                         emission_spectra_[j].end(),
-                         emission_spectra_[j].begin(),
-                         [sum](double& x) { return x / sum; });
+          normalize(emission_spectra_[j]);
         }
       } // if delayed chi
 
@@ -506,7 +521,7 @@ XSFile::Read()
         fw == "CHI_PROMPT_BEGIN" or fw == "CHI_DELAYED_BEGIN" or
         fw == "PRECURSOR_DECAY_CONSTANTS_BEGIN" or fw == "PRECURSOR_FRACTIONAL_YIELDS_BEGIN" or
         fw == "TRANSFER_MOMENTS_BEGIN" or fw == "PRODUCTION_MATRIX_BEGIN" or
-        fw == "ENERGY_DEPOSITION_BEGIN";
+        fw == "ENERGY_DEPOSITION_BEGIN" or fw == "PARTICLE_TYPES_BEGIN";
       OpenSnLogicalErrorIf(not recognized and not fw.empty() and fw.front() != '#',
                            "Unknown top-level token \"" + fw + "\" encountered.");
     } // try
@@ -559,6 +574,148 @@ XSFile::Read()
     OpenSnLogicalError("Ambiguous fission neutron yield. Both NU and NU_PROMPT were specified.");
   if (not chi_.empty() and not chi_prompt_.empty())
     OpenSnLogicalError("Ambiguous fission spectrum. Both CHI and CHI_PROMPT were specified.");
+
+  if (not particle_types_.empty())
+  {
+    try
+    {
+      CheckParticleTypes();
+    }
+    catch (const std::logic_error& err)
+    {
+      throw std::logic_error("Error reading OpenSn cross-section file "
+                             "\"" +
+                             file_name_ + "\".\n" + err.what());
+    }
+  }
+}
+
+void
+XSFile::ReadParticleTypes(const std::string& keyword,
+                          std::vector<ParticleType>& destination,
+                          const unsigned int n_grps,
+                          std::ifstream& file,
+                          std::istringstream& line_stream,
+                          size_t& line_number)
+{
+  destination.assign(n_grps, ParticleType::UNKNOWN);
+  std::vector<bool> seen(n_grps, false);
+
+  std::string line;
+  const std::string end_token = keyword + "_END";
+  const std::string eof_message = "Unexpected EOF encountered while parsing " + keyword + ".";
+
+  // Read the block
+  OpenSnLogicalErrorIf(not std::getline(file, line), eof_message);
+  line_stream = std::istringstream(line);
+  ++line_number;
+  while (true)
+  {
+    std::string first_token;
+    if (line_stream >> first_token)
+    {
+      if (first_token == end_token)
+        break;
+
+      if (first_token.front() != '#')
+      {
+        // Parse strict "<group> <name>" format. The group index is written with digits only.
+        const bool digits_only =
+          std::all_of(first_token.begin(),
+                      first_token.end(),
+                      [](const unsigned char c) { return std::isdigit(c) != 0; });
+        if (not digits_only)
+        {
+          std::ostringstream err;
+          err << "Group index \"" << first_token << "\" in " << keyword
+              << " is not a non-negative integer.";
+          OpenSnLogicalError(err.str());
+        }
+        std::size_t g = 0;
+        try
+        {
+          g = static_cast<std::size_t>(std::stoul(first_token));
+        }
+        catch (const std::out_of_range&)
+        {
+          g = n_grps;
+        }
+        if (g >= n_grps)
+        {
+          std::ostringstream err;
+          err << "Group index " << first_token << " in " << keyword << " is out of range for "
+              << n_grps << " groups.";
+          OpenSnLogicalError(err.str());
+        }
+        if (seen[g])
+        {
+          std::ostringstream err;
+          err << "Duplicate group index " << g << " in " << keyword << ".";
+          OpenSnLogicalError(err.str());
+        }
+
+        std::string name;
+        if (not(line_stream >> name) or name.front() == '#')
+        {
+          std::ostringstream err;
+          err << "Missing particle name after group index " << g << " in " << keyword << ".";
+          OpenSnLogicalError(err.str());
+        }
+        const auto type = ParticleTypeFromName(name);
+        if (not type)
+        {
+          std::ostringstream err;
+          err << "Unknown particle name \"" << name << "\" for group " << g << " in " << keyword
+              << ". Expected neutron, photon, electron, or positron.";
+          OpenSnLogicalError(err.str());
+        }
+
+        // Only whitespace or a comment may follow the name.
+        std::string trailing;
+        if (static_cast<bool>(line_stream >> trailing) and trailing.front() != '#')
+        {
+          std::ostringstream err;
+          err << "Unexpected text \"" << trailing << "\" after the particle name of group " << g
+              << " in " << keyword << ".";
+          OpenSnLogicalError(err.str());
+        }
+
+        destination[g] = *type;
+        seen[g] = true;
+      }
+    }
+
+    // Go to next line
+    OpenSnLogicalErrorIf(not std::getline(file, line), eof_message);
+    line_stream = std::istringstream(line);
+    ++line_number;
+  }
+
+  const auto missing = std::find(seen.begin(), seen.end(), false);
+  if (missing != seen.end())
+  {
+    std::ostringstream err;
+    err << keyword << " must list every group exactly once. Group "
+        << std::distance(seen.begin(), missing) << " is missing.";
+    OpenSnLogicalError(err.str());
+  }
+}
+
+void
+XSFile::CheckParticleTypes() const
+{
+  std::vector<std::pair<std::string, const std::vector<double>*>> data = {
+    {"SIGMA_F", &sigma_f_},
+    {"NU_SIGMA_F", &nu_sigma_f_},
+    {"NU", &nu_},
+    {"NU_PROMPT", &nu_prompt_},
+    {"NU_DELAYED", &nu_delayed_},
+    {"CHI", &chi_},
+    {"CHI_PROMPT", &chi_prompt_}};
+  for (size_t j = 0; j < emission_spectra_.size(); ++j)
+    data.emplace_back("CHI_DELAYED of precursor " + std::to_string(j), &emission_spectra_[j]);
+  MultiGroupXS::CheckFissionParticleTypes(
+    particle_types_, data, "PRODUCTION_MATRIX", production_matrix_);
 }
 
 void

@@ -353,6 +353,33 @@ TEST(OpenMCImportTest, SpectraAreNormalized)
   EXPECT_NEAR(xs.GetProductionMatrix()[1][0], 0.3 * 1.0, kTolerance);
 }
 
+/// A spectrum whose sum overflows, though each entry is finite, is first divided by its largest
+/// entry: chi, chi-prompt and each delayed group's chi-delayed of (1e308, 1e308) are (0.5, 0.5),
+/// not zero.
+TEST(OpenMCImportTest, SpectraWhoseSumOverflowsAreNormalized)
+{
+  const auto beta = Load(With(BetaForm(), {{"chi", Dataset1D({1.0e308, 1.0e308})}}));
+  EXPECT_EQ(beta.GetChi(), (std::vector<double>{0.5, 0.5}));
+  for (const auto& precursor : beta.GetPrecursors())
+    EXPECT_EQ(precursor.emission_spectrum, (std::vector<double>{0.5, 0.5}));
+
+  const auto xs =
+    Load(With(PromptDelayedForm(),
+              {{"chi", Dataset1D({1.0e308, 1.0e308})},
+               {"chi-prompt", Dataset1D({1.0e308, 1.0e308})},
+               {"chi-delayed", Dataset2D({1.0e308, 1.0e308, 1.0e308, 1.0e308}, 2, 2)}}));
+  EXPECT_EQ(xs.GetChi(), (std::vector<double>{0.5, 0.5}));
+  ASSERT_EQ(xs.GetPrecursors().size(), 2U);
+  for (const auto& precursor : xs.GetPrecursors())
+    EXPECT_EQ(precursor.emission_spectrum, (std::vector<double>{0.5, 0.5}));
+  // The prompt neutrons of each fissioning group are born half in each group.
+  for (unsigned int gp = 0; gp < 2; ++gp)
+  {
+    EXPECT_GT(xs.GetProductionMatrix()[0][gp], 0.0) << "from group " << gp;
+    EXPECT_EQ(xs.GetProductionMatrix()[0][gp], xs.GetProductionMatrix()[1][gp]) << gp;
+  }
+}
+
 TEST(OpenMCImportTest, OneDelayedGroupAcceptsVectors)
 {
   const auto xs = Load(With(PromptDelayedForm(),

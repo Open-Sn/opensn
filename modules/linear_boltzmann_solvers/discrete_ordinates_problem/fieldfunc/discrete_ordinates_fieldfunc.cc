@@ -201,8 +201,14 @@ DiscreteOrdinatesProblem::ComputeDerivedFieldFunctionData(const std::string& xs_
   const auto& unit_cell_matrices = GetUnitCellMatrices();
   std::vector<double> data_vector_local(local_node_count_, 0.0);
 
-  const auto problem_particle_types =
-    ResolveCSDAProblemParticleTypes(block_id_to_xs_map_, num_groups_);
+  // The charge fields take their signs from the species of the groups, which a material reloaded
+  // after initialization may have changed (see CheckParticleTypesCurrent). The energy fields do
+  // not depend on the species. The check is collective: every rank computes the field, whose
+  // update then exchanges ghost values.
+  if (is_csda_charge_deposition or is_csda_charge_deposition_term or
+      is_csda_charge_deposition_term_cellavg)
+    CheckParticleTypesCurrent();
+  const auto& problem_particle_types = GetParticleTypes();
 
   const auto energy = MultiGroupXS::ResolveEnergyGroupStructure(block_id_to_xs_map_, num_groups_);
 

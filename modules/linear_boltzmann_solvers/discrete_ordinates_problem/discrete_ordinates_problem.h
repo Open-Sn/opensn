@@ -411,6 +411,16 @@ public:
 
   double GetUncollidedSourceRate() const { return uncollided_source_rate_; }
   double GetUncollidedOutflowRate() const { return uncollided_outflow_rate_; }
+  /// The uncollided source and outflow rates per group; empty for a file that holds only the
+  /// totals, which a problem whose groups have particle types refuses.
+  const std::vector<double>& GetUncollidedSourceRateByGroup() const
+  {
+    return uncollided_source_rate_by_group_;
+  }
+  const std::vector<double>& GetUncollidedOutflowRateByGroup() const
+  {
+    return uncollided_outflow_rate_by_group_;
+  }
 
   /**
    * Removes a previously applied uncollided scalar flux from the iterative state. Returns true when
@@ -658,6 +668,10 @@ protected:
   bool uncollided_adjoint_ = false;
   double uncollided_source_rate_ = 0.0;
   double uncollided_outflow_rate_ = 0.0;
+  std::vector<double> uncollided_source_rate_by_group_;
+  std::vector<double> uncollided_outflow_rate_by_group_;
+  /// Cell count of the whole mesh, taken when the uncollided flux file was checked.
+  size_t uncollided_global_cell_count_ = 0;
   bool uncollided_flux_applied_ = false;
   /// Whether a read of the uncollided flux failed after it changed some flux moments.
   bool uncollided_flux_partial_ = false;

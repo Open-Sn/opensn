@@ -243,6 +243,54 @@ public:
   /// Replaces the map of block ids to XSs and refreshes material data.
   void SetBlockID2XSMap(const BlockID2XSMap& xs_map);
 
+  /**
+   * Returns the particle species of each group of the problem, resolved from the materials when
+   * they are initialized (see ResolveParticleTypes). Every entry is ParticleType::UNKNOWN when no
+   * material has particle types.
+   */
+  const std::vector<ParticleType>& GetParticleTypes() const { return particle_types_; }
+
+  /**
+   * Resolves the particle species of each of the num_groups groups from the materials of xs_map,
+   * using the first num_groups entries of each material's particle types; the entries of groups
+   * beyond them are ignored. Materials without particle types, and unknown entries, do not
+   * override a known species. Throws std::invalid_argument when two materials assign different
+   * known species to a group, or when a material with a known species has fewer entries than
+   * num_groups.
+   */
+  static std::vector<ParticleType> ResolveParticleTypes(const BlockID2XSMap& xs_map,
+                                                        unsigned int num_groups);
+
+  /**
+   * Checks that the particle species of the groups (see GetParticleTypes) still match the
+   * materials. A material reloaded in place after the problem was initialized can change its
+   * particle types without refreshing the problem's map, so the map is resolved again from the
+   * materials; a reload that keeps every species passes. Throws std::invalid_argument when the
+   * resolved map differs, naming the first group whose species changed with its old and new
+   * species, or when the materials no longer resolve to a map, reporting the error of the
+   * resolution, or when a material without particle types breaks the rules of
+   * CheckUntypedMaterials for the map. It also throws when the problem's map does not have one
+   * entry per group, which is the case before the map is built from the problem's materials.
+   * Every reader of the problem's map after initialization calls it first.
+   * Collective: a failure on any rank is raised on every rank with the error of the lowest failing
+   * rank (see RunWithCollectiveErrors); it costs one reduction when no rank fails.
+   */
+  void CheckParticleTypesCurrent() const;
+
+  /**
+   * In a problem whose map particle_types (see ResolveParticleTypes) has a known species, a
+   * material without particle types must have no fission data in a group of the map whose species
+   * is known and not neutron (see MultiGroupXS::CheckFissionData), and must not transfer particles
+   * between groups of different species (an unknown entry of the map is a species of its own): an
+   * absorption inferred without particle types subtracts such a transfer as scattering, where the
+   * species of the map make it a loss of the sending species. The rule applies whether or not the
+   * absorption was given, which a material does not record. Throws
+   * std::invalid_argument for the first such material, at its first such fission value, else at
+   * its first such nonzero zeroth-moment transfer.
+   */
+  static void CheckUntypedMaterials(const BlockID2XSMap& xs_map,
+                                    const std::vector<ParticleType>& particle_types);
+
   /// Obtains a reference to the grid.
   std::shared_ptr<Mesh> GetGrid() const;
 
@@ -679,6 +727,8 @@ protected:
   std::vector<LBSGroupset> groupsets_;
 
   BlockID2XSMap block_id_to_xs_map_;
+  /// Particle species of each group, resolved from the materials (see ResolveParticleTypes).
+  std::vector<ParticleType> particle_types_;
 
   std::vector<std::shared_ptr<PointSource>> point_sources_;
   std::vector<std::shared_ptr<VolumetricSource>> volumetric_sources_;

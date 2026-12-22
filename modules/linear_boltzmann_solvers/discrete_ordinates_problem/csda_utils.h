@@ -19,23 +19,22 @@ namespace opensn
 /**
  * Returns contiguous ranges of groups whose stopping power is nonzero in at least one material,
  * as half-open [begin, end) ranges ordered from high to low energy within each species.
+ * particle_types is the problem's particle-species map, one entry per group (see
+ * LBSProblem::ResolveParticleTypes); a range ends where the species of the map changes.
  */
 inline std::vector<std::pair<unsigned int, unsigned int>>
-FindCSDAProblemChargedGroupRanges(const BlockID2XSMap& xs_map, const unsigned int num_groups)
+FindCSDAProblemChargedGroupRanges(const BlockID2XSMap& xs_map,
+                                  const unsigned int num_groups,
+                                  const std::vector<ParticleType>& particle_types)
 {
+  if (particle_types.size() != num_groups)
+    throw std::logic_error("FindCSDAProblemChargedGroupRanges: the particle-species map must have "
+                           "one entry per group.");
   std::vector<bool> active(num_groups, false);
-  std::vector<ParticleType> species(num_groups, ParticleType::UNKNOWN);
   for (const auto& [_, xs] : xs_map)
-  {
-    const auto& types = xs->GetParticleTypes();
     for (const auto& [begin, end] : xs->GetStoppingPowerGroupRanges())
       for (auto g = begin; g < std::min(end, num_groups); ++g)
-      {
         active[g] = true;
-        if (g < types.size() and types[g] != ParticleType::UNKNOWN)
-          species[g] = types[g];
-      }
-  }
 
   std::vector<std::pair<unsigned int, unsigned int>> ranges;
   unsigned int g = 0;
@@ -47,41 +46,11 @@ FindCSDAProblemChargedGroupRanges(const BlockID2XSMap& xs_map, const unsigned in
       break;
 
     const unsigned int begin = g;
-    while (g < active.size() and active[g] and species[g] == species[begin])
+    while (g < active.size() and active[g] and particle_types[g] == particle_types[begin])
       ++g;
     ranges.emplace_back(begin, g);
   }
   return ranges;
-}
-
-/**
- * Resolves particle species supplied by the problem's material cross sections.
- * Unknown entries do not override known species, but conflicting known species are rejected.
- */
-inline std::vector<ParticleType>
-ResolveCSDAProblemParticleTypes(const BlockID2XSMap& xs_map, const unsigned int num_groups)
-{
-  std::vector<ParticleType> resolved(num_groups, ParticleType::UNKNOWN);
-  for (const auto& [_, xs] : xs_map)
-  {
-    const auto& types = xs->GetParticleTypes();
-    if (types.empty())
-      continue;
-    if (types.size() != num_groups)
-      throw std::invalid_argument("CSDA particle metadata is incompatible with the configured "
-                                  "number of groups.");
-
-    for (unsigned int g = 0; g < num_groups; ++g)
-    {
-      if (types[g] == ParticleType::UNKNOWN)
-        continue;
-      if (resolved[g] != ParticleType::UNKNOWN and resolved[g] != types[g])
-        throw std::invalid_argument("CSDA materials assign conflicting particle species to group " +
-                                    std::to_string(g) + ".");
-      resolved[g] = types[g];
-    }
-  }
-  return resolved;
 }
 
 /// Electron rest energy in MeV: the energy of each photon of positron annihilation at rest.
@@ -111,15 +80,18 @@ struct CSDAAnnihilation
 /**
  * Returns the annihilation coupling of every charged block whose last group is a positron group,
  * for which a photon group contains the electron rest energy. A problem without positrons, without
- * photons, or whose photon groups exclude 0.511 MeV gets none, as CEPXS does.
+ * photons, or whose photon groups exclude 0.511 MeV gets none, as CEPXS does. particle_types is
+ * the problem's particle-species map (see FindCSDAProblemChargedGroupRanges).
  */
 inline std::vector<CSDAAnnihilation>
-FindCSDAAnnihilations(const BlockID2XSMap& xs_map, const unsigned int num_groups)
+FindCSDAAnnihilations(const BlockID2XSMap& xs_map,
+                      const unsigned int num_groups,
+                      const std::vector<ParticleType>& particle_types)
 {
   std::vector<CSDAAnnihilation> annihilations;
-  const auto particle_types = ResolveCSDAProblemParticleTypes(xs_map, num_groups);
   const auto energy = MultiGroupXS::ResolveEnergyGroupStructure(xs_map, num_groups);
-  for (const auto& [g_begin, g_end] : FindCSDAProblemChargedGroupRanges(xs_map, num_groups))
+  for (const auto& [g_begin, g_end] :
+       FindCSDAProblemChargedGroupRanges(xs_map, num_groups, particle_types))
   {
     const unsigned int positron_group = g_end - 1;
     if (particle_types[positron_group] != ParticleType::POSITRON)

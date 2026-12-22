@@ -952,6 +952,47 @@ TEST(XSFileTest, ExportPreservesFissionSpectra)
   EXPECT_FALSE(std::filesystem::exists(path));
 }
 
+/// A fission spectrum is divided by its sum. A spectrum whose sum overflows, though each entry is
+/// finite, is first divided by its largest entry, so CHI, CHI_PROMPT and each spectrum of
+/// CHI_DELAYED of (1e308, 1e308) are (0.5, 0.5), not zero. Any other spectrum keeps the arithmetic
+/// of the division by its sum: (0.3, 0.6) is (0.3 / 0.9, 0.6 / 0.9) with 0.9 the sum 0.3 + 0.6,
+/// bitwise.
+TEST(XSFileTest, NormalizesFissionSpectraWhoseSumOverflows)
+{
+  const auto steady = [](const std::string& chi)
+  {
+    return LoadAndRemove(MakeTempXSFile({},
+                                        "SIGMA_F_BEGIN\n0 0.125\n1 0.25\nSIGMA_F_END\n"
+                                        "NU_BEGIN\n0 2.5\n1 2.5\nNU_END\nCHI_BEGIN\n" +
+                                          chi + "CHI_END\n"));
+  };
+  EXPECT_EQ(steady("0 1.0e+308\n1 1.0e+308\n").GetChi(), (std::vector<double>{0.5, 0.5}));
+  EXPECT_EQ(steady("0 1.0e+308\n1 0.0\n").GetChi(), (std::vector<double>{1.0, 0.0}));
+  const double sum = 0.0 + 0.3 + 0.6;
+  EXPECT_EQ(steady("0 0.3\n1 0.6\n").GetChi(), (std::vector<double>{0.3 / sum, 0.6 / sum}));
+
+  const auto delayed = LoadAndRemove(
+    MakeTempXSFile({},
+                   "NUM_PRECURSORS 1\n"
+                   "SIGMA_F_BEGIN\n0 0.125\n1 0.25\nSIGMA_F_END\n"
+                   "NU_PROMPT_BEGIN\n0 2.375\n1 2.5\nNU_PROMPT_END\n"
+                   "NU_DELAYED_BEGIN\n0 0.015625\n1 0.015625\nNU_DELAYED_END\n"
+                   "CHI_PROMPT_BEGIN\n0 1.0e+308\n1 1.0e+308\nCHI_PROMPT_END\n"
+                   "CHI_DELAYED_BEGIN\nG_PRECURSOR_VAL 0 0 1.0e+308\nG_PRECURSOR_VAL 1 0 1.0e+308\n"
+                   "CHI_DELAYED_END\n"
+                   "PRECURSOR_DECAY_CONSTANTS_BEGIN\n0 0.5\nPRECURSOR_DECAY_CONSTANTS_END\n"
+                   "PRECURSOR_FRACTIONAL_YIELDS_BEGIN\n0 1\nPRECURSOR_FRACTIONAL_YIELDS_END\n"));
+  ASSERT_EQ(delayed.GetPrecursors().size(), 1);
+  EXPECT_EQ(delayed.GetPrecursors()[0].emission_spectrum, (std::vector<double>{0.5, 0.5}));
+  // Both groups are born with half of the prompt neutrons of each fissioning group.
+  const auto& production = delayed.GetProductionMatrix(false);
+  for (unsigned int gp = 0; gp < 2; ++gp)
+  {
+    EXPECT_GT(production[0][gp], 0.0) << "from group " << gp;
+    EXPECT_EQ(production[0][gp], production[1][gp]) << "from group " << gp;
+  }
+}
+
 TEST(XSFileTest, RejectsConflictingVelocitySections)
 {
   const std::string velocity = "VELOCITY_BEGIN\n0 1.0\n1 2.0\n2 4.0\nVELOCITY_END\n";

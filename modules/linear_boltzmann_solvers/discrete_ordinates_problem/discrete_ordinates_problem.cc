@@ -24,6 +24,7 @@
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/math/spatial_discretization/finite_element/piecewise_linear/piecewise_linear_discontinuous.h"
 #include "framework/logging/log.h"
+#include "framework/utils/collective_error.h"
 #include "framework/utils/error.h"
 #include "framework/utils/caliper_scopes.h"
 #include "framework/runtime.h"
@@ -729,7 +730,21 @@ DiscreteOrdinatesProblem::CheckCSDA(std::vector<std::string>& errors) const
         }
   }
 
-  const auto charged_ranges = FindCSDAProblemChargedGroupRanges(xs_map, num_groups_);
+  // The problem's particle-species map, as InitializeMaterials will store it. Materials that
+  // disagree are reported by LBSProblem::CheckConfigurationErrors; their groups are left unknown
+  // here, which leaves the charged ranges unsplit.
+  std::vector<ParticleType> particle_types(num_groups_, ParticleType::UNKNOWN);
+  try
+  {
+    particle_types = ResolveParticleTypes(xs_map, num_groups_);
+  }
+  catch (const std::invalid_argument&)
+  {
+    // Already reported by LBSProblem::CheckConfigurationErrors.
+    particle_types.assign(num_groups_, ParticleType::UNKNOWN);
+  }
+  const auto charged_ranges =
+    FindCSDAProblemChargedGroupRanges(xs_map, num_groups_, particle_types);
   if (charged_ranges.empty())
     errors.emplace_back("CSDA requires at least one charged-particle group with nonzero stopping "
                         "power. Load CSDA-format cross sections with LoadFromCEPXS(..., "
@@ -738,15 +753,19 @@ DiscreteOrdinatesProblem::CheckCSDA(std::vector<std::string>& errors) const
     errors.emplace_back(
       "CSDA supports at most two disjoint nonzero-stopping-power ranges across all materials.");
 
-  // Each material identifies its charged groups (see above). The materials must also agree.
-  try
-  {
-    ResolveCSDAProblemParticleTypes(xs_map, num_groups_);
-  }
-  catch (const std::invalid_argument& error)
-  {
-    errors.emplace_back(error.what());
-  }
+  // CSDA needs the particle types of a material, when it has them, for exactly the simulated
+  // groups.
+  if (std::any_of(xs_map.begin(),
+                  xs_map.end(),
+                  [this](const auto& block_xs)
+                  {
+                    const auto& types = block_xs.second->GetParticleTypes();
+                    return not types.empty() and types.size() != num_groups_;
+                  }))
+    errors.emplace_back(
+      "CSDA particle metadata is incompatible with the configured number of groups.");
+  // Each material identifies its charged groups (see above). LBSProblem::CheckConfigurationErrors
+  // reports materials that disagree on the species of a group.
 
   for (const auto& [g_begin, g_end] : charged_ranges)
   {
@@ -868,7 +887,7 @@ DiscreteOrdinatesProblem::InitializeSourceFunction()
   // The emission is solution state, like the flux it comes from: a rebuild keeps it unless the
   // couplings change.
   auto annihilations = options_.csda_enabled
-                         ? FindCSDAAnnihilations(GetBlockID2XSMap(), num_groups_)
+                         ? FindCSDAAnnihilations(GetBlockID2XSMap(), num_groups_, particle_types_)
                          : std::vector<CSDAAnnihilation>{};
   if (annihilations != csda_annihilations_ or
       csda_annihilation_source_.size() != annihilations.size())
@@ -931,9 +950,55 @@ DiscreteOrdinatesProblem::InitializeFCS()
   const auto& file_name = uncollided_flux_file_;
   log.Log0() << "Checking uncollided flux file \"" << file_name << "\"";
 
-  auto data = DiscreteOrdinatesProblemIO::ReadUncollidedFlux(*this, file_name);
+  // Each rank reads and checks the file on its own. A failure on any rank is raised on every rank,
+  // so that none continues into the collective setup that follows, and the data is kept only when
+  // every rank has read it. The cell count of the whole mesh is taken first, since the read must
+  // make no MPI calls: a rank that fails before it would not reach the reduction of its peers.
+  const auto global_cell_count = grid_->GetGlobalNumberOfCells();
+  UncollidedFluxData data;
+  RunWithCollectiveErrors<std::invalid_argument>(
+    [&]
+    {
+      data = DiscreteOrdinatesProblemIO::ReadUncollidedFlux(*this, file_name, global_cell_count);
+      // A problem whose groups have particle types splits the uncollided rates by species, which
+      // needs them per group.
+      const bool typed =
+        std::any_of(particle_types_.begin(),
+                    particle_types_.end(),
+                    [](const ParticleType type) { return type != ParticleType::UNKNOWN; });
+      OpenSnInvalidArgumentIf(
+        typed and (data.source_rate_by_group.empty() or data.outflow_rate_by_group.empty()),
+        GetName() + ": the uncollided flux file \"" + file_name +
+          "\" holds no source and outflow rates by group, which a problem "
+          "whose groups have particle types needs to split them by species. "
+          "Regenerate the file.");
+      // The rates of a species are summed over its groups in group order, as ComputeBalanceTable
+      // sums them. Each rate is finite, but the sum over the groups of one species can overflow
+      // even when the sum over all groups does not.
+      if (typed)
+        for (const auto& [rates, dataset] :
+             {std::pair{&data.source_rate_by_group, "production by group"},
+              std::pair{&data.outflow_rate_by_group, "out-flow by group"}})
+        {
+          std::map<ParticleType, double> species_sums;
+          for (unsigned int g = 0; g < num_groups_; ++g)
+            species_sums[particle_types_[g]] += (*rates)[g];
+          for (const auto& [type, sum] : species_sums)
+            OpenSnInvalidArgumentIf(not std::isfinite(sum),
+                                    GetName() + ": the uncollided \"" + dataset + "\" in \"" +
+                                      file_name +
+                                      "\" sums to a value that is not finite over the " +
+                                      ParticleTypeName(type) + " groups.");
+        }
+    });
   uncollided_source_rate_ = data.source_rate;
   uncollided_outflow_rate_ = data.outflow_rate;
+  uncollided_source_rate_by_group_ = std::move(data.source_rate_by_group);
+  uncollided_outflow_rate_by_group_ = std::move(data.outflow_rate_by_group);
+  // The later reads of the file stream the flux moments with this count, so that they make no MPI
+  // calls either: the solvers read them inside rank-local work whose failure they report on every
+  // rank.
+  uncollided_global_cell_count_ = global_cell_count;
   // The sweeps apply no boundary source: the uncollided flux holds the particles that enter through
   // the boundaries. The steady-state solver passes the first-collision source in the source
   // moments, see AddFirstCollisionSourceToQMoments.
@@ -954,6 +1019,7 @@ DiscreteOrdinatesProblem::AddFirstCollisionSourceToQMoments()
   DiscreteOrdinatesProblemIO::ReadUncollidedFlux(
     *this,
     uncollided_flux_file_,
+    uncollided_global_cell_count_,
     [this, q](const unsigned int moment,
               const std::uint64_t cell_local_id,
               const unsigned int node,
@@ -994,6 +1060,7 @@ DiscreteOrdinatesProblem::AddUncollidedFluxToPhi(const double sign)
   DiscreteOrdinatesProblemIO::ReadUncollidedFlux(
     *this,
     uncollided_flux_file_,
+    uncollided_global_cell_count_,
     [this, phi_new, sign](const unsigned int moment,
                           const std::uint64_t cell_local_id,
                           const unsigned int node,
