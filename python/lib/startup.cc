@@ -7,6 +7,9 @@
 #include "framework/utils/error.h"
 #include "mpicpp-lite/mpicpp-lite.h"
 #include "petscsys.h"
+#ifdef OPENSN_WITH_SLEPC
+#include "slepcsys.h"
+#endif
 #include <pybind11/eval.h>
 #include <mpi.h>
 #include <bit>
@@ -219,7 +222,22 @@ InitializePETSc()
   if (PetscOptionsSetValue(nullptr, "-options_left", "0") != PETSC_SUCCESS or
       PetscOptionsInsertString(nullptr, "-no_signal_handler") != PETSC_SUCCESS)
     return false;
+#ifdef OPENSN_WITH_SLEPC
+  // SLEPc initializes PETSc, and SlepcFinalize finalizes it.
+  return SlepcInitializeNoArguments() == PETSC_SUCCESS;
+#else
   return PetscInitializeNoArguments() == PETSC_SUCCESS;
+#endif
+}
+
+void
+FinalizePETSc()
+{
+#ifdef OPENSN_WITH_SLEPC
+  SlepcFinalize();
+#else
+  PetscFinalize();
+#endif
 }
 
 void

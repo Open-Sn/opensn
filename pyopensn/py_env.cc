@@ -96,7 +96,7 @@ PyEnv::~PyEnv()
 {
   // Finalize the run
   Finalize();
-  ::PetscFinalize();
+  opensnpy::FinalizePETSc();
   // mpi4py finalizes MPI after Python exits.
   opensnpy::AllowMPIFinalize();
   // Flush Caliper report
