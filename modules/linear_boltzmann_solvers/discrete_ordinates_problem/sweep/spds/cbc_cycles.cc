@@ -222,8 +222,11 @@ ExchangePackets(const mpi::Communicator& comm, const CBCPackets& packets, int co
   CBCPackets incoming;
   std::vector<mpi::Request> sends;
   sends.reserve(packets.size());
+  // mpicpp-lite rejects a null buffer, even for an empty packet.
+  constexpr std::uint64_t empty_packet = 0;
   for (const auto& [rank, words] : packets)
-    sends.push_back(comm.isend(rank, tag, words.data(), MessageCount(words.size())));
+    sends.push_back(comm.isend(
+      rank, tag, words.empty() ? &empty_packet : words.data(), MessageCount(words.size())));
   for (int i = 0; i < count; ++i)
   {
     const auto status = comm.probe(mpi::ANY_SOURCE, tag);

@@ -426,7 +426,11 @@ ExtractFaceMatches(FaceMatches& state,
   IDs last(source, INVALID_INDEX);
   const auto Append = [&](std::uint32_t v, std::uint32_t id)
   {
-    (first[v] == INVALID_INDEX ? first[v] : next[last[v]]) = id;
+    // icpx 2026.2 miscompiles a conditional expression as the assignment target.
+    if (first[v] == INVALID_INDEX)
+      first[v] = id;
+    else
+      next[last[v]] = id;
     last[v] = id;
     next[id] = INVALID_INDEX;
   };
