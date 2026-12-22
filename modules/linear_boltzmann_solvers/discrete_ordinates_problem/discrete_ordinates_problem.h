@@ -33,6 +33,7 @@ struct BalanceTable;
 struct WGSContext;
 class AngularFluxFunction;
 class BoundaryCarrier;
+class SourceFunction;
 
 /**
  * Base class for discrete ordinates solvers.
@@ -148,6 +149,15 @@ public:
   [[nodiscard]] ScopedRestore PreserveTransportSolveSettings();
 
   WGSContext& GetWGSContext(int groupset_id);
+
+  /// Returns true if source is the active built-in source or a copy of it.
+  /// Only this source can be replaced by the device source kernel.
+  bool IsBuiltinSource(const SetSourceFunction& source) const
+  {
+    const auto* active = active_set_source_function_.target<BuiltinSource>();
+    const auto* candidate = source.target<BuiltinSource>();
+    return active and candidate and active->function == candidate->function;
+  }
   /** @} */
 
   /**
@@ -469,6 +479,17 @@ protected:
 
   /// Sets the source function of the current (steady-state or time-dependent) mode.
   void InitializeSourceFunction();
+
+  /// Copies of a built-in callback share the same source object.
+  struct BuiltinSource
+  {
+    std::shared_ptr<SourceFunction> function;
+
+    void operator()(const LBSGroupset& groupset,
+                    const GroupsetBlockedSpan<double>& q,
+                    const GroupsetBlockedSpan<const double>& phi,
+                    SourceFlags flags) const;
+  };
 
   void InitializeBoundaries() override;
 

@@ -257,6 +257,21 @@
     ]
   },
   {
+    "file": "scale_xs_gpu.py",
+    "comment": "GPU sweeps use cross sections that were scaled in place: the flux is the uniform infinite-medium solution of the scaled material",
+    "num_procs": 1,
+    "requires_gpu": true,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "ScaledXSMaxError=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-11
+      }
+    ]
+  },
+  {
     "file": "transport_1d_1_gpu.py",
     "comment": "1D LinearBSolver Test - PWLD",
     "num_procs": 3,
