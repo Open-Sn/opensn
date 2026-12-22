@@ -322,7 +322,8 @@ SLEPc solver
 
 The SLEPc k-eigenvalue solver ``SLEPcKEigenSolver`` needs SLEPc, built for the
 PETSc that builds OpenSn, and ``-DOPENSN_WITH_SLEPC=ON``. CMake finds SLEPc
-through ``SLEPC_DIR`` or ``CMAKE_PREFIX_PATH``. The dependency build installs
+through ``SLEPC_DIR`` or ``CMAKE_PREFIX_PATH``. SLEPc and PETSc must have the same
+major and minor version, which the configuration checks. The dependency build installs
 SLEPc when it builds PETSc. If it uses an existing PETSc installation, install
 SLEPc for that PETSc separately.
 

@@ -52,11 +52,24 @@ if(SLEPC_INCLUDE_DIR AND EXISTS "${SLEPC_INCLUDE_DIR}/slepcversion.h")
     set(SLEPC_VERSION "${SLEPC_VERSION_MAJOR}.${SLEPC_VERSION_MINOR}.${SLEPC_VERSION_PATCH}")
 endif()
 
+# A SLEPc release works only with the PETSc release of the same major and minor version.
+set(_slepc_matches_petsc TRUE)
+set(_slepc_failure_message "")
+if(SLEPC_VERSION MATCHES "^([0-9]+\\.[0-9]+)\\.")
+    set(_slepc_release "${CMAKE_MATCH_1}")
+    if(PETSC_VERSION MATCHES "^([0-9]+\\.[0-9]+)\\." AND NOT CMAKE_MATCH_1 STREQUAL _slepc_release)
+        set(_slepc_matches_petsc FALSE)
+        set(_slepc_failure_message
+            "SLEPc ${SLEPC_VERSION} (${SLEPC_LIBRARY}) does not match PETSc ${PETSC_VERSION} (${PETSC_LIBRARY}). Build SLEPc ${CMAKE_MATCH_1} with this PETSc and set SLEPC_DIR to it.")
+    endif()
+endif()
+
 include(FindPackageHandleStandardArgs)
 find_package_handle_standard_args(
     SLEPc
-    REQUIRED_VARS SLEPC_LIBRARY SLEPC_INCLUDE_DIR SLEPC_CONF_INCLUDE_DIR
+    REQUIRED_VARS SLEPC_LIBRARY SLEPC_INCLUDE_DIR SLEPC_CONF_INCLUDE_DIR _slepc_matches_petsc
     VERSION_VAR SLEPC_VERSION
+    REASON_FAILURE_MESSAGE "${_slepc_failure_message}"
 )
 
 mark_as_advanced(SLEPC_INCLUDE_DIR SLEPC_CONF_INCLUDE_DIR SLEPC_LIBRARY SLEPC_VERSION)
