@@ -73,7 +73,7 @@ TEST(DiffusionMIP, SuperLUDistGridWorkaroundCommunicators)
 
   // Options that select SuperLU_DIST, here for the coarse solve of a multigrid preconditioner, give
   // a solver its own communicator on any number of ranks.
-  auto superlu_dist = make_solver("direct", "-mg_coarse_pc_factor_mat_solver_type SUPERLU_DIST");
+  auto superlu_dist = make_solver("direct", "-mg_coarse_pc_factor_mat_solver_type superlu_dist");
   EXPECT_NE(MatrixComm(*superlu_dist), MatrixComm(*iterative));
   EXPECT_NE(MatrixComm(*superlu_dist), MatrixComm(*direct));
 
@@ -85,7 +85,8 @@ TEST(DiffusionMIP, SuperLUDistGridWorkaroundCommunicators)
     auto from_global = make_solver("iterative");
     EXPECT_EQ(MatrixComm(*from_global) != MatrixComm(*iterative), parallel);
   }
-  global.Insert("-CommTest_pc_factor_mat_solver_type superlu_dist");
+  // PETSc matches option names and values without regard to case, and so does the check.
+  global.Insert("-commtest_pc_factor_mat_solver_type SUPERLU_DIST");
   const PETScOptionsDatabase::Scope scope(global);
   auto superlu_dist_from_global = make_solver("iterative");
   EXPECT_NE(MatrixComm(*superlu_dist_from_global), MatrixComm(*iterative));

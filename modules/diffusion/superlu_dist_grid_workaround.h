@@ -52,9 +52,10 @@ public:
    * Chooses the communicator. `policy_factors` tells whether the solver policy can select a
    * factorization. Options that set the KSP or PC type can select one too, so the options of the
    * solver, with the prefix `options_prefix`, must be in the global database. On one MPI rank the
-   * matrix is sequential and its factorization is PETSc's own, so only a solver whose options
-   * select SuperLU_DIST gets a duplicate there. Collective over opensn::mpi_comm. Call it before
-   * creating the matrix and the KSP. A solver that once got a duplicate keeps it.
+   * matrix is sequential and its factorization is PETSc's own, so a solver gets a duplicate there
+   * only if an option in the global database selects SuperLU_DIST. Collective over
+   * opensn::mpi_comm, and the options must be the same on every rank, as PETSc requires. Call it
+   * before creating the matrix and the KSP. A solver that once got a duplicate keeps it.
    */
   void Select(bool policy_factors, const std::string& options_prefix);
 
@@ -63,9 +64,13 @@ public:
 
 private:
 #ifdef OPENSN_SUPERLU_DIST_GRID_WORKAROUND
-  /// Whether an option with the prefix `options_prefix`, such as -pc_factor_mat_solver_type or
-  /// -mg_coarse_pc_factor_mat_solver_type, selects SuperLU_DIST.
-  static bool OptionsSelectSuperLUDist(const std::string& options_prefix);
+  /**
+   * Whether an option in the global database has the value superlu_dist. The database holds the
+   * options of the solver being set up and those of PETSC_OPTIONS and the .petscrc files. Any
+   * option counts, whatever its name, so the check does not depend on how PETSc matches names and
+   * prefixes. An option of another solver at most adds a duplicate that is not needed.
+   */
+  static bool OptionsSelectSuperLUDist();
 
   mpi::Communicator duplicate_ = MPI_COMM_NULL;
 #endif
@@ -91,30 +96,27 @@ FactorizationCommunicator::Select([[maybe_unused]] bool policy_factors,
   OpenSnPETScCall(PetscOptionsHasName(nullptr, options_prefix.c_str(), "-pc_type", &pc_override));
   OpenSnPETScCall(PetscOptionsHasName(nullptr, options_prefix.c_str(), "-ksp_type", &ksp_override));
   const bool can_factor = policy_factors or pc_override == PETSC_TRUE or ksp_override == PETSC_TRUE;
-  if (can_factor and (opensn::mpi_comm.size() > 1 or OptionsSelectSuperLUDist(options_prefix)))
+  if (can_factor and (opensn::mpi_comm.size() > 1 or OptionsSelectSuperLUDist()))
     duplicate_ = opensn::mpi_comm.duplicate();
 #endif
 }
 
 #ifdef OPENSN_SUPERLU_DIST_GRID_WORKAROUND
 inline bool
-FactorizationCommunicator::OptionsSelectSuperLUDist(const std::string& options_prefix)
+FactorizationCommunicator::OptionsSelectSuperLUDist()
 {
-  // PETSc lists the options as "-name value", with names that include their prefix.
+  // PETSc lists the options as "-name value".
   char* all = nullptr;
   OpenSnPETScCall(PetscOptionsGetAll(nullptr, &all));
   std::istringstream options(all != nullptr ? all : "");
   OpenSnPETScCall(PetscFree(all));
-  const std::string name_start = "-" + options_prefix;
-  std::string previous;
   std::string token;
   while (options >> token)
   {
     PetscBool superlu_dist = PETSC_FALSE;
     OpenSnPETScCall(PetscStrcasecmp(token.c_str(), "superlu_dist", &superlu_dist));
-    if (previous.starts_with(name_start) and superlu_dist == PETSC_TRUE)
+    if (superlu_dist == PETSC_TRUE)
       return true;
-    previous = token;
   }
   return false;
 }
