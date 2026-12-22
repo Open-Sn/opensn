@@ -466,13 +466,14 @@ The WGDSA solvers share the OpenSn communicator. Each has its own matrix and
 preconditioner. On one MPI rank, the direct solve uses PETSc's own LU
 factorization.
 
-PETSc versions before 3.26.0 free the SuperLU_DIST process grid of a second
+PETSc versions before 3.25.6 free the SuperLU_DIST process grid of a second
 factorization on a communicator twice. With such a PETSc built with
 SuperLU_DIST, a solver that can factor its matrix gets a communicator of its
-own. That is a solver with the ``"direct"`` or ``"petsc_options"`` policy, one
-for which ``"auto"`` chooses the direct solve, and one whose options, including
-those of ``PETSC_OPTIONS`` and the ``.petscrc`` files, set ``-ksp_type`` or
-``-pc_type``. An MPI implementation supports a limited number of communicators,
+own. On more than one rank, that is a solver with the ``"direct"`` or
+``"petsc_options"`` policy and one whose options, including those of
+``PETSC_OPTIONS`` and the ``.petscrc`` files, set ``-ksp_type`` or
+``-pc_type``. On one rank, it is only such a solver whose options select
+SuperLU_DIST. An MPI implementation supports a limited number of communicators,
 so with one solver per group and many groups, such solvers can exhaust them
 even on a few ranks.
 

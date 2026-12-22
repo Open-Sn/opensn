@@ -8,24 +8,26 @@
 #include "mpicpp-lite/mpicpp-lite.h"
 #include "petscsys.h"
 #include "petscversion.h"
+#include <sstream>
 #include <string>
 
 /**
  * \file
- * Workaround for a defect of PETSc before 3.26.0. PETSc shares one SuperLU_DIST process grid
+ * Workaround for a defect of PETSc before 3.25.6. PETSc shares one SuperLU_DIST process grid
  * among the factorizations on a communicator. When a second factorization is set up while another
  * uses that grid, PETSc stores the second grid in place of the first, and destroying both
- * factorizations frees one grid twice. Each diffusion solver that can factor its matrix therefore
- * gets a communicator of its own.
+ * factorizations frees one grid twice. Each diffusion solver that can factor its matrix with
+ * SuperLU_DIST therefore gets a communicator of its own. PETSc 3.25.6 and 3.26.0 have the upstream
+ * fix.
  *
- * Once the minimum PETSc version is 3.26.0 or later, remove the workaround:
+ * Once the minimum PETSc version is 3.25.6 or later, remove the workaround:
  * - delete this file and test/unit/diffusion/diffusion_superlu_dist_grid_workaround.cc,
  * - in DiffusionSolver, delete the `factorization_comm_` member and its include, and create the
  *   matrix and the KSP on opensn::mpi_comm,
- * - delete the paragraph on PETSc before 3.26.0 in doc/source/userguide/groupsets.rst.
+ * - delete the paragraph on PETSc before 3.25.6 in doc/source/userguide/groupsets.rst.
  */
 
-#if defined(PETSC_HAVE_SUPERLU_DIST) && PETSC_VERSION_LT(3, 26, 0)
+#if defined(PETSC_HAVE_SUPERLU_DIST) && PETSC_VERSION_LT(3, 25, 6)
 #define OPENSN_SUPERLU_DIST_GRID_WORKAROUND
 #endif
 
@@ -49,9 +51,10 @@ public:
   /**
    * Chooses the communicator. `policy_factors` tells whether the solver policy can select a
    * factorization. Options that set the KSP or PC type can select one too, so the options of the
-   * solver, with the prefix `options_prefix`, must be in the global database. Collective over
-   * opensn::mpi_comm. Call it before creating the matrix and the KSP. A solver that once got a
-   * duplicate keeps it.
+   * solver, with the prefix `options_prefix`, must be in the global database. On one MPI rank the
+   * matrix is sequential and its factorization is PETSc's own, so only a solver whose options
+   * select SuperLU_DIST gets a duplicate there. Collective over opensn::mpi_comm. Call it before
+   * creating the matrix and the KSP. A solver that once got a duplicate keeps it.
    */
   void Select(bool policy_factors, const std::string& options_prefix);
 
@@ -60,6 +63,10 @@ public:
 
 private:
 #ifdef OPENSN_SUPERLU_DIST_GRID_WORKAROUND
+  /// Whether an option with the prefix `options_prefix`, such as -pc_factor_mat_solver_type or
+  /// -mg_coarse_pc_factor_mat_solver_type, selects SuperLU_DIST.
+  static bool OptionsSelectSuperLUDist(const std::string& options_prefix);
+
   mpi::Communicator duplicate_ = MPI_COMM_NULL;
 #endif
 };
@@ -83,10 +90,35 @@ FactorizationCommunicator::Select([[maybe_unused]] bool policy_factors,
   PetscBool ksp_override = PETSC_FALSE;
   OpenSnPETScCall(PetscOptionsHasName(nullptr, options_prefix.c_str(), "-pc_type", &pc_override));
   OpenSnPETScCall(PetscOptionsHasName(nullptr, options_prefix.c_str(), "-ksp_type", &ksp_override));
-  if (policy_factors or pc_override == PETSC_TRUE or ksp_override == PETSC_TRUE)
+  const bool can_factor = policy_factors or pc_override == PETSC_TRUE or ksp_override == PETSC_TRUE;
+  if (can_factor and (opensn::mpi_comm.size() > 1 or OptionsSelectSuperLUDist(options_prefix)))
     duplicate_ = opensn::mpi_comm.duplicate();
 #endif
 }
+
+#ifdef OPENSN_SUPERLU_DIST_GRID_WORKAROUND
+inline bool
+FactorizationCommunicator::OptionsSelectSuperLUDist(const std::string& options_prefix)
+{
+  // PETSc lists the options as "-name value", with names that include their prefix.
+  char* all = nullptr;
+  OpenSnPETScCall(PetscOptionsGetAll(nullptr, &all));
+  std::istringstream options(all != nullptr ? all : "");
+  OpenSnPETScCall(PetscFree(all));
+  const std::string name_start = "-" + options_prefix;
+  std::string previous;
+  std::string token;
+  while (options >> token)
+  {
+    PetscBool superlu_dist = PETSC_FALSE;
+    OpenSnPETScCall(PetscStrcasecmp(token.c_str(), "superlu_dist", &superlu_dist));
+    if (previous.starts_with(name_start) and superlu_dist == PETSC_TRUE)
+      return true;
+    previous = token;
+  }
+  return false;
+}
+#endif
 
 inline const mpi::Communicator&
 FactorizationCommunicator::Get() const

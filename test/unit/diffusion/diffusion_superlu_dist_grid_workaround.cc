@@ -53,28 +53,42 @@ TEST(DiffusionMIP, SuperLUDistGridWorkaroundCommunicators)
     return solver;
   };
 
-  // Iterative solvers share opensn::mpi_comm. A solver that can factor its matrix gets a
-  // communicator of its own. Setting up a solver does not factor its matrix, so no parallel LU
-  // package is needed.
+  // Iterative solvers share opensn::mpi_comm. On more than one rank, a solver that can factor its
+  // matrix gets a communicator of its own. On one rank, the factorization is PETSc's own unless
+  // the options select SuperLU_DIST, so only such a solver gets one. Setting up a solver does not
+  // factor its matrix, so no parallel LU package is needed.
+  const bool parallel = opensn::mpi_comm.size() > 1;
   auto iterative = make_solver("iterative");
   auto automatic = make_solver("auto");
-  EXPECT_EQ(MatrixComm(*iterative) == MatrixComm(*automatic), opensn::mpi_comm.size() > 1);
+  EXPECT_EQ(MatrixComm(*iterative), MatrixComm(*automatic));
 
   auto direct = make_solver("direct");
   auto custom = make_solver("petsc_options");
   auto overridden = make_solver("iterative", "-pc_type lu");
-  EXPECT_NE(MatrixComm(*direct), MatrixComm(*iterative));
-  EXPECT_NE(MatrixComm(*direct), MatrixComm(*custom));
-  EXPECT_NE(MatrixComm(*custom), MatrixComm(*iterative));
-  EXPECT_NE(MatrixComm(*overridden), MatrixComm(*iterative));
-  EXPECT_NE(MatrixComm(*overridden), MatrixComm(*direct));
+  EXPECT_EQ(MatrixComm(*direct) != MatrixComm(*iterative), parallel);
+  EXPECT_EQ(MatrixComm(*direct) != MatrixComm(*custom), parallel);
+  EXPECT_EQ(MatrixComm(*custom) != MatrixComm(*iterative), parallel);
+  EXPECT_EQ(MatrixComm(*overridden) != MatrixComm(*iterative), parallel);
+  EXPECT_EQ(MatrixComm(*overridden) != MatrixComm(*direct), parallel);
+
+  // Options that select SuperLU_DIST, here for the coarse solve of a multigrid preconditioner, give
+  // a solver its own communicator on any number of ranks.
+  auto superlu_dist = make_solver("direct", "-mg_coarse_pc_factor_mat_solver_type SUPERLU_DIST");
+  EXPECT_NE(MatrixComm(*superlu_dist), MatrixComm(*iterative));
+  EXPECT_NE(MatrixComm(*superlu_dist), MatrixComm(*direct));
 
   // Options of PETSC_OPTIONS carry the options prefix.
   PETScOptionsDatabase global("");
   global.Insert("-CommTest_ksp_type preonly");
+  {
+    const PETScOptionsDatabase::Scope scope(global);
+    auto from_global = make_solver("iterative");
+    EXPECT_EQ(MatrixComm(*from_global) != MatrixComm(*iterative), parallel);
+  }
+  global.Insert("-CommTest_pc_factor_mat_solver_type superlu_dist");
   const PETScOptionsDatabase::Scope scope(global);
-  auto from_global = make_solver("iterative");
-  EXPECT_NE(MatrixComm(*from_global), MatrixComm(*iterative));
+  auto superlu_dist_from_global = make_solver("iterative");
+  EXPECT_NE(MatrixComm(*superlu_dist_from_global), MatrixComm(*iterative));
 }
 
 #endif
