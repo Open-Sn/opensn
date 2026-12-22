@@ -94,6 +94,7 @@
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/fluds_common_data.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;map&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;memory&gt;</span>
 
 <span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span>
 <span class="p">{</span>
@@ -162,7 +163,17 @@
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_incoming_nonlocal_nodes_</span><span class="p">;</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_outgoing_nonlocal_faces_</span><span class="p">;</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_outgoing_nonlocal_nodes_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Device pointer to cell-face-node map for angular flux buffer access.</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Owner of the device cell-face-node map.</span>
+<span class="cm">   *</span>
+<span class="cm">   * In GPU builds, CopyFlattenedNodeIndexToDevice() sets it to a</span>
+<span class="cm">   * caribou::DeviceMemory&lt;std::uint64_t&gt;. caribou frees the memory and removes its bytes from the</span>
+<span class="cm">   * device memory count when the last owner is released. The type is erased so that CPU-only builds</span>
+<span class="cm">   * can compile this header without caribou.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="kt">void</span><span class="o">&gt;</span><span class="w"> </span><span class="n">device_cell_face_node_map_memory_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Device pointer to cell-face-node map for angular flux buffer access. Non-owning pointer into</span>
+<span class="w">  </span><span class="c1">/// device_cell_face_node_map_memory_.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">*</span><span class="w"> </span><span class="n">device_cell_face_node_map_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Map from incoming face boundary node to indexing metadata.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">BoundaryNodeInfo</span><span class="o">&gt;</span><span class="w"> </span><span class="n">incoming_boundary_node_map_</span><span class="p">;</span>

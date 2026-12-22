@@ -19,6 +19,7 @@ Program Listing for File cbcd_fluds_common_data.h
    #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/fluds_common_data.h"
    #include <cstdint>
    #include <map>
+   #include <memory>
    
    namespace opensn
    {
@@ -87,7 +88,17 @@ Program Listing for File cbcd_fluds_common_data.h
      std::size_t num_incoming_nonlocal_nodes_;
      std::size_t num_outgoing_nonlocal_faces_;
      std::size_t num_outgoing_nonlocal_nodes_;
-     /// Device pointer to cell-face-node map for angular flux buffer access.
+     /**
+      * Owner of the device cell-face-node map.
+      *
+      * In GPU builds, CopyFlattenedNodeIndexToDevice() sets it to a
+      * caribou::DeviceMemory<std::uint64_t>. caribou frees the memory and removes its bytes from the
+      * device memory count when the last owner is released. The type is erased so that CPU-only builds
+      * can compile this header without caribou.
+      */
+     std::shared_ptr<void> device_cell_face_node_map_memory_;
+     /// Device pointer to cell-face-node map for angular flux buffer access. Non-owning pointer into
+     /// device_cell_face_node_map_memory_.
      std::uint64_t* device_cell_face_node_map_;
      /// Map from incoming face boundary node to indexing metadata.
      std::vector<BoundaryNodeInfo> incoming_boundary_node_map_;

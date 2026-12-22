@@ -130,10 +130,12 @@
 <span class="cm">/**</span>
 <span class="cm"> * Returns the index, in the device order of node-local rank `node_rank`, of the GPU that the rank</span>
 <span class="cm"> * uses, or -1 when it sees none. `visible_gpus[i]` lists the identifiers, as GetVisibleGPUIDs()</span>
-<span class="cm"> * returns them, of the GPUs that node-local rank i sees, in its device order. Ranks that see the</span>
-<span class="cm"> * same set of GPUs, in any order, share them round-robin in node-local rank order, taking them in</span>
+<span class="cm"> * returns them, of the GPUs that node-local rank i sees, in its device order. Ranks with matching</span>
+<span class="cm"> * sets of identifiers share the GPUs round-robin in node-local rank order. They take the GPUs in</span>
 <span class="cm"> * the order the first of those ranks lists them. An identifier listed more than once counts as one</span>
-<span class="cm"> * GPU, and a rank uses its first device with the identifier it selects.</span>
+<span class="cm"> * GPU, and a rank uses its first device with the identifier it selects. Lists of device indices</span>
+<span class="cm"> * match only other lists of device indices, and this assumes that those ranks see the same GPUs in</span>
+<span class="cm"> * the same order.</span>
 <span class="cm"> */</span>
 <span class="kt">int</span><span class="w"> </span><span class="nf">SelectDeviceIndex</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;&gt;&amp;</span><span class="w"> </span><span class="n">visible_gpus</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">node_rank</span><span class="p">);</span>
 
@@ -142,7 +144,7 @@
 <span class="cm"> * the GPU's PCI bus ID and UUID, so it differs between the GPUs on a node and between the MIG</span>
 <span class="cm"> * instances of one GPU, and is the same in every process that sees the GPU. SYCL lists a GPU once</span>
 <span class="cm"> * for each of its backends that reaches it, so the same identifier can appear more than once.</span>
-<span class="cm"> * When a SYCL device does not support these queries, the identifiers are the device indices.</span>
+<span class="cm"> * If any visible SYCL device lacks a PCI bus ID or UUID, the identifiers are device indices.</span>
 <span class="cm"> * Returns an empty list without GPU support.</span>
 <span class="cm"> */</span>
 <span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;</span><span class="w"> </span><span class="n">GetVisibleGPUIDs</span><span class="p">();</span>

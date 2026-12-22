@@ -92,6 +92,9 @@
 
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;optional&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;utility&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
 
 <span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span>
 <span class="p">{</span>
@@ -99,8 +102,47 @@
 <span class="c1">/// Returns this process's peak (high-water-mark) resident set size, in bytes.</span>
 <span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">GetPeakMemoryUsageBytes</span><span class="p">();</span>
 
-<span class="c1">/// Returns the total physical memory usage over all MPI ranks.</span>
+<span class="cm">/**</span>
+<span class="cm"> * Sum the peak resident set sizes of all MPI ranks.</span>
+<span class="cm"> * Collective over all ranks.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \return Sum in bytes, or no value if a rank cannot read its peak.</span>
+<span class="cm"> */</span>
 <span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">GetTotalPeakMemoryUsageBytes</span><span class="p">();</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Get an upper bound on this rank's peak requested device bytes tracked by Caribou.</span>
+<span class="cm"> * Read after all allocating or freeing host threads synchronize with the caller.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \return Peak in bytes. It is 0 in GPU builds when this rank made no nonempty device allocation.</span>
+<span class="cm"> * CPU-only builds return no value.</span>
+<span class="cm"> */</span>
+<span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">GetPeakDeviceMemoryUsageBytes</span><span class="p">();</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Sum the per-rank device allocation peaks over all MPI ranks.</span>
+<span class="cm"> * Collective over all ranks in GPU builds. CPU-only builds make no MPI call.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \return Sum in bytes, or no value when no rank made a nonempty device allocation. CPU-only builds</span>
+<span class="cm"> * return no value.</span>
+<span class="cm"> */</span>
+<span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">GetTotalPeakDeviceMemoryUsageBytes</span><span class="p">();</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Format the end-of-run lines that report the total peak host and device memory usage.</span>
+<span class="cm"> * Collective over all ranks. Every rank does the same reductions in the same order.</span>
+<span class="cm"> *</span>
+<span class="cm"> * The host line reports GetTotalPeakMemoryUsageBytes() when it has a value. The device line reports</span>
+<span class="cm"> * GetTotalPeakDeviceMemoryUsageBytes() when it has a value, and the number of MPI ranks in the sum.</span>
+<span class="cm"> * When both lines are present, a third line reports their sum, which is an upper bound on the peak</span>
+<span class="cm"> * of host RSS plus tracked requested device bytes. The values are in decimal GB (10^9 bytes)</span>
+<span class="cm"> * with up to six significant digits. All labels have the same width.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \param other_lines Pairs of a label and a value to print after the memory lines.</span>
+<span class="cm"> * \return Report lines. Each line ends with a newline.</span>
+<span class="cm"> */</span>
+<span class="n">std</span><span class="o">::</span><span class="n">string</span>
+<span class="nf">GetPeakMemoryUsageReport</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">pair</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;&gt;&amp;</span><span class="w"> </span><span class="n">other_lines</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{});</span>
 
 <span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn</span>
 </pre></div>

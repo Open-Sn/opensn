@@ -1603,7 +1603,9 @@ and its cross sections cannot be replaced.</p></li>
 mode on GPUs requires <code class="docutils literal notranslate"><span class="pre">sweep_type=&quot;AAH&quot;</span></code>. With <code class="docutils literal notranslate"><span class="pre">sweep_type=&quot;AAH&quot;</span></code> and
 <code class="docutils literal notranslate"><span class="pre">fused_aao_sweep=False</span></code>, each rank launches angle sets on a pool of host
 threads. <code class="docutils literal notranslate"><span class="pre">OPENSN_NUM_THREADS</span></code>, if set, caps its size. Otherwise the pool
-has one thread per angle set.</p></li>
+has one thread per angle set.
+With GPU sweeps, construction raises <code class="docutils literal notranslate"><span class="pre">RuntimeError</span></code> on a rank that owns a cell
+with more than 10 spatial degrees of freedom.</p></li>
 </ul>
 </dd>
 </dl>

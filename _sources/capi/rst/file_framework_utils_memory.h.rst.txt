@@ -34,6 +34,12 @@ Includes
 
 - ``optional``
 
+- ``string`` (:ref:`file_framework_logging_stringstream_color.h`)
+
+- ``utility``
+
+- ``vector`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_acceleration_cmfd_vector_tools.h`)
+
 
 
 
@@ -50,7 +56,13 @@ Functions
 ---------
 
 
+- :ref:`exhale_function_namespaceopensn_1a9d28cd595e0c05839a7693746351375a`
+
 - :ref:`exhale_function_namespaceopensn_1ad9ecaf95ee2f313a9649943d831043bc`
+
+- :ref:`exhale_function_namespaceopensn_1a4d70ddc58727f135f41a9e3c074e63ff`
+
+- :ref:`exhale_function_namespaceopensn_1a991d5fa1bb3215e69a045d799f1b63c9`
 
 - :ref:`exhale_function_namespaceopensn_1a2f38247e1ffb094620af0cd27bf25cd8`
 

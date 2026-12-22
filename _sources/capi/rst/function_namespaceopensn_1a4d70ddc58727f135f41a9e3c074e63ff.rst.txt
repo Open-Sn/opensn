@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a4d70ddc58727f135f41a9e3c074e63ff:
+
+Function opensn::GetPeakMemoryUsageReport
+=========================================
+
+- Defined in :ref:`file_framework_utils_memory.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::GetPeakMemoryUsageReport(const std::vector<std::pair<std::string, std::string>>&)
+   :project: opensn

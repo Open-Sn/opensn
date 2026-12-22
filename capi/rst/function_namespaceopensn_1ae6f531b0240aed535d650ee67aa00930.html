@@ -230,9 +230,12 @@
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a35be80e0f351b4919de232fe6036adf5.html">Template Function opensn::GetCBCAngularTerms(SweepChunkT&amp;)</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1ad42868d85ee5c6ee1a0d2de5618c7c57.html">Function opensn::GetCellDataIndex</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1ab8ba9e293b4a2b9c750312dbbee03f89.html">Function opensn::GetGhostVectorLocalViewRead</a></li>
+<li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a9d28cd595e0c05839a7693746351375a.html">Function opensn::GetPeakDeviceMemoryUsageBytes</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1ad9ecaf95ee2f313a9649943d831043bc.html">Function opensn::GetPeakMemoryUsageBytes</a></li>
+<li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a4d70ddc58727f135f41a9e3c074e63ff.html">Function opensn::GetPeakMemoryUsageReport</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1ab600f4b7adb5993556b8d19ea1d01794.html">Function opensn::GetPETScConvergedReasonstring(KSPConvergedReason)</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1ab261c81605d17cf5d7c8f9923d93dcb6.html">Function opensn::GetPETScConvergedReasonstring(SNESConvergedReason)</a></li>
+<li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a991d5fa1bb3215e69a045d799f1b63c9.html">Function opensn::GetTotalPeakDeviceMemoryUsageBytes</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1a2f38247e1ffb094620af0cd27bf25cd8.html">Function opensn::GetTotalPeakMemoryUsageBytes</a></li>
 <li class="toctree-l4"><a class="reference internal" href="function_namespaceopensn_1ad602f7fa66a81755aa650856acefe62d.html">Function opensn::GetVersionStr</a></li>
 <li class="toctree-l4 current"><a class="current reference internal" href="#">Function opensn::GetVisibleGPUIDs</a></li>
@@ -472,7 +475,7 @@
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn16GetVisibleGPUIDsEv">
 <span class="target" id="namespaceopensn_1ae6f531b0240aed535d650ee67aa00930"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">string</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-prename descclassname"><span class="n"><span class="pre">opensn</span></span><span class="p"><span class="pre">::</span></span></span><span class="sig-name descname"><span class="n"><span class="pre">GetVisibleGPUIDs</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn16GetVisibleGPUIDsEv" title="Link to this definition"></a><br /></dt>
 <dd><p>Returns an identifier of each GPU this process can see, in device order. </p>
-<p>The identifier combines the GPU’s PCI bus ID and UUID, so it differs between the GPUs on a node and between the MIG instances of one GPU, and is the same in every process that sees the GPU. SYCL lists a GPU once for each of its backends that reaches it, so the same identifier can appear more than once. When a SYCL device does not support these queries, the identifiers are the device indices. Returns an empty list without GPU support. </p>
+<p>The identifier combines the GPU’s PCI bus ID and UUID, so it differs between the GPUs on a node and between the MIG instances of one GPU, and is the same in every process that sees the GPU. SYCL lists a GPU once for each of its backends that reaches it, so the same identifier can appear more than once. If any visible SYCL device lacks a PCI bus ID or UUID, the identifiers are device indices. Returns an empty list without GPU support. </p>
 </dd></dl>
 
 </section>

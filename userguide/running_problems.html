@@ -88,10 +88,11 @@
 <li class="toctree-l4"><a class="reference internal" href="#gpu-aware-mpi">30.3.1. GPU-aware MPI</a></li>
 </ul>
 </li>
-<li class="toctree-l3"><a class="reference internal" href="#typical-execution-pattern">30.4. Typical execution pattern</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#inputs-logs-and-outputs">30.5. Inputs, logs, and outputs</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#restart-and-repeated-solves">30.6. Restart and repeated solves</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#practical-advice">30.7. Practical advice</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#peak-memory-reporting">30.4. Peak memory reporting</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#typical-execution-pattern">30.5. Typical execution pattern</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#inputs-logs-and-outputs">30.6. Inputs, logs, and outputs</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#restart-and-repeated-solves">30.7. Restart and repeated solves</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#practical-advice">30.8. Practical advice</a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="iterative_best_practices.html">31. Iterative Best Practices</a></li>
@@ -312,8 +313,36 @@ path. Set <code class="docutils literal notranslate"><span class="pre">MPICH_GPU
 OpenSn scaling runs this cost no measurable time.</p>
 </section>
 </section>
+<section id="peak-memory-reporting">
+<h2><span class="section-number">30.4. </span>Peak memory reporting<a class="headerlink" href="#peak-memory-reporting" title="Link to this heading"></a></h2>
+<p>On normal completion, the console and the Python module report peak memory
+usage in decimal GB (10⁹ bytes) with up to six significant digits. For example:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>Total peak host memory usage:           1.84236 GB
+Total peak device memory usage:        13.2119  GB (OpenSn allocations, 8 ranks)
+Total peak host + device memory usage: 15.0543  GB (upper bound)
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">Total</span> <span class="pre">peak</span> <span class="pre">host</span> <span class="pre">memory</span> <span class="pre">usage</span></code> is the sum of the peak resident set sizes
+(RSS) of all MPI ranks. The line appears only when every rank can read its
+peak RSS.</p>
+<p><code class="docutils literal notranslate"><span class="pre">Total</span> <span class="pre">peak</span> <span class="pre">device</span> <span class="pre">memory</span> <span class="pre">usage</span></code> is the sum, over all MPI ranks, of the peak
+bytes that OpenSn requested on the GPU. If host threads allocate and free at
+the same time, the reported value can exceed the actual peak. It excludes pinned
+host memory and memory that libraries such as PETSc and GPU-aware MPI allocate.
+The line appears when the sum is positive and gives the number of MPI ranks in
+the sum.</p>
+<p><code class="docutils literal notranslate"><span class="pre">Total</span> <span class="pre">peak</span> <span class="pre">host</span> <span class="pre">+</span> <span class="pre">device</span> <span class="pre">memory</span> <span class="pre">usage</span></code> is the sum of the two values above.
+It appears only when both of the other lines appear. It is an upper bound on
+the peak of host RSS plus OpenSn device bytes. The peaks of different ranks can
+occur at different times. The host and device peaks of one rank can also occur
+at different times.</p>
+<p>When Caliper is active, each rank with an available peak RSS records it in bytes
+as <code class="docutils literal notranslate"><span class="pre">opensn.memory.highwatermark_bytes</span></code>.
+In GPU builds, every rank records its device value in bytes as
+<code class="docutils literal notranslate"><span class="pre">opensn.memory.device.highwatermark_bytes</span></code>, including zero.</p>
+</section>
 <section id="typical-execution-pattern">
-<h2><span class="section-number">30.4. </span>Typical execution pattern<a class="headerlink" href="#typical-execution-pattern" title="Link to this heading"></a></h2>
+<h2><span class="section-number">30.5. </span>Typical execution pattern<a class="headerlink" href="#typical-execution-pattern" title="Link to this heading"></a></h2>
 <p>Most inputs follow the same high-level structure:</p>
 <ol class="arabic simple">
 <li><p>Create or import the mesh.</p></li>
@@ -378,7 +407,7 @@ mid-run updates are needed, <code class="docutils literal notranslate"><span cla
 </div>
 </section>
 <section id="inputs-logs-and-outputs">
-<h2><span class="section-number">30.5. </span>Inputs, logs, and outputs<a class="headerlink" href="#inputs-logs-and-outputs" title="Link to this heading"></a></h2>
+<h2><span class="section-number">30.6. </span>Inputs, logs, and outputs<a class="headerlink" href="#inputs-logs-and-outputs" title="Link to this heading"></a></h2>
 <p>OpenSn writes its progress and solver information to standard output. During
 development, this is often enough. For production runs, users commonly redirect
 the output to a log file:</p>
@@ -392,7 +421,7 @@ visualization or evaluated with post-processing utilities.</p>
 <code class="docutils literal notranslate"><span class="pre">save_angular_flux=True</span></code> must already be enabled on the problem.</p>
 </section>
 <section id="restart-and-repeated-solves">
-<h2><span class="section-number">30.6. </span>Restart and repeated solves<a class="headerlink" href="#restart-and-repeated-solves" title="Link to this heading"></a></h2>
+<h2><span class="section-number">30.7. </span>Restart and repeated solves<a class="headerlink" href="#restart-and-repeated-solves" title="Link to this heading"></a></h2>
 <p>Because inputs are Python, it is natural to run multiple solves in one script.
 For example, a study may:</p>
 <ol class="arabic simple">
@@ -407,7 +436,7 @@ operator or the source model, make sure the updated objects are set on the
 problem before executing the next solve.</p>
 </section>
 <section id="practical-advice">
-<h2><span class="section-number">30.7. </span>Practical advice<a class="headerlink" href="#practical-advice" title="Link to this heading"></a></h2>
+<h2><span class="section-number">30.8. </span>Practical advice<a class="headerlink" href="#practical-advice" title="Link to this heading"></a></h2>
 <ul class="simple">
 <li><p>Start by running new inputs on one MPI rank before scaling out.</p></li>
 <li><p>Keep the first version of an input simple: one groupset, one source, one

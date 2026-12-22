@@ -190,6 +190,8 @@ This selects the sweep type:
 ------------
 
 This requests GPU acceleration where supported.
+GPU sweeps support up to 10 spatial degrees of freedom per cell.
+Construction raises ``RuntimeError`` on a rank that owns a cell above this limit.
 
 Fused GPU scheduling options
 ----------------------------

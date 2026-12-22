@@ -92,6 +92,7 @@
 
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/spds/spds.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;memory&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdexcept&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;utility&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
@@ -188,7 +189,16 @@
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">global_sweep_metadata_built_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">global_sweep_metadata_set_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">GlobalSweepEdge</span><span class="o">&gt;</span><span class="w"> </span><span class="n">global_edges_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Levelized SPLS structure on GPU (only visible to GPU implementation).</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Owner of the device copy of the levelized SPLS structure.</span>
+<span class="cm">   *</span>
+<span class="cm">   * In GPU builds, CopySPLSDataOnDevice() sets it to a caribou::DeviceMemory&lt;std::uint32_t&gt;.</span>
+<span class="cm">   * caribou frees the memory and removes its bytes from the device memory count when the last</span>
+<span class="cm">   * owner is released. The type is erased so that CPU-only builds can compile this header without</span>
+<span class="cm">   * caribou.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="kt">void</span><span class="o">&gt;</span><span class="w"> </span><span class="n">device_levelized_spls_memory_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Levelized SPLS structure on GPU. Non-owning pointer into device_levelized_spls_memory_.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">*</span><span class="w"> </span><span class="n">device_levelized_spls_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Per-level offset into the contiguous level data.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">contiguous_offset_</span><span class="p">;</span>

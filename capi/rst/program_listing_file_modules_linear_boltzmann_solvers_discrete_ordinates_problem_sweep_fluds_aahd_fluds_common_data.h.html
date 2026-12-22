@@ -293,7 +293,16 @@
 
 <span class="w">  </span><span class="c1">/// \name Device storage for node indexes</span>
 <span class="w">  </span><span class="c1">/// \{</span>
-<span class="w">  </span><span class="c1">/// Device storage for node indexes.</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Owner of the device storage for node indexes.</span>
+<span class="cm">   *</span>
+<span class="cm">   * In GPU builds, CopyFlattenNodeIndexToDevice() sets it to a</span>
+<span class="cm">   * caribou::DeviceMemory&lt;std::uint64_t&gt;. caribou frees the memory and removes its bytes from the</span>
+<span class="cm">   * device memory count when the last owner is released. The type is erased so that CPU-only builds</span>
+<span class="cm">   * can compile this header without caribou.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="kt">void</span><span class="o">&gt;</span><span class="w"> </span><span class="n">device_node_indexes_memory_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Device storage for node indexes. Non-owning pointer into device_node_indexes_memory_.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">*</span><span class="w"> </span><span class="n">device_node_indexes_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Copy the node indexes, with the offset and face node count of each cell, to device.</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CopyFlattenNodeIndexToDevice</span><span class="p">();</span>

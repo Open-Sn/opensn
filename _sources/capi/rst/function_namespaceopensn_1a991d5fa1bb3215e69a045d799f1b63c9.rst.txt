@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a991d5fa1bb3215e69a045d799f1b63c9:
+
+Function opensn::GetTotalPeakDeviceMemoryUsageBytes
+===================================================
+
+- Defined in :ref:`file_framework_utils_memory.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::GetTotalPeakDeviceMemoryUsageBytes()
+   :project: opensn

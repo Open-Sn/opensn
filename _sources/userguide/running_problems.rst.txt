@@ -200,6 +200,40 @@ intermittent GPU memory access faults with Cray MPICH's intra-node GPU IPC
 path. Set ``MPICH_GPU_IPC_ENABLED=0`` to use its other intra-node path. In
 OpenSn scaling runs this cost no measurable time.
 
+Peak memory reporting
+=====================
+
+On normal completion, the console and the Python module report peak memory
+usage in decimal GB (10⁹ bytes) with up to six significant digits. For example:
+
+.. code-block:: text
+
+   Total peak host memory usage:           1.84236 GB
+   Total peak device memory usage:        13.2119  GB (OpenSn allocations, 8 ranks)
+   Total peak host + device memory usage: 15.0543  GB (upper bound)
+
+``Total peak host memory usage`` is the sum of the peak resident set sizes
+(RSS) of all MPI ranks. The line appears only when every rank can read its
+peak RSS.
+
+``Total peak device memory usage`` is the sum, over all MPI ranks, of the peak
+bytes that OpenSn requested on the GPU. If host threads allocate and free at
+the same time, the reported value can exceed the actual peak. It excludes pinned
+host memory and memory that libraries such as PETSc and GPU-aware MPI allocate.
+The line appears when the sum is positive and gives the number of MPI ranks in
+the sum.
+
+``Total peak host + device memory usage`` is the sum of the two values above.
+It appears only when both of the other lines appear. It is an upper bound on
+the peak of host RSS plus OpenSn device bytes. The peaks of different ranks can
+occur at different times. The host and device peaks of one rank can also occur
+at different times.
+
+When Caliper is active, each rank with an available peak RSS records it in bytes
+as ``opensn.memory.highwatermark_bytes``.
+In GPU builds, every rank records its device value in bytes as
+``opensn.memory.device.highwatermark_bytes``, including zero.
+
 Typical execution pattern
 =========================
 

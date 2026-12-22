@@ -357,7 +357,9 @@ mesh, source, or groupset definitions.</p>
 </section>
 <section id="use-gpus">
 <h3><span class="section-number">11.3.10. </span><code class="docutils literal notranslate"><span class="pre">use_gpus</span></code><a class="headerlink" href="#use-gpus" title="Link to this heading"></a></h3>
-<p>This requests GPU acceleration where supported.</p>
+<p>This requests GPU acceleration where supported.
+GPU sweeps support up to 10 spatial degrees of freedom per cell.
+Construction raises <code class="docutils literal notranslate"><span class="pre">RuntimeError</span></code> on a rank that owns a cell above this limit.</p>
 </section>
 <section id="fused-gpu-scheduling-options">
 <h3><span class="section-number">11.3.11. </span>Fused GPU scheduling options<a class="headerlink" href="#fused-gpu-scheduling-options" title="Link to this heading"></a></h3>

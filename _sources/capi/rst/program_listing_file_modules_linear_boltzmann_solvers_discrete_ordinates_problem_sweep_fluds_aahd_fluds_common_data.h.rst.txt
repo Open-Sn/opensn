@@ -218,7 +218,16 @@ Program Listing for File aahd_fluds_common_data.h
    
      /// \name Device storage for node indexes
      /// \{
-     /// Device storage for node indexes.
+     /**
+      * Owner of the device storage for node indexes.
+      *
+      * In GPU builds, CopyFlattenNodeIndexToDevice() sets it to a
+      * caribou::DeviceMemory<std::uint64_t>. caribou frees the memory and removes its bytes from the
+      * device memory count when the last owner is released. The type is erased so that CPU-only builds
+      * can compile this header without caribou.
+      */
+     std::shared_ptr<void> device_node_indexes_memory_;
+     /// Device storage for node indexes. Non-owning pointer into device_node_indexes_memory_.
      std::uint64_t* device_node_indexes_ = nullptr;
      /// Copy the node indexes, with the offset and face node count of each cell, to device.
      void CopyFlattenNodeIndexToDevice();
