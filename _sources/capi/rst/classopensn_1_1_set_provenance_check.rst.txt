@@ -1,0 +1,17 @@
+.. _exhale_class_classopensn_1_1_set_provenance_check:
+
+Class SetProvenanceCheck
+========================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_io_cellwise_file_set.h`
+
+
+Class Documentation
+-------------------
+
+
+.. doxygenclass:: opensn::SetProvenanceCheck
+   :project: opensn
+   :members:
+   :protected-members:
+   :undoc-members:

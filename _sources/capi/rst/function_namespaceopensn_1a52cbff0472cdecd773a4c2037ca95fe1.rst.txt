@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a52cbff0472cdecd773a4c2037ca95fe1:
+
+Template Function opensn::BroadcastVector
+=========================================
+
+- Defined in :ref:`file_framework_mpi_mpi_utils.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::BroadcastVector(const mpi::Communicator&, std::vector<T>&, const int)
+   :project: opensn

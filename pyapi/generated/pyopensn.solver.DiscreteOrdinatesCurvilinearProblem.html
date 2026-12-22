@@ -260,7 +260,9 @@ angular flux its sweeps used, including that of time-dependent boundary sources.
 <dl class="py method">
 <dt class="sig sig-object py" id="pyopensn.solver.DiscreteOrdinatesCurvilinearProblem.CreateAndWriteSourceMoments">
 <span class="sig-name descname"><span class="pre">CreateAndWriteSourceMoments</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="pyopensn.solver.LBSProblem.html#pyopensn.solver.LBSProblem" title="pyopensn.solver.LBSProblem"><span class="pre">pyopensn.solver.LBSProblem</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">file_base</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#pyopensn.solver.DiscreteOrdinatesCurvilinearProblem.CreateAndWriteSourceMoments" title="Link to this definition"></a></dt>
-<dd><p>Write source moments from latest flux iterate to file.</p>
+<dd><p>Write source moments from latest flux iterate to one file per rank, <code class="docutils literal notranslate"><span class="pre">&lt;file_base&gt;&lt;rank&gt;.h5</span></code>.</p>
+<p>The files have the layout of <a class="reference internal" href="#pyopensn.solver.DiscreteOrdinatesCurvilinearProblem.WriteFluxMoments" title="pyopensn.solver.DiscreteOrdinatesCurvilinearProblem.WriteFluxMoments"><code class="xref py py-meth docutils literal notranslate"><span class="pre">WriteFluxMoments()</span></code></a> and can be read on any number of
+ranks.</p>
 <p>Source moments are in the solver orientation that <a class="reference internal" href="pyopensn.solver.LBSProblem.html#pyopensn.solver.LBSProblem.ReadSourceMoments" title="pyopensn.solver.LBSProblem.ReadSourceMoments"><code class="xref py py-meth docutils literal notranslate"><span class="pre">LBSProblem.ReadSourceMoments()</span></code></a>
 expects: after an adjoint solve, the moments are made from the adjoint flux mapped back from
 its physical orientation.</p>
@@ -270,8 +272,13 @@ positrons, is included as the latest solve or restart read left it.</p>
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>file_base</strong> (<em>str</em>) – File basename.</p>
 </dd>
-<dt class="field-even">Raises<span class="colon">:</span></dt>
-<dd class="field-even"><p><strong>RuntimeError</strong> – If the file cannot be written.</p>
+</dl>
+<p class="rubric">Notes</p>
+<p>Every rank writes its own file, so every rank must call this with the same <code class="docutils literal notranslate"><span class="pre">file_base</span></code>. This
+call is collective.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>RuntimeError</strong> – On every rank, if any rank fails to make its source moments or to write its file.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -498,10 +505,26 @@ within each group (inner index = moment, outer index = group).</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="pyopensn.solver.DiscreteOrdinatesCurvilinearProblem.ReadAngularFluxes">
 <span class="sig-name descname"><span class="pre">ReadAngularFluxes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">opensn::DiscreteOrdinatesProblem</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">file_base</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#pyopensn.solver.DiscreteOrdinatesCurvilinearProblem.ReadAngularFluxes" title="Link to this definition"></a></dt>
-<dd><p>Read angular fluxes from file.</p>
+<dd><p>Read angular fluxes from the file set <code class="docutils literal notranslate"><span class="pre">&lt;file_base&gt;&lt;k&gt;.h5</span></code> written by
+<a class="reference internal" href="#pyopensn.solver.DiscreteOrdinatesCurvilinearProblem.WriteAngularFluxes" title="pyopensn.solver.DiscreteOrdinatesCurvilinearProblem.WriteAngularFluxes"><code class="xref py py-meth docutils literal notranslate"><span class="pre">WriteAngularFluxes()</span></code></a>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>file_base</strong> (<em>str</em>) – File basename.</p>
+</dd>
+</dl>
+<p class="rubric">Notes</p>
+<p>The files may have been written by any number of ranks with any partitioning of the same mesh.
+Files written before the number of files was recorded must be read on the rank count that wrote
+them. A rank may read files that other ranks wrote; see
+<a class="reference internal" href="../../userguide/discrete_ordinates_problems.html#userguide-transport-state-files"><span class="std std-ref">Writing and Reading Transport State</span></a> for how a set is distributed over the ranks and where
+its files must be. The quadrature must match the problem’s; files that record the number of
+files must also record their quadrature. This call is collective.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>RuntimeError</strong> – On every rank, if a file is missing, malformed, or does not match the problem, if the
+    files of the set record different write identifiers or solution provenance
+    (roles, adjoint orientations, or whether they record them), or if a local cell is in no
+    file.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -518,10 +541,25 @@ source moments from the file.</p>
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>file_base</strong> (<em>str</em>) – File basename.</p></li>
-<li><p><strong>single_file_flag</strong> (<em>bool</em>) – True to read the single file <code class="docutils literal notranslate"><span class="pre">&lt;file_base&gt;.h5</span></code> instead of the per-rank file
-<code class="docutils literal notranslate"><span class="pre">&lt;file_base&gt;&lt;rank&gt;.h5</span></code>. Serial runs only: a multi-rank run raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>
-before any file is opened.</p></li>
+<li><p><strong>single_file_flag</strong> (<em>bool</em>) – True to read the single file <code class="docutils literal notranslate"><span class="pre">&lt;file_base&gt;.h5</span></code> instead of the file set
+<code class="docutils literal notranslate"><span class="pre">&lt;file_base&gt;&lt;k&gt;.h5</span></code>. A single file is read on rank 0 and its cells sent to the ranks
+that own them, so it can be read on any number of ranks; it must not record a set of more
+than one file.</p></li>
 </ul>
+</dd>
+</dl>
+<p class="rubric">Notes</p>
+<p>The files may have been written by any number of ranks with any partitioning of the same mesh.
+Numbered files written before the number of files was recorded must be read on the rank count
+that wrote them. A rank may read files that other ranks wrote; see
+<a class="reference internal" href="../../userguide/discrete_ordinates_problems.html#userguide-transport-state-files"><span class="std std-ref">Writing and Reading Transport State</span></a> for how a set is distributed over the ranks and where
+its files must be. This call is collective.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>RuntimeError</strong> – On every rank, if a file is missing, malformed, or does not match the problem, if the
+    files of the set record different write identifiers, solution provenance (roles, adjoint
+    orientations, or whether they record them), or moment labels (or whether they record
+    them), or if a local cell is in no file.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -538,15 +576,27 @@ collective.</p>
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>file_base</strong> (<em>str</em>) – File basename.</p></li>
-<li><p><strong>single_file_flag</strong> (<em>bool</em>) – True to read the single file <code class="docutils literal notranslate"><span class="pre">&lt;file_base&gt;.h5</span></code> instead of the per-rank file
-<code class="docutils literal notranslate"><span class="pre">&lt;file_base&gt;&lt;rank&gt;.h5</span></code>. Serial runs only: a multi-rank run raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>
-before any file is opened.</p></li>
+<li><p><strong>single_file_flag</strong> (<em>bool</em>) – True to read the single file <code class="docutils literal notranslate"><span class="pre">&lt;file_base&gt;.h5</span></code> instead of the file set
+<code class="docutils literal notranslate"><span class="pre">&lt;file_base&gt;&lt;k&gt;.h5</span></code>. A single file is read on rank 0 and its cells sent to the ranks
+that own them, so it can be read on any number of ranks; it must not record a set of more
+than one file.</p></li>
 </ul>
 </dd>
-<dt class="field-even">Raises<span class="colon">:</span></dt>
-<dd class="field-even"><p><strong>RuntimeError</strong> – If the problem has a lagged across-groupset source, such as the annihilation photons of
+</dl>
+<p class="rubric">Notes</p>
+<p>The files may have been written by any number of ranks with any partitioning of the same mesh.
+Numbered files written before the number of files was recorded must be read on the rank count
+that wrote them. A rank may read files that other ranks wrote; see
+<a class="reference internal" href="../../userguide/discrete_ordinates_problems.html#userguide-transport-state-files"><span class="std std-ref">Writing and Reading Transport State</span></a> for how a set is distributed over the ranks and where
+its files must be. This call is collective.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>RuntimeError</strong> – If the problem has a lagged across-groupset source, such as the annihilation photons of
     a CSDA problem with positrons. That source depends on the energy slope of the positron
-    flux, which a flux file does not hold.</p>
+    flux, which a flux file does not hold. Also on every rank, if a file is missing,
+    malformed, or does not match the problem, if the files of the set record different write
+    identifiers, solution provenance (roles, adjoint orientations, or whether they record
+    them), or moment labels (or whether they record them), or if a local cell is in no file.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -562,10 +612,25 @@ writes them that way.</p>
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>file_base</strong> (<em>str</em>) – File basename.</p></li>
-<li><p><strong>single_file_flag</strong> (<em>bool</em>) – True to read the single file <code class="docutils literal notranslate"><span class="pre">&lt;file_base&gt;.h5</span></code> instead of the per-rank file
-<code class="docutils literal notranslate"><span class="pre">&lt;file_base&gt;&lt;rank&gt;.h5</span></code>. Serial runs only: a multi-rank run raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>
-before any file is opened.</p></li>
+<li><p><strong>single_file_flag</strong> (<em>bool</em>) – True to read the single file <code class="docutils literal notranslate"><span class="pre">&lt;file_base&gt;.h5</span></code> instead of the file set
+<code class="docutils literal notranslate"><span class="pre">&lt;file_base&gt;&lt;k&gt;.h5</span></code>. A single file is read on rank 0 and its cells sent to the ranks
+that own them, so it can be read on any number of ranks; it must not record a set of more
+than one file.</p></li>
 </ul>
+</dd>
+</dl>
+<p class="rubric">Notes</p>
+<p>The files may have been written by any number of ranks with any partitioning of the same mesh.
+Numbered files written before the number of files was recorded must be read on the rank count
+that wrote them. A rank may read files that other ranks wrote; see
+<a class="reference internal" href="../../userguide/discrete_ordinates_problems.html#userguide-transport-state-files"><span class="std std-ref">Writing and Reading Transport State</span></a> for how a set is distributed over the ranks and where
+its files must be. This call is collective.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>RuntimeError</strong> – On every rank, if a file is missing, malformed, or does not match the problem, if the
+    files of the set record different write identifiers, solution provenance (roles, adjoint
+    orientations, or whether they record them), or moment labels (or whether they record
+    them), or if a local cell is in no file.</p>
 </dd>
 </dl>
 </dd></dl>
@@ -914,17 +979,26 @@ to each problem: problems that share a <code class="docutils literal notranslate
 <dl class="py method">
 <dt class="sig sig-object py" id="pyopensn.solver.DiscreteOrdinatesCurvilinearProblem.WriteAngularFluxes">
 <span class="sig-name descname"><span class="pre">WriteAngularFluxes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">opensn::DiscreteOrdinatesProblem</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">file_base</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#pyopensn.solver.DiscreteOrdinatesCurvilinearProblem.WriteAngularFluxes" title="Link to this definition"></a></dt>
-<dd><p>Write angular flux data to file.</p>
+<dd><p>Write angular flux data to one file per rank, <code class="docutils literal notranslate"><span class="pre">&lt;file_base&gt;&lt;rank&gt;.h5</span></code>.</p>
+<p>Each file records the number of files in the set and the quadrature of each groupset, so the
+set can be read on any number of ranks with any partitioning of the same mesh.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>file_base</strong> (<em>str</em>) – File basename.</p>
 </dd>
-<dt class="field-even">Raises<span class="colon">:</span></dt>
-<dd class="field-even"><ul class="simple">
+</dl>
+<p class="rubric">Notes</p>
+<p>Requires the problem to hold its angular flux, as with <code class="docutils literal notranslate"><span class="pre">options.save_angular_flux=True</span></code>.
+Every rank writes its own file, so every rank must call this with the same <code class="docutils literal notranslate"><span class="pre">file_base</span></code>. This
+call is collective.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
 <li><p><strong>ValueError</strong> – If the problem has an uncollided flux, whose stored angular flux holds only the collided
-    part, or if the problem does not store angular fluxes. Enable <code class="docutils literal notranslate"><span class="pre">options.save_angular_flux</span></code>
-    before the solve to retain them.</p></li>
-<li><p><strong>RuntimeError</strong> – If the file cannot be written.</p></li>
+    part. On every rank, before any file is written, if a rank’s stored angular flux does not
+    match the problem, as when the problem does not store angular fluxes. Enable
+    <code class="docutils literal notranslate"><span class="pre">options.save_angular_flux</span></code> before the solve to retain them.</p></li>
+<li><p><strong>RuntimeError</strong> – On every rank, if any rank fails to write its file.</p></li>
 </ul>
 </dd>
 </dl>
@@ -933,13 +1007,21 @@ to each problem: problems that share a <code class="docutils literal notranslate
 <dl class="py method">
 <dt class="sig sig-object py" id="pyopensn.solver.DiscreteOrdinatesCurvilinearProblem.WriteFluxMoments">
 <span class="sig-name descname"><span class="pre">WriteFluxMoments</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="pyopensn.solver.LBSProblem.html#pyopensn.solver.LBSProblem" title="pyopensn.solver.LBSProblem"><span class="pre">pyopensn.solver.LBSProblem</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">file_base</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">str</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">None</span></span></span><a class="headerlink" href="#pyopensn.solver.DiscreteOrdinatesCurvilinearProblem.WriteFluxMoments" title="Link to this definition"></a></dt>
-<dd><p>Write the current flux-moment iterate (<a class="reference internal" href="pyopensn.solver.LBSProblem.html#pyopensn.solver.LBSProblem.GetPhiNewLocal" title="pyopensn.solver.LBSProblem.GetPhiNewLocal"><code class="xref py py-meth docutils literal notranslate"><span class="pre">LBSProblem.GetPhiNewLocal()</span></code></a>) to file.</p>
+<dd><p>Write the current flux-moment iterate (<a class="reference internal" href="pyopensn.solver.LBSProblem.html#pyopensn.solver.LBSProblem.GetPhiNewLocal" title="pyopensn.solver.LBSProblem.GetPhiNewLocal"><code class="xref py py-meth docutils literal notranslate"><span class="pre">LBSProblem.GetPhiNewLocal()</span></code></a>) to one file per
+rank, <code class="docutils literal notranslate"><span class="pre">&lt;file_base&gt;&lt;rank&gt;.h5</span></code>.</p>
+<p>Each file records the number of files in the set, so the set can be read on any number of
+ranks with any partitioning of the same mesh.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>file_base</strong> (<em>str</em>) – File basename.</p>
 </dd>
-<dt class="field-even">Raises<span class="colon">:</span></dt>
-<dd class="field-even"><p><strong>RuntimeError</strong> – If the file cannot be written.</p>
+</dl>
+<p class="rubric">Notes</p>
+<p>Every rank writes its own file, so every rank must call this with the same <code class="docutils literal notranslate"><span class="pre">file_base</span></code>. This
+call is collective.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Raises<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>RuntimeError</strong> – On every rank, if any rank fails to write its file.</p>
 </dd>
 </dl>
 </dd></dl>

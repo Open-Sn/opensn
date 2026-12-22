@@ -1473,7 +1473,7 @@ overwrite it, until a solve completes.</p>
 </section>
 </section>
 <section id="writing-and-reading-transport-state">
-<h2><span class="section-number">11.12. </span>Writing and Reading Transport State<a class="headerlink" href="#writing-and-reading-transport-state" title="Link to this heading"></a></h2>
+<span id="userguide-transport-state-files"></span><h2><span class="section-number">11.12. </span>Writing and Reading Transport State<a class="headerlink" href="#writing-and-reading-transport-state" title="Link to this heading"></a></h2>
 <p>The problem object also exposes file-based state helpers such as:</p>
 <ul class="simple">
 <li><p><code class="xref py py-meth docutils literal notranslate"><span class="pre">WriteFluxMoments()</span></code></p></li>
@@ -1498,35 +1498,67 @@ forward solve, <code class="docutils literal notranslate"><span class="pre">GetS
 use the current solution.
 Use <code class="docutils literal notranslate"><span class="pre">ReadFluxMomentsAndMakeSourceMoments</span></code> to build source moments directly
 from a saved flux, or the restart interface to restore a solver state.</p>
-<p>Flux-moment and angular-flux files are written one per rank (<code class="docutils literal notranslate"><span class="pre">&lt;file_base&gt;&lt;rank&gt;.h5</span></code>)
-and must be read with the same rank count and mesh partition. Flux and source
-moment files store the degree and order of every spherical harmonic in
-<code class="docutils literal notranslate"><span class="pre">moment_harmonics</span></code>. The reader matches these pairs to the current problem, so a
+<p>Flux-moment and angular-flux files are written one per rank (<code class="docutils literal notranslate"><span class="pre">&lt;file_base&gt;&lt;rank&gt;.h5</span></code>),
+and each file records the number of files in its set (<code class="docutils literal notranslate"><span class="pre">num_partitions</span></code>). They can
+be read with any number of ranks and any partitioning of the same mesh: file k is
+read on rank k mod P, and each cell’s values are sent to the rank that owns it, so
+every rank receives exactly its own cells and computes with them. Cells are matched
+by global ID and nodes by location. The values are exchanged in rounds in which
+each rank sends up to 64 MiB (less on 256 or more ranks), and a cell larger than
+that is sent alone. MPI counts the values that one rank receives in a round with an
+<code class="docutils literal notranslate"><span class="pre">int</span></code>, so a read is rejected on every rank if a round would send one rank more
+than 2^31 - 1 values. That can happen only when single cells are larger than a
+round’s budget, for example 8 nodes with 8,192 directions and 256 groups (128 MiB),
+and many ranks send such cells to the same rank. Files written before the number of
+files was recorded form a set of as many files as the reading run has ranks, so they must be
+read with the rank count that wrote them. A rank may read files that other nodes
+wrote, so the files must be on a file system that every rank can access, or each
+file staged where the rank that reads it can open it. All files of a set must come
+from one write: each file records the identifier of its write (<code class="docutils literal notranslate"><span class="pre">file_set_id</span></code>),
+and a set whose files record different identifiers or different solution
+provenance is rejected, for example after an interrupted overwrite. A writer
+checks every rank’s data before any rank replaces its file, so a write whose data
+are rejected leaves an existing set untouched. A write that fails while the files
+are being written can leave the set partly replaced or incomplete. Such a set is
+usually rejected when read, because its files record different identifiers or
+cannot be read, but not always: a write that fails while flushing its last data
+can leave files that read without error. After a failed write, write the set
+again before reading it. <code class="docutils literal notranslate"><span class="pre">ReadFluxMoments</span></code>, <code class="docutils literal notranslate"><span class="pre">ReadSourceMoments</span></code>, and
+<code class="docutils literal notranslate"><span class="pre">ReadFluxMomentsAndMakeSourceMoments</span></code> can also read a single file
+<code class="docutils literal notranslate"><span class="pre">&lt;file_base&gt;.h5</span></code> (<code class="docutils literal notranslate"><span class="pre">single_file_flag=True</span></code>) on any number of ranks if it
+records no <code class="docutils literal notranslate"><span class="pre">num_partitions</span></code> or records 1. Writing is collective: every rank writes its
+file, and a failed write on any rank raises the error on every rank.</p>
+<p>Flux and source moment files store the degree and order of every spherical
+harmonic in <code class="docutils literal notranslate"><span class="pre">moment_harmonics</span></code>. The reader matches these pairs to the current problem, so a
 different ordering of the same harmonics preserves the direction of the current.
 It rejects duplicate or incompatible pairs. For older files without labels, use
 the same moment order as the writer. The reader assumes this order and warns
-when there is more than one moment.</p>
+when there is more than one moment. All files of a set must record the same
+labels, or all omit them; a set in which only some files record labels is rejected.</p>
 <p>Angular-flux files also record each groupset’s quadrature directions and weights, and a file whose
 quadrature differs from the problem’s is rejected even when the number of
 directions matches. Problem-owned solution files also record whether the solution
 is forward or adjoint and, for an adjoint, whether it is in the internal sweep or
 physical orientation. Response and sensitivity postprocessors require files with
-the expected role; adjoint files must have physical orientation. Files written before the quadrature
-was recorded are read with a warning by general-purpose readers, but they do not
-have enough provenance to be used as validated response or sensitivity inputs.
+the expected role; adjoint files must have physical orientation. Files written
+before the quadrature was recorded are read with a warning by general-purpose
+readers, but they do not have enough provenance to be used as validated response
+or sensitivity inputs. Files that record <code class="docutils literal notranslate"><span class="pre">num_partitions</span></code> must also record their
+quadrature.
 Reading is collective: a file that is missing, malformed, nonfinite, or incompatible
 on any rank raises the error on every rank, and the destination is left unchanged.</p>
-<p>Surface angular-flux files are also written one per rank, but they are not tied to
-the rank count or partition that wrote them. Each file records the number of files
-in its set, and <code class="xref py py-meth docutils literal notranslate"><span class="pre">ReadSurfaceAngularFluxes()</span></code> reads one file per call: this
+<p>Surface angular-flux files are also written one per rank, record the number of
+files in their set, and are likewise not tied to the rank count or partition that
+wrote them. <code class="xref py py-meth docutils literal notranslate"><span class="pre">ReadSurfaceAngularFluxes()</span></code> reads one file per call: this
 rank’s by default, or any file of the set with <code class="docutils literal notranslate"><span class="pre">partition</span></code>. That call is not
 collective and does not check the data against the problem. To combine a whole
 set, on any number of ranks, and evaluate surface responses, pass the file prefix
 as <code class="docutils literal notranslate"><span class="pre">surface_angular_fluxes</span></code> in the <code class="docutils literal notranslate"><span class="pre">data</span></code> option of
 <a class="reference internal" href="../pyapi/generated/pyopensn.response.ResponseEvaluator.html#pyopensn.response.ResponseEvaluator" title="pyopensn.response.ResponseEvaluator"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.response.ResponseEvaluator</span></code></a> and call
-<a class="reference internal" href="../pyapi/generated/pyopensn.response.ResponseEvaluator.html#pyopensn.response.ResponseEvaluator.EvaluateSurfaceResponse" title="pyopensn.response.ResponseEvaluator.EvaluateSurfaceResponse"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pyopensn.response.ResponseEvaluator.EvaluateSurfaceResponse()</span></code></a>. Any
-rank may read any file of the set, so all files must be on a file system that
-every reading rank can access.</p>
+<a class="reference internal" href="../pyapi/generated/pyopensn.response.ResponseEvaluator.html#pyopensn.response.ResponseEvaluator.EvaluateSurfaceResponse" title="pyopensn.response.ResponseEvaluator.EvaluateSurfaceResponse"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pyopensn.response.ResponseEvaluator.EvaluateSurfaceResponse()</span></code></a>. File k
+of the set is read on rank k mod P, so the files must be on a file system that
+every rank can access, or each file staged where the rank that reads it can open
+it.</p>
 <section id="surface-responses">
 <h3><span class="section-number">11.12.1. </span>Surface Responses<a class="headerlink" href="#surface-responses" title="Link to this heading"></a></h3>
 <p>Surface responses pair forward data with data written by an adjoint problem.

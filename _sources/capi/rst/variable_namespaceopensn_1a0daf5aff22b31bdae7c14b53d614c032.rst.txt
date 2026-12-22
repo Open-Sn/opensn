@@ -1,0 +1,14 @@
+.. _exhale_variable_namespaceopensn_1a0daf5aff22b31bdae7c14b53d614c032:
+
+Variable opensn::cellwise_redistribution_bytes
+==============================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_io_cellwise_file_set.h`
+
+
+Variable Documentation
+----------------------
+
+
+.. doxygenvariable:: opensn::cellwise_redistribution_bytes
+   :project: opensn

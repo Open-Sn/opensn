@@ -92,6 +92,7 @@
 
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"hdf5.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;optional&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;type_traits&gt;</span>
@@ -167,6 +168,13 @@
 <span class="w">  </span><span class="n">hid_t</span><span class="w"> </span><span class="n">id_</span><span class="p">;</span>
 <span class="w">  </span><span class="n">herr_t</span><span class="w"> </span><span class="p">(</span><span class="o">*</span><span class="n">close_</span><span class="p">)(</span><span class="n">hid_t</span><span class="p">);</span>
 <span class="p">};</span>
+
+<span class="c1">/// Name of file `partition` of a set written one file per rank: `&lt;file_base&gt;&lt;partition&gt;.h5`.</span>
+<span class="kr">inline</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span>
+<span class="nf">PartitionFileName</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">file_base</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">partition</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">file_base</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">to_string</span><span class="p">(</span><span class="n">partition</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s">".h5"</span><span class="p">;</span>
+<span class="p">}</span>
 
 <span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">T</span><span class="o">&gt;</span>
 <span class="n">hid_t</span><span class="w"> </span><span class="n">get_datatype</span><span class="p">();</span>
@@ -369,80 +377,79 @@
 <span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">success</span><span class="p">;</span>
 <span class="p">}</span>
 
+<span class="cm">/**</span>
+<span class="cm"> * Read the 1D dataset `name`, or, if no link of that name exists, the attribute `name`, into</span>
+<span class="cm"> * `data`. If `expected_size` is given, an extent of any other size is rejected before `data` is</span>
+<span class="cm"> * allocated. Returns false, with `data` empty, if the link is not a readable 1D dataset of the</span>
+<span class="cm"> * expected size, or, without a link, if the attribute cannot be read. The HDF5 identifiers it opens</span>
+<span class="cm"> * are closed even when allocating `data` throws.</span>
+<span class="cm"> */</span>
 <span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">T</span><span class="o">&gt;</span>
 <span class="kt">bool</span>
-<span class="n">H5ReadDataset1D</span><span class="p">(</span><span class="n">hid_t</span><span class="w"> </span><span class="n">id</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">name</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">data</span><span class="p">)</span>
+<span class="n">H5ReadDataset1D</span><span class="p">(</span><span class="n">hid_t</span><span class="w"> </span><span class="n">id</span><span class="p">,</span>
+<span class="w">                </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">name</span><span class="p">,</span>
+<span class="w">                </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">data</span><span class="p">,</span>
+<span class="w">                </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">expected_size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">nullopt</span><span class="p">)</span>
 <span class="p">{</span>
 <span class="w">  </span><span class="k">static_assert</span><span class="p">(</span>
 <span class="w">    </span><span class="o">!</span><span class="n">std</span><span class="o">::</span><span class="n">is_same_v</span><span class="o">&lt;</span><span class="n">T</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="o">&gt;</span><span class="p">,</span>
 <span class="w">    </span><span class="s">"H5ReadDataset1D does not support std::vector&lt;bool&gt;. Use std::vector&lt;unsigned char&gt;."</span><span class="p">);</span>
 
-<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">success</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
-
 <span class="w">  </span><span class="n">data</span><span class="p">.</span><span class="n">clear</span><span class="p">();</span>
-
-<span class="w">  </span><span class="k">auto</span><span class="w"> </span><span class="n">dataset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">H5Dopen2</span><span class="p">(</span><span class="n">id</span><span class="p">,</span><span class="w"> </span><span class="n">name</span><span class="p">.</span><span class="n">c_str</span><span class="p">(),</span><span class="w"> </span><span class="n">H5P_DEFAULT</span><span class="p">);</span>
-<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">dataset</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">H5I_INVALID_HID</span><span class="p">)</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">size_is_valid</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="o">&amp;</span><span class="p">](</span><span class="k">const</span><span class="w"> </span><span class="n">hssize_t</span><span class="w"> </span><span class="n">npoints</span><span class="p">)</span>
 <span class="w">  </span><span class="p">{</span>
-<span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">dataspace</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">H5Dget_space</span><span class="p">(</span><span class="n">dataset</span><span class="p">);</span>
-<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">dataspace</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">H5I_INVALID_HID</span><span class="p">)</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">npoints</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="k">and</span>
+<span class="w">           </span><span class="p">(</span><span class="k">not</span><span class="w"> </span><span class="n">expected_size</span><span class="p">.</span><span class="n">has_value</span><span class="p">()</span><span class="w"> </span><span class="k">or</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">cmp_equal</span><span class="p">(</span><span class="n">npoints</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="n">expected_size</span><span class="p">));</span>
+<span class="w">  </span><span class="p">};</span>
+
+<span class="w">  </span><span class="c1">// A dataset of that name is read or rejected; the attribute is read only if there is none, so</span>
+<span class="w">  </span><span class="c1">// a dataset of the wrong size is never replaced by an attribute of the same name.</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">H5Lexists</span><span class="p">(</span><span class="n">id</span><span class="p">,</span><span class="w"> </span><span class="n">name</span><span class="p">.</span><span class="n">c_str</span><span class="p">(),</span><span class="w"> </span><span class="n">H5P_DEFAULT</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">H5IdHandle</span><span class="w"> </span><span class="nf">dataset</span><span class="p">(</span><span class="n">H5Dopen2</span><span class="p">(</span><span class="n">id</span><span class="p">,</span><span class="w"> </span><span class="n">name</span><span class="p">.</span><span class="n">c_str</span><span class="p">(),</span><span class="w"> </span><span class="n">H5P_DEFAULT</span><span class="p">),</span><span class="w"> </span><span class="n">H5Dclose</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">dataset</span><span class="p">.</span><span class="n">Id</span><span class="p">()</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">H5I_INVALID_HID</span><span class="p">)</span>
 <span class="w">    </span><span class="p">{</span>
-<span class="w">      </span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">rank</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">H5Sget_simple_extent_ndims</span><span class="p">(</span><span class="n">dataspace</span><span class="p">);</span>
-<span class="w">      </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">rank</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span>
+<span class="w">      </span><span class="k">const</span><span class="w"> </span><span class="n">H5IdHandle</span><span class="w"> </span><span class="nf">dataspace</span><span class="p">(</span><span class="n">H5Dget_space</span><span class="p">(</span><span class="n">dataset</span><span class="p">.</span><span class="n">Id</span><span class="p">()),</span><span class="w"> </span><span class="n">H5Sclose</span><span class="p">);</span>
+<span class="w">      </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">dataspace</span><span class="p">.</span><span class="n">Id</span><span class="p">()</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">H5I_INVALID_HID</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="n">H5Sget_simple_extent_ndims</span><span class="p">(</span><span class="n">dataspace</span><span class="p">.</span><span class="n">Id</span><span class="p">())</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">1</span><span class="p">)</span>
 <span class="w">      </span><span class="p">{</span>
-<span class="w">        </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">npoints</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">H5Sget_simple_extent_npoints</span><span class="p">(</span><span class="n">dataspace</span><span class="p">);</span>
-<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">npoints</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span>
+<span class="w">        </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">npoints</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">H5Sget_simple_extent_npoints</span><span class="p">(</span><span class="n">dataspace</span><span class="p">.</span><span class="n">Id</span><span class="p">());</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">size_is_valid</span><span class="p">(</span><span class="n">npoints</span><span class="p">))</span>
 <span class="w">        </span><span class="p">{</span>
 <span class="w">          </span><span class="n">data</span><span class="p">.</span><span class="n">resize</span><span class="p">(</span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">npoints</span><span class="p">));</span>
 <span class="w">          </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">npoints</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="k">or</span>
-<span class="w">              </span><span class="n">H5Dread</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span><span class="w"> </span><span class="n">get_datatype</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;</span><span class="p">(),</span><span class="w"> </span><span class="n">H5S_ALL</span><span class="p">,</span><span class="w"> </span><span class="n">H5S_ALL</span><span class="p">,</span><span class="w"> </span><span class="n">H5P_DEFAULT</span><span class="p">,</span><span class="w"> </span><span class="n">data</span><span class="p">.</span><span class="n">data</span><span class="p">())</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span>
-<span class="w">          </span><span class="p">{</span>
-<span class="w">            </span><span class="n">success</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">true</span><span class="p">;</span>
-<span class="w">          </span><span class="p">}</span>
-<span class="w">          </span><span class="k">else</span>
-<span class="w">          </span><span class="p">{</span>
-<span class="w">            </span><span class="n">data</span><span class="p">.</span><span class="n">clear</span><span class="p">();</span>
-<span class="w">            </span><span class="n">data</span><span class="p">.</span><span class="n">shrink_to_fit</span><span class="p">();</span>
-<span class="w">          </span><span class="p">}</span>
+<span class="w">              </span><span class="n">H5Dread</span><span class="p">(</span>
+<span class="w">                </span><span class="n">dataset</span><span class="p">.</span><span class="n">Id</span><span class="p">(),</span><span class="w"> </span><span class="n">get_datatype</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;</span><span class="p">(),</span><span class="w"> </span><span class="n">H5S_ALL</span><span class="p">,</span><span class="w"> </span><span class="n">H5S_ALL</span><span class="p">,</span><span class="w"> </span><span class="n">H5P_DEFAULT</span><span class="p">,</span><span class="w"> </span><span class="n">data</span><span class="p">.</span><span class="n">data</span><span class="p">())</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span>
+<span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="nb">true</span><span class="p">;</span>
+<span class="w">          </span><span class="n">data</span><span class="p">.</span><span class="n">clear</span><span class="p">();</span>
+<span class="w">          </span><span class="n">data</span><span class="p">.</span><span class="n">shrink_to_fit</span><span class="p">();</span>
 <span class="w">        </span><span class="p">}</span>
 <span class="w">      </span><span class="p">}</span>
-<span class="w">      </span><span class="n">H5Sclose</span><span class="p">(</span><span class="n">dataspace</span><span class="p">);</span>
 <span class="w">    </span><span class="p">}</span>
-<span class="w">    </span><span class="n">H5Dclose</span><span class="p">(</span><span class="n">dataset</span><span class="p">);</span>
-
-<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">success</span><span class="p">)</span>
-<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="nb">true</span><span class="p">;</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
 <span class="w">  </span><span class="p">}</span>
 
 <span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">H5Aexists</span><span class="p">(</span><span class="n">id</span><span class="p">,</span><span class="w"> </span><span class="n">name</span><span class="p">.</span><span class="n">c_str</span><span class="p">())</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span>
 <span class="w">  </span><span class="p">{</span>
-<span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">attribute</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">H5Aopen</span><span class="p">(</span><span class="n">id</span><span class="p">,</span><span class="w"> </span><span class="n">name</span><span class="p">.</span><span class="n">c_str</span><span class="p">(),</span><span class="w"> </span><span class="n">H5P_DEFAULT</span><span class="p">);</span>
-<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">attribute</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">H5I_INVALID_HID</span><span class="p">)</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">H5IdHandle</span><span class="w"> </span><span class="nf">attribute</span><span class="p">(</span><span class="n">H5Aopen</span><span class="p">(</span><span class="n">id</span><span class="p">,</span><span class="w"> </span><span class="n">name</span><span class="p">.</span><span class="n">c_str</span><span class="p">(),</span><span class="w"> </span><span class="n">H5P_DEFAULT</span><span class="p">),</span><span class="w"> </span><span class="n">H5Aclose</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">attribute</span><span class="p">.</span><span class="n">Id</span><span class="p">()</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">H5I_INVALID_HID</span><span class="p">)</span>
 <span class="w">    </span><span class="p">{</span>
-<span class="w">      </span><span class="k">auto</span><span class="w"> </span><span class="n">aspace</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">H5Aget_space</span><span class="p">(</span><span class="n">attribute</span><span class="p">);</span>
-<span class="w">      </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">aspace</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">H5I_INVALID_HID</span><span class="p">)</span>
+<span class="w">      </span><span class="k">const</span><span class="w"> </span><span class="n">H5IdHandle</span><span class="w"> </span><span class="nf">aspace</span><span class="p">(</span><span class="n">H5Aget_space</span><span class="p">(</span><span class="n">attribute</span><span class="p">.</span><span class="n">Id</span><span class="p">()),</span><span class="w"> </span><span class="n">H5Sclose</span><span class="p">);</span>
+<span class="w">      </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">aspace</span><span class="p">.</span><span class="n">Id</span><span class="p">()</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">H5I_INVALID_HID</span><span class="p">)</span>
 <span class="w">      </span><span class="p">{</span>
-<span class="w">        </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">npoints</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">H5Sget_simple_extent_npoints</span><span class="p">(</span><span class="n">aspace</span><span class="p">);</span>
-<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">npoints</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span>
+<span class="w">        </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">npoints</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">H5Sget_simple_extent_npoints</span><span class="p">(</span><span class="n">aspace</span><span class="p">.</span><span class="n">Id</span><span class="p">());</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">size_is_valid</span><span class="p">(</span><span class="n">npoints</span><span class="p">))</span>
 <span class="w">        </span><span class="p">{</span>
 <span class="w">          </span><span class="n">data</span><span class="p">.</span><span class="n">resize</span><span class="p">(</span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">npoints</span><span class="p">));</span>
-<span class="w">          </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">npoints</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="k">or</span><span class="w"> </span><span class="n">H5Aread</span><span class="p">(</span><span class="n">attribute</span><span class="p">,</span><span class="w"> </span><span class="n">get_datatype</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;</span><span class="p">(),</span><span class="w"> </span><span class="n">data</span><span class="p">.</span><span class="n">data</span><span class="p">())</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span>
-<span class="w">          </span><span class="p">{</span>
-<span class="w">            </span><span class="n">success</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">true</span><span class="p">;</span>
-<span class="w">          </span><span class="p">}</span>
-<span class="w">          </span><span class="k">else</span>
-<span class="w">          </span><span class="p">{</span>
-<span class="w">            </span><span class="n">data</span><span class="p">.</span><span class="n">clear</span><span class="p">();</span>
-<span class="w">            </span><span class="n">data</span><span class="p">.</span><span class="n">shrink_to_fit</span><span class="p">();</span>
-<span class="w">          </span><span class="p">}</span>
+<span class="w">          </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">npoints</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="k">or</span><span class="w"> </span><span class="n">H5Aread</span><span class="p">(</span><span class="n">attribute</span><span class="p">.</span><span class="n">Id</span><span class="p">(),</span><span class="w"> </span><span class="n">get_datatype</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;</span><span class="p">(),</span><span class="w"> </span><span class="n">data</span><span class="p">.</span><span class="n">data</span><span class="p">())</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span>
+<span class="w">            </span><span class="k">return</span><span class="w"> </span><span class="nb">true</span><span class="p">;</span>
+<span class="w">          </span><span class="n">data</span><span class="p">.</span><span class="n">clear</span><span class="p">();</span>
+<span class="w">          </span><span class="n">data</span><span class="p">.</span><span class="n">shrink_to_fit</span><span class="p">();</span>
 <span class="w">        </span><span class="p">}</span>
-<span class="w">        </span><span class="n">H5Sclose</span><span class="p">(</span><span class="n">aspace</span><span class="p">);</span>
 <span class="w">      </span><span class="p">}</span>
-<span class="w">      </span><span class="n">H5Aclose</span><span class="p">(</span><span class="n">attribute</span><span class="p">);</span>
 <span class="w">    </span><span class="p">}</span>
 <span class="w">  </span><span class="p">}</span>
 
-<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">success</span><span class="p">;</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
 <span class="p">}</span>
 
 <span class="c1">/// Get the number of elements in the 1D dataset `name`. Returns false if it is not a 1D dataset.</span>

@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a2d15f6d8f7791acd5da5c6d66e318670:
+
+Function opensn::DescribeRankError
+==================================
+
+- Defined in :ref:`file_framework_utils_collective_error.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::DescribeRankError(const std::pair<int, std::string>&)
+   :project: opensn

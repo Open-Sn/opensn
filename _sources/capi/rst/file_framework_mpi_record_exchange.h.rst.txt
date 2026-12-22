@@ -1,0 +1,91 @@
+
+.. _file_framework_mpi_record_exchange.h:
+
+File record_exchange.h
+======================
+
+|exhale_lsh| :ref:`Parent directory <dir_framework_mpi>` (``framework/mpi``)
+
+.. |exhale_lsh| unicode:: U+021B0 .. UPWARDS ARROW WITH TIP LEFTWARDS
+
+
+.. contents:: Contents
+   :local:
+   :backlinks: none
+
+Definition (``framework/mpi/record_exchange.h``)
+------------------------------------------------
+
+
+.. toctree::
+   :maxdepth: 1
+
+   program_listing_file_framework_mpi_record_exchange.h.rst
+
+
+
+
+
+Includes
+--------
+
+
+- ``algorithm``
+
+- ``array`` (:ref:`file_framework_data_types_byte_array.h`)
+
+- ``cstddef``
+
+- ``cstdint``
+
+- ``exception``
+
+- ``framework/runtime.h`` (:ref:`file_framework_runtime.h`)
+
+- ``framework/utils/collective_error.h`` (:ref:`file_framework_utils_collective_error.h`)
+
+- ``limits``
+
+- ``stdexcept``
+
+- ``string`` (:ref:`file_framework_logging_stringstream_color.h`)
+
+- ``string_view``
+
+- ``utility``
+
+- ``vector`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_acceleration_cmfd_vector_tools.h`)
+
+
+
+
+
+
+Namespaces
+----------
+
+
+- :ref:`namespace_opensn`
+
+
+Classes
+-------
+
+
+- :ref:`exhale_struct_structopensn_1_1_received_records`
+
+- :ref:`exhale_struct_structopensn_1_1_record_batch`
+
+- :ref:`exhale_class_classopensn_1_1_owner_directory`
+
+
+Functions
+---------
+
+
+- :ref:`exhale_function_namespaceopensn_1aa149ba486a56a67536bf7b19c0fac906`
+
+- :ref:`exhale_function_namespaceopensn_1af7f0343eada4313d434a11c08e17acbf`
+
+- :ref:`exhale_function_namespaceopensn_1aefdb11fcac76bc828770e0406ae35b08`
+

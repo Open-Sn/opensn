@@ -1,0 +1,17 @@
+.. _exhale_struct_structopensn_1_1_record_batch:
+
+Struct RecordBatch
+==================
+
+- Defined in :ref:`file_framework_mpi_record_exchange.h`
+
+
+Struct Documentation
+--------------------
+
+
+.. doxygenstruct:: opensn::RecordBatch
+   :project: opensn
+   :members:
+   :protected-members:
+   :undoc-members:

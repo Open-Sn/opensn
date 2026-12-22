@@ -1,0 +1,17 @@
+.. _exhale_struct_structopensn_1_1_received_records:
+
+Struct ReceivedRecords
+======================
+
+- Defined in :ref:`file_framework_mpi_record_exchange.h`
+
+
+Struct Documentation
+--------------------
+
+
+.. doxygenstruct:: opensn::ReceivedRecords
+   :project: opensn
+   :members:
+   :protected-members:
+   :undoc-members:

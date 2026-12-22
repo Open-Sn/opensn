@@ -168,7 +168,22 @@
 <span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">WriteRestartData</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">DiscreteOrdinatesProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">do_problem</span><span class="p">,</span><span class="w"> </span><span class="n">hid_t</span><span class="w"> </span><span class="n">file_id</span><span class="p">);</span>
 
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Write an angular flux vector to a file.</span>
+<span class="cm">   * Write an angular flux vector to one file per rank, `&lt;file_base&gt;&lt;rank&gt;.h5`.</span>
+<span class="cm">   *</span>
+<span class="cm">   * Each file holds the rank's local cells: their global ids, node counts, and node locations in</span>
+<span class="cm">   * the "mesh" group, and per groupset `groupset_&lt;id&gt;/values`, ordered by cell, node, direction,</span>
+<span class="cm">   * and group. The root attributes record the number of groupsets, the solution role and adjoint</span>
+<span class="cm">   * orientation, `num_partitions` (uint64), the number of files in the set, and `file_set_id`</span>
+<span class="cm">   * (uint64), a random identifier shared by the files of this write.</span>
+<span class="cm">   *</span>
+<span class="cm">   * Collective: every rank must pass the same `file_base`, `role`, and `orientation`, and either</span>
+<span class="cm">   * every rank or no rank passes `opt_src`. Every rank checks its source before any rank replaces</span>
+<span class="cm">   * its file, so a rejected source leaves an existing set untouched; then every rank writes its</span>
+<span class="cm">   * file. A source of the wrong size on any rank, as when the problem does not hold its angular</span>
+<span class="cm">   * flux, raises std::invalid_argument on every rank before any file is written. A failed write on</span>
+<span class="cm">   * any rank raises std::runtime_error on every rank, since the set is complete only if every file</span>
+<span class="cm">   * is. An uncollided problem without `opt_src`, or inconsistent `role` and `orientation`, raise</span>
+<span class="cm">   * std::invalid_argument before any file is written.</span>
 <span class="cm">   *</span>
 <span class="cm">   * \param do_problem Discrete ordinates problem</span>
 <span class="cm">   * \param file_base File name base</span>
@@ -187,7 +202,7 @@
 <span class="w">    </span><span class="n">AdjointFluxOrientation</span><span class="w"> </span><span class="n">orientation</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">AdjointFluxOrientation</span><span class="o">::</span><span class="n">UNSPECIFIED</span><span class="p">);</span>
 
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Read an angular flux vector from a file.</span>
+<span class="cm">   * Read an angular flux vector from a set of files written by WriteAngularFluxes.</span>
 <span class="cm">   *</span>
 <span class="cm">   * \param do_problem Discrete ordinates problem</span>
 <span class="cm">   * \param file_base File name base</span>
@@ -196,10 +211,15 @@
 <span class="cm">   * \param expected_orientation Required orientation of a file that records the adjoint role, or</span>
 <span class="cm">   * unspecified to accept any. Files of other roles, and files without provenance, pass.</span>
 <span class="cm">   *</span>
-<span class="cm">   * The file must have been written with the same rank count, partition, and quadrature; files</span>
-<span class="cm">   * that record their quadrature are checked against the problem's. Collective: a file that</span>
-<span class="cm">   * cannot be read or does not match the problem raises an error on every rank, and the</span>
-<span class="cm">   * destination is left unchanged.</span>
+<span class="cm">   * The files may have been written by any number of ranks with any partitioning of the same mesh;</span>
+<span class="cm">   * ReadCellwiseFileSet sends each cell's values to the rank that owns it, so every rank of this</span>
+<span class="cm">   * run receives exactly its own cells. Files without `num_partitions`, written by earlier</span>
+<span class="cm">   * versions, form a set of as many files as this run has ranks. The quadrature must match the</span>
+<span class="cm">   * problem's: files that record `num_partitions` must record it and are checked, and older files</span>
+<span class="cm">   * without it are read with a warning. Collective: a file that cannot be read or does not match</span>
+<span class="cm">   * the problem, files of the set that record different write identifiers or solution provenance</span>
+<span class="cm">   * (roles, adjoint orientations, or whether they record them), or a local cell missing from the</span>
+<span class="cm">   * set, raises std::runtime_error on every rank, and the destination is left unchanged.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">ReadAngularFluxes</span><span class="p">(</span>
 <span class="w">    </span><span class="n">DiscreteOrdinatesProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">do_problem</span><span class="p">,</span>

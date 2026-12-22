@@ -1,4 +1,4 @@
-.. _exhale_function_namespaceopensn_1ac23ecd54e0cc0c0694dfa47a6b154e8d:
+.. _exhale_function_namespaceopensn_1ade5b15ddca2f5906a2c5845738f0115e:
 
 Template Function opensn::H5ReadDataset1D
 =========================================
@@ -10,5 +10,5 @@ Function Documentation
 ----------------------
 
 
-.. doxygenfunction:: opensn::H5ReadDataset1D(hid_t, const std::string&, std::vector<T>&)
+.. doxygenfunction:: opensn::H5ReadDataset1D(hid_t, const std::string&, std::vector<T>&, const std::optional<std::uint64_t>)
    :project: opensn

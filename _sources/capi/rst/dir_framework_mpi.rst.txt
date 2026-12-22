@@ -17,6 +17,7 @@ Files
 -----
 
 - :ref:`file_framework_mpi_mpi_utils.h`
+- :ref:`file_framework_mpi_record_exchange.h`
 - :ref:`file_framework_mpi_sweep_communicator.h`
 
 

@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1af236019f13bc705f454262d78463b8b7:
+
+Function opensn::DescribeError
+==============================
+
+- Defined in :ref:`file_framework_utils_collective_error.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::DescribeError(const std::exception&)
+   :project: opensn

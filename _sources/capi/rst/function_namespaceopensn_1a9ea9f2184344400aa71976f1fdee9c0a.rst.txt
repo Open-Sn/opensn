@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a9ea9f2184344400aa71976f1fdee9c0a:
+
+Function opensn::WriteCellwiseFileMesh
+======================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_io_cellwise_file_set.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::WriteCellwiseFileMesh(hid_t, const Mesh&, const SpatialDiscretization&, const mpi::Communicator&, std::uint64_t)
+   :project: opensn

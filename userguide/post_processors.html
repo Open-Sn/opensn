@@ -774,10 +774,23 @@ written by <code class="docutils literal notranslate"><span class="pre">WriteAng
 written by <code class="docutils literal notranslate"><span class="pre">WriteFluxMoments</span></code>; used for <code class="docutils literal notranslate"><span class="pre">&quot;scatter&quot;</span></code> and
 <code class="docutils literal notranslate"><span class="pre">&quot;production&quot;</span></code>, and by <code class="docutils literal notranslate"><span class="pre">ApplyKEigenvalueScaling</span></code> below.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">flux_moments_single_file</span></code> — set <code class="docutils literal notranslate"><span class="pre">True</span></code> to read the flux moments
-from the single file <code class="docutils literal notranslate"><span class="pre">&lt;prefix&gt;.h5</span></code> instead of one file per rank
-(<code class="docutils literal notranslate"><span class="pre">&lt;prefix&gt;&lt;rank&gt;.h5</span></code>). This is supported only in serial runs; a
-multi-rank run raises an error before opening any file.</p></li>
+from the single file <code class="docutils literal notranslate"><span class="pre">&lt;prefix&gt;.h5</span></code> instead of the file set
+<code class="docutils literal notranslate"><span class="pre">&lt;prefix&gt;&lt;k&gt;.h5</span></code>. A single file can be read on any number of ranks.
+<code class="docutils literal notranslate"><span class="pre">WriteFluxMoments</span></code> always writes numbered files, <code class="docutils literal notranslate"><span class="pre">&lt;prefix&gt;0.h5</span></code> even
+on one rank, so make the single file by writing the whole mesh on one rank
+and renaming <code class="docutils literal notranslate"><span class="pre">&lt;prefix&gt;0.h5</span></code> to <code class="docutils literal notranslate"><span class="pre">&lt;prefix&gt;.h5</span></code>. A file renamed from a
+multi-rank write records the larger set and is rejected; to read such a
+set, leave this option off and keep the numbered files.</p></li>
 </ul>
+<p>Flux-moment and angular-flux file sets that record their number of files
+(<code class="docutils literal notranslate"><span class="pre">num_partitions</span></code>) may have been written by any number of ranks with any
+partitioning of the same mesh. Sets written before that number was recorded
+must be read with the rank count that wrote them. File k of a set is read on
+rank k mod P, possibly on another node than the one that wrote it, so the
+files must be on a file system that every rank can access, or each file
+staged where the rank that reads it can open it. All files of a set must come
+from one write: a set whose files record different write identifiers or
+different solution provenance is rejected.</p>
 <p>Leaving a prefix empty (the default) uses the problem’s current state for
 that term. The postprocessor checks that each term has the right kind of
 solution. It raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> when the current state is the wrong kind,
@@ -798,9 +811,12 @@ reads the problem’s stored angular flux, so the problem must store it: set
 raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>. A term read from a file is
 held in memory until <code class="docutils literal notranslate"><span class="pre">Execute</span></code> or <code class="docutils literal notranslate"><span class="pre">ApplyKEigenvalueScaling</span></code> returns: the
 angular flux of every groupset for <code class="docutils literal notranslate"><span class="pre">&quot;sigma_t&quot;</span></code>, or the flux moments
-otherwise. While the file is read, the reader also holds the values as stored
-in the file: the angular flux of one groupset at a time, or all the flux
-moments.</p>
+otherwise. While the file is read, the ranks exchange its values in rounds. In
+each round a rank packs up to 64 MiB of values to send, or the values of one
+cell if that cell alone is larger. While it packs them it holds them up to
+three times (as read from the file, as records, and packed), so its peak is
+about three times the packed amount, plus the values that the other ranks send
+it.</p>
 </section>
 <section id="relative-sensitivities">
 <h3><span class="section-number">28.9.5. </span>Relative Sensitivities<a class="headerlink" href="#relative-sensitivities" title="Link to this heading"></a></h3>

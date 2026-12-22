@@ -295,6 +295,11 @@ Classes and Structs
 .. toctree::
    :maxdepth: 1
 
+   structopensn_1_1_cellwise_dataset.rst
+
+.. toctree::
+   :maxdepth: 1
+
    structopensn_1_1_c_m_f_d_acceleration_1_1_balance_residual.rst
 
 .. toctree::
@@ -585,11 +590,6 @@ Classes and Structs
 .. toctree::
    :maxdepth: 1
 
-   structopensn_1_1_l_b_s_solver_i_o_1_1_file_mesh_nodes.rst
-
-.. toctree::
-   :maxdepth: 1
-
    structopensn_1_1_lebedev_orders_1_1_quadrature_point.rst
 
 .. toctree::
@@ -815,6 +815,16 @@ Classes and Structs
 .. toctree::
    :maxdepth: 1
 
+   structopensn_1_1_received_records.rst
+
+.. toctree::
+   :maxdepth: 1
+
+   structopensn_1_1_record_batch.rst
+
+.. toctree::
+   :maxdepth: 1
+
    structopensn_1_1_reflecting_boundary_1_1_extra_data.rst
 
 .. toctree::
@@ -856,6 +866,11 @@ Classes and Structs
    :maxdepth: 1
 
    structopensn_1_1_s_l_d_f_esq_quadrature_1_1_spherical_quadrilateral.rst
+
+.. toctree::
+   :maxdepth: 1
+
+   structopensn_1_1_solution_provenance.rst
 
 .. toctree::
    :maxdepth: 1
@@ -1960,6 +1975,11 @@ Classes and Structs
 .. toctree::
    :maxdepth: 1
 
+   classopensn_1_1_owner_directory.rst
+
+.. toctree::
+   :maxdepth: 1
+
    classopensn_1_1_parallel_s_t_l_vector.rst
 
 .. toctree::
@@ -2131,6 +2151,11 @@ Classes and Structs
    :maxdepth: 1
 
    classopensn_1_1_scoped_vec_array.rst
+
+.. toctree::
+   :maxdepth: 1
+
+   classopensn_1_1_set_provenance_check.rst
 
 .. toctree::
    :maxdepth: 1
@@ -3392,6 +3417,11 @@ Files
 .. toctree::
    :maxdepth: 1
 
+   file_modules_linear_boltzmann_solvers_lbs_problem_io_cellwise_file_set.h.rst
+
+.. toctree::
+   :maxdepth: 1
+
    file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_iterative_methods_classic_richardson.h.rst
 
 .. toctree::
@@ -4158,6 +4188,11 @@ Files
    :maxdepth: 1
 
    file_framework_mesh_logical_volume_rcc_logical_volume.h.rst
+
+.. toctree::
+   :maxdepth: 1
+
+   file_framework_mpi_record_exchange.h.rst
 
 .. toctree::
    :maxdepth: 1

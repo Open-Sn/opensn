@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a9d8a60ed7b59b0acc082d714eaeb65a0:
+
+Function opensn::PartitionFileName
+==================================
+
+- Defined in :ref:`file_framework_utils_hdf_utils.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::PartitionFileName(const std::string&, const std::uint64_t)
+   :project: opensn

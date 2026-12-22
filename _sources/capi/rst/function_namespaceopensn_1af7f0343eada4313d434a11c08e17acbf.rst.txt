@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1af7f0343eada4313d434a11c08e17acbf:
+
+Function opensn::KeepLocalRecords
+=================================
+
+- Defined in :ref:`file_framework_mpi_record_exchange.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::KeepLocalRecords(RecordBatch&&, int)
+   :project: opensn

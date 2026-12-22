@@ -34,6 +34,8 @@ Includes
 
 - ``hdf5.h``
 
+- ``optional``
+
 - ``string`` (:ref:`file_framework_logging_stringstream_color.h`)
 
 - ``type_traits``
@@ -121,7 +123,7 @@ Functions
 
 - :ref:`exhale_function_namespaceopensn_1aad7fb496a0c5cb480dcaa0cedd36e484`
 
-- :ref:`exhale_function_namespaceopensn_1ac23ecd54e0cc0c0694dfa47a6b154e8d`
+- :ref:`exhale_function_namespaceopensn_1ade5b15ddca2f5906a2c5845738f0115e`
 
 - :ref:`exhale_function_namespaceopensn_1aa98b29db346c5d3ef011535e7e96d2f7`
 
@@ -136,4 +138,6 @@ Functions
 - :ref:`exhale_function_namespaceopensn_1a468773d409cc1b5a03ddf7ed41e04577`
 
 - :ref:`exhale_function_namespaceopensn_1a2cae895da69180244056b5914f580802`
+
+- :ref:`exhale_function_namespaceopensn_1a9d8a60ed7b59b0acc082d714eaeb65a0`
 

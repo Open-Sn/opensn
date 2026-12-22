@@ -30,11 +30,21 @@ Includes
 --------
 
 
+- ``algorithm``
+
+- ``cstdint``
+
 - ``framework/runtime.h`` (:ref:`file_framework_runtime.h`)
+
+- ``framework/utils/collective_error.h`` (:ref:`file_framework_utils_collective_error.h`)
+
+- ``limits``
 
 - ``map`` (:ref:`file_framework_math_spatial_discretization_cell_mappings_cell_mapping.h`)
 
 - ``set`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_angle_set_aah_angle_set.h`)
+
+- ``string`` (:ref:`file_framework_logging_stringstream_color.h`)
 
 - ``type_traits``
 
@@ -55,6 +65,10 @@ Namespaces
 Functions
 ---------
 
+
+- :ref:`exhale_function_namespaceopensn_1ab756982d7efdb314ff295f17de89b8d6`
+
+- :ref:`exhale_function_namespaceopensn_1a52cbff0472cdecd773a4c2037ca95fe1`
 
 - :ref:`exhale_function_namespaceopensn_1ab8dd289d1a78eb4563bd266a07f0ac43`
 

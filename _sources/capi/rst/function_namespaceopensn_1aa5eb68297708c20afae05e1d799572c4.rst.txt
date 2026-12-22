@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1aa5eb68297708c20afae05e1d799572c4:
+
+Template Function opensn::ThrowIfAnyRankFailed
+==============================================
+
+- Defined in :ref:`file_framework_utils_collective_error.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::ThrowIfAnyRankFailed(const mpi::Communicator&, const std::string_view, const std::string_view)
+   :project: opensn

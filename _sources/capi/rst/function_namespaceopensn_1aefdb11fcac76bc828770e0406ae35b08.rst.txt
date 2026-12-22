@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1aefdb11fcac76bc828770e0406ae35b08:
+
+Template Function opensn::RunFileSetPasses
+==========================================
+
+- Defined in :ref:`file_framework_mpi_record_exchange.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::RunFileSetPasses(const mpi::Communicator&, const std::uint64_t, const std::size_t, const std::uint64_t, Source&, const std::string_view)
+   :project: opensn

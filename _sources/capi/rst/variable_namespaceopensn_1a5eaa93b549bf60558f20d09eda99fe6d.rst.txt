@@ -1,0 +1,14 @@
+.. _exhale_variable_namespaceopensn_1a5eaa93b549bf60558f20d09eda99fe6d:
+
+Variable opensn::max_collective_error_length
+============================================
+
+- Defined in :ref:`file_framework_utils_collective_error.h`
+
+
+Variable Documentation
+----------------------
+
+
+.. doxygenvariable:: opensn::max_collective_error_length
+   :project: opensn

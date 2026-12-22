@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1ab756982d7efdb314ff295f17de89b8d6:
+
+Function opensn::BroadcastStrings
+=================================
+
+- Defined in :ref:`file_framework_mpi_mpi_utils.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::BroadcastStrings(const mpi::Communicator&, std::vector<std::string>&, int)
+   :project: opensn

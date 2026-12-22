@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a4c431282f6710839432ee2100d805d27:
+
+Function opensn::CheckSolutionProvenance
+========================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_io_cellwise_file_set.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::CheckSolutionProvenance(hid_t, const std::string&, FluxSolutionRole, AdjointFluxOrientation, std::optional<bool>)
+   :project: opensn

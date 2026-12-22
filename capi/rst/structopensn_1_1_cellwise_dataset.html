@@ -6,7 +6,7 @@
   <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Struct LBSSolverIO::FileMeshNodes &mdash; OpenSn 1.0.1 documentation</title>
+  <title>Struct CellwiseDataset &mdash; OpenSn 1.0.1 documentation</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
       <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
       <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=6a604523" />
@@ -73,7 +73,7 @@
           <div role="navigation" aria-label="Page navigation">
   <ul class="wy-breadcrumbs">
       <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
-      <li class="breadcrumb-item active">Struct LBSSolverIO::FileMeshNodes</li>
+      <li class="breadcrumb-item active">Struct CellwiseDataset</li>
       <li class="wy-breadcrumbs-aside">
       </li>
   </ul>
@@ -82,33 +82,28 @@
           <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
            <div itemprop="articleBody">
              
-  <section id="struct-lbssolverio-filemeshnodes">
-<span id="exhale-struct-structopensn-1-1-l-b-s-solver-i-o-1-1-file-mesh-nodes"></span><h1>Struct LBSSolverIO::FileMeshNodes<a class="headerlink" href="#struct-lbssolverio-filemeshnodes" title="Link to this heading"></a></h1>
+  <section id="struct-cellwisedataset">
+<span id="exhale-struct-structopensn-1-1-cellwise-dataset"></span><h1>Struct CellwiseDataset<a class="headerlink" href="#struct-cellwisedataset" title="Link to this heading"></a></h1>
 <ul class="simple">
-<li><p>Defined in <a class="reference internal" href="file_modules_linear_boltzmann_solvers_lbs_problem_io_lbs_problem_io.h.html#file-modules-linear-boltzmann-solvers-lbs-problem-io-lbs-problem-io-h"><span class="std std-ref">File lbs_problem_io.h</span></a></p></li>
+<li><p>Defined in <a class="reference internal" href="file_modules_linear_boltzmann_solvers_lbs_problem_io_cellwise_file_set.h.html#file-modules-linear-boltzmann-solvers-lbs-problem-io-cellwise-file-set-h"><span class="std std-ref">File cellwise_file_set.h</span></a></p></li>
 </ul>
-<section id="nested-relationships">
-<h2>Nested Relationships<a class="headerlink" href="#nested-relationships" title="Link to this heading"></a></h2>
-<p>This struct is a nested type of <a class="reference internal" href="classopensn_1_1_l_b_s_solver_i_o.html#exhale-class-classopensn-1-1-l-b-s-solver-i-o"><span class="std std-ref">Class LBSSolverIO</span></a>.</p>
-</section>
 <section id="struct-documentation">
 <h2>Struct Documentation<a class="headerlink" href="#struct-documentation" title="Link to this heading"></a></h2>
 <dl class="cpp struct">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn11LBSSolverIO13FileMeshNodesE">
-<span class="target" id="structopensn_1_1_l_b_s_solver_i_o_1_1_file_mesh_nodes"></span><span class="k"><span class="pre">struct</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">FileMeshNodes</span></span></span><br /></dt>
-<dd><p>The cells of a flux-moment or angular-flux file and the local node of each file node. </p>
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn15CellwiseDatasetE">
+<span class="target" id="structopensn_1_1_cellwise_dataset"></span><span class="k"><span class="pre">struct</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CellwiseDataset</span></span></span><a class="headerlink" href="#_CPPv4N6opensn15CellwiseDatasetE" title="Link to this definition"></a><br /></dt>
+<dd><p>A dataset of a cell-wise file holding <code class="docutils literal notranslate"><a class="reference internal" href="#structopensn_1_1_cellwise_dataset_1a1861c15e3f8fd8352fef236d6702c49e"><span class="std std-ref"><span class="pre">stride</span></span></a></code> values per file node, ordered by cell and node. </p>
 <div class="breathe-sectiondef docutils container">
 <p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-members">Public Members</p>
 <dl class="cpp var">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn11LBSSolverIO13FileMeshNodes8cell_idsE">
-<span class="target" id="structopensn_1_1_l_b_s_solver_i_o_1_1_file_mesh_nodes_1ac43d16302d62403824cdbf975eea5a84"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint64_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">cell_ids</span></span></span><br /></dt>
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn15CellwiseDataset4nameE">
+<span class="target" id="structopensn_1_1_cellwise_dataset_1ae6bb2f69892691b79d40a7c409b1e64e"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">string</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">name</span></span></span><a class="headerlink" href="#_CPPv4N6opensn15CellwiseDataset4nameE" title="Link to this definition"></a><br /></dt>
 <dd></dd></dl>
 
 <dl class="cpp var">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn11LBSSolverIO13FileMeshNodes9node_mapsE">
-<span class="target" id="structopensn_1_1_l_b_s_solver_i_o_1_1_file_mesh_nodes_1a3e2a9002da191fd27234c4eafa72bcca"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">node_maps</span></span></span><br /></dt>
-<dd><p>For each file cell, the local cell node matching each file node, in file order. </p>
-</dd></dl>
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn15CellwiseDataset6strideE">
+<span class="target" id="structopensn_1_1_cellwise_dataset_1a1861c15e3f8fd8352fef236d6702c49e"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint64_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">stride</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">0</span></span><a class="headerlink" href="#_CPPv4N6opensn15CellwiseDataset6strideE" title="Link to this definition"></a><br /></dt>
+<dd></dd></dl>
 
 </div>
 </dd></dl>

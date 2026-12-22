@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a175041ad0c250449c0fbd46fb44720d2:
+
+Function opensn::FindFirstRankError
+===================================
+
+- Defined in :ref:`file_framework_utils_collective_error.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::FindFirstRankError(const mpi::Communicator&, const std::string_view)
+   :project: opensn

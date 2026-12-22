@@ -54,6 +54,8 @@ Included By
 
 - :ref:`file_framework_mpi_mpi_utils.h`
 
+- :ref:`file_framework_mpi_record_exchange.h`
+
 - :ref:`file_framework_mpi_sweep_communicator.h`
 
 - :ref:`file_framework_utils_collective_error.h`
@@ -61,6 +63,8 @@ Included By
 - :ref:`file_modules_diffusion_superlu_dist_grid_workaround.h`
 
 - :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_sweep_setup_error.h`
+
+- :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_io_cellwise_file_set.h`
 
 - :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_io_moment_order.h`
 

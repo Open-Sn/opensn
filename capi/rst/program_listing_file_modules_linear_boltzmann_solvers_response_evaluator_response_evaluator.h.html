@@ -155,11 +155,13 @@
 <span class="cm">   * Add a named data set. `file_prefixes` may contain `flux_moments` and `angular_fluxes`, the</span>
 <span class="cm">   * adjoint flux moments and angular fluxes that EvaluateResponse folds against the forward</span>
 <span class="cm">   * sources, and `surface_angular_fluxes`, the surface data that EvaluateSurfaceResponse pairs.</span>
-<span class="cm">   * Flux moments and angular fluxes must have been written with the current partitioning. The</span>
-<span class="cm">   * listed `surfaces` are read from all surface files of the prefix, whatever number of ranks</span>
-<span class="cm">   * and partitioning wrote them, and distributed by face over the current ranks with</span>
-<span class="cm">   * DistributeSurfaceAngularFluxes. Each is a boundary name or an interior surface name, which</span>
-<span class="cm">   * reads both stored sides `&lt;name&gt;_u` and `&lt;name&gt;_d`. Collective.</span>
+<span class="cm">   * Flux moments and angular fluxes may have been written by any number of ranks with any</span>
+<span class="cm">   * partitioning of the same mesh; each cell's values are sent to the rank that owns it (see</span>
+<span class="cm">   * ReadCellwiseFileSet). Files written before the number of files was recorded must be read on</span>
+<span class="cm">   * the rank count that wrote them. The listed `surfaces` are read from all surface files of the</span>
+<span class="cm">   * prefix, whatever number of ranks and partitioning wrote them, and distributed by face over the</span>
+<span class="cm">   * current ranks with DistributeSurfaceAngularFluxes. Each is a boundary name or an interior</span>
+<span class="cm">   * surface name, which reads both stored sides `&lt;name&gt;_u` and `&lt;name&gt;_d`. Collective.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">SetDataOptions</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">InputParameters</span><span class="o">&amp;</span><span class="w"> </span><span class="n">input</span><span class="p">);</span>
 

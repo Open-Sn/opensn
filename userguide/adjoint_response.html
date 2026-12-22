@@ -254,17 +254,24 @@ inactive then are skipped, as in a forward solve.</p></li>
 <code class="docutils literal notranslate"><span class="pre">save_angular_flux=True</span></code>.</p></li>
 <li><p>In RZ geometry the result includes the <span class="math notranslate nohighlight">\(2\pi\)</span> azimuthal factor.</p></li>
 </ul>
-<p>Flux-moment and angular-flux files must have been written with the same rank
-count and partition as the problem, and angular-flux files with its quadrature.
-A data set may also hold a forward solution, for example to integrate a forward
-flux against a material source.</p>
+<p>Flux-moment and angular-flux file sets that record their number of files
+(<code class="docutils literal notranslate"><span class="pre">num_partitions</span></code>) may come from any rank count and partition of the same
+mesh. Sets written before that number was recorded must be read with the rank
+count that wrote them. File k of a set is read on rank k mod P, so the files
+must be on a file system that every rank can access, or each file staged where
+the rank that reads it can open it. Angular-flux files must also match the
+problem’s quadrature. All files of a set must come from one write: a set whose
+files record different write identifiers or different solution provenance is
+rejected. A data set may also
+hold a forward solution, for example to integrate a forward flux against a
+material source.</p>
 <p>The evaluator also pairs forward and adjoint angular fluxes on boundaries and
 interior surfaces written with
 <a class="reference internal" href="../pyapi/generated/pyopensn.solver.DiscreteOrdinatesProblem.html#pyopensn.solver.DiscreteOrdinatesProblem.WriteSurfaceAngularFluxes" title="pyopensn.solver.DiscreteOrdinatesProblem.WriteSurfaceAngularFluxes"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pyopensn.solver.DiscreteOrdinatesProblem.WriteSurfaceAngularFluxes()</span></code></a>.
 These data sets use the <code class="docutils literal notranslate"><span class="pre">surface_angular_fluxes</span></code> prefix and are evaluated with
 <a class="reference internal" href="../pyapi/generated/pyopensn.response.ResponseEvaluator.html#pyopensn.response.ResponseEvaluator.EvaluateSurfaceResponse" title="pyopensn.response.ResponseEvaluator.EvaluateSurfaceResponse"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pyopensn.response.ResponseEvaluator.EvaluateSurfaceResponse()</span></code></a>, which
-gives the response carried across each surface. Surface files may come from any
-rank count and partition. See
+gives the response carried across each surface. Surface files may also come
+from any rank count and partition. See
 <a class="reference internal" href="../tutorials/applications/detector_response/surface_response/surface_resp.html"><span class="doc">Detector Responses from Surface Angular Fluxes</span></a>.</p>
 <section id="example">
 <h3><span class="section-number">12.5.1. </span>Example<a class="headerlink" href="#example" title="Link to this heading"></a></h3>

@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1aa8a3c6831fc45e199ebc8be8cb9295cd:
+
+Function opensn::ReadCellwiseFileSet
+====================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_io_cellwise_file_set.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::ReadCellwiseFileSet(const std::string&, bool, const std::vector<CellwiseDataset>&, const Mesh&, const SpatialDiscretization&, const std::function<void(hid_t file, const std::string&file_name)>&, const std::function<void(std::size_t dataset, const Cell&cell, std::size_t node, const double *values)>&, const mpi::Communicator&, const std::string&, std::uint64_t)
+   :project: opensn

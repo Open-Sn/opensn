@@ -1,0 +1,17 @@
+.. _exhale_class_classopensn_1_1_owner_directory:
+
+Class OwnerDirectory
+====================
+
+- Defined in :ref:`file_framework_mpi_record_exchange.h`
+
+
+Class Documentation
+-------------------
+
+
+.. doxygenclass:: opensn::OwnerDirectory
+   :project: opensn
+   :members:
+   :protected-members:
+   :undoc-members:

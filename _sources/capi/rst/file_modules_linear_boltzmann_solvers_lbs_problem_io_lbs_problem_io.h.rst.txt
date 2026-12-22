@@ -56,6 +56,8 @@ Included By
 
 - :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_io_discrete_ordinates_problem_io.h`
 
+- :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_io_cellwise_file_set.h`
+
 
 
 
@@ -69,8 +71,6 @@ Namespaces
 Classes
 -------
 
-
-- :ref:`exhale_struct_structopensn_1_1_l_b_s_solver_i_o_1_1_file_mesh_nodes`
 
 - :ref:`exhale_class_classopensn_1_1_l_b_s_solver_i_o`
 

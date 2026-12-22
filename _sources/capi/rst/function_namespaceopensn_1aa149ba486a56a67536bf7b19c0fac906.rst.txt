@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1aa149ba486a56a67536bf7b19c0fac906:
+
+Function opensn::ExchangeRecords
+================================
+
+- Defined in :ref:`file_framework_mpi_record_exchange.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::ExchangeRecords(const mpi::Communicator&, RecordBatch&&, std::string_view)
+   :project: opensn

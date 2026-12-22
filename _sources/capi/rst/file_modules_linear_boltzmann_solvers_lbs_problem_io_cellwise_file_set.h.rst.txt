@@ -1,0 +1,92 @@
+
+.. _file_modules_linear_boltzmann_solvers_lbs_problem_io_cellwise_file_set.h:
+
+File cellwise_file_set.h
+========================
+
+|exhale_lsh| :ref:`Parent directory <dir_modules_linear_boltzmann_solvers_lbs_problem_io>` (``modules/linear_boltzmann_solvers/lbs_problem/io``)
+
+.. |exhale_lsh| unicode:: U+021B0 .. UPWARDS ARROW WITH TIP LEFTWARDS
+
+
+.. contents:: Contents
+   :local:
+   :backlinks: none
+
+Definition (``modules/linear_boltzmann_solvers/lbs_problem/io/cellwise_file_set.h``)
+------------------------------------------------------------------------------------
+
+
+.. toctree::
+   :maxdepth: 1
+
+   program_listing_file_modules_linear_boltzmann_solvers_lbs_problem_io_cellwise_file_set.h.rst
+
+
+
+
+
+Includes
+--------
+
+
+- ``cstddef``
+
+- ``cstdint``
+
+- ``framework/runtime.h`` (:ref:`file_framework_runtime.h`)
+
+- ``functional``
+
+- ``hdf5.h``
+
+- ``modules/linear_boltzmann_solvers/lbs_problem/io/lbs_problem_io.h`` (:ref:`file_modules_linear_boltzmann_solvers_lbs_problem_io_lbs_problem_io.h`)
+
+- ``optional``
+
+- ``string`` (:ref:`file_framework_logging_stringstream_color.h`)
+
+- ``vector`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_acceleration_cmfd_vector_tools.h`)
+
+
+
+
+
+
+Namespaces
+----------
+
+
+- :ref:`namespace_opensn`
+
+
+Classes
+-------
+
+
+- :ref:`exhale_struct_structopensn_1_1_cellwise_dataset`
+
+- :ref:`exhale_struct_structopensn_1_1_solution_provenance`
+
+- :ref:`exhale_class_classopensn_1_1_set_provenance_check`
+
+
+Functions
+---------
+
+
+- :ref:`exhale_function_namespaceopensn_1a4c431282f6710839432ee2100d805d27`
+
+- :ref:`exhale_function_namespaceopensn_1a3a94fe7a66587a162339e30984597412`
+
+- :ref:`exhale_function_namespaceopensn_1aa8a3c6831fc45e199ebc8be8cb9295cd`
+
+- :ref:`exhale_function_namespaceopensn_1a9ea9f2184344400aa71976f1fdee9c0a`
+
+
+Variables
+---------
+
+
+- :ref:`exhale_variable_namespaceopensn_1a0daf5aff22b31bdae7c14b53d614c032`
+

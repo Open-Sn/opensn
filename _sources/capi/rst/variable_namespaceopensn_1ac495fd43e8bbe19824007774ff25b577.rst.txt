@@ -1,0 +1,14 @@
+.. _exhale_variable_namespaceopensn_1ac495fd43e8bbe19824007774ff25b577:
+
+Variable opensn::non_standard_exception_message
+===============================================
+
+- Defined in :ref:`file_framework_utils_collective_error.h`
+
+
+Variable Documentation
+----------------------
+
+
+.. doxygenvariable:: opensn::non_standard_exception_message
+   :project: opensn

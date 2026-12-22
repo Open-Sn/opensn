@@ -1,0 +1,298 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Program Listing for File cellwise_file_set.h &mdash; OpenSn 1.0.1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=6a604523" />
+      <link rel="stylesheet" type="text/css" href="../../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
+      <link rel="stylesheet" type="text/css" href="../../_static/pyopensn.css?v=59501074" />
+
+  
+      <script src="../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../_static/documentation_options.js?v=292eb321"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../_static/design-tabs.js?v=fcb327ea"></script>
+      <script src="../../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
+      <script src="../../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
+      <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script src="../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../index.html" class="icon icon-home">
+            OpenSn
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul>
+<li class="toctree-l1"><a class="reference internal" href="../../install/index.html">Quick Install Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../userguide/index.html">OpenSn User Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../theory/index.html">Theory Manual</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../tutorials/index.html">Tutorials</a></li>
+<li class="toctree-l1"><a class="reference internal" href="index.html">C++ API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../pyapi/index.html">Python API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../devguide/index.html">Developer’s Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../appendices/index.html">Appendices</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../gallery/index.html">Gallery</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">OpenSn</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Program Listing for File cellwise_file_set.h</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="program-listing-for-file-cellwise-file-set-h">
+<span id="program-listing-file-modules-linear-boltzmann-solvers-lbs-problem-io-cellwise-file-set-h"></span><h1>Program Listing for File cellwise_file_set.h<a class="headerlink" href="#program-listing-for-file-cellwise-file-set-h" title="Link to this heading"></a></h1>
+<p>↰ <a class="reference internal" href="file_modules_linear_boltzmann_solvers_lbs_problem_io_cellwise_file_set.h.html#file-modules-linear-boltzmann-solvers-lbs-problem-io-cellwise-file-set-h"><span class="std std-ref">Return to documentation for file</span></a> (<code class="docutils literal notranslate"><span class="pre">modules/linear_boltzmann_solvers/lbs_problem/io/cellwise_file_set.h</span></code>)</p>
+<div class="highlight-cpp notranslate"><div class="highlight"><pre><span></span><span class="c1">// SPDX-FileCopyrightText: 2026 The OpenSn Authors &lt;https://open-sn.github.io/opensn/&gt;</span>
+<span class="c1">// SPDX-License-Identifier: MIT</span>
+
+<span class="cp">#pragma once</span>
+
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/lbs_problem/io/lbs_problem_io.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/runtime.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"hdf5.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstddef&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;functional&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;optional&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
+
+<span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span>
+<span class="p">{</span>
+
+<span class="k">class</span><span class="w"> </span><span class="nc">Cell</span><span class="p">;</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">Mesh</span><span class="p">;</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">SpatialDiscretization</span><span class="p">;</span>
+
+<span class="c1">/// A dataset of a cell-wise file holding `stride` values per file node, ordered by cell and node.</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">CellwiseDataset</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="n">name</span><span class="p">;</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">stride</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="c1">/// Default bound on the packed bytes each rank sends per exchange while reading a cell-wise set.</span>
+<span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">cellwise_redistribution_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="p">{</span><span class="mi">64</span><span class="p">}</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">20</span><span class="p">;</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Return a random identifier for the files of one write, the same on every rank of `comm`, drawn</span>
+<span class="cm"> * on rank 0. Collective. Each file of a set records it, so that a reader rejects a set that</span>
+<span class="cm"> * combines files of different writes. Throws std::runtime_error on every rank if rank 0 cannot</span>
+<span class="cm"> * draw it.</span>
+<span class="cm"> */</span>
+<span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="nf">MakeFileSetId</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">mpi</span><span class="o">::</span><span class="n">Communicator</span><span class="o">&amp;</span><span class="w"> </span><span class="n">comm</span><span class="p">);</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Write the attributes `num_partitions`, the size of `comm`, and `file_set_id` (uint64), the</span>
+<span class="cm"> * identifier of this write from MakeFileSetId, and the "mesh" group that ReadCellwiseFileSet reads:</span>
+<span class="cm"> * the global ids, node counts, and node locations of the local cells of `grid`, in local cell</span>
+<span class="cm"> * order. A cell-wise dataset written after it stores the values of each local node in the same</span>
+<span class="cm"> * order. Throws std::logic_error on the calling rank if a write fails.</span>
+<span class="cm"> */</span>
+<span class="kt">void</span><span class="w"> </span><span class="nf">WriteCellwiseFileMesh</span><span class="p">(</span><span class="n">hid_t</span><span class="w"> </span><span class="n">file</span><span class="p">,</span>
+<span class="w">                           </span><span class="k">const</span><span class="w"> </span><span class="n">Mesh</span><span class="o">&amp;</span><span class="w"> </span><span class="n">grid</span><span class="p">,</span>
+<span class="w">                           </span><span class="k">const</span><span class="w"> </span><span class="n">SpatialDiscretization</span><span class="o">&amp;</span><span class="w"> </span><span class="n">discretization</span><span class="p">,</span>
+<span class="w">                           </span><span class="k">const</span><span class="w"> </span><span class="n">mpi</span><span class="o">::</span><span class="n">Communicator</span><span class="o">&amp;</span><span class="w"> </span><span class="n">comm</span><span class="p">,</span>
+<span class="w">                           </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">file_set_id</span><span class="p">);</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * The solution provenance that a flux-moment or angular-flux file records: whether it has the</span>
+<span class="cm"> * provenance attributes, and their solution role and adjoint orientation. Both are unspecified for</span>
+<span class="cm"> * a file without the attributes, and the orientation is unspecified for a non-adjoint file. A file</span>
+<span class="cm"> * may also record an unspecified role, as one written from a supplied vector does, so `tagged`</span>
+<span class="cm"> * tells it apart from a file without the attributes.</span>
+<span class="cm"> */</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">SolutionProvenance</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">tagged</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">  </span><span class="n">FluxSolutionRole</span><span class="w"> </span><span class="n">role</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">FluxSolutionRole</span><span class="o">::</span><span class="n">UNSPECIFIED</span><span class="p">;</span>
+<span class="w">  </span><span class="n">AdjointFluxOrientation</span><span class="w"> </span><span class="n">orientation</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">AdjointFluxOrientation</span><span class="o">::</span><span class="n">UNSPECIFIED</span><span class="p">;</span>
+
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="k">operator</span><span class="o">==</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">SolutionProvenance</span><span class="o">&amp;</span><span class="w"> </span><span class="n">other</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">default</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Check the solution provenance of a flux-moment or angular-flux file: the `solution_role` and</span>
+<span class="cm"> * `adjoint_orientation` attributes must be both present or both absent, valid, and consistent; they</span>
+<span class="cm"> * must match `expected_role` unless it is unspecified; an adjoint file must match</span>
+<span class="cm"> * `expected_orientation` unless it is unspecified, while files of other roles and files without</span>
+<span class="cm"> * provenance pass; and when the file replaces the state of a problem, `problem_is_adjoint` is the</span>
+<span class="cm"> * problem's mode, a recorded role must match it, and an adjoint must be in the solver orientation.</span>
+<span class="cm"> * Returns the recorded provenance. Throws std::logic_error on the calling rank.</span>
+<span class="cm"> */</span>
+<span class="n">SolutionProvenance</span><span class="w"> </span><span class="nf">CheckSolutionProvenance</span><span class="p">(</span><span class="n">hid_t</span><span class="w"> </span><span class="n">file</span><span class="p">,</span>
+<span class="w">                                           </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">file_name</span><span class="p">,</span>
+<span class="w">                                           </span><span class="n">FluxSolutionRole</span><span class="w"> </span><span class="n">expected_role</span><span class="p">,</span>
+<span class="w">                                           </span><span class="n">AdjointFluxOrientation</span><span class="w"> </span><span class="n">expected_orientation</span><span class="p">,</span>
+<span class="w">                                           </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="kt">bool</span><span class="o">&gt;</span><span class="w"> </span><span class="n">problem_is_adjoint</span><span class="p">);</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Checks that every file of a cell-wise set records the same solution provenance, so that a set</span>
+<span class="cm"> * never combines, for example, forward and adjoint files, solver- and physically oriented adjoint</span>
+<span class="cm"> * files, or files with and without the provenance attributes, including files that record an</span>
+<span class="cm"> * unspecified role.</span>
+<span class="cm"> */</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">SetProvenanceCheck</span>
+<span class="p">{</span>
+<span class="k">public</span><span class="o">:</span>
+<span class="w">  </span><span class="c1">/// Add the provenance of a file this rank read. Throws std::logic_error on the calling rank if</span>
+<span class="w">  </span><span class="c1">/// it differs from that of an earlier file of this rank.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="n">Add</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">SolutionProvenance</span><span class="o">&amp;</span><span class="w"> </span><span class="n">provenance</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">file_name</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return the provenance of the set. Collective over `comm`; a rank that read no file takes it</span>
+<span class="cm">   * from the others. Throws std::runtime_error on every rank, with `operation` in its message, if</span>
+<span class="cm">   * the files of the set record different provenance.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">SolutionProvenance</span><span class="w"> </span><span class="nf">Agree</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">mpi</span><span class="o">::</span><span class="n">Communicator</span><span class="o">&amp;</span><span class="w"> </span><span class="n">comm</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">operation</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="k">private</span><span class="o">:</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">SolutionProvenance</span><span class="o">&gt;</span><span class="w"> </span><span class="n">local_</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Read a set of cell-wise files, such as those written by LBSSolverIO::WriteFluxMoments and</span>
+<span class="cm"> * DiscreteOrdinatesProblemIO::WriteAngularFluxes, onto the cells of `grid` that this rank owns.</span>
+<span class="cm"> *</span>
+<span class="cm"> * The set is `&lt;file_base&gt;0.h5`, ..., `&lt;file_base&gt;(N-1).h5`, or the single file `&lt;file_base&gt;.h5` if</span>
+<span class="cm"> * `single_file` is true. Each file stores the global ids, node counts, and node locations of its</span>
+<span class="cm"> * cells in its "mesh" group, and each dataset of `datasets` stores `stride` values per node in</span>
+<span class="cm"> * that order. N is the `num_partitions` attribute of the files, at most INT_MAX. Numbered files</span>
+<span class="cm"> * written before it was recorded form a set of as many files as `comm` has ranks, so they must be</span>
+<span class="cm"> * read on the rank count that wrote them. A single file is always one file: with or without</span>
+<span class="cm"> * `num_partitions`, which must then be 1, it can be read on any number of ranks.</span>
+<span class="cm"> *</span>
+<span class="cm"> * The files may have been written by any number of ranks with any partitioning of the same mesh,</span>
+<span class="cm"> * but must come from one write: every file that records `num_partitions` also records the</span>
+<span class="cm"> * `file_set_id` of its write (see MakeFileSetId), and a set whose files record different ids is</span>
+<span class="cm"> * rejected. Older files without `num_partitions` carry no id, so a set of them is not checked. A</span>
+<span class="cm"> * file may hold at most the cells and nodes of the whole mesh; larger counts are rejected before</span>
+<span class="cm"> * anything is allocated.</span>
+<span class="cm"> *</span>
+<span class="cm"> * File k is read by rank k mod P, one file at a time, and each cell's node locations and values</span>
+<span class="cm"> * are sent to the rank that owns the cell, found with an OwnerDirectory, in exchanges in which each</span>
+<span class="cm"> * rank sends at most `max_send_bytes` packed bytes. A cell larger than that is sent alone, so the</span>
+<span class="cm"> * bound is not a hard memory limit. A rank may receive up to P times the bound, so the bound used</span>
+<span class="cm"> * is min(`max_send_bytes`, 8 * floor(INT_MAX / P)) bytes (with the default, the second term is the</span>
+<span class="cm"> * smaller on 256 or more ranks), which keeps every rank's receipt in one exchange within the MPI</span>
+<span class="cm"> * int count range when every cell fits the bound. Cells larger than the bound, sent together to one</span>
+<span class="cm"> * rank, can still exceed that range; the read then fails on every rank. Before its streams, the</span>
+<span class="cm"> * owners of a file's cells are looked up in one exchange outside the bound, of 24 bytes per file</span>
+<span class="cm"> * cell each way. A rank holds the mesh and cell owners of one file at a time, and reads the values</span>
+<span class="cm"> * of a dataset only for the cells it sends in the current exchange, so it holds at most one round</span>
+<span class="cm"> * of values and one exchange at a time, in addition to its result.</span>
+<span class="cm"> *</span>
+<span class="cm"> * Every rank calls `validate_file` on each file it opens, before its data are read, and calls</span>
+<span class="cm"> * `scatter(dataset, cell, node, values)` for every node of every local cell: `values` are the</span>
+<span class="cm"> * `stride` values of dataset `dataset` at local node `node` of `cell`. `values` points into a</span>
+<span class="cm"> * receive buffer and is valid only during the call, so a callback copies what it keeps. Both</span>
+<span class="cm"> * callbacks are rank-local and run a different number of times on each rank, so they must not make</span>
+<span class="cm"> * MPI calls; an exception they throw is raised on every rank. File nodes are matched to local nodes</span>
+<span class="cm"> * by location, so the order of nodes at distinct locations within a cell may differ: first at</span>
+<span class="cm"> * exactly the same location, then within a small tolerance when that match is unique. Mesh checks</span>
+<span class="cm"> * reject faces and edges shorter than 1e-12, so two nodes of a cell share a location only if the</span>
+<span class="cm"> * cell touches itself; such nodes pair in their stored order, which files written from the same</span>
+<span class="cm"> * mesh keep.</span>
+<span class="cm"> *</span>
+<span class="cm"> * `max_send_bytes` must be positive; zero throws std::invalid_argument before any file is opened.</span>
+<span class="cm"> * The check is local, so every rank must pass the same budget.</span>
+<span class="cm"> *</span>
+<span class="cm"> * Collective over `comm`. Throws std::runtime_error on every rank, with `operation` and the lowest</span>
+<span class="cm"> * failing rank in its message, if a file is missing, malformed, inconsistent with the set, contains</span>
+<span class="cm"> * non-finite values, fails `validate_file`, or comes from another write than file 0; if a file</span>
+<span class="cm"> * holds more cells or nodes than the mesh; if a file cell is not a cell of `grid`, appears in</span>
+<span class="cm"> * more than one file, or has node locations that differ from the mesh or cannot be matched</span>
+<span class="cm"> * unambiguously; if a local cell is in no file; if one exchange would exceed the MPI int count</span>
+<span class="cm"> * range; or if a rank-local step, such as an allocation, fails. A failure may leave `scatter`</span>
+<span class="cm"> * called for some nodes, so callers scatter into a temporary.</span>
+<span class="cm"> */</span>
+<span class="kt">void</span><span class="w"> </span><span class="nf">ReadCellwiseFileSet</span><span class="p">(</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">file_base</span><span class="p">,</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">single_file</span><span class="p">,</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">CellwiseDataset</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">datasets</span><span class="p">,</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">Mesh</span><span class="o">&amp;</span><span class="w"> </span><span class="n">grid</span><span class="p">,</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">SpatialDiscretization</span><span class="o">&amp;</span><span class="w"> </span><span class="n">discretization</span><span class="p">,</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">function</span><span class="o">&lt;</span><span class="kt">void</span><span class="p">(</span><span class="n">hid_t</span><span class="w"> </span><span class="n">file</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">file_name</span><span class="p">)</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">validate_file</span><span class="p">,</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">function</span><span class="o">&lt;</span>
+<span class="w">    </span><span class="kt">void</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">dataset</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">Cell</span><span class="o">&amp;</span><span class="w"> </span><span class="n">cell</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">node</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">values</span><span class="p">)</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">scatter</span><span class="p">,</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">mpi</span><span class="o">::</span><span class="n">Communicator</span><span class="o">&amp;</span><span class="w"> </span><span class="n">comm</span><span class="p">,</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">operation</span><span class="p">,</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">max_send_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">cellwise_redistribution_bytes</span><span class="p">);</span>
+
+<span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn</span>
+</pre></div>
+</div>
+</section>
+
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023-present, OpenSn team.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

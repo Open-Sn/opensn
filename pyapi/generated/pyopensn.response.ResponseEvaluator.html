@@ -267,33 +267,39 @@ carried across the surface). Sum the <code class="docutils literal notranslate">
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>name</strong> (<em>str</em><em> (</em><em>required</em><em>)</em>) – Data set name used by <a class="reference internal" href="#pyopensn.response.ResponseEvaluator.EvaluateResponse" title="pyopensn.response.ResponseEvaluator.EvaluateResponse"><code class="xref py py-meth docutils literal notranslate"><span class="pre">EvaluateResponse()</span></code></a> and <a class="reference internal" href="#pyopensn.response.ResponseEvaluator.EvaluateSurfaceResponse" title="pyopensn.response.ResponseEvaluator.EvaluateSurfaceResponse"><code class="xref py py-meth docutils literal notranslate"><span class="pre">EvaluateSurfaceResponse()</span></code></a>.
 It must not already be in use.</p></li>
-<li><p><strong>file_prefixes</strong> (<em>Dict</em><em> (</em><em>required</em><em>)</em>) – <dl class="simple">
+<li><p><strong>file_prefixes</strong> (<em>Dict</em><em> (</em><em>required</em><em>)</em>) – <dl>
 <dt>Prefix map with optional keys:</dt><dd><ul>
 <li><dl class="simple">
 <dt>flux_moments: str</dt><dd><p>Prefix for the adjoint flux-moment files that <a class="reference internal" href="#pyopensn.response.ResponseEvaluator.EvaluateResponse" title="pyopensn.response.ResponseEvaluator.EvaluateResponse"><code class="xref py py-meth docutils literal notranslate"><span class="pre">EvaluateResponse()</span></code></a> folds
-against the forward sources. Written with the current rank count and partitioning.</p>
+against the forward sources.</p>
 </dd>
 </dl>
 </li>
-<li><dl class="simple">
-<dt>angular_fluxes: str</dt><dd><p>Prefix for the adjoint angular-flux files needed for boundary sources. Written with
-the current rank count and partitioning.</p>
+<li><dl>
+<dt>angular_fluxes: str</dt><dd><p>Prefix for the adjoint angular-flux files needed for boundary sources.</p>
+<p>Like the surface files, flux-moment and angular-flux files that record their number
+of files (<code class="docutils literal notranslate"><span class="pre">num_partitions</span></code>) may have been written by any number of ranks with any
+partitioning of the same mesh. Sets written before that number was recorded must
+be read with the rank count that wrote them. Each rank of this run receives the
+values of its own cells and evaluates its part of the response.</p>
 </dd>
 </dl>
 </li>
 <li><dl class="simple">
 <dt>surface_angular_fluxes: str</dt><dd><p>Prefix for the files written by <code class="docutils literal notranslate"><span class="pre">WriteSurfaceAngularFluxes</span></code>, used by
 <a class="reference internal" href="#pyopensn.response.ResponseEvaluator.EvaluateSurfaceResponse" title="pyopensn.response.ResponseEvaluator.EvaluateSurfaceResponse"><code class="xref py py-meth docutils literal notranslate"><span class="pre">EvaluateSurfaceResponse()</span></code></a>. All files of the prefix are read, whatever
-number of ranks wrote them, and their faces are distributed over the current ranks.
-Any rank may read any file, so the files must be on a file system that every rank
-can access.</p>
+number of ranks wrote them, and their faces are distributed over the current ranks.</p>
 </dd>
 </dl>
 </li>
 </ul>
 </dd>
 </dl>
-<p>Flux-moment and angular-flux files must also match the problem’s quadrature and groups.
+<p>For all three prefixes, a rank may read files that other ranks wrote, possibly on other
+nodes, so the files must be on a file system that every rank can access, or each file
+staged where the rank that reads it can open it; see
+<a class="reference internal" href="../../userguide/discrete_ordinates_problems.html#userguide-transport-state-files"><span class="std std-ref">Writing and Reading Transport State</span></a>.
+Flux-moment and angular-flux files must also match the problem’s quadrature and groups.
 Adjoint data must be in physical orientation, as written after its solver finished.
 Forward data is also accepted.</p>
 </p></li>
@@ -307,8 +313,10 @@ also requested, because a surface response needs both sides.</p></li>
 <dd class="field-even"><ul class="simple">
 <li><p><strong>ValueError</strong> – If the name is already used, or <code class="docutils literal notranslate"><span class="pre">surfaces</span></code> and <code class="docutils literal notranslate"><span class="pre">surface_angular_fluxes</span></code> are not given
     together.</p></li>
-<li><p><strong>RuntimeError</strong> – If a file cannot be read, does not match the problem, or holds adjoint data in solver
-    orientation.</p></li>
+<li><p><strong>RuntimeError</strong> – On every rank, if a file cannot be read, does not match the problem, or holds adjoint data
+    in solver orientation, if the files of a set record different write identifiers or
+    solution provenance (roles, adjoint orientations, or whether they record them), or if a
+    local cell is in no file.</p></li>
 </ul>
 </dd>
 </dl>
