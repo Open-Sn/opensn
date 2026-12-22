@@ -2675,6 +2675,16 @@
     "outfileprefix": "problem_configuration_rejections_rz_cbc"
   },
   {
+    "file": "gpu_cell_dof_limit.py",
+    "comment": "GPU setup rejects a cell with 11 degrees of freedom with a runtime error.",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "checks": [
+      {"type": "KeyValuePair", "key": "GPU_DOF_LIMIT_REJECTED=", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
     "file": "source_setters_keyword_order.py",
     "comment": "Source setters clear before adding regardless of keyword order and replace atomically (infinite medium, balance)",
     "num_procs": 2,

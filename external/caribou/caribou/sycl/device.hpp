@@ -5,9 +5,11 @@
  */
 #pragma once
 
-#include <cstdint>  // std::uint32_t
-#include <string>   // std::string
-#include <vector>   // std::vector
+#include <cstddef>   // std::size_t
+#include <cstdint>   // std::uint32_t
+#include <optional>  // std::optional
+#include <string>    // std::string
+#include <vector>    // std::vector
 
 #include "caribou/backend.hpp"
 
@@ -24,11 +26,18 @@ std::string get_pci_bus_id(std::uint32_t device_id);
 
 std::string get_uuid(std::uint32_t device_id);
 
+std::optional<std::string> try_get_pci_bus_id(std::uint32_t device_id);
+
+std::optional<std::string> try_get_uuid(std::uint32_t device_id);
+
 std::uint32_t get_num_compute_units(std::uint32_t device_id);
 
-consteval std::uint32_t get_warp_size() { return 32; }
-
 std::uint32_t get_current_device(void);
+
+/** @brief Largest sub-group size of a GPU. The value is read once for each GPU and kept.*/
+std::uint32_t get_warp_size(std::uint32_t device_id = get_current_device());
+
+bool is_integrated(std::uint32_t device_id);
 
 void set_current_device(std::uint32_t device_id);
 

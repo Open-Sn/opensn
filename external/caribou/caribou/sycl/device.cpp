@@ -5,7 +5,10 @@
  */
 #include "caribou/sycl/device.hpp"
 
-#include <sstream>  // std::ostringstream
+#include <algorithm>  // std::find, std::max_element, std::min
+#include <sstream>    // std::ostringstream
+#include <stdexcept>  // std::invalid_argument, std::runtime_error
+#include <utility>    // std::move
 
 namespace caribou::impl {
 
@@ -44,24 +47,32 @@ void set_current_device(std::uint32_t device_id) {
     current_device = device_id;
 }
 
-std::string get_pci_bus_id(std::uint32_t device_id) {
+std::optional<std::string> try_get_pci_bus_id(std::uint32_t device_id) {
     check_device_id(device_id);
-    const ::sycl::device & gpu_device = get_gpu_devices()[device_id];
 #if defined(SYCL_EXT_INTEL_DEVICE_INFO) && (SYCL_EXT_INTEL_DEVICE_INFO >= 2)
+    const ::sycl::device & gpu_device = get_gpu_devices()[device_id];
     if (gpu_device.has(::sycl::aspect::ext_intel_pci_address)) {
         return gpu_device.get_info<::sycl::ext::intel::info::device::pci_address>();
     }
 #endif
+    return std::nullopt;
+}
+
+std::string get_pci_bus_id(std::uint32_t device_id) {
+    if (auto pci_bus_id = try_get_pci_bus_id(device_id)) {
+        return *std::move(pci_bus_id);
+    }
+    const ::sycl::device & gpu_device = get_gpu_devices()[device_id];
     std::ostringstream message;
     message << "PCI address query is not supported by GPU device " << device_id << " (\""
             << gpu_device.get_info<::sycl::info::device::name>() << "\").";
     throw ::sycl::exception(::sycl::make_error_code(::sycl::errc::feature_not_supported), message.str());
 }
 
-std::string get_uuid(std::uint32_t device_id) {
+std::optional<std::string> try_get_uuid(std::uint32_t device_id) {
     check_device_id(device_id);
-    const ::sycl::device & gpu_device = get_gpu_devices()[device_id];
 #if defined(SYCL_EXT_INTEL_DEVICE_INFO) && (SYCL_EXT_INTEL_DEVICE_INFO >= 2)
+    const ::sycl::device & gpu_device = get_gpu_devices()[device_id];
     if (gpu_device.has(::sycl::aspect::ext_intel_device_info_uuid)) {
         constexpr char hex_digits[] = "0123456789abcdef";
         const auto bytes = gpu_device.get_info<::sycl::ext::intel::info::device::uuid>();
@@ -74,6 +85,14 @@ std::string get_uuid(std::uint32_t device_id) {
         return uuid;
     }
 #endif
+    return std::nullopt;
+}
+
+std::string get_uuid(std::uint32_t device_id) {
+    if (auto uuid = try_get_uuid(device_id)) {
+        return *std::move(uuid);
+    }
+    const ::sycl::device & gpu_device = get_gpu_devices()[device_id];
     std::ostringstream message;
     message << "UUID query is not supported by GPU device " << device_id << " (\""
             << gpu_device.get_info<::sycl::info::device::name>() << "\").";
@@ -82,8 +101,40 @@ std::string get_uuid(std::uint32_t device_id) {
 
 std::uint32_t get_num_compute_units(std::uint32_t device_id) {
     check_device_id(device_id);
-    return static_cast<std::uint32_t>(
-        get_gpu_devices()[device_id].get_info<::sycl::info::device::max_compute_units>());
+    return static_cast<std::uint32_t>(get_gpu_devices()[device_id].get_info<::sycl::info::device::max_compute_units>());
+}
+
+namespace {
+
+const std::vector<std::vector<std::size_t>> & get_sub_group_sizes(void) {
+    static const std::vector<std::vector<std::size_t>> sub_group_sizes = []() {
+        std::vector<std::vector<std::size_t>> sizes;
+        for (const ::sycl::device & gpu_device : get_gpu_devices()) {
+            sizes.push_back(gpu_device.get_info<::sycl::info::device::sub_group_sizes>());
+        }
+        return sizes;
+    }();
+    return sub_group_sizes;
+}
+
+}  // namespace
+
+std::uint32_t get_warp_size(std::uint32_t device_id) {
+    static const std::vector<std::uint32_t> warp_sizes = []() {
+        std::vector<std::uint32_t> sizes;
+        for (const auto & sub_group_sizes : get_sub_group_sizes()) {
+            const auto largest = std::max_element(sub_group_sizes.begin(), sub_group_sizes.end());
+            sizes.push_back(largest == sub_group_sizes.end() ? 1U : static_cast<std::uint32_t>(*largest));
+        }
+        return sizes;
+    }();
+    check_device_id(device_id);
+    return warp_sizes[device_id];
+}
+
+bool is_integrated(std::uint32_t device_id) {
+    check_device_id(device_id);
+    return false;
 }
 
 const ::sycl::device & get_current_gpu_device(void) {

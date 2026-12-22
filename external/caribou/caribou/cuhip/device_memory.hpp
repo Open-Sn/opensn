@@ -8,6 +8,7 @@
 #include "caribou/backend.hpp"
 #include "caribou/cuhip/api.hpp"        // GPU_API
 #include "caribou/cuhip/exception.hpp"  // caribou::impl::check_error
+#include "caribou/cuhip/stream.hpp"     // caribou::impl::StreamNativeHandle
 
 namespace caribou::impl {
 
@@ -15,13 +16,13 @@ template <typename T>
 T * malloc_device(std::size_t count) {
     T * result;
     check_error(::GPU_API(Malloc)(&result, count * sizeof(T)));
-    check_error(::GPU_API(Memset)(result, 0, count * sizeof(T)));
     return result;
 }
 
 template <typename T>
 void memset_device(T * ptr, std::size_t count) {
     check_error(::GPU_API(Memset)(ptr, 0, count * sizeof(T)));
+    check_error(::GPU_API(StreamSynchronize)(0));
 }
 
 template <typename T>

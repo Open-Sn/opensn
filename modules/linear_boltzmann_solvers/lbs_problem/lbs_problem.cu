@@ -22,21 +22,8 @@ namespace
 bool
 CheckIntegratedMemory()
 {
-#ifdef __NVCC__
-  int device_id;
-  crb::impl::check_error(::cudaGetDevice(&device_id));
-  int val = 0;
-  crb::impl::check_error(::cudaDeviceGetAttribute(&val, cudaDevAttrIntegrated, device_id));
-  return val != 0;
-#elif defined(__HIPCC__)
-  int device_id;
-  crb::impl::check_error(::hipGetDevice(&device_id));
-  int val = 0;
-  crb::impl::check_error(::hipDeviceGetAttribute(&val, hipDeviceAttributeIntegrated, device_id));
-  return val != 0;
-#else
-  return false;
-#endif
+  // SYCL reports false: a USM device allocation is not accessible from the host.
+  return crb::is_integrated(crb::get_current_device());
 }
 
 } // namespace
