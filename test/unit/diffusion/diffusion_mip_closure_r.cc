@@ -297,7 +297,7 @@ TEST(DiffusionClosureRJ, Theta)
 TEST(DiffusionClosureRJ, OperatorIsSPD)
 {
   if (opensn::mpi_comm.size() != 1)
-    return;
+    GTEST_SKIP() << "The dense matrix checks run on one rank.";
   GLCProductQuadrature3DXYZ quad(2, 4, 0);
   for (const unsigned int num_cells : {1U, 3U})
     for (const double sigma_t_h : {0.01, 1.0, 2.0, 3.0, 5.0, 10.0, 1000.0})
@@ -315,7 +315,7 @@ TEST(DiffusionClosureRJ, OperatorIsSPD)
 TEST(DiffusionClosureRJ, QuadraturePointAssemblyMatches)
 {
   if (opensn::mpi_comm.size() != 1)
-    return;
+    GTEST_SKIP() << "The dense matrix checks run on one rank.";
   GLCProductQuadrature3DXYZ quad(2, 4, 0);
   const BoundaryCondition bc{BCType::CLOSURE_RJ, {0, 0, 0}};
   for (const double sigma_t_h : {1.0, 5.0, 1000.0})
@@ -346,7 +346,7 @@ TEST(DiffusionClosureRJ, QuadraturePointAssemblyMatches)
 TEST(DiffusionClosureRJ, ConsistentWithMarshak)
 {
   if (opensn::mpi_comm.size() != 1)
-    return;
+    GTEST_SKIP() << "The dense matrix checks run on one rank.";
   GLCProductQuadrature3DXYZ quad(2, 4, 0);
   const double beta = 0.5 / std::sqrt(3.0); // beta_f on the axis faces of GLC 2x4
   const unsigned int num_cells = 3;
