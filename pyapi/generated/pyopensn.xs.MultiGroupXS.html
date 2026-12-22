@@ -124,6 +124,10 @@
 <li><p><code class="docutils literal notranslate"><span class="pre">Scale</span></code> mutates the current object.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">Combine</span></code> returns a new cross-section object and does not mutate inputs.</p></li>
 </ul>
+<p>After the problem is created, if you replace the contents of an assigned object with a
+creation or loading method, call <a class="reference internal" href="pyopensn.solver.LBSProblem.html#pyopensn.solver.LBSProblem.SetXSMap" title="pyopensn.solver.LBSProblem.SetXSMap"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pyopensn.solver.LBSProblem.SetXSMap()</span></code></a>
+on all ranks before the next accelerated solve. This rebuilds the diffusion
+operators even when the block assignments stay the same.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="pyopensn.xs.MultiGroupXS.Combine">
 <span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">Combine</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">combinations</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">collections.abc.Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#pyopensn.xs.MultiGroupXS" title="pyopensn.xs.MultiGroupXS"><span class="pre">pyopensn.xs.MultiGroupXS</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">SupportsFloat</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><span class="pre">SupportsIndex</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#pyopensn.xs.MultiGroupXS" title="pyopensn.xs.MultiGroupXS"><span class="pre">pyopensn.xs.MultiGroupXS</span></a></span></span><a class="headerlink" href="#pyopensn.xs.MultiGroupXS.Combine" title="Link to this definition"></a></dt>
@@ -348,6 +352,9 @@ about 1 cm^-1.</p>
 Named custom 1D XS are scaled along with the standard 1D cross-section data.
 CEPXS stopping power and energy-deposition responses are also scaled;
 energy-group bounds are unchanged.</p>
+<p>Scaling does not rebuild diffusion operators. If you scale an assigned object
+after the problem is created, call <a class="reference internal" href="pyopensn.solver.LBSProblem.html#pyopensn.solver.LBSProblem.SetXSMap" title="pyopensn.solver.LBSProblem.SetXSMap"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pyopensn.solver.LBSProblem.SetXSMap()</span></code></a> with
+the updated map on all ranks before the next accelerated solve.</p>
 </dd></dl>
 
 <dl class="py method">

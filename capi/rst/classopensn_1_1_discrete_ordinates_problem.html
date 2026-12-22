@@ -87,6 +87,15 @@
 <ul class="simple">
 <li><p>Defined in <a class="reference internal" href="file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_discrete_ordinates_problem.h.html#file-modules-linear-boltzmann-solvers-discrete-ordinates-problem-discrete-ordinates-problem-h"><span class="std std-ref">File discrete_ordinates_problem.h</span></a></p></li>
 </ul>
+<section id="nested-relationships">
+<h2>Nested Relationships<a class="headerlink" href="#nested-relationships" title="Link to this heading"></a></h2>
+<section id="nested-types">
+<h3>Nested Types<a class="headerlink" href="#nested-types" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p><a class="reference internal" href="structopensn_1_1_discrete_ordinates_problem_1_1_builtin_source.html#exhale-struct-structopensn-1-1-discrete-ordinates-problem-1-1-builtin-source"><span class="std std-ref">Struct DiscreteOrdinatesProblem::BuiltinSource</span></a></p></li>
+</ul>
+</section>
+</section>
 <section id="inheritance-relationships">
 <h2>Inheritance Relationships<a class="headerlink" href="#inheritance-relationships" title="Link to this heading"></a></h2>
 <section id="base-type">
@@ -524,6 +533,13 @@
 <dd class="field-odd"><p>The OpenSn thread count (at least 1), capped by <code class="docutils literal notranslate"><span class="pre">sweep_setup_threads</span></code> when positive. </p>
 </dd>
 </dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem15IsBuiltinSourceERK17SetSourceFunction">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a6561b153f043b553a10cbb93fae06481"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">IsBuiltinSource</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="typedef_namespaceopensn_1a1d32fbdf6360aebb2fd763b0f02aeca4.html#_CPPv4N6opensn17SetSourceFunctionE" title="opensn::SetSourceFunction"><span class="n"><span class="pre">SetSourceFunction</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">source</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem15IsBuiltinSourceERK17SetSourceFunction" title="Link to this definition"></a><br /></dt>
+<dd><p>Returns true if source is the active built-in source or a copy of it. </p>
+<p>Only this source can be replaced by the device source kernel. </p>
 </dd></dl>
 
 </div>
@@ -1239,6 +1255,28 @@
 </dd></dl>
 
 </div>
+<dl class="cpp struct">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem13BuiltinSourceE">
+<span class="target" id="structopensn_1_1_discrete_ordinates_problem_1_1_builtin_source"></span><span class="k"><span class="pre">struct</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">BuiltinSource</span></span></span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem13BuiltinSourceE" title="Link to this definition"></a><br /></dt>
+<dd><p>Copies of a built-in callback share the same source object. </p>
+<div class="breathe-sectiondef docutils container">
+<p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-functions">Public Functions</p>
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem13BuiltinSourceclERK11LBSGroupsetRK19GroupsetBlockedSpanIdERK19GroupsetBlockedSpanIKdE11SourceFlags">
+<span class="target" id="structopensn_1_1_discrete_ordinates_problem_1_1_builtin_source_1ab32f335370027f85ea32c796e83207ad"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="k"><span class="pre">operator</span></span><span class="o"><span class="pre">()</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_l_b_s_groupset.html#_CPPv4N6opensn11LBSGroupsetE" title="opensn::LBSGroupset"><span class="n"><span class="pre">LBSGroupset</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">groupset</span></span>, <span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_groupset_blocked_span.html#_CPPv4I0EN6opensn19GroupsetBlockedSpanE" title="opensn::GroupsetBlockedSpan"><span class="n"><span class="pre">GroupsetBlockedSpan</span></span></a><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">q</span></span>, <span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_groupset_blocked_span.html#_CPPv4I0EN6opensn19GroupsetBlockedSpanE" title="opensn::GroupsetBlockedSpan"><span class="n"><span class="pre">GroupsetBlockedSpan</span></span></a><span class="p"><span class="pre">&lt;</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">phi</span></span>, <a class="reference internal" href="structopensn_1_1_source_flags.html#_CPPv4N6opensn11SourceFlagsE" title="opensn::SourceFlags"><span class="n"><span class="pre">SourceFlags</span></span></a><span class="w"> </span><span class="n sig-param"><span class="pre">flags</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem13BuiltinSourceclERK11LBSGroupsetRK19GroupsetBlockedSpanIdERK19GroupsetBlockedSpanIKdE11SourceFlags" title="Link to this definition"></a><br /></dt>
+<dd></dd></dl>
+
+</div>
+<div class="breathe-sectiondef docutils container">
+<p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-members">Public Members</p>
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem13BuiltinSource8functionE">
+<span class="target" id="structopensn_1_1_discrete_ordinates_problem_1_1_builtin_source_1a03a83f092cae2ff06cfff6afc34b89a5"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">shared_ptr</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="classopensn_1_1_source_function.html#_CPPv4N6opensn14SourceFunctionE" title="opensn::SourceFunction"><span class="n"><span class="pre">SourceFunction</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">function</span></span></span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem13BuiltinSource8functionE" title="Link to this definition"></a><br /></dt>
+<dd></dd></dl>
+
+</div>
+</dd></dl>
+
 </dd></dl>
 
 </section>

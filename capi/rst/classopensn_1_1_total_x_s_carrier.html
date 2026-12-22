@@ -102,7 +102,7 @@
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn14TotalXSCarrierE">
 <span class="target" id="classopensn_1_1_total_x_s_carrier"></span><span class="k"><span class="pre">class</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">TotalXSCarrier</span></span></span><span class="w"> </span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="k"><span class="pre">public</span></span><span class="w"> </span><span class="n"><span class="pre">opensn</span></span><span class="p"><span class="pre">::</span></span><a class="reference internal" href="classopensn_1_1_carrier.html#_CPPv4N6opensn7CarrierE" title="opensn::Carrier"><span class="n"><span class="pre">Carrier</span></span></a><a class="headerlink" href="#_CPPv4N6opensn14TotalXSCarrierE" title="Link to this definition"></a><br /></dt>
 <dd><p>Object managing the total cross section map on GPU. </p>
-<p>For each block ID, the <code class="docutils literal notranslate"><a class="reference internal" href="#classopensn_1_1_total_x_s_carrier_1a15847505f29d2f0be90bbab2f2c56c13"><span class="std std-ref"><span class="pre">num_groups</span></span></a></code> total cross sections are followed by the <code class="docutils literal notranslate"><a class="reference internal" href="#classopensn_1_1_total_x_s_carrier_1a15847505f29d2f0be90bbab2f2c56c13"><span class="std std-ref"><span class="pre">num_groups</span></span></a></code> inverse velocities (zeros when the cross sections have none), and the blocks are stored side by side in device memory. The constructor initializes a map from each block ID to its position. </p>
+<p>For each block ID, the <code class="docutils literal notranslate"><a class="reference internal" href="#classopensn_1_1_total_x_s_carrier_1a15847505f29d2f0be90bbab2f2c56c13"><span class="std std-ref"><span class="pre">num_groups</span></span></a></code> total cross sections are followed by the <code class="docutils literal notranslate"><a class="reference internal" href="#classopensn_1_1_total_x_s_carrier_1a15847505f29d2f0be90bbab2f2c56c13"><span class="std std-ref"><span class="pre">num_groups</span></span></a></code> inverse velocities (zeros if absent in steady state), and the blocks are stored side by side in device memory. The constructor initializes a map from each block ID to its position. </p>
 <div class="breathe-sectiondef docutils container">
 <p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-functions">Public Functions</p>
 <dl class="cpp function">
@@ -115,6 +115,20 @@
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn14TotalXSCarrier12GetXSGPUDataEi">
 <span class="target" id="classopensn_1_1_total_x_s_carrier_1aa2694eac178598411213cdd1f6ef4e4e"></span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="p"><span class="pre">*</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetXSGPUData</span></span></span><span class="sig-paren">(</span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">block_id</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn14TotalXSCarrier12GetXSGPUDataEi" title="Link to this definition"></a><br /></dt>
 <dd><p>Retrieve the pointer to the data of a block ID on GPU: group g’s total cross section is entry g and its inverse velocity entry num_groups + g. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn14TotalXSCarrier7RefreshER10LBSProblem">
+<span class="target" id="classopensn_1_1_total_x_s_carrier_1a94704e54b02cf3366ae2680f455d3f17"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">Refresh</span></span></span><span class="sig-paren">(</span><a class="reference internal" href="classopensn_1_1_l_b_s_problem.html#_CPPv4N6opensn10LBSProblemE" title="opensn::LBSProblem"><span class="n"><span class="pre">LBSProblem</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">lbs_problem</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn14TotalXSCarrier7RefreshER10LBSProblem" title="Link to this definition"></a><br /></dt>
+<dd><p>Update the device data in place before a sweep if any cross section changed. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Throws<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">logic_error</span></span></span> – If the block map size changed without a rebuild. </p></li>
+<li><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">runtime_error</span></span></span> – If a group count changed or a time-dependent problem lacks an inverse velocity for every group. </p></li>
+</ul>
+</dd>
+</dl>
 </dd></dl>
 
 </div>
@@ -151,6 +165,11 @@
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn14TotalXSCarrier8AssembleER10LBSProblem">
 <span class="target" id="classopensn_1_1_total_x_s_carrier_1a0563590de993ceb43995f3c65684d03c"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">Assemble</span></span></span><span class="sig-paren">(</span><a class="reference internal" href="classopensn_1_1_l_b_s_problem.html#_CPPv4N6opensn10LBSProblemE" title="opensn::LBSProblem"><span class="n"><span class="pre">LBSProblem</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">lbs_problem</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn14TotalXSCarrier8AssembleER10LBSProblem" title="Link to this definition"></a><br /></dt>
 <dd><p>Gather the total cross sections into a contiguous chunk of memory on the host before copying the data to the device. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Throws<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">runtime_error</span></span></span> – If a group count changed or a time-dependent problem lacks an inverse velocity for every group. </p>
+</dd>
+</dl>
 </dd></dl>
 
 </div>

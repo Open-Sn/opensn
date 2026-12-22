@@ -120,6 +120,7 @@
 <span class="k">struct</span><span class="w"> </span><span class="nc">WGSContext</span><span class="p">;</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">AngularFluxFunction</span><span class="p">;</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">BoundaryCarrier</span><span class="p">;</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">SourceFunction</span><span class="p">;</span>
 
 <span class="cm">/**</span>
 <span class="cm"> * Base class for discrete ordinates solvers.</span>
@@ -235,6 +236,15 @@
 <span class="w">  </span><span class="p">[[</span><span class="na">nodiscard</span><span class="p">]]</span><span class="w"> </span><span class="n">ScopedRestore</span><span class="w"> </span><span class="n">PreserveTransportSolveSettings</span><span class="p">();</span>
 
 <span class="w">  </span><span class="n">WGSContext</span><span class="o">&amp;</span><span class="w"> </span><span class="nf">GetWGSContext</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">);</span>
+
+<span class="w">  </span><span class="c1">/// Returns true if source is the active built-in source or a copy of it.</span>
+<span class="w">  </span><span class="c1">/// Only this source can be replaced by the device source kernel.</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">IsBuiltinSource</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">SetSourceFunction</span><span class="o">&amp;</span><span class="w"> </span><span class="n">source</span><span class="p">)</span><span class="w"> </span><span class="k">const</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="o">*</span><span class="w"> </span><span class="n">active</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">active_set_source_function_</span><span class="p">.</span><span class="n">target</span><span class="o">&lt;</span><span class="n">BuiltinSource</span><span class="o">&gt;</span><span class="p">();</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="o">*</span><span class="w"> </span><span class="n">candidate</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">source</span><span class="p">.</span><span class="n">target</span><span class="o">&lt;</span><span class="n">BuiltinSource</span><span class="o">&gt;</span><span class="p">();</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">active</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="n">candidate</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="n">active</span><span class="o">-&gt;</span><span class="n">function</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">candidate</span><span class="o">-&gt;</span><span class="n">function</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
 <span class="w">  </span><span class="cm">/** @} */</span>
 
 <span class="w">  </span><span class="cm">/**</span>
@@ -556,6 +566,17 @@
 
 <span class="w">  </span><span class="c1">/// Sets the source function of the current (steady-state or time-dependent) mode.</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">InitializeSourceFunction</span><span class="p">();</span>
+
+<span class="w">  </span><span class="c1">/// Copies of a built-in callback share the same source object.</span>
+<span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">BuiltinSource</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">SourceFunction</span><span class="o">&gt;</span><span class="w"> </span><span class="n">function</span><span class="p">;</span>
+
+<span class="w">    </span><span class="kt">void</span><span class="w"> </span><span class="nf">operator</span><span class="p">()(</span><span class="k">const</span><span class="w"> </span><span class="n">LBSGroupset</span><span class="o">&amp;</span><span class="w"> </span><span class="n">groupset</span><span class="p">,</span>
+<span class="w">                    </span><span class="k">const</span><span class="w"> </span><span class="n">GroupsetBlockedSpan</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">q</span><span class="p">,</span>
+<span class="w">                    </span><span class="k">const</span><span class="w"> </span><span class="n">GroupsetBlockedSpan</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">phi</span><span class="p">,</span>
+<span class="w">                    </span><span class="n">SourceFlags</span><span class="w"> </span><span class="n">flags</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<span class="w">  </span><span class="p">};</span>
 
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">InitializeBoundaries</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 

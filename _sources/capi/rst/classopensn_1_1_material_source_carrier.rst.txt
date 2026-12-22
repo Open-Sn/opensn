@@ -6,6 +6,16 @@ Class MaterialSourceCarrier
 - Defined in :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_device_carrier_material_source_carrier.h`
 
 
+Nested Relationships
+--------------------
+
+
+Nested Types
+************
+
+- :ref:`exhale_struct_structopensn_1_1_material_source_carrier_1_1_material_data`
+
+
 Class Documentation
 -------------------
 

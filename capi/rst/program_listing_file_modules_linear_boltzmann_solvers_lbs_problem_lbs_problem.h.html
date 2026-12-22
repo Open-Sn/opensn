@@ -690,6 +690,13 @@
 <span class="w">  </span><span class="c1">/// Initializes boundaries.</span>
 <span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">InitializeBoundaries</span><span class="p">()</span><span class="w"> </span><span class="p">{}</span>
 
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Installs a source that persists across runtime rebuilds and mode changes. An empty source</span>
+<span class="cm">   * restores the built-in source at the next rebuild. A custom source that wraps the built-in one</span>
+<span class="cm">   * keeps the built-in source of the mode in which it was created. To wrap the one of a new mode,</span>
+<span class="cm">   * change the mode, install an empty source, call RebuildRuntimeObjects, and create a new wrapper</span>
+<span class="cm">   * from GetActiveSetSourceFunction.</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">SetActiveSetSourceFunction</span><span class="p">(</span><span class="n">SetSourceFunction</span><span class="w"> </span><span class="n">source_function</span><span class="p">);</span>
 
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">FieldFunctionGridBased</span><span class="o">&gt;</span><span class="w"> </span><span class="n">CreateEmptyFieldFunction</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">name</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>

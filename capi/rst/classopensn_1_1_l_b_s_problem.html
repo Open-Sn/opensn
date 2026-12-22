@@ -960,7 +960,9 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn10LBSProblem26SetActiveSetSourceFunctionE17SetSourceFunction">
 <span class="target" id="classopensn_1_1_l_b_s_problem_1a1d86672c9150942912a0511e8c90b41f"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">SetActiveSetSourceFunction</span></span></span><span class="sig-paren">(</span><a class="reference internal" href="typedef_namespaceopensn_1a1d32fbdf6360aebb2fd763b0f02aeca4.html#_CPPv4N6opensn17SetSourceFunctionE" title="opensn::SetSourceFunction"><span class="n"><span class="pre">SetSourceFunction</span></span></a><span class="w"> </span><span class="n sig-param"><span class="pre">source_function</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn10LBSProblem26SetActiveSetSourceFunctionE17SetSourceFunction" title="Link to this definition"></a><br /></dt>
-<dd></dd></dl>
+<dd><p>Installs a source that persists across runtime rebuilds and mode changes. </p>
+<p>An empty source restores the built-in source at the next rebuild. A custom source that wraps the built-in one keeps the built-in source of the mode in which it was created. To wrap the one of a new mode, change the mode, install an empty source, call RebuildRuntimeObjects, and create a new wrapper from GetActiveSetSourceFunction. </p>
+</dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn10LBSProblem24CreateEmptyFieldFunctionERKNSt6stringE">

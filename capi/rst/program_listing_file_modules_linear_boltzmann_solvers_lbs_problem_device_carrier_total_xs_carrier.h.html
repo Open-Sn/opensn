@@ -95,6 +95,8 @@
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;limits&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;map&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;utility&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
 
 <span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span>
 <span class="p">{</span>
@@ -102,7 +104,7 @@
 <span class="cm">/**</span>
 <span class="cm"> * \brief Object managing the total cross section map on GPU.</span>
 <span class="cm"> * \details For each block ID, the `num_groups` total cross sections are followed by the</span>
-<span class="cm"> * `num_groups` inverse velocities (zeros when the cross sections have none), and the blocks are</span>
+<span class="cm"> * `num_groups` inverse velocities (zeros if absent in steady state), and the blocks are</span>
 <span class="cm"> * stored side by side in device memory. The constructor initializes a map from each block ID to</span>
 <span class="cm"> * its position.</span>
 <span class="cm"> */</span>
@@ -118,6 +120,14 @@
 <span class="cm">   */</span>
 <span class="w">  </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="nf">GetXSGPUData</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">block_id</span><span class="p">);</span>
 
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Update the device data in place before a sweep if any cross section changed.</span>
+<span class="cm">   * \throw std::logic_error If the block map size changed without a rebuild.</span>
+<span class="cm">   * \throw std::runtime_error If a group count changed or a time-dependent problem lacks an</span>
+<span class="cm">   *        inverse velocity for every group.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Refresh</span><span class="p">(</span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lbs_problem</span><span class="p">);</span>
+
 <span class="w">  </span><span class="c1">/// Number of groups.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_groups</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">numeric_limits</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;::</span><span class="n">max</span><span class="p">();</span>
 <span class="w">  </span><span class="c1">/// Number of block IDs.</span>
@@ -131,8 +141,14 @@
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Gather the total cross sections into a contiguous chunk of memory on the host before copying</span>
 <span class="cm">   * the data to the device.</span>
+<span class="cm">   * \throw std::runtime_error If a group count changed or a time-dependent problem lacks an</span>
+<span class="cm">   *        inverse velocity for every group.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Assemble</span><span class="p">(</span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lbs_problem</span><span class="p">);</span>
+
+<span class="k">private</span><span class="o">:</span>
+<span class="w">  </span><span class="c1">/// Cross-section objects and revisions last copied to the device, in block map order.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">pair</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">MultiGroupXS</span><span class="o">*</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">revisions_</span><span class="p">;</span>
 <span class="p">};</span>
 
 <span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn</span>

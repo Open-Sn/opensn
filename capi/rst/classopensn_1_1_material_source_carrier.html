@@ -87,6 +87,15 @@
 <ul class="simple">
 <li><p>Defined in <a class="reference internal" href="file_modules_linear_boltzmann_solvers_lbs_problem_device_carrier_material_source_carrier.h.html#file-modules-linear-boltzmann-solvers-lbs-problem-device-carrier-material-source-carrier-h"><span class="std std-ref">File material_source_carrier.h</span></a></p></li>
 </ul>
+<section id="nested-relationships">
+<h2>Nested Relationships<a class="headerlink" href="#nested-relationships" title="Link to this heading"></a></h2>
+<section id="nested-types">
+<h3>Nested Types<a class="headerlink" href="#nested-types" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p><a class="reference internal" href="structopensn_1_1_material_source_carrier_1_1_material_data.html#exhale-struct-structopensn-1-1-material-source-carrier-1-1-material-data"><span class="std std-ref">Struct MaterialSourceCarrier::MaterialData</span></a></p></li>
+</ul>
+</section>
+</section>
 <section id="class-documentation">
 <h2>Class Documentation<a class="headerlink" href="#class-documentation" title="Link to this heading"></a></h2>
 <dl class="cpp class">
@@ -116,7 +125,12 @@
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn21MaterialSourceCarrier8SupportsERK10LBSProblem11SourceFlags">
 <span class="target" id="classopensn_1_1_material_source_carrier_1a5514fbc502ff7a81ed29d858197bbefd"></span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">Supports</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_l_b_s_problem.html#_CPPv4N6opensn10LBSProblemE" title="opensn::LBSProblem"><span class="n"><span class="pre">LBSProblem</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">lbs_problem</span></span>, <a class="reference internal" href="structopensn_1_1_source_flags.html#_CPPv4N6opensn11SourceFlagsE" title="opensn::SourceFlags"><span class="n"><span class="pre">SourceFlags</span></span></a><span class="w"> </span><span class="n sig-param"><span class="pre">terms</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn21MaterialSourceCarrier8SupportsERK10LBSProblem11SourceFlags" title="Link to this definition"></a><br /></dt>
 <dd><p>Whether Apply computes every term of <code class="docutils literal notranslate"><span class="pre">terms</span></code> for <code class="docutils literal notranslate"><span class="pre">lbs_problem</span></code>. </p>
-<p>Apply computes the within- and across-groupset scattering and prompt fission sources of a steady-state problem in the mode the carrier was built for, and needs at least one scattering term. It also needs the cross sections the carrier copied: the problem must have the same cross-section objects, and none of them may have changed in place (<a class="reference internal" href="classopensn_1_1_multi_group_x_s.html#classopensn_1_1_multi_group_x_s_1a62300b7365c6a8ad5db07fe9afefbee7"><span class="std std-ref">MultiGroupXS::GetRevision</span></a>) since the carrier was built. </p>
+<p>Apply computes the within- and across-groupset scattering and prompt fission sources of a steady-state problem in the mode the carrier was built for, and needs at least one scattering term. Refreshes the cached matrices when the cross-section objects or their revisions change. Call before Apply on the same thread. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Throws<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">runtime_error</span></span></span> – If a material no longer covers all problem groups. </p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">

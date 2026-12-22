@@ -95,6 +95,7 @@
 <h3>Nested Types<a class="headerlink" href="#nested-types" title="Link to this heading"></a></h3>
 <ul class="simple">
 <li><p><a class="reference internal" href="structopensn_1_1_multi_group_x_s_1_1_precursor.html#exhale-struct-structopensn-1-1-multi-group-x-s-1-1-precursor"><span class="std std-ref">Struct MultiGroupXS::Precursor</span></a></p></li>
+<li><p><a class="reference internal" href="structopensn_1_1_multi_group_x_s_1_1_revision.html#exhale-struct-structopensn-1-1-multi-group-x-s-1-1-revision"><span class="std std-ref">Struct MultiGroupXS::Revision</span></a></p></li>
 </ul>
 </section>
 </section>
@@ -118,6 +119,10 @@
 <p class="admonition-title">Note</p>
 <p>Scaling factors do not compound. Each time this routine is called, the cross sections are scaled from the original, unscaled data. </p>
 </div>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>After problem setup, call SetBlockID2XSMap collectively with the updated map before the next accelerated solve. Scaling does not rebuild diffusion operators. </p>
+</div>
 </dd></dl>
 
 <dl class="cpp function">
@@ -125,6 +130,10 @@
 <span class="target" id="classopensn_1_1_multi_group_x_s_1a1d6839228c20f9028b920a56942a78f9"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ReplaceContents</span></span></span><span class="sig-paren">(</span><a class="reference internal" href="#_CPPv4N6opensn12MultiGroupXSE" title="opensn::MultiGroupXS"><span class="n"><span class="pre">MultiGroupXS</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">other</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn12MultiGroupXS15ReplaceContentsERR12MultiGroupXS" title="Link to this definition"></a><br /></dt>
 <dd><p>Replaces the cross sections of this object with those of other. </p>
 <p>This object keeps its adjoint mode, and transposes built for the old data are rebuilt from the new data, so that a problem in adjoint mode that uses this object sees the new data. </p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>After problem setup, call SetBlockID2XSMap collectively with the updated map before the next accelerated solve. Replacement does not rebuild diffusion operators. </p>
+</div>
 </dd></dl>
 
 <dl class="cpp function">
@@ -135,8 +144,8 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn12MultiGroupXS11GetRevisionEv">
 <span class="target" id="classopensn_1_1_multi_group_x_s_1a62300b7365c6a8ad5db07fe9afefbee7"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint64_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetRevision</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn12MultiGroupXS11GetRevisionEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Number of times Scale or ReplaceContents changed the cross sections of this object. </p>
-<p>A copy made from the data, such as a device copy, is out of date when this number changed. </p>
+<dd><p>Scale, ReplaceContents and assignment advance this object’s revision. </p>
+<p>Moving from an object also advances its revision. A change invalidates cached copies of the data. </p>
 </dd></dl>
 
 <dl class="cpp function">

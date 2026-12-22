@@ -6,6 +6,16 @@ Class DiscreteOrdinatesProblem
 - Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_discrete_ordinates_problem.h`
 
 
+Nested Relationships
+--------------------
+
+
+Nested Types
+************
+
+- :ref:`exhale_struct_structopensn_1_1_discrete_ordinates_problem_1_1_builtin_source`
+
+
 Inheritance Relationships
 -------------------------
 

@@ -156,6 +156,8 @@
 <span class="cm">   *</span>
 <span class="cm">   * @note Scaling factors do not compound. Each time this routine is called, the cross sections</span>
 <span class="cm">   *       are scaled from the original, unscaled data.</span>
+<span class="cm">   * @note After problem setup, call SetBlockID2XSMap collectively with the updated map before</span>
+<span class="cm">   *       the next accelerated solve. Scaling does not rebuild diffusion operators.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Scale</span><span class="p">(</span><span class="kt">double</span><span class="w"> </span><span class="n">factor</span><span class="p">);</span>
 
@@ -163,16 +165,18 @@
 <span class="cm">   * Replaces the cross sections of this object with those of other. This object keeps its adjoint</span>
 <span class="cm">   * mode, and transposes built for the old data are rebuilt from the new data, so that a problem</span>
 <span class="cm">   * in adjoint mode that uses this object sees the new data.</span>
+<span class="cm">   * @note After problem setup, call SetBlockID2XSMap collectively with the updated map before</span>
+<span class="cm">   *       the next accelerated solve. Replacement does not rebuild diffusion operators.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ReplaceContents</span><span class="p">(</span><span class="n">MultiGroupXS</span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">other</span><span class="p">);</span>
 
 <span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="nf">GetScaleFactor</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">scaling_factor_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Number of times Scale or ReplaceContents changed the cross sections of this object. A copy</span>
-<span class="cm">   * made from the data, such as a device copy, is out of date when this number changed.</span>
+<span class="cm">   * Scale, ReplaceContents and assignment advance this object's revision. Moving from an</span>
+<span class="cm">   * object also advances its revision. A change invalidates cached copies of the data.</span>
 <span class="cm">   */</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="nf">GetRevision</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">revision_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="nf">GetRevision</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">revision_</span><span class="p">.</span><span class="n">value</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Exports the cross-section information to OpenSn format.</span>
@@ -360,8 +364,29 @@
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">adjoint_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// An arbitrary scaling factor</span>
 <span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">scaling_factor_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1.0</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Number of in-place changes of the cross sections (see GetRevision)</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">revision_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Assignment invalidates caches of the destination even when both revisions were equal.</span>
+<span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">Revision</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">value</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+
+<span class="w">    </span><span class="n">Revision</span><span class="p">()</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">default</span><span class="p">;</span>
+<span class="w">    </span><span class="n">Revision</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Revision</span><span class="o">&amp;</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">default</span><span class="p">;</span>
+<span class="w">    </span><span class="n">Revision</span><span class="p">(</span><span class="n">Revision</span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">other</span><span class="p">)</span><span class="w"> </span><span class="k">noexcept</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">value</span><span class="p">(</span><span class="n">other</span><span class="p">.</span><span class="n">value</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="o">++</span><span class="n">other</span><span class="p">.</span><span class="n">value</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="w">    </span><span class="n">Revision</span><span class="o">&amp;</span><span class="w"> </span><span class="k">operator</span><span class="o">=</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Revision</span><span class="o">&amp;</span><span class="w"> </span><span class="cm">/*other*/</span><span class="p">)</span><span class="w"> </span><span class="k">noexcept</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="o">++</span><span class="n">value</span><span class="p">;</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="o">*</span><span class="k">this</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="n">Revision</span><span class="o">&amp;</span><span class="w"> </span><span class="k">operator</span><span class="o">=</span><span class="p">(</span><span class="n">Revision</span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">other</span><span class="p">)</span><span class="w"> </span><span class="k">noexcept</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="o">++</span><span class="n">value</span><span class="p">;</span>
+<span class="w">      </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">this</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">other</span><span class="p">)</span>
+<span class="w">        </span><span class="o">++</span><span class="n">other</span><span class="p">.</span><span class="n">value</span><span class="p">;</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="o">*</span><span class="k">this</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">};</span>
+<span class="w">  </span><span class="c1">/// Advanced by every change to the cross sections. See GetRevision.</span>
+<span class="w">  </span><span class="n">Revision</span><span class="w"> </span><span class="n">revision_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Evaluation temperature</span>
 <span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">temperature_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">294.0</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Energy bin boundaries in MeV</span>

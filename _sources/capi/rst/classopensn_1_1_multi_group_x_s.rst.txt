@@ -14,6 +14,7 @@ Nested Types
 ************
 
 - :ref:`exhale_struct_structopensn_1_1_multi_group_x_s_1_1_precursor`
+- :ref:`exhale_struct_structopensn_1_1_multi_group_x_s_1_1_revision`
 
 
 Class Documentation

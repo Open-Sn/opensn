@@ -415,6 +415,11 @@ Classes and Structs
 .. toctree::
    :maxdepth: 1
 
+   structopensn_1_1_discrete_ordinates_problem_1_1_builtin_source.rst
+
+.. toctree::
+   :maxdepth: 1
+
    structopensn_1_1_discrete_ordinates_problem_i_o_1_1_surface_angular_flux.rst
 
 .. toctree::
@@ -610,6 +615,11 @@ Classes and Structs
 .. toctree::
    :maxdepth: 1
 
+   structopensn_1_1_material_source_carrier_1_1_material_data.rst
+
+.. toctree::
+   :maxdepth: 1
+
    structopensn_1_1_matrix3x3.rst
 
 .. toctree::
@@ -656,6 +666,11 @@ Classes and Structs
    :maxdepth: 1
 
    structopensn_1_1_multi_group_x_s_1_1_precursor.rst
+
+.. toctree::
+   :maxdepth: 1
+
+   structopensn_1_1_multi_group_x_s_1_1_revision.rst
 
 .. toctree::
    :maxdepth: 1

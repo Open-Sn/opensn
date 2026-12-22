@@ -128,9 +128,9 @@
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Whether Apply computes every term of `terms` for `lbs_problem`. Apply computes the within- and</span>
 <span class="cm">   * across-groupset scattering and prompt fission sources of a steady-state problem in the mode the</span>
-<span class="cm">   * carrier was built for, and needs at least one scattering term. It also needs the cross sections</span>
-<span class="cm">   * the carrier copied: the problem must have the same cross-section objects, and none of them may</span>
-<span class="cm">   * have changed in place (MultiGroupXS::GetRevision) since the carrier was built.</span>
+<span class="cm">   * carrier was built for, and needs at least one scattering term. Refreshes the cached matrices</span>
+<span class="cm">   * when the cross-section objects or their revisions change. Call before Apply on the same thread.</span>
+<span class="cm">   * \throw std::runtime_error If a material no longer covers all problem groups.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">Supports</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lbs_problem</span><span class="p">,</span><span class="w"> </span><span class="n">SourceFlags</span><span class="w"> </span><span class="n">terms</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
@@ -162,24 +162,43 @@
 <span class="w">             </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">initial_block_device</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">);</span>
 
 <span class="k">private</span><span class="o">:</span>
+<span class="w">  </span><span class="c1">/// Data that must change together when the cross sections change.</span>
+<span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">MaterialData</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">/// Whether any material is fissionable.</span>
+<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">any_fissionable</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Cross sections of each material and their revision when the carrier copied them.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">pair</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">MultiGroupXS</span><span class="o">*</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">xs_revisions</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Whether a transfer matrix of any material has a nonzero entry from a group of the second</span>
+<span class="w">    </span><span class="c1">/// block to a group of the first, by first block and then second block.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint8_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">scatter_couples_blocks</span><span class="p">;</span>
+
+<span class="w">    </span><span class="c1">/// Start of each (material, moment, group) row in the sparse transfer matrices, plus the end.</span>
+<span class="w">    </span><span class="n">crb</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">scatter_row_offsets</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Source group of each sparse transfer-matrix entry.</span>
+<span class="w">    </span><span class="n">crb</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">scatter_columns</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Value of each sparse transfer-matrix entry.</span>
+<span class="w">    </span><span class="n">crb</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">scatter_values</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Dense production matrix of each fissionable material, by destination and then source group.</span>
+<span class="w">    </span><span class="n">crb</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">production</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Index of each material's matrix in production, or the largest uint32 value for a material</span>
+<span class="w">    </span><span class="c1">/// that is not fissionable.</span>
+<span class="w">    </span><span class="n">crb</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">production_index</span><span class="p">;</span>
+<span class="w">  </span><span class="p">};</span>
+
+<span class="w">  </span><span class="n">MaterialData</span><span class="w"> </span><span class="nf">BuildMaterialData</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lbs_problem</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<span class="w">  </span><span class="k">mutable</span><span class="w"> </span><span class="n">MaterialData</span><span class="w"> </span><span class="n">materials_</span><span class="p">;</span>
+
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_groups_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_moments_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_cells_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">adjoint_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Whether any material is fissionable.</span>
-<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">any_fissionable_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Cross sections of each material and their revision when the carrier copied them.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">pair</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">MultiGroupXS</span><span class="o">*</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">xs_revisions_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Offset of each block in the whole flux-moment vector.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">block_offsets_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Number of entries in each block, excluding padding between blocks.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">block_sizes_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Block of each group.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">group_block_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Whether a transfer matrix of any material has a nonzero entry from a group of the second</span>
-<span class="w">  </span><span class="c1">/// block to a group of the first, by first block and then second block.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint8_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">scatter_couples_blocks_</span><span class="p">;</span>
-
 <span class="w">  </span><span class="c1">/// Material index of each local cell.</span>
 <span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">cell_materials_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Local node index of each local cell's first node, plus the node count.</span>
@@ -188,17 +207,6 @@
 <span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">group_base_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// FluxMomentLayout::GetMomentStride(g) of each group g.</span>
 <span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">group_stride_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Start of each (material, moment, group) row in the sparse transfer matrices, plus the end.</span>
-<span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">scatter_row_offsets_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Source group of each sparse transfer-matrix entry.</span>
-<span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">scatter_columns_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Value of each sparse transfer-matrix entry.</span>
-<span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">scatter_values_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Dense production matrix of each fissionable material, by destination and then source group.</span>
-<span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">production_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Index of each material's matrix in production_, or the largest uint32 value for a material</span>
-<span class="w">  </span><span class="c1">/// that is not fissionable.</span>
-<span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">production_index_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Harmonic degree of each moment group, the first moment of each, and the moments by degree.</span>
 <span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">ell_values_</span><span class="p">;</span>
 <span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">ell_moment_offsets_</span><span class="p">;</span>

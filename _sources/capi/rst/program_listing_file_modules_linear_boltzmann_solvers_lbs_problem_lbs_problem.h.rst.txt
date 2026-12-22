@@ -615,6 +615,13 @@ Program Listing for File lbs_problem.h
      /// Initializes boundaries.
      virtual void InitializeBoundaries() {}
    
+     /**
+      * Installs a source that persists across runtime rebuilds and mode changes. An empty source
+      * restores the built-in source at the next rebuild. A custom source that wraps the built-in one
+      * keeps the built-in source of the mode in which it was created. To wrap the one of a new mode,
+      * change the mode, install an empty source, call RebuildRuntimeObjects, and create a new wrapper
+      * from GetActiveSetSourceFunction.
+      */
      void SetActiveSetSourceFunction(SetSourceFunction source_function);
    
      std::shared_ptr<FieldFunctionGridBased> CreateEmptyFieldFunction(const std::string& name) const;

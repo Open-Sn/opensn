@@ -62,5 +62,7 @@ Classes
 -------
 
 
+- :ref:`exhale_struct_structopensn_1_1_material_source_carrier_1_1_material_data`
+
 - :ref:`exhale_class_classopensn_1_1_material_source_carrier`
 

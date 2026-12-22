@@ -160,10 +160,10 @@
 
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Computes the transport part of the operator action, DL^-1 M S v, entirely on the GPU when the</span>
-<span class="cm">   * Krylov vectors live in device memory and the GPU builds the sources: the flux part of `v`</span>
-<span class="cm">   * feeds the source kernel directly, the sweep keeps its flux on the device, and only the delayed</span>
-<span class="cm">   * angular unknowns pass through the host. Returns false, changing nothing, when that path does</span>
-<span class="cm">   * not apply.</span>
+<span class="cm">   * Krylov vectors live in device memory and the GPU builds the built-in source. The flux part of</span>
+<span class="cm">   * `v` feeds the source kernel directly, the sweep keeps its flux on the device, and only the</span>
+<span class="cm">   * delayed angular unknowns pass through the host. Returns false, changing nothing, when that path</span>
+<span class="cm">   * does not apply.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">DeviceTransportAction</span><span class="p">(</span><span class="n">Vec</span><span class="w"> </span><span class="n">action_vector</span><span class="p">,</span><span class="w"> </span><span class="n">Vec</span><span class="w"> </span><span class="n">action</span><span class="p">);</span>
 
@@ -238,7 +238,7 @@
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ReleaseSourceScratch</span><span class="p">();</span>
 
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * BUILD_SOURCE_MOMENTS_ON_DEVICE when GPU source moments are enabled and the source moments are</span>
+<span class="cm">   * BUILD_SOURCE_MOMENTS_ON_DEVICE when the built-in source uses the GPU and its moments are</span>
 <span class="cm">   * redirected to scratch, so that the stale host block a GPU build leaves is discarded. Otherwise</span>
 <span class="cm">   * no flags. Add the result only to the flags of the source function, not to those of the sweep.</span>
 <span class="cm">   */</span>
