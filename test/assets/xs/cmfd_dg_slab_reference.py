@@ -8,8 +8,8 @@ width 0.5 cm with the exact mass matrix h/6 [[2,1],[1,2]], weak streaming,
 upwind traces, specular reflection at z=0, and vacuum or specular reflection at
 the right end. Four Gauss-Legendre directions use the normalized dmu/2 measure.
 The scattering matrices below are indexed [destination, source]. Each case
-writes its cross-section files and a reference file that holds k, the two
-outgoing group currents (zero with reflection at both ends), and then the
+writes its cross-section files and a reference file that holds k, the net
+leakage of the two groups (zero with reflection at both ends), and then the
 [cell, node, group] scalar flux in cell order. The flux is normalized so that
 the integrated nu-fission production is one.
 
@@ -155,7 +155,7 @@ if __name__ == "__main__":
                      case["nu_sigma_f"][material], case["chi"][material])
         k, leakage, phi, relative_residual = solutions[filename]
         np.savetxt(here / filename, np.r_[k, leakage, phi.ravel()], fmt="%.17e",
-                   header="k, outgoing group currents, then scalar flux [cell,node,group]; "
+                   header="k, net group leakage, then scalar flux [cell,node,group]; "
                           "integrated nu-fission production=1; "
                           "generator_sha256=" + digest)
         print(filename, "k =", k, "relative residual =", relative_residual)

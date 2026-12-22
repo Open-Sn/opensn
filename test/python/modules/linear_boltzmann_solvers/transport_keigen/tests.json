@@ -2630,6 +2630,20 @@
     ]
   },
   {
+    "file": "keigenvalue_transport_1d_2g_slepc_slab.py",
+    "comment": "SLEPc solver reports a higher mode that meets the EPS tolerance as not converged, and the fundamental mode from a flat start as converged",
+    "outfileprefix": "keigenvalue_transport_1d_2g_slepc_slab_higher_mode",
+    "num_procs": 2,
+    "requires_slepc": true,
+    "weight_class": "short",
+    "args": ["scenario=\"higher_mode\""],
+    "checks": [
+      {"type": "KeyValuePair", "key": "SLEPC_SLAB_HIGHER_MODE_FLAT_START_CONVERGED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "SLEPC_SLAB_HIGHER_MODE_ODD_START_CONVERGED", "goldvalue": 0, "abs_tol": 0},
+      {"type": "StrCompare", "key": "of the fission production has the opposite sign of the rest"}
+    ]
+  },
+  {
     "file": "keigenvalue_transport_2d_slepc_null_transient.py",
     "comment": "Null transients from SLEPc eigenstates at 1/k-critical stay stationary, in the same problem and from the SLEPc restart data (with a one-iteration CMFD warm start whose restart data the EPS result replaces)",
     "num_procs": 2,

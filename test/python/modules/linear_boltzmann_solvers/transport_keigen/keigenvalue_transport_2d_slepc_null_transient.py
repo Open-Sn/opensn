@@ -155,6 +155,8 @@ def max_drift(problem, solver, phi0):
         solver.Advance()
         phi = np.array(problem.GetPhiNewLocal())
         local = float(np.max(np.abs(phi - phi0))) if phi.size else 0.0
+        # MPI.MAX can drop a NaN of one rank, so a NaN is reduced as infinity.
+        local = local if np.isfinite(local) else np.inf
         drift = max(drift, comm.allreduce(local, op=MPI.MAX) / scale)
     return drift
 
@@ -221,4 +223,4 @@ if __name__ == "__main__":
     if rank == 0:
         print(f"SLEPC_NULL_TRANSIENT memory k={k_memory:.12f} drift={drift_memory:.6e}")
         print(f"SLEPC_NULL_TRANSIENT restart k={k_restart:.12f} drift={drift_restart:.6e}")
-        print(f"SLEPC_NULL_TRANSIENT_MAX_REL_DRIFT {max(drift_memory, drift_restart):.6e}")
+        print(f"SLEPC_NULL_TRANSIENT_MAX_REL_DRIFT {np.maximum(drift_memory, drift_restart):.6e}")

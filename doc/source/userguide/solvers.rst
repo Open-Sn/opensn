@@ -1109,7 +1109,8 @@ converged:
   proof, but the check would report their fundamental mode as a higher mode,
   so it is not run for them either. An accelerated power iteration and the nonlinear
   solver are checked, because their coarse or Newton solves are nonlinear and
-  no such argument holds for them. So is a power iteration that starts from a
+  no such argument holds for them. The SLEPc solver is checked, because it tests
+  only the residual of the eigenpair, which a higher mode can also meet. So is a power iteration that starts from a
   fission source of both signs.
 
   The check is a diagnostic, not a proof. A higher mode is orthogonal to the
@@ -1419,8 +1420,9 @@ Statuses and errors
 -------------------
 
 :py:meth:`IsConverged` returns whether the EPS of the last :py:meth:`Execute`
-converged an eigenpair and the transport solves of every operator application
-converged. A groupset solve that applies no convergence test, such as
+converged an eigenpair, the transport solves of every operator application
+converged, and the solution passed the fundamental-mode check of
+:ref:`keigen-solution-checks`. A groupset solve that applies no convergence test, such as
 ``petsc_richardson`` with ``l_max_its=1``, does not count as converged. When an
 inner transport solve stops at its iteration limit, the solver warns that the
 EPS solved an approximation of the operator. It also warns when the final

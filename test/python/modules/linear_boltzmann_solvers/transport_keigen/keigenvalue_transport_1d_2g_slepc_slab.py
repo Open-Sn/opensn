@@ -20,10 +20,17 @@ the lagged reflected flux.
 scenario="status": the signed slab with one Richardson iteration per groupset solve, which
 IsConverged() must report as not converged, and warm-start options without acceleration,
 which validation must reject.
+scenario="higher_mode": a 20 cm slab of one fuel with vacuum at both ends. The power EPS starts
+from the flux of a fixed source that is positive in one half and negative in the other, with a
+relative imbalance of 1e-6 that makes its fission production positive. That flux is close to the
+second mode and meets the loose EPS tolerance long before the fundamental mode has grown, so the
+solver must recognize the higher mode and report the solve as failed, not converged. From a
+flat start with the same tolerance it must converge.
 
-The groupset solves are converged to 1e-14 and the EPS to a relative residual of 1e-12, so
-the k error is below 1e-9, the production-normalized cell means below 1e-7, and the
-normalized leakage below 1e-8, each with a wide margin, as in the CMFD slab test.
+In the comparisons with a reference, the groupset solves are converged to 1e-14 and the EPS to
+a relative residual of 1e-12, so the k error is below 1e-9, the production-normalized cell
+means below 1e-7, and the normalized leakage below 1e-8, each with a wide margin, as in the
+CMFD slab test.
 """
 import os
 import sys
@@ -39,7 +46,9 @@ from pyopensn.aquad import GLProductQuadrature1DSlab
 from pyopensn.fieldfunc import FieldFunctionInterpolationVolume
 from pyopensn.logvol import RPPLogicalVolume
 from pyopensn.mesh import OrthogonalMeshGenerator
-from pyopensn.solver import CMFDAcceleration, DiscreteOrdinatesProblem, SLEPcKEigenSolver
+from pyopensn.solver import (CMFDAcceleration, DiscreteOrdinatesProblem, SLEPcKEigenSolver,
+                             SteadyStateSourceSolver)
+from pyopensn.source import VolumetricSource
 from pyopensn.xs import MultiGroupXS
 
 ASSETS = "../../../../assets/xs/"
@@ -55,6 +64,12 @@ SLABS = {
         xs_files=["cmfd_material_a_2g.xs", "cmfd_material_b_2g.xs"],
         cell_materials=[0, 1, 0, 1, 0, 1, 0, 1],
         right="reflecting"),
+    "higher_mode": dict(
+        xs_files=["cmfd_material_a_2g.xs"],
+        cell_materials=[0] * 40,
+        left="vacuum",
+        right="vacuum",
+        l_abs_tol=1e-10),
 }
 
 
@@ -73,9 +88,10 @@ def make_problem(slab, adjoint=False, l_max_its=5000):
         groupsets=[dict(
             groups_from_to=(0, 1),
             angular_quadrature=GLProductQuadrature1DSlab(n_polar=4, scattering_order=0),
-            inner_linear_method="classic_richardson", l_max_its=l_max_its, l_abs_tol=1e-14)],
+            inner_linear_method="classic_richardson", l_max_its=l_max_its,
+            l_abs_tol=slab.get("l_abs_tol", 1e-14))],
         xs_map=xs_map,
-        boundary_conditions=[dict(name="zmin", type="reflecting"),
+        boundary_conditions=[dict(name="zmin", type=slab.get("left", "reflecting")),
                              dict(name="zmax", type=slab["right"])],
         options=dict(adjoint=adjoint, verbose_inner_iterations=False,
                      verbose_outer_iterations=False))
@@ -129,19 +145,20 @@ def check_slab(name):
         problem, solver = run(slab, method)
         converged &= int(solver.IsConverged())
         method_k_error = abs(solver.GetEigenvalue() - expected_k)
-        k_error = max(k_error, method_k_error)
+        # np.maximum keeps a NaN, so an invalid value fails the checks.
+        k_error = np.maximum(k_error, method_k_error)
         line = f"{key} {method} k={solver.GetEigenvalue():.15f} k_error={method_k_error:.3e}"
         # The adjoint flux is not the forward eigenvector, so only its eigenvalue is compared.
         if method != "adjoint":
             production = problem.ComputeFissionProduction("new")
             means = cell_means(problem, num_cells, production)
             method_mean_error = float(np.max(np.abs(means - expected_means)))
-            mean_error = max(mean_error, method_mean_error)
+            mean_error = np.maximum(mean_error, method_mean_error)
             line += f" mean_error={method_mean_error:.3e}"
             if slab["right"] == "vacuum":
                 leakage = np.asarray(problem.ComputeLeakage(["zmax"])["zmax"]) / production
-                leakage_error = max(leakage_error,
-                                    float(np.max(np.abs(leakage - expected_leakage))))
+                leakage_error = np.maximum(leakage_error,
+                                           np.max(np.abs(leakage - expected_leakage)))
                 negative_last_cell &= int(bool((means[-1] < 0.0).all()))
         line += f" sweeps={solver.GetNumSweeps()}"
         if rank == 0:
@@ -162,11 +179,8 @@ def check_status():
     problem = make_problem(SLABS["signed"], l_max_its=1)
     solver = SLEPcKEigenSolver(problem=problem, eigen_tol=1e-8, max_iters=50)
     solver.Initialize()
-    try:
-        solver.Execute()
-        not_converged = int(not solver.IsConverged())
-    except RuntimeError:
-        not_converged = 1
+    solver.Execute()
+    not_converged = int(not solver.IsConverged())
 
     try:
         solver = SLEPcKEigenSolver(problem=make_problem(SLABS["signed"]), warm_start_tol=1e-6)
@@ -180,9 +194,46 @@ def check_status():
         print(f"SLEPC_SLAB_STATUS_WARM_START_OPTIONS_REJECTED {rejected}")
 
 
+def write_odd_flux(slab, length, file_base):
+    left = RPPLogicalVolume(infx=True, infy=True, zmin=0.0, zmax=0.5 * length)
+    right = RPPLogicalVolume(infx=True, infy=True, zmin=0.5 * length, zmax=length)
+    problem = make_problem(slab)
+    problem.SetVolumetricSources(volumetric_sources=[
+        VolumetricSource(logical_volume=left, group_strength=[1e-2 * (1.0 + 1e-6), 0.0]),
+        VolumetricSource(logical_volume=right, group_strength=[-1e-2, 0.0])])
+    solver = SteadyStateSourceSolver(problem=problem)
+    solver.Initialize()
+    solver.Execute()
+    problem.WriteFluxMoments(file_base)
+
+
+def check_higher_mode():
+    slab = SLABS["higher_mode"]
+    length = WIDTH * len(slab["cell_materials"])
+    converged = {}
+    for start in ("flat", "odd"):
+        problem = make_problem(slab)
+        if start == "odd":
+            write_odd_flux(slab, length, "slepc_slab_odd_flux")
+            problem.ReadFluxMoments("slepc_slab_odd_flux", False)
+        solver = SLEPcKEigenSolver(problem=problem, eps_type="power", eigen_tol=1e-3,
+                                   max_iters=500, reset_phi0=False)
+        solver.Initialize()
+        solver.Execute()
+        converged[start] = int(solver.IsConverged())
+        if rank == 0:
+            print(f"SLEPC_SLAB_HIGHER_MODE {start} k={solver.GetEigenvalue():.9f} "
+                  f"sweeps={solver.GetNumSweeps()}")
+    if rank == 0:
+        print(f"SLEPC_SLAB_HIGHER_MODE_FLAT_START_CONVERGED {converged['flat']}")
+        print(f"SLEPC_SLAB_HIGHER_MODE_ODD_START_CONVERGED {converged['odd']}")
+
+
 if __name__ == "__main__":
     scenario = globals().get("scenario", "signed")
     if scenario == "status":
         check_status()
+    elif scenario == "higher_mode":
+        check_higher_mode()
     else:
         check_slab(scenario)

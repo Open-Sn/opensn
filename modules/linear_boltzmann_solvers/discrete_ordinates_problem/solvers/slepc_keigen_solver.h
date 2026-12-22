@@ -26,7 +26,10 @@ public:
   /// Return the k-eigenvalue.
   double GetEigenvalue() const;
 
-  /// Return true if the EPS of the last Execute() converged an eigenpair.
+  /**
+   * Return true if the EPS of the last Execute() converged an eigenpair with converged inner solves
+   * and the fission production of its flux passed the fundamental-mode check.
+   */
   bool IsConverged() const { return converged_; }
 
   /// Return the number of power iterations of the warm start of the last Execute().

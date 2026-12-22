@@ -194,6 +194,14 @@ SLEPcKEigenSolver::ExecuteSolver()
     transport_settings.Restore();
   }
 
+  // The EPS tests only the residual of the eigenpair, which a higher mode can also meet.
+  auto final_status = context_->last_eps_solve.status;
+  if (converged_ and not CheckFundamentalMode(do_problem_->GetPhiNewLocal().ConstBlocks()))
+  {
+    converged_ = false;
+    final_status = IterationStatus::FAILED;
+  }
+
   do_problem_->RecordBoundaryInflow();
 
   if (do_problem_->GetOptions().use_precursors)
@@ -214,12 +222,8 @@ SLEPcKEigenSolver::ExecuteSolver()
     do_problem_->ReorientAdjointSolution();
 
   log.Log() << no_wrap
-            << FormatKEigenFinalSummary("SLEPc",
-                                        context_->eigenvalue,
-                                        -1.0,
-                                        GetNumSweeps(),
-                                        "sweeps",
-                                        context_->last_eps_solve.status);
+            << FormatKEigenFinalSummary(
+                 "SLEPc", context_->eigenvalue, -1.0, GetNumSweeps(), "sweeps", final_status);
 
   if (IsBalanceEnabled())
   {
