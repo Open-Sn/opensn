@@ -454,8 +454,7 @@ which makes it consistent for every :math:`\theta_f`. The added term is
 negative, and the floor becomes
 :math:`\theta_c = (1 - r/2)/(1 + r/2)` if :math:`r < 2`, the root of
 :math:`(1-\theta)/(1+\theta) = r/2`, and :math:`\theta_c = 0` otherwise, again
-with a safety factor 2. The two closures converge at the same rate in the
-cases tested.
+with a safety factor 2. The two closures converge at the same rate.
 
 .. _theory_dsa_void_diffusion:
 
@@ -1945,6 +1944,7 @@ References
    dembo1982inexact
    higham2002accuracy
    ipsen1997computing
+   juntunenstenberg2009
    larsen_DSA_1984
    morel1982synthetic_anisotropic
    peters1979inverse

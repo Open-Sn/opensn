@@ -394,11 +394,18 @@ DiffusionMIPSolver::AssembleAand_b_wQpoints(const std::vector<double>& q_vector)
                   cell_A(i, j) -= 0.5 * (1.0 - theta) * Dg * n_f.Dot(vec_aij);
                 }
 
-            // Closure RJ: -(1 - theta)/(4 beta_f) D^2 int_f n.grad b_i n.grad b_j
+            // Closure RJ: -(1 - theta)/(4 beta_f) D^2 int_f n.grad b_i n.grad b_j, integrated like
+            // the other terms of this routine
             if (consistent and theta < 1.0)
               for (size_t i = 0; i < num_nodes; ++i)
                 for (size_t j = 0; j < num_nodes; ++j)
-                  cell_A(i, j) -= (1.0 - theta) / (4.0 * cf.beta) * Dg * Dg * cf.normal_gram(i, j);
+                {
+                  double nij = 0.0;
+                  for (size_t qp : fe_srf_data.GetQuadraturePointIndices())
+                    nij += n_f.Dot(fe_srf_data.ShapeGrad(i, qp)) *
+                           n_f.Dot(fe_srf_data.ShapeGrad(j, qp)) * fe_srf_data.JxW(qp);
+                  cell_A(i, j) -= (1.0 - theta) / (4.0 * cf.beta) * Dg * Dg * nij;
+                }
           } // Closure R and RJ
         } // boundary face
       } // for face

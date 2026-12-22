@@ -75,7 +75,8 @@ IsPositiveDefinite(std::vector<double> a, PetscInt n)
 
 /// MIP matrix of the unit cube (num_cells^3 hexes) with every boundary set to `bc`, one group with
 /// D = 1 / (3 sigma_t) and sigma_a = sigma_a_ratio sigma_t, and the closure quadrature `quad`.
-/// With `dofs`, the (node location, cell centroid) of every dof, indexed like the matrix.
+/// With `dofs`, the (node location, cell centroid) of every dof, indexed like the matrix. With
+/// `quadrature_points`, the matrix is assembled by AssembleAand_b_wQpoints.
 std::vector<double>
 CubeMatrix(unsigned int num_cells,
            double sigma_t,
@@ -83,7 +84,8 @@ CubeMatrix(unsigned int num_cells,
            const AngularQuadrature& quad,
            PetscInt& n,
            double sigma_a_ratio = 1.0e-4,
-           std::vector<std::pair<Vector3, Vector3>>* dofs = nullptr)
+           std::vector<std::pair<Vector3, Vector3>>* dofs = nullptr,
+           bool quadrature_points = false)
 {
   auto grid = BuildBoxMesh(1.0, num_cells, 0.0);
   grid->SetUniformBlockID(0);
@@ -108,7 +110,10 @@ CubeMatrix(unsigned int num_cells,
   solver.SetBoundaryClosureQuadrature(quad.GetOmegas(), quad.GetWeights());
   solver.Initialize();
   std::vector<double> q(sdm.GetNumLocalDOFs(sdm.UNITARY_UNKNOWN_MANAGER), 0.0);
-  solver.AssembleAand_b(q);
+  if (quadrature_points)
+    solver.AssembleAand_b_wQpoints(q);
+  else
+    solver.AssembleAand_b(q);
   if (dofs != nullptr)
   {
     dofs->resize(q.size());
@@ -303,6 +308,31 @@ TEST(DiffusionClosureRJ, OperatorIsSPD)
         CubeMatrix(num_cells, sigma_t_h * num_cells, {BCType::CLOSURE_RJ, {0, 0, 0}}, quad, n);
       EXPECT_TRUE(IsPositiveDefinite(A, n));
     }
+}
+
+// Both assembly routines give the same operator with closure RJ, where the blend is off, partial
+// and at its thick-cell end.
+TEST(DiffusionClosureRJ, QuadraturePointAssemblyMatches)
+{
+  if (opensn::mpi_comm.size() != 1)
+    return;
+  GLCProductQuadrature3DXYZ quad(2, 4, 0);
+  const BoundaryCondition bc{BCType::CLOSURE_RJ, {0, 0, 0}};
+  for (const double sigma_t_h : {1.0, 5.0, 1000.0})
+  {
+    SCOPED_TRACE(std::to_string(sigma_t_h) + " mfp");
+    PetscInt n = 0;
+    const auto A = CubeMatrix(3, 3.0 * sigma_t_h, bc, quad, n);
+    const auto B = CubeMatrix(3, 3.0 * sigma_t_h, bc, quad, n, 1.0e-4, nullptr, true);
+    ASSERT_EQ(A.size(), B.size());
+    double scale = 0.0, diff = 0.0;
+    for (size_t k = 0; k < A.size(); ++k)
+    {
+      scale = std::max(scale, std::fabs(A[k]));
+      diff = std::max(diff, std::fabs(A[k] - B[k]));
+    }
+    EXPECT_LT(diff, 1.0e-12 * scale);
+  }
 }
 
 // Consistency with the Marshak condition. Take sigma_a = 0 and the linear function u = 1 + s x

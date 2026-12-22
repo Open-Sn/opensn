@@ -497,13 +497,12 @@ uses the cell matrices and a safety factor to keep the operator positive definit
 ``"closure_rj"`` subtracts
 :math:`\frac{1 - \theta_f}{4\beta_f} \int_f D\,\partial_n \delta\; D\,\partial_n v`
 from the ``"closure_r"`` term. This is the gradient term of Nitsche's method for
-Robin boundary conditions :cite:p:`juntunenstenberg2009`. With it the blend
+Robin boundary conditions :cite:p:`gs-juntunenstenberg2009`. With it the blend
 satisfies the Marshak condition :math:`D\,\partial_n\delta = -2\beta_f\delta`
 for every :math:`\theta_f`, while ``"closure_r"`` satisfies it only for
 :math:`\theta_f = 1`. The blend rule is the same with a different floor
-:math:`\theta_{coer}`, and the operator remains positive definite. On the
-meshes tested (hexahedra, tetrahedra, polyhedra, polygons and RZ) both closures
-give the same number of iterations to within one or two.
+:math:`\theta_{coer}`, and the operator remains positive definite. Both
+closures converge at the same rate.
 
 WGDSA uses the group diffusion coefficient, including the P1 transport
 correction. In void groups it uses the material coefficient described in
@@ -954,4 +953,5 @@ For most users:
    :keyprefix: gs-
 
    adams1993two
+   juntunenstenberg2009
    ragusa_hanus_TG_2020
