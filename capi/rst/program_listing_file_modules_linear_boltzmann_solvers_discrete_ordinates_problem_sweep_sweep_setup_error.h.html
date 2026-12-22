@@ -92,6 +92,7 @@
 
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/runtime.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/logging/log.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdlib&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;exception&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string_view&gt;</span>
 
@@ -127,19 +128,17 @@
 <span class="cm"> * \tparam Function Setup callable type.</span>
 <span class="cm"> * \param function Setup step to run.</span>
 <span class="cm"> * \param phase Phase name used in the error message.</span>
-<span class="cm"> * \param comm Communicator to abort after a failure.</span>
 <span class="cm"> * \param activity Additional text identifying the failing activity.</span>
 <span class="cm"> */</span>
 <span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">Function</span><span class="o">&gt;</span>
 <span class="kt">void</span>
 <span class="n">RunSweepStepOrAbort</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Function</span><span class="o">&amp;</span><span class="w"> </span><span class="n">function</span><span class="p">,</span>
 <span class="w">                    </span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">phase</span><span class="p">,</span>
-<span class="w">                    </span><span class="k">const</span><span class="w"> </span><span class="n">mpi</span><span class="o">::</span><span class="n">Communicator</span><span class="o">&amp;</span><span class="w"> </span><span class="n">comm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">mpi_comm</span><span class="p">,</span>
 <span class="w">                    </span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">activity</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{})</span>
 <span class="p">{</span>
-<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">abort</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="o">&amp;</span><span class="n">comm</span><span class="p">]</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">abort</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[]</span>
 <span class="w">  </span><span class="p">{</span>
-<span class="w">    </span><span class="n">comm</span><span class="p">.</span><span class="n">abort</span><span class="p">(</span><span class="mi">1</span><span class="p">);</span>
+<span class="w">    </span><span class="n">AbortRun</span><span class="p">(</span><span class="n">EXIT_FAILURE</span><span class="p">);</span>
 <span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">terminate</span><span class="p">();</span>
 <span class="w">  </span><span class="p">};</span>
 <span class="w">  </span><span class="n">RunSweepSetupStep</span><span class="p">(</span><span class="n">function</span><span class="p">,</span>
@@ -163,15 +162,12 @@
 <span class="cm"> * \tparam Function Collective callable type.</span>
 <span class="cm"> * \param function Collective sequence to run.</span>
 <span class="cm"> * \param phase Phase name used in the error message.</span>
-<span class="cm"> * \param comm Communicator to abort after a failure.</span>
 <span class="cm"> */</span>
 <span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">Function</span><span class="o">&gt;</span>
 <span class="kt">void</span>
-<span class="n">RunSweepCollectiveSequence</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Function</span><span class="o">&amp;</span><span class="w"> </span><span class="n">function</span><span class="p">,</span>
-<span class="w">                           </span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">phase</span><span class="p">,</span>
-<span class="w">                           </span><span class="k">const</span><span class="w"> </span><span class="n">mpi</span><span class="o">::</span><span class="n">Communicator</span><span class="o">&amp;</span><span class="w"> </span><span class="n">comm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">mpi_comm</span><span class="p">)</span>
+<span class="n">RunSweepCollectiveSequence</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Function</span><span class="o">&amp;</span><span class="w"> </span><span class="n">function</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string_view</span><span class="w"> </span><span class="n">phase</span><span class="p">)</span>
 <span class="p">{</span>
-<span class="w">  </span><span class="n">RunSweepStepOrAbort</span><span class="p">(</span><span class="n">function</span><span class="p">,</span><span class="w"> </span><span class="n">phase</span><span class="p">,</span><span class="w"> </span><span class="n">comm</span><span class="p">,</span><span class="w"> </span><span class="s">" during MPI exchange"</span><span class="p">);</span>
+<span class="w">  </span><span class="n">RunSweepStepOrAbort</span><span class="p">(</span><span class="n">function</span><span class="p">,</span><span class="w"> </span><span class="n">phase</span><span class="p">,</span><span class="w"> </span><span class="s">" during MPI exchange"</span><span class="p">);</span>
 <span class="p">}</span>
 
 <span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn::detail</span>

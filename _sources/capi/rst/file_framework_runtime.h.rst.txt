@@ -82,6 +82,8 @@ Functions
 ---------
 
 
+- :ref:`exhale_function_namespaceopensn_1a092b81859b11a5bc771b157ca9591d73`
+
 - :ref:`exhale_function_namespaceopensn_1a0fb0f6840b04038a08db15f956fd891d`
 
 - :ref:`exhale_function_namespaceopensn_1ad602f7fa66a81755aa650856acefe62d`

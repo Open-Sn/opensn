@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a092b81859b11a5bc771b157ca9591d73:
+
+Function opensn::AbortRun
+=========================
+
+- Defined in :ref:`file_framework_runtime.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::AbortRun(int)
+   :project: opensn

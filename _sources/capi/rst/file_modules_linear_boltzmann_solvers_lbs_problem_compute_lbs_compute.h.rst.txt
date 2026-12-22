@@ -60,9 +60,9 @@ Functions
 
 - :ref:`exhale_function_namespaceopensn_1a7f30277627d8374f844363c3ec7fd990`
 
-- :ref:`exhale_function_namespaceopensn_1ad9756d0a32e45c78e4f0bfdd2e2643b4`
-
 - :ref:`exhale_function_namespaceopensn_1a2dbcd7313ffa1bbe14eb727c6d3d20fe`
+
+- :ref:`exhale_function_namespaceopensn_1ad9756d0a32e45c78e4f0bfdd2e2643b4`
 
 - :ref:`exhale_function_namespaceopensn_1a538fcc3fee6d8588dbcb6d8d24daf7f4`
 

@@ -57,6 +57,16 @@ Program Listing for File runtime.h
    void Finalize();
    
    /**
+    * Aborts every rank with the given exit code. It flushes the output of C++ and C, which MPI_Abort
+    * may discard, and then waits for one second. Some MPI launchers, such as MPICH's mpiexec, exit at
+    * the abort without printing the output that is still on its way to them. The wait makes losing the
+    * last message unlikely, but cannot rule it out. The launcher may report another exit code. This
+    * function does not flush Python's output. The console and the module use opensnpy::AbortRun, which
+    * does.
+    */
+   void AbortRun(int exit_code) noexcept;
+   
+   /**
     * Returns the version that OpenSn reports: VERSION.txt for a clean checkout of its release tag or
     * a source tree without git metadata, and otherwise VERSION.txt with the commit it was built from,
     * as in 1.2.3+g0123abcde, with .dirty when tracked files had changes. Defined in a source file that

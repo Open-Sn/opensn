@@ -180,7 +180,10 @@ not abort the run.</p>
 an error and aborts every rank with exit code 1, whatever the exit code. The
 module does not treat it as an error: a rank that calls <code class="docutils literal notranslate"><span class="pre">sys.exit()</span></code> exits,
 and the other ranks wait for it if they are still communicating. To stop a run
-from one rank, raise an exception or call <code class="docutils literal notranslate"><span class="pre">MPI.COMM_WORLD.Abort()</span></code>.</p>
+from one rank, raise an exception or call <code class="docutils literal notranslate"><span class="pre">MPI.COMM_WORLD.Abort(1)</span></code>.</p>
+<p>The MPI launcher chooses the exit code that it reports for an aborted run.
+<code class="docutils literal notranslate"><span class="pre">mpiexec</span></code> usually reports 1. Flux reports 1 for one rank and 255 for several
+ranks. A script that checks for failure should test for a nonzero exit code.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>If a mesh generator or imported mesh already contains partitioning
