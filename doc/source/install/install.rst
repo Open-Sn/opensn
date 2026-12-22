@@ -350,10 +350,10 @@ own Python module uses this installation, not pip's (see
 :doc:`../devguide/applications`).
 
 By default, pip builds in a separate environment with packages that it
-downloads, including ``mpi4py`` from a binary package. The build would then
-check and compile against that ``mpi4py`` instead of the one built with the MPI
-that builds OpenSn, and the check can stop the build if the two use different
-MPI libraries.
+downloads, including ``mpi4py`` from a binary package. The module would then
+compile against that ``mpi4py`` instead of the one built with the MPI that
+builds OpenSn, and the build would not report it. The module checks the
+``mpi4py`` that it runs with when it is imported.
 
 For developers, it is recommended to use the following command to install the
 additional packages required for running regression tests:
