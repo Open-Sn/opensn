@@ -68,11 +68,13 @@ public:
    * Add a named data set. `file_prefixes` may contain `flux_moments` and `angular_fluxes`, the
    * adjoint flux moments and angular fluxes that EvaluateResponse folds against the forward
    * sources, and `surface_angular_fluxes`, the surface data that EvaluateSurfaceResponse pairs.
-   * Flux moments and angular fluxes must have been written with the current partitioning. The
-   * listed `surfaces` are read from all surface files of the prefix, whatever number of ranks
-   * and partitioning wrote them, and distributed by face over the current ranks with
-   * DistributeSurfaceAngularFluxes. Each is a boundary name or an interior surface name, which
-   * reads both stored sides `<name>_u` and `<name>_d`. Collective.
+   * Flux moments and angular fluxes may have been written by any number of ranks with any
+   * partitioning of the same mesh; each cell's values are sent to the rank that owns it (see
+   * ReadCellwiseFileSet). Files written before the number of files was recorded must be read on
+   * the rank count that wrote them. The listed `surfaces` are read from all surface files of the
+   * prefix, whatever number of ranks and partitioning wrote them, and distributed by face over the
+   * current ranks with DistributeSurfaceAngularFluxes. Each is a boundary name or an interior
+   * surface name, which reads both stored sides `<name>_u` and `<name>_d`. Collective.
    */
   void SetDataOptions(const InputParameters& input);
 
