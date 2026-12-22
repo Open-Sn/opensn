@@ -14,7 +14,8 @@ struct DominantEigenpairResult
 {
   /// Whether the eigenpair met the tolerance.
   bool converged = false;
-  /// The eigenvalue of largest magnitude.
+  /// Real part of the last Ritz value of largest magnitude. It is the eigenvalue only when
+  /// `converged` is true, and 0 when no restart completed.
   double eigenvalue = 0.0;
   /// Restarts used.
   int iterations = 0;
@@ -33,8 +34,9 @@ struct DominantEigenpairResult
  *
  * `b_solver` applies B^-1 and must be set up by the caller with operator B. `solve_accepted`
  * judges each of its solves from the right-hand side and the solution; a rejected solve ends the
- * method without convergence. `x` holds the start on entry (a zero start is replaced by a flat
- * one) and the eigenvector, with 2-norm one, on return. Collective on the communicator of A.
+ * method without convergence. `x` holds the start on entry. A zero start is replaced by a flat one.
+ * On return `x` holds the eigenvector, with 2-norm one, if the method converged. Otherwise `x` is
+ * unchanged. Collective on the communicator of A.
  */
 DominantEigenpairResult
 SolveDominantEigenpairArnoldi(Mat A,

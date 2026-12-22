@@ -2043,10 +2043,12 @@
     "num_procs": 2,
     "checks": [
       {"type": "KeyValuePair", "key": "SCDSA_K_DIFF_PCM", "goldvalue": 0, "abs_tol": 1e-03},
+      {"type": "KeyValuePair", "key": "SCDSA_CONVERGED", "goldvalue": 1, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "SCDSA_SKIPPED", "goldvalue": 0, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "SCDSA_APPLIED_POSITIVE", "goldvalue": 1, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "SCDSA_ACCELERATED", "goldvalue": 1, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "SCDSA_COLLAPSED_K_DIFF_PCM", "goldvalue": 0, "abs_tol": 1e-03},
+      {"type": "KeyValuePair", "key": "SCDSA_COLLAPSED_CONVERGED", "goldvalue": 1, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "SCDSA_COLLAPSED_SKIPPED", "goldvalue": 0, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "SCDSA_COLLAPSED_APPLIED_POSITIVE", "goldvalue": 1, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "SCDSA_COLLAPSED_ACCELERATED", "goldvalue": 1, "abs_tol": 0}

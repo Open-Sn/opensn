@@ -22,7 +22,7 @@ Checks:
   SCDSA_LATTICE_<CASE>_K_DIFF: |k - k_reference| for CASE in ONE_GROUPSET, SEVEN_GROUPSETS,
     DESCENDING, and COLLAPSED.
   SCDSA_LATTICE_<CASE>_SKIPPED: skipped corrections (0).
-  SCDSA_LATTICE_<CASE>_CONVERGED: 1 when the power iteration converged.
+  SCDSA_LATTICE_<CASE>_CONVERGED: 1 when the reference and the SCDSA solve converged.
   SCDSA_LATTICE_<CASE>_ITERATIONS: power iterations, checked for all cases but COLLAPSED.
   SCDSA_LATTICE_ONE_GROUPSET_BALANCE: |balance| / production of the one-groupset solution.
 """
@@ -117,11 +117,12 @@ if __name__ == "__main__":
         solver.Initialize()
         solver.Execute()
         k = solver.GetEigenvalue()
+        converged = int(reference.IsConverged() and solver.IsConverged())
         balance = solver.ComputeBalanceTable() if label == "ONE_GROUPSET" else None
         if rank == 0:
             print(f"SCDSA_LATTICE_{label}_K_DIFF {abs(k - k_reference):.3e}")
             print(f"SCDSA_LATTICE_{label}_SKIPPED {scdsa.GetNumSkippedCorrections()}")
-            print(f"SCDSA_LATTICE_{label}_CONVERGED {int(solver.IsConverged())}")
+            print(f"SCDSA_LATTICE_{label}_CONVERGED {converged}")
             print(f"SCDSA_LATTICE_{label}_ITERATIONS {solver.GetNumPowerIterations()}")
             if balance is not None:
                 relative = abs(balance["balance"]) / balance["production_rate"]

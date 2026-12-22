@@ -14,6 +14,7 @@ its corrections, so that the comparison tests the corrected iteration.
 
 Checks:
   SCDSA_K_DIFF_PCM, SCDSA_COLLAPSED_K_DIFF_PCM: (k_scdsa - k_reference) / k_reference * 1e5.
+  SCDSA_CONVERGED, SCDSA_COLLAPSED_CONVERGED: 1 when the reference and the SCDSA solve converged.
   SCDSA_SKIPPED, SCDSA_COLLAPSED_SKIPPED: corrections that SCDSA skipped (0).
   SCDSA_APPLIED_POSITIVE, SCDSA_COLLAPSED_APPLIED_POSITIVE: 1 when SCDSA applied a correction.
   SCDSA_ACCELERATED, SCDSA_COLLAPSED_ACCELERATED: 1 when the power iteration's convergence rate is
@@ -75,19 +76,20 @@ def solve(coarse_groups):
     solver.Initialize()
     solver.Execute()
     if acceleration is None:
-        return solver.GetEigenvalue(), 0, 0, solver.GetConvergenceRate()
-    return (solver.GetEigenvalue(), acceleration.GetNumAppliedCorrections(),
+        return solver.GetEigenvalue(), solver.IsConverged(), 0, 0, solver.GetConvergenceRate()
+    return (solver.GetEigenvalue(), solver.IsConverged(), acceleration.GetNumAppliedCorrections(),
             acceleration.GetNumSkippedCorrections(), solver.GetConvergenceRate())
 
 
 if __name__ == "__main__":
-    k_reference, _, _, _ = solve(None)
+    k_reference, reference_converged, _, _, _ = solve(None)
     if rank == 0:
         print(f"SCDSA_REFERENCE_K {k_reference:.10f}")
     for label, coarse_groups in (("SCDSA", 0), ("SCDSA_COLLAPSED", 1)):
-        k, applied, skipped, rate = solve(coarse_groups)
+        k, converged, applied, skipped, rate = solve(coarse_groups)
         if rank == 0:
             print(f"{label}_K_DIFF_PCM {(k - k_reference) / k_reference * 1.0e5:.6e}")
+            print(f"{label}_CONVERGED {int(reference_converged and converged)}")
             print(f"{label}_SKIPPED {skipped}")
             print(f"{label}_APPLIED_POSITIVE {int(applied > 0)}")
             print(f"{label}_ACCELERATED {int(rate < 0.7)}")

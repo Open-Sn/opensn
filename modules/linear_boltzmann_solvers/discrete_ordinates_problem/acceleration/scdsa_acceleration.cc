@@ -64,6 +64,41 @@ constexpr int linear_max_its = 1000;
 constexpr size_t persistent_skip_warning_count = 5;
 constexpr size_t updates_per_convergence_test = 3;
 
+/// Temporary PETSc vectors, destroyed when they go out of scope, also when an exception is thrown.
+class WorkVectors
+{
+public:
+  WorkVectors() = default;
+  WorkVectors(const WorkVectors&) = delete;
+  WorkVectors& operator=(const WorkVectors&) = delete;
+  WorkVectors(WorkVectors&&) = delete;
+  WorkVectors& operator=(WorkVectors&&) = delete;
+  ~WorkVectors()
+  {
+    for (Vec& vec : vectors_)
+      static_cast<void>(VecDestroy(&vec));
+  }
+
+  /// A new vector with the layout of `vec`.
+  Vec Duplicate(Vec vec)
+  {
+    vectors_.push_back(nullptr);
+    OpenSnPETScCall(VecDuplicate(vec, &vectors_.back()));
+    return vectors_.back();
+  }
+
+  /// A new vector that `mat` can multiply.
+  Vec CreateFor(Mat mat)
+  {
+    vectors_.push_back(nullptr);
+    OpenSnPETScCall(MatCreateVecs(mat, &vectors_.back(), nullptr));
+    return vectors_.back();
+  }
+
+private:
+  std::vector<Vec> vectors_;
+};
+
 /**
  * Solves the dense system `a` x = `b` (row major) by Gaussian elimination with partial pivoting.
  * Returns an empty vector if a pivot vanishes.
@@ -726,12 +761,11 @@ SCDSAAcceleration::PostPowerIteration()
   // The corrected flux phi* + P e satisfies the collapsed diffusion eigenproblem
   // (L - mu F) e = mu M R F phi* + M R r, with R the restriction and P the prolongation, and the
   // fission production of P e zero, which fixes the scale of the eigenvector.
-  Vec rhs = nullptr;
-  Vec f_star = nullptr;
-  Vec e = nullptr;
-  Vec work_vec = nullptr;
-  for (Vec* vec : {&rhs, &f_star, &e, &work_vec})
-    OpenSnPETScCall(VecDuplicate(p_, vec));
+  WorkVectors vectors;
+  Vec rhs = vectors.Duplicate(p_);
+  Vec f_star = vectors.Duplicate(p_);
+  Vec e = vectors.Duplicate(p_);
+  Vec work_vec = vectors.Duplicate(p_);
   ToBordered(Restrict(residual0), work_vec);
   OpenSnPETScCall(MatMult(M_, work_vec, rhs));
   ToBordered(Restrict(FissionSource(phi_star0)), work_vec);
@@ -766,8 +800,6 @@ SCDSAAcceleration::PostPowerIteration()
   std::vector<double> correction;
   if (solved)
     FromBordered(e, correction);
-  for (Vec* vec : {&rhs, &f_star, &e, &work_vec})
-    OpenSnPETScCall(VecDestroy(vec));
   if (verbose_)
     log.Log0() << GetName() << ": power iteration " << outer_iteration_ << ", Newton "
                << (solved ? "converged" : "failed") << " in " << last_newton_iterations_
@@ -1000,15 +1032,15 @@ SCDSAAcceleration::BuildNewtonOperators()
   OpenSnPETScCall(MatDuplicate(L_, MAT_COPY_VALUES, &J_));
 
   // p = F^T 1: the fission production of a correction e is p^T e.
-  Vec ones = nullptr;
-  OpenSnPETScCall(MatCreateVecs(F_, &ones, &p_));
+  WorkVectors vectors;
+  Vec ones = vectors.CreateFor(F_);
+  OpenSnPETScCall(VecDuplicate(ones, &p_));
   OpenSnPETScCall(VecSet(ones, 1.0));
   if (owns_border)
     OpenSnPETScCall(VecSetValue(ones, border, 0.0, INSERT_VALUES));
   OpenSnPETScCall(VecAssemblyBegin(ones));
   OpenSnPETScCall(VecAssemblyEnd(ones));
   OpenSnPETScCall(MatMultTranspose(F_, ones, p_));
-  OpenSnPETScCall(VecDestroy(&ones));
 
   // L and F without the border row and column, for the dominant-mode solve.
   PetscInt bordered_begin = 0;
@@ -1126,8 +1158,8 @@ SCDSAAcceleration::LinearSolveAccepted(KSP ksp, Mat op, Vec b, Vec x)
   PetscReal rel_tol = 0.0;
   PetscReal abs_tol = 0.0;
   OpenSnPETScCall(KSPGetTolerances(ksp, &rel_tol, &abs_tol, nullptr, nullptr));
-  Vec residual = nullptr;
-  OpenSnPETScCall(VecDuplicate(b, &residual));
+  WorkVectors vectors;
+  Vec residual = vectors.Duplicate(b);
   OpenSnPETScCall(MatMult(op, x, residual));
   OpenSnPETScCall(VecAYPX(residual, -1.0, b));
   PetscReal residual_norm = 0.0;
@@ -1138,7 +1170,6 @@ SCDSAAcceleration::LinearSolveAccepted(KSP ksp, Mat op, Vec b, Vec x)
   OpenSnPETScCall(VecNorm(b, NORM_2, &rhs_norm));
   OpenSnPETScCall(VecNorm(x, NORM_2, &solution_norm));
   OpenSnPETScCall(MatNorm(op, NORM_FROBENIUS, &operator_norm));
-  OpenSnPETScCall(VecDestroy(&residual));
   const double backward_error =
     static_cast<double>(residual_norm) /
     (static_cast<double>(operator_norm) * static_cast<double>(solution_norm) +
@@ -1172,8 +1203,8 @@ SCDSAAcceleration::FromBordered(Vec in, std::vector<double>& local) const
 bool
 SCDSAAcceleration::SolveDominantMode(Vec x, double& k)
 {
-  Vec x_sub = nullptr;
-  OpenSnPETScCall(MatCreateVecs(L_sub_, &x_sub, nullptr));
+  WorkVectors vectors;
+  Vec x_sub = vectors.CreateFor(L_sub_);
   OpenSnPETScCall(VecISCopy(x, unknowns_, SCATTER_REVERSE, x_sub));
   const PETScOptionsDatabase::Scope scope(*petsc_options_db_);
   OpenSnPETScCall(KSPCreate(opensn::mpi_comm, &l_solver_));
@@ -1197,7 +1228,6 @@ SCDSAAcceleration::SolveDominantMode(Vec x, double& k)
     OpenSnPETScCall(VecSet(x, 0.0));
     OpenSnPETScCall(VecISCopy(x, unknowns_, SCATTER_FORWARD, x_sub));
   }
-  OpenSnPETScCall(VecDestroy(&x_sub));
   OpenSnPETScCall(MatDestroy(&L_sub_));
   OpenSnPETScCall(MatDestroy(&F_sub_));
   return result.converged;
@@ -1214,13 +1244,12 @@ SCDSAAcceleration::SolveCorrection(const double scale,
 {
   const PetscInt border = num_unknowns_;
   const bool owns_border = opensn::mpi_comm.rank() == opensn::mpi_comm.size() - 1;
-  Vec le = nullptr;
-  Vec fe = nullptr;
-  Vec r = nullptr;
-  Vec d = nullptr;
-  Vec unit = nullptr;
-  for (Vec* vec : {&le, &fe, &r, &d, &unit})
-    OpenSnPETScCall(VecDuplicate(p_, vec));
+  WorkVectors vectors;
+  Vec le = vectors.Duplicate(p_);
+  Vec fe = vectors.Duplicate(p_);
+  Vec r = vectors.Duplicate(p_);
+  Vec d = vectors.Duplicate(p_);
+  Vec unit = vectors.Duplicate(p_);
   OpenSnPETScCall(VecSet(unit, 0.0));
   if (owns_border)
     OpenSnPETScCall(VecSetValue(unit, border, 1.0, INSERT_VALUES));
@@ -1311,8 +1340,6 @@ SCDSAAcceleration::SolveCorrection(const double scale,
       break;
     }
   }
-  for (Vec* vec : {&le, &fe, &r, &d, &unit})
-    OpenSnPETScCall(VecDestroy(vec));
   return converged;
 }
 
