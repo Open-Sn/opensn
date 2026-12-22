@@ -939,6 +939,35 @@
   },
   {
     "file": "transport_2d_dsa_thick_boundary.py",
+    "comment": "Same as transport_2d_dsa_thick_boundary with the closure RJ DSA boundary closure (5 iterations)",
+    "outfileprefix": "transport_2d_dsa_thick_boundary_closure_rj",
+    "num_procs": 4,
+    "args": [
+      "boundary_closure=\"closure_rj\""
+    ],
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "WGS groups [0-0] iteration =",
+        "wordnum": 23,
+        "gold": "converged"
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Max-value=",
+        "goldvalue": 0.16789276,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Avg-value=",
+        "goldvalue": 0.11668019,
+        "abs_tol": 1e-06
+      }
+    ]
+  },
+  {
+    "file": "transport_2d_dsa_thick_boundary.py",
     "comment": "Reference for transport_2d_dsa_thick_boundary: the same problem without WGDSA, unaccelerated source iteration converges in 1840 iterations (limit 4000)",
     "outfileprefix": "transport_2d_dsa_thick_boundary_no_dsa",
     "num_procs": 4,

@@ -1636,14 +1636,17 @@ WrapLBS(py::module& slv)
               number of spatial nodes times the number of groups in the groupset. With
               ``wgdsa_energy_coupling`` or CSDA, the groups are solved one at a time, so the count
               is that of one group.
-          - wgdsa_boundary_closure: {'closure_r', 'marshak', 'dirichlet'}, default='closure_r'
+          - wgdsa_boundary_closure: {'closure_r', 'closure_rj', 'marshak', 'dirichlet'}, default='closure_r'
               Boundary condition of the WGDSA diffusion correction on vacuum, isotropic and
               arbitrary boundaries. ``closure_r`` blends the Marshak form written with the
               quadrature's partial current (face mass coefficient 2 beta_f, beta_f the
               quadrature's half-range moment, against the analytic 1/2) on thin boundary
               cells with the half-range transport form on thick ones, uses beta_f as the
               floor of the interior penalty, and is faster than ``marshak`` when boundary
-              cells are many mean free paths thick; ``marshak`` imposes the natural Marshak
+              cells are many mean free paths thick; ``closure_rj`` is ``closure_r`` with the
+              gradient term of Nitsche's method for Robin conditions, which makes the blend
+              consistent with the Marshak condition on every cell, and converges at the same
+              rate as ``closure_r``; ``marshak`` imposes the natural Marshak
               condition, a face mass term with coefficient 1/2; ``dirichlet`` (OpenSn's
               original) imposes a zero correction weakly (interior-penalty term). Reflecting
               boundaries are zero-current, except that on a reflecting boundary that lags
@@ -1674,7 +1677,7 @@ WrapLBS(py::module& slv)
           - tgdsa_direct_solve_threshold: int, default=20000
               Maximum global TGDSA diffusion unknown count for the automatic direct solve, the
               number of spatial nodes.
-          - tgdsa_boundary_closure: {'closure_r', 'marshak', 'dirichlet'}, default='closure_r'
+          - tgdsa_boundary_closure: {'closure_r', 'closure_rj', 'marshak', 'dirichlet'}, default='closure_r'
               Boundary condition of the TGDSA diffusion correction, with the same choices
               and boundaries as ``wgdsa_boundary_closure``.
           - wgdsa_h_perp_convention: {'face_side', 'cell'}, default='face_side'
@@ -2381,14 +2384,17 @@ WrapLBS(py::module& slv)
               Maximum global WGDSA diffusion unknown count for the automatic direct solve, the
               number of spatial nodes times the number of groups in the groupset, or of one
               group with ``wgdsa_energy_coupling``.
-          - wgdsa_boundary_closure: {'closure_r', 'marshak', 'dirichlet'}, default='closure_r'
+          - wgdsa_boundary_closure: {'closure_r', 'closure_rj', 'marshak', 'dirichlet'}, default='closure_r'
               Boundary condition of the WGDSA diffusion correction on vacuum, isotropic and
               arbitrary boundaries. ``closure_r`` blends the Marshak form written with the
               quadrature's partial current (face mass coefficient 2 beta_f, beta_f the
               quadrature's half-range moment, against the analytic 1/2) on thin boundary
               cells with the half-range transport form on thick ones, uses beta_f as the
               floor of the interior penalty, and is faster than ``marshak`` when boundary
-              cells are many mean free paths thick; ``marshak`` imposes the natural Marshak
+              cells are many mean free paths thick; ``closure_rj`` is ``closure_r`` with the
+              gradient term of Nitsche's method for Robin conditions, which makes the blend
+              consistent with the Marshak condition on every cell, and converges at the same
+              rate as ``closure_r``; ``marshak`` imposes the natural Marshak
               condition, a face mass term with coefficient 1/2; ``dirichlet`` (OpenSn's
               original) imposes a zero correction weakly (interior-penalty term). Reflecting
               boundaries are zero-current, except that on a reflecting boundary that lags
@@ -2419,7 +2425,7 @@ WrapLBS(py::module& slv)
           - tgdsa_direct_solve_threshold: int, default=20000
               Maximum global TGDSA diffusion unknown count for the automatic direct solve, the
               number of spatial nodes.
-          - tgdsa_boundary_closure: {'closure_r', 'marshak', 'dirichlet'}, default='closure_r'
+          - tgdsa_boundary_closure: {'closure_r', 'closure_rj', 'marshak', 'dirichlet'}, default='closure_r'
               Boundary condition of the TGDSA diffusion correction, with the same choices
               and boundaries as ``wgdsa_boundary_closure``.
           - wgdsa_h_perp_convention: {'face_side', 'cell'}, default='face_side'

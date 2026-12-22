@@ -166,12 +166,11 @@ MaxEigenvalueOnStiffnessRange(const DenseMatrix<double>& N, const DenseMatrix<do
   return *std::max_element(w.begin(), w.end());
 }
 
-double
-FaceTraceConstant(const CellMapping& cell_mapping,
-                  const Cell& cell,
-                  unsigned int f,
-                  const DenseMatrix<double>& stiffness,
-                  CoordinateSystemType coord_sys)
+DenseMatrix<double>
+FaceNormalDerivativeMatrix(const CellMapping& cell_mapping,
+                           const Cell& cell,
+                           unsigned int f,
+                           CoordinateSystemType coord_sys)
 {
   const auto swf = SpatialWeightFunction::FromCoordinateType(coord_sys);
   const auto num_nodes = cell_mapping.GetNumNodes();
@@ -183,12 +182,27 @@ FaceTraceConstant(const CellMapping& cell_mapping,
       for (size_t qp : fe_srf_data.GetQuadraturePointIndices())
         N(i, j) += (*swf)(fe_srf_data.QPointXYZ(qp)) * normal.Dot(fe_srf_data.ShapeGrad(i, qp)) *
                    normal.Dot(fe_srf_data.ShapeGrad(j, qp)) * fe_srf_data.JxW(qp);
+  return N;
+}
+
+double
+FaceTraceConstant(const CellMapping& cell_mapping,
+                  const Cell& cell,
+                  unsigned int f,
+                  const DenseMatrix<double>& stiffness,
+                  CoordinateSystemType coord_sys)
+{
+  const auto N = FaceNormalDerivativeMatrix(cell_mapping, cell, f, coord_sys);
   return FaceOrthogonalLength(cell, f) * MaxEigenvalueOnStiffnessRange(N, stiffness);
 }
 
 double
-ClosureRTheta(
-  double beta, double sigma_t_h, double c_grad, unsigned int num_closure_faces, double s0)
+ClosureRTheta(double beta,
+              double sigma_t_h,
+              double c_grad,
+              unsigned int num_closure_faces,
+              double s0,
+              bool consistent)
 {
   // Smooth switch from the Marshak closure (theta = 1) on thin cells to the half-range form
   // (theta = 0) on thick ones.
@@ -196,11 +210,14 @@ ClosureRTheta(
   if (sigma_t_h > 0.0)
     theta = std::min(1.0, std::pow(s0 / sigma_t_h, 2));
 
-  // Coercivity floor: the root in [0, 1] of (1 - t)^2 / (1 + t) = r.
+  // Coercivity floor: the root in [0, 1] of (1 - t)^2 / (1 + t) = r, or of
+  // (1 - t) / (1 + t) = r / 2 for the form with the gradient term (closure RJ).
   if (c_grad > 0.0 and num_closure_faces > 0)
   {
     const double r = 6.0 * beta * sigma_t_h / (c_grad * static_cast<double>(num_closure_faces));
-    if (r < 1.0)
+    if (consistent and r < 2.0)
+      theta = std::max(theta, std::clamp((1.0 - 0.5 * r) / (1.0 + 0.5 * r), 0.0, 1.0));
+    else if (not consistent and r < 1.0)
     {
       const double theta_coer = 0.5 * ((2.0 + r) - std::sqrt(r * r + 8.0 * r));
       theta = std::max(theta, std::clamp(theta_coer, 0.0, 1.0));

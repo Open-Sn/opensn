@@ -27,7 +27,8 @@ enum class BCType
 {
   DIRICHLET = 1,
   ROBIN = 2,
-  CLOSURE_R = 3
+  CLOSURE_R = 3,
+  CLOSURE_RJ = 4 ///< CLOSURE_R with the Juntunen-Stenberg gradient term (Marshak-consistent)
 };
 
 /// Boundary closure of a DSA correction on boundaries with a prescribed incoming flux.
@@ -35,10 +36,11 @@ enum class DSABoundaryClosure
 {
   DIRICHLET, ///< Zero correction imposed weakly (interior-penalty form)
   MARSHAK,   ///< Natural Marshak condition, ROBIN {0.25, 0.5}
-  CLOSURE_R  ///< Blend of the Marshak and half-range forms (BCType::CLOSURE_R)
+  CLOSURE_R, ///< Blend of the Marshak and half-range forms (BCType::CLOSURE_R)
+  CLOSURE_RJ ///< CLOSURE_R made consistent with the Marshak condition (BCType::CLOSURE_RJ)
 };
 
-/// Maps "dirichlet", "marshak", "closure_r" to the closure.
+/// Maps "dirichlet", "marshak", "closure_r", "closure_rj" to the closure.
 DSABoundaryClosure DSABoundaryClosureFromString(const std::string& name);
 
 /**

@@ -375,7 +375,7 @@ where :math:`c` is the ``penalty_factor`` (4 for PWLD), :math:`h_\perp` a
 length of the cell normal to the face, :math:`s = 2` on polyhedra and
 :math:`s = 1` on slabs (with :math:`h_\perp` half the cell width), and
 :math:`\kappa_{\min} = 1/4`, or :math:`\beta_f` (defined below) with the
-``"closure_r"`` boundary closure. On a boundary face with the ``"dirichlet"``
+``"closure_r"`` and ``"closure_rj"`` boundary closures. On a boundary face with the ``"dirichlet"``
 closure the penalty is :math:`\max(s\,c\,D/h_\perp,\, 1/4)`. The penalty must
 dominate the consistency terms :math:`\int_f \{D\,\partial_n
 \delta\Phi\}[\![v]\!]` for the operator to be symmetric positive definite.
@@ -441,6 +441,20 @@ The floor :math:`\theta_c` keeps the operator positive definite. Let
 :math:`[0, 1]` of :math:`(1-\theta)^2/(1+\theta) = r`; otherwise
 :math:`\theta_c = 0`. The exact coercivity condition has 12 in place of 6; the
 rule uses it with a safety factor 2.
+
+For :math:`\theta_f < 1` the term above is not consistent with the Marshak
+condition :math:`D\,\partial_n\delta\Phi = -2\beta_f\,\delta\Phi`. The option
+``"closure_rj"`` adds the gradient term of Nitsche's method for Robin boundary
+conditions :cite:p:`juntunenstenberg2009`,
+
+.. math:: -\frac{1-\theta_f}{4\beta_f}\int_f D\,\partial_n\delta\Phi\;
+          D\,\partial_n v \,,
+
+which makes it consistent for every :math:`\theta_f`. The added term is
+negative, and the floor becomes
+:math:`\theta_c = (1 - r/2)/(1 + r/2)` if :math:`r < 2`, the root of
+:math:`(1-\theta)/(1+\theta) = r/2`, and :math:`\theta_c = 0` otherwise, again
+with a safety factor 2. The two closures converge at the same rate.
 
 .. _theory_dsa_void_diffusion:
 
@@ -1930,6 +1944,7 @@ References
    dembo1982inexact
    higham2002accuracy
    ipsen1997computing
+   juntunenstenberg2009
    larsen_DSA_1984
    morel1982synthetic_anisotropic
    peters1979inverse
