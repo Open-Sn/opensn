@@ -125,6 +125,15 @@
 <p>The normalization is <span class="math notranslate nohighlight">\(\langle \phi^\dagger, F \phi \rangle\)</span>, with <span class="math notranslate nohighlight">\(F\)</span> the
 fission production operator the solvers apply (prompt and, with delayed neutrons included,
 delayed production). Collective.</p>
+<p>The normalization is computed when this method is called, from the flux moments and cross
+sections at that time; the numerator comes from <a class="reference internal" href="#pyopensn.post.CrossSectionSensitivityPostprocessor.Execute" title="pyopensn.post.CrossSectionSensitivityPostprocessor.Execute"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Execute()</span></code></a>. For <code class="docutils literal notranslate"><span class="pre">'scatter'</span></code> and
+<code class="docutils literal notranslate"><span class="pre">'production'</span></code>, the flux moments must be those that <a class="reference internal" href="#pyopensn.post.CrossSectionSensitivityPostprocessor.Execute" title="pyopensn.post.CrossSectionSensitivityPostprocessor.Execute"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Execute()</span></code></a> read. For
+<code class="docutils literal notranslate"><span class="pre">'sigma_t'</span></code>, they must come from the same solves as the angular fluxes that
+<a class="reference internal" href="#pyopensn.post.CrossSectionSensitivityPostprocessor.Execute" title="pyopensn.post.CrossSectionSensitivityPostprocessor.Execute"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Execute()</span></code></a> read: an eigenvector is defined only up to a constant factor, and two solves
+of the same problem can normalize it differently. For a term read from files, set both the
+angular-flux and the flux-moment prefix to files written after the same solve. If the
+problem is solved again, a flux file is rewritten, or the cross sections change between the
+two calls, call <a class="reference internal" href="#pyopensn.post.CrossSectionSensitivityPostprocessor.Execute" title="pyopensn.post.CrossSectionSensitivityPostprocessor.Execute"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Execute()</span></code></a> again before this method.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>k_eff</strong> (<em>float</em>) – Forward k-eigenvalue used in the first-order k-sensitivity normalization.</p>
@@ -145,7 +154,16 @@ delayed production). Collective.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="pyopensn.post.CrossSectionSensitivityPostprocessor.GetValue">
 <span class="sig-name descname"><span class="pre">GetValue</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">self</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#pyopensn.post.CrossSectionSensitivityPostprocessor" title="pyopensn.post.CrossSectionSensitivityPostprocessor"><span class="pre">pyopensn.post.CrossSectionSensitivityPostprocessor</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><span class="pre">numpy.typing.NDArray</span><span class="p"><span class="pre">[</span></span><span class="pre">numpy.float64</span><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#pyopensn.post.CrossSectionSensitivityPostprocessor.GetValue" title="Link to this definition"></a></dt>
-<dd><p>Returns the sensitivity values.</p>
+<dd><p>Returns the sensitivity values as a 2D array indexed as <code class="docutils literal notranslate"><span class="pre">result[region][column]</span></code>.</p>
+<p>There is one row per logical volume, or a single row if no logical volumes are given.
+Columns correspond to the selected groups (<code class="docutils literal notranslate"><span class="pre">'sigma_t'</span></code>), to the selected scattering moments
+(<code class="docutils literal notranslate"><span class="pre">'scatter'</span></code>), or to a single entry (<code class="docutils literal notranslate"><span class="pre">'production'</span></code>).</p>
+<p>The result is a copy of the values of the last successful <a class="reference internal" href="#pyopensn.post.CrossSectionSensitivityPostprocessor.Execute" title="pyopensn.post.CrossSectionSensitivityPostprocessor.Execute"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Execute()</span></code></a>, k-eigenvalue
+scaled if <a class="reference internal" href="#pyopensn.post.CrossSectionSensitivityPostprocessor.ApplyKEigenvalueScaling" title="pyopensn.post.CrossSectionSensitivityPostprocessor.ApplyKEigenvalueScaling"><code class="xref py py-meth docutils literal notranslate"><span class="pre">ApplyKEigenvalueScaling()</span></code></a> has succeeded since, and is the same on every rank.
+A later <a class="reference internal" href="#pyopensn.post.CrossSectionSensitivityPostprocessor.Execute" title="pyopensn.post.CrossSectionSensitivityPostprocessor.Execute"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Execute()</span></code></a> or <a class="reference internal" href="#pyopensn.post.CrossSectionSensitivityPostprocessor.ApplyKEigenvalueScaling" title="pyopensn.post.CrossSectionSensitivityPostprocessor.ApplyKEigenvalueScaling"><code class="xref py py-meth docutils literal notranslate"><span class="pre">ApplyKEigenvalueScaling()</span></code></a> does not change an array returned
+earlier. Before the first <a class="reference internal" href="#pyopensn.post.CrossSectionSensitivityPostprocessor.Execute" title="pyopensn.post.CrossSectionSensitivityPostprocessor.Execute"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Execute()</span></code></a> every value is zero. If an error from
+<a class="reference internal" href="#pyopensn.post.CrossSectionSensitivityPostprocessor.Execute" title="pyopensn.post.CrossSectionSensitivityPostprocessor.Execute"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Execute()</span></code></a> is caught, the values and the scaling state are still those of the previous
+call.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -201,7 +219,8 @@ must not record a set of more than one file.</p></li>
     from the current state of a problem that does not store its angular flux, and for an
     absolute production sensitivity when a selected fissionable block has zero nu_sigma_f in
     the selected group.</p></li>
-<li><p><strong>RuntimeError</strong> – <code class="docutils literal notranslate"><span class="pre">Execute</span></code> and <code class="docutils literal notranslate"><span class="pre">ApplyKEigenvalueScaling</span></code> raise <code class="docutils literal notranslate"><span class="pre">RuntimeError</span></code> if a file cannot be
+<li><p><strong>RuntimeError</strong> – If <code class="docutils literal notranslate"><span class="pre">group</span></code>, <code class="docutils literal notranslate"><span class="pre">moment</span></code>, <code class="docutils literal notranslate"><span class="pre">ell</span></code>, <code class="docutils literal notranslate"><span class="pre">from_group</span></code>, or <code class="docutils literal notranslate"><span class="pre">to_group</span></code> is negative.
+    <code class="docutils literal notranslate"><span class="pre">Execute</span></code> and <code class="docutils literal notranslate"><span class="pre">ApplyKEigenvalueScaling</span></code> raise <code class="docutils literal notranslate"><span class="pre">RuntimeError</span></code> if a file cannot be
     read or does not match the problem, if a forward term would come from an adjoint file, or
     if an adjoint term would come from a forward or solver-oriented file.</p></li>
 </ul>
@@ -212,6 +231,13 @@ must not record a set of more than one file.</p></li>
 rank must construct the postprocessor with the same selections and call them together. The
 flux-moment and angular-flux files may have been written by any number of ranks with any
 partitioning of the same mesh; see <a class="reference internal" href="../../userguide/discrete_ordinates_problems.html#userguide-transport-state-files"><span class="std std-ref">Writing and Reading Transport State</span></a>.</p>
+<p>The postprocessor does not check that a forward term taken from the current state has been
+solved. A forward problem that has not been solved holds a zero flux, so an <a class="reference internal" href="#pyopensn.post.CrossSectionSensitivityPostprocessor.Execute" title="pyopensn.post.CrossSectionSensitivityPostprocessor.Execute"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Execute()</span></code></a>
+that passes the other checks returns zero sensitivities instead of an error.
+<a class="reference internal" href="#pyopensn.post.CrossSectionSensitivityPostprocessor.ApplyKEigenvalueScaling" title="pyopensn.post.CrossSectionSensitivityPostprocessor.ApplyKEigenvalueScaling"><code class="xref py py-meth docutils literal notranslate"><span class="pre">ApplyKEigenvalueScaling()</span></code></a> then raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> because the fission normalization
+is zero. Solve the forward problem before <a class="reference internal" href="#pyopensn.post.CrossSectionSensitivityPostprocessor.Execute" title="pyopensn.post.CrossSectionSensitivityPostprocessor.Execute"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Execute()</span></code></a>.</p>
+<p><a class="reference internal" href="#pyopensn.post.CrossSectionSensitivityPostprocessor.ApplyKEigenvalueScaling" title="pyopensn.post.CrossSectionSensitivityPostprocessor.ApplyKEigenvalueScaling"><code class="xref py py-meth docutils literal notranslate"><span class="pre">ApplyKEigenvalueScaling()</span></code></a> states which flux moments and cross sections its
+normalization must use.</p>
 <p>A term from the current state is read in place, not copied. A term read from a file is held
 in memory until <a class="reference internal" href="#pyopensn.post.CrossSectionSensitivityPostprocessor.Execute" title="pyopensn.post.CrossSectionSensitivityPostprocessor.Execute"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Execute()</span></code></a> or <a class="reference internal" href="#pyopensn.post.CrossSectionSensitivityPostprocessor.ApplyKEigenvalueScaling" title="pyopensn.post.CrossSectionSensitivityPostprocessor.ApplyKEigenvalueScaling"><code class="xref py py-meth docutils literal notranslate"><span class="pre">ApplyKEigenvalueScaling()</span></code></a> returns: the angular flux
 of every groupset for sigma_t, or the flux moments otherwise. While the file is read, the

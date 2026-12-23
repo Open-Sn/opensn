@@ -804,6 +804,13 @@ written by an adjoint problem after its solver finished.</p></li>
 </ul>
 <p>Leaving both prefixes of a pair empty is therefore an error, as is reading a
 forward file as the adjoint term or the reverse.</p>
+<p>These checks concern the kind of solution, not whether it has been computed.
+An adjoint current state must come from a finished solve, but a forward
+current state is not checked: a forward problem that has not been solved
+holds a zero flux, so an <code class="docutils literal notranslate"><span class="pre">Execute</span></code> that passes the other checks returns zero
+sensitivities instead of an error. <code class="docutils literal notranslate"><span class="pre">ApplyKEigenvalueScaling</span></code> then raises
+because the fission normalization is zero. Solve the forward problem before
+calling <code class="docutils literal notranslate"><span class="pre">Execute</span></code>.</p>
 <p>A current-state term is read in place, not copied, so it needs no memory
 beyond what the problem already holds. A current-state <code class="docutils literal notranslate"><span class="pre">&quot;sigma_t&quot;</span></code> term
 reads the problem’s stored angular flux, so the problem must store it: set
@@ -900,13 +907,36 @@ adjoint pair of states:</p>
 <p><code class="docutils literal notranslate"><span class="pre">adjoint_flux_moments</span></code> is left unset here because <code class="docutils literal notranslate"><span class="pre">phys</span></code> already holds
 the adjoint state at this point, so the default (current state) is correct
 for that term; only the forward term needs to be pointed at the saved file.</p>
+<p>For <code class="docutils literal notranslate"><span class="pre">&quot;sigma_t&quot;</span></code>, the scaled result divides an inner product of the forward
+and adjoint angular fluxes by an inner product of the forward and adjoint
+flux moments. An eigenvector is defined only up to a constant factor, and two
+solves of the same problem (for example, power iteration and the nonlinear
+solver) can normalize it differently. For a term read from files, set both
+the angular-flux and the flux-moment prefix to files written after the same
+solve. A term taken from the current state reads both from the problem’s
+last solve. The postprocessor cannot check this. The other sensitivity types
+use the flux moments in both the numerator and the normalization, so the
+factor cancels.</p>
+<p><code class="docutils literal notranslate"><span class="pre">ApplyKEigenvalueScaling</span></code> computes the normalization when it is called,
+from the flux moments and cross sections at that time; the numerator comes
+from <code class="docutils literal notranslate"><span class="pre">Execute</span></code>. For <code class="docutils literal notranslate"><span class="pre">&quot;scatter&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;production&quot;</span></code>, the flux moments
+must be those that <code class="docutils literal notranslate"><span class="pre">Execute</span></code> read. For <code class="docutils literal notranslate"><span class="pre">&quot;sigma_t&quot;</span></code>, they must come from
+the same solves as the angular fluxes that <code class="docutils literal notranslate"><span class="pre">Execute</span></code> read. If the problem
+is solved again, a flux file is rewritten, or the cross sections change
+between the two calls, call <code class="docutils literal notranslate"><span class="pre">Execute</span></code> again before
+<code class="docutils literal notranslate"><span class="pre">ApplyKEigenvalueScaling</span></code>.</p>
 </section>
 <section id="id3">
 <h3><span class="section-number">28.9.8. </span>Results<a class="headerlink" href="#id3" title="Link to this heading"></a></h3>
 <p>After calling <code class="docutils literal notranslate"><span class="pre">Execute()</span></code>, retrieve results with <code class="docutils literal notranslate"><span class="pre">GetValue()</span></code>. The
 return value is a 2D array indexed as <code class="docutils literal notranslate"><span class="pre">result[region][column]</span></code>, where
 <code class="docutils literal notranslate"><span class="pre">column</span></code> runs over groups (<code class="docutils literal notranslate"><span class="pre">&quot;sigma_t&quot;</span></code>), scattering moments
-(<code class="docutils literal notranslate"><span class="pre">&quot;scatter&quot;</span></code>), or is a single entry (<code class="docutils literal notranslate"><span class="pre">&quot;production&quot;</span></code>):</p>
+(<code class="docutils literal notranslate"><span class="pre">&quot;scatter&quot;</span></code>), or is a single entry (<code class="docutils literal notranslate"><span class="pre">&quot;production&quot;</span></code>). It is a copy of the
+values of the last successful <code class="docutils literal notranslate"><span class="pre">Execute()</span></code>, k-eigenvalue scaled if
+<code class="docutils literal notranslate"><span class="pre">ApplyKEigenvalueScaling()</span></code> has succeeded since, so a later <code class="docutils literal notranslate"><span class="pre">Execute()</span></code> or
+<code class="docutils literal notranslate"><span class="pre">ApplyKEigenvalueScaling()</span></code> does not change an array returned earlier. If an
+error from <code class="docutils literal notranslate"><span class="pre">Execute()</span></code> is caught, the values and the scaling state are still
+those of the previous call:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">sens</span><span class="o">.</span><span class="n">Execute</span><span class="p">()</span>
 <span class="n">result</span> <span class="o">=</span> <span class="n">sens</span><span class="o">.</span><span class="n">GetValue</span><span class="p">()</span>
 
