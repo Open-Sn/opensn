@@ -7,6 +7,8 @@
 #include "modules/linear_boltzmann_solvers/lbs_problem/postprocessors/surface_postprocessor.h"
 #include <pybind11/stl.h>
 #include <pybind11/numpy.h>
+#include <algorithm>
+#include <vector>
 
 namespace opensn
 {
@@ -198,6 +200,7 @@ WrapPostprocessors(py::module& post)
         absolute production sensitivity when a selected fissionable block has zero nu_sigma_f in
         the selected group.
     RuntimeError
+        If ``group``, ``moment``, ``ell``, ``from_group``, or ``to_group`` is negative.
         ``Execute`` and ``ApplyKEigenvalueScaling`` raise ``RuntimeError`` if a file cannot be
         read or does not match the problem, if a forward term would come from an adjoint file, or
         if an adjoint term would come from a forward or solver-oriented file.
@@ -208,6 +211,15 @@ WrapPostprocessors(py::module& post)
     rank must construct the postprocessor with the same selections and call them together. The
     flux-moment and angular-flux files may have been written by any number of ranks with any
     partitioning of the same mesh; see :ref:`userguide_transport_state_files`.
+
+    The postprocessor does not check that a forward term taken from the current state has been
+    solved. A forward problem that has not been solved holds a zero flux, so an :meth:`Execute`
+    that passes the other checks returns zero sensitivities instead of an error.
+    :meth:`ApplyKEigenvalueScaling` then raises ``ValueError`` because the fission normalization
+    is zero. Solve the forward problem before :meth:`Execute`.
+
+    :meth:`ApplyKEigenvalueScaling` states which flux moments and cross sections its
+    normalization must use.
 
     A term from the current state is read in place, not copied. A term read from a file is held
     in memory until :meth:`Execute` or :meth:`ApplyKEigenvalueScaling` returns: the angular flux
@@ -242,6 +254,16 @@ WrapPostprocessors(py::module& post)
     fission production operator the solvers apply (prompt and, with delayed neutrons included,
     delayed production). Collective.
 
+    The normalization is computed when this method is called, from the flux moments and cross
+    sections at that time; the numerator comes from :meth:`Execute`. For ``'scatter'`` and
+    ``'production'``, the flux moments must be those that :meth:`Execute` read. For
+    ``'sigma_t'``, they must come from the same solves as the angular fluxes that
+    :meth:`Execute` read: an eigenvector is defined only up to a constant factor, and two solves
+    of the same problem can normalize it differently. For a term read from files, set both the
+    angular-flux and the flux-moment prefix to files written after the same solve. If the
+    problem is solved again, a flux file is rewritten, or the cross sections change between the
+    two calls, call :meth:`Execute` again before this method.
+
     Parameters
     ----------
     k_eff : float
@@ -259,17 +281,28 @@ WrapPostprocessors(py::module& post)
     [](CrossSectionSensitivityPostprocessor& self)
     {
       const auto& arr = self.GetValue();
-      auto dims = arr.dimension();
+      const auto dims = arr.dimension();
 
-      return py::array_t<double>(
-        {dims[0], dims[1]},
-        {dims[1] * sizeof(double), sizeof(double)},
-        arr.data(),
-        py::cast(self)
-      );
+      // A copy, so that a later Execute or ApplyKEigenvalueScaling does not change an array the
+      // caller holds.
+      py::array_t<double> values(std::vector<py::ssize_t>{static_cast<py::ssize_t>(dims[0]),
+                                                          static_cast<py::ssize_t>(dims[1])});
+      std::copy_n(arr.data(), arr.size(), values.mutable_data());
+      return values;
     },
     R"(
-    Returns the sensitivity values.
+    Returns the sensitivity values as a 2D array indexed as ``result[region][column]``.
+
+    There is one row per logical volume, or a single row if no logical volumes are given.
+    Columns correspond to the selected groups (``'sigma_t'``), to the selected scattering moments
+    (``'scatter'``), or to a single entry (``'production'``).
+
+    The result is a copy of the values of the last successful :meth:`Execute`, k-eigenvalue
+    scaled if :meth:`ApplyKEigenvalueScaling` has succeeded since, and is the same on every rank.
+    A later :meth:`Execute` or :meth:`ApplyKEigenvalueScaling` does not change an array returned
+    earlier. Before the first :meth:`Execute` every value is zero. If an error from
+    :meth:`Execute` is caught, the values and the scaling state are still those of the previous
+    call.
     )"
   );
   // Surface post-processor

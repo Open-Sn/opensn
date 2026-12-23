@@ -30,9 +30,19 @@ public:
 
   explicit CrossSectionSensitivityPostprocessor(const InputParameters& params);
 
+  /**
+   * Computes the sensitivities. If it throws, the values and the scaling state of the previous
+   * call are kept.
+   */
   void Execute();
   void ApplyKEigenvalueScaling(double k_eff);
 
+  /**
+   * The sensitivities, one row per spatial restriction and one column per selected group,
+   * scattering moment, or production coefficient. The array is owned by the postprocessor and
+   * keeps the same storage for its lifetime: Execute and ApplyKEigenvalueScaling update it in
+   * place.
+   */
   const NDArray<double, 2>& GetValue() const;
 
 private:

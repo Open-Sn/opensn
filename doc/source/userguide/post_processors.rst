@@ -714,6 +714,14 @@ and ``RuntimeError`` when a file is:
 Leaving both prefixes of a pair empty is therefore an error, as is reading a
 forward file as the adjoint term or the reverse.
 
+These checks concern the kind of solution, not whether it has been computed.
+An adjoint current state must come from a finished solve, but a forward
+current state is not checked: a forward problem that has not been solved
+holds a zero flux, so an ``Execute`` that passes the other checks returns zero
+sensitivities instead of an error. ``ApplyKEigenvalueScaling`` then raises
+because the fission normalization is zero. Solve the forward problem before
+calling ``Execute``.
+
 A current-state term is read in place, not copied, so it needs no memory
 beyond what the problem already holds. A current-state ``"sigma_t"`` term
 reads the problem's stored angular flux, so the problem must store it: set
@@ -817,13 +825,38 @@ adjoint pair of states:
 the adjoint state at this point, so the default (current state) is correct
 for that term; only the forward term needs to be pointed at the saved file.
 
+For ``"sigma_t"``, the scaled result divides an inner product of the forward
+and adjoint angular fluxes by an inner product of the forward and adjoint
+flux moments. An eigenvector is defined only up to a constant factor, and two
+solves of the same problem (for example, power iteration and the nonlinear
+solver) can normalize it differently. For a term read from files, set both
+the angular-flux and the flux-moment prefix to files written after the same
+solve. A term taken from the current state reads both from the problem's
+last solve. The postprocessor cannot check this. The other sensitivity types
+use the flux moments in both the numerator and the normalization, so the
+factor cancels.
+
+``ApplyKEigenvalueScaling`` computes the normalization when it is called,
+from the flux moments and cross sections at that time; the numerator comes
+from ``Execute``. For ``"scatter"`` and ``"production"``, the flux moments
+must be those that ``Execute`` read. For ``"sigma_t"``, they must come from
+the same solves as the angular fluxes that ``Execute`` read. If the problem
+is solved again, a flux file is rewritten, or the cross sections change
+between the two calls, call ``Execute`` again before
+``ApplyKEigenvalueScaling``.
+
 Results
 -------
 
 After calling ``Execute()``, retrieve results with ``GetValue()``. The
 return value is a 2D array indexed as ``result[region][column]``, where
 ``column`` runs over groups (``"sigma_t"``), scattering moments
-(``"scatter"``), or is a single entry (``"production"``):
+(``"scatter"``), or is a single entry (``"production"``). It is a copy of the
+values of the last successful ``Execute()``, k-eigenvalue scaled if
+``ApplyKEigenvalueScaling()`` has succeeded since, so a later ``Execute()`` or
+``ApplyKEigenvalueScaling()`` does not change an array returned earlier. If an
+error from ``Execute()`` is caught, the values and the scaling state are still
+those of the previous call:
 
 .. code-block:: python
 

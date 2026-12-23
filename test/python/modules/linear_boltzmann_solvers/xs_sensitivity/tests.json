@@ -238,7 +238,7 @@
   },
   {
     "file": "keigen_fission_operator_infinite_medium.py",
-    "comment": "In a 2-group infinite medium, the k-eigenvalue production, sigma_t, and scatter sensitivities, normalized with the solver's fission operator, match exact eigenvector derivatives. The fission data are an explicit non-separable PRODUCTION_MATRIX with a CHI block. Repeated or premature k-eigenvalue scaling is rejected.",
+    "comment": "In a 2-group infinite medium, the k-eigenvalue production, sigma_t, and scatter sensitivities, normalized with the solver's fission operator, match exact eigenvector derivatives. The fission data are an explicit non-separable PRODUCTION_MATRIX with a CHI block. Repeated or premature k-eigenvalue scaling is rejected. An array returned by GetValue before the scaling keeps the unscaled values.",
     "args": [
       "scenario=\"matrix\""
     ],
@@ -248,6 +248,12 @@
       {
         "type": "KeyValuePair",
         "key": "XS_SENS_K_SCALING_GUARDED=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "XS_SENS_GETVALUE_IS_COPY=",
         "goldvalue": 1,
         "abs_tol": 0
       },
@@ -413,6 +419,12 @@
       },
       {
         "type": "KeyValuePair",
+        "key": "XS_SENS_GETVALUE_IS_COPY=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
         "key": "XS_SENS_FISSION_OP_K_REL_ERR=",
         "goldvalue": 0.0,
         "abs_tol": 1e-08
@@ -474,6 +486,31 @@
       {
         "type": "KeyValuePair",
         "key": "XS_SENS_CURRENT_STATE_2D_UNSAVED_PSI_REJECTED=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ]
+  },
+  {
+    "file": "execute_failure_keeps_values.py",
+    "comment": "An Execute that raises after computing the first of two rows keeps the values and the k-eigenvalue scaling state of the previous call. Block 1 gets a material with a zero production column between the two calls.",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "XS_SENS_EXECUTE_FAILURE_RAISED=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "XS_SENS_EXECUTE_FAILURE_VALUES_KEPT=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "XS_SENS_EXECUTE_FAILURE_SCALING_KEPT=",
         "goldvalue": 1,
         "abs_tol": 0
       }
