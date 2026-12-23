@@ -749,7 +749,8 @@ selected cells changes ``R`` by approximately ``0.01`` times the result. A
 change of the same coefficient in cells outside the selection is not included.
 To obtain the dimensionless
 fractional sensitivity ``(x / R) * dR/dx``, divide the result by the
-unperturbed response when it is nonzero.
+unperturbed response when it is nonzero. See :ref:`theory_xs_sensitivity` for
+the derivation.
 
 .. code-block:: python
 
@@ -764,7 +765,8 @@ Discrete Formulas
 -----------------
 
 The sensitivities are exact derivatives of the discrete response for the
-supported Cartesian geometries (see :doc:`../theory/adjoint`). Products of
+supported Cartesian geometries (see :ref:`theory_xs_sensitivity` for the
+derivation). Products of
 forward and adjoint fields are integrated with the consistent finite-element
 mass matrix :math:`M_{ij}=\int b_i b_j\,dV`, which is how the collision,
 scattering, and fission terms enter the discrete transport equations. For a
