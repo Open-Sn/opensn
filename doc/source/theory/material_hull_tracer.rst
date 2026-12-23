@@ -583,8 +583,10 @@ sphere, which is all a ray can see of the sources. The sphere is only a bound
 of the box that holds the emitting cells and their images: a direction whose
 ray misses this box is left out, since its flux is zero, and the other rays
 are traced from the point to a hundredth of the radius past where they leave
-the box, beyond which they meet no source. Each remaining direction costs one
-traced path, so the cost is that of a point source per direction. The outflow
+the box, beyond which they meet no source, or to the far side of the sphere if
+that is nearer, as it is close to a corner of the box. Each remaining direction
+costs one traced path, so the cost is that of a point source per direction. The
+outflow
 through the vacuum boundary is integrated in the same way at the face
 quadrature points. A ray from such a point ignores the boundary triangles at the
 point on its first piece only, where it cannot cross them again; a piece folded
