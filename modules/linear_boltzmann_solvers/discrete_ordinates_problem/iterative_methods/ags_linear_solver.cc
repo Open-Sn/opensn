@@ -186,6 +186,13 @@ ComputeGlobalL2Norm(std::span<const double> values)
 
 } // namespace
 
+bool
+AGSLinearSolver::SolvesInDescendingOrder() const
+{
+  return groupset_order_ == AGSGroupsetOrder::DESCENDING or
+         (groupset_order_ == AGSGroupsetOrder::AUTO and lbs_problem_.GetOptions().adjoint);
+}
+
 void
 AGSLinearSolver::Solve()
 {
@@ -193,8 +200,7 @@ AGSLinearSolver::Solve()
   CaliperRegionScope cali_ags("AGS", CaliperAGSScopeDepth());
   const bool is_multi_groupset = wgs_solvers_.size() > 1;
   const auto& options = lbs_problem_.GetOptions();
-  const bool descending = groupset_order_ == AGSGroupsetOrder::DESCENDING or
-                          (groupset_order_ == AGSGroupsetOrder::AUTO and options.adjoint);
+  const bool descending = SolvesInDescendingOrder();
   // The groupset solvers in the order of solution.
   auto ordered_solvers = wgs_solvers_;
   if (descending)

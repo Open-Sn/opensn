@@ -28,6 +28,9 @@ public:
   /// Return the cumulative number of transport sweeps applied by all WGS solvers of the problem.
   std::size_t GetNumSweeps() const;
 
+  /// Return the max_ags_iterations parameter: the AGS iteration limit of each transport solve.
+  unsigned int GetMaxAGSIterations() const { return max_ags_iterations_; }
+
 protected:
   explicit DiscreteOrdinatesSolver(const InputParameters& params);
 

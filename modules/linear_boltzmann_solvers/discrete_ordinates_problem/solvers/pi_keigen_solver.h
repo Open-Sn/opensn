@@ -56,6 +56,8 @@ public:
   {
     return sweeps_per_update_ > 0 ? sweeps_per_update_ : 1;
   }
+  /// Return true if sweeps_per_update was left at zero. SCDSA then keeps each groupset's settings.
+  bool IsSweepsPerUpdateAutomatic() const { return sweeps_per_update_ == 0; }
 
   BalanceTable ComputeBalanceTable() const;
 
