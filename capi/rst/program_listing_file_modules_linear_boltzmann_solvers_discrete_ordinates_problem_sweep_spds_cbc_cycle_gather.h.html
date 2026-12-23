@@ -94,7 +94,9 @@
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstddef&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;map&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;set&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;span&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;utility&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
 
 <span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span><span class="o">::</span><span class="nn">detail</span>
@@ -111,6 +113,20 @@
 <span class="n">CBCPackets</span><span class="w"> </span><span class="nf">GatherCBCCycleWords</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">mpicpp_lite</span><span class="o">::</span><span class="n">Communicator</span><span class="o">&amp;</span><span class="w"> </span><span class="n">comm</span><span class="p">,</span>
 <span class="w">                               </span><span class="k">const</span><span class="w"> </span><span class="n">CBCPackets</span><span class="o">&amp;</span><span class="w"> </span><span class="n">packets</span><span class="p">,</span>
 <span class="w">                               </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">owners</span><span class="p">);</span>
+
+<span class="c1">// Directed edges between ranks, each from the sending rank to the receiving rank.</span>
+<span class="k">using</span><span class="w"> </span><span class="n">RankEdges</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">set</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">pair</span><span class="o">&lt;</span><span class="kt">int</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;&gt;</span><span class="p">;</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Find the ranks that each rank shares a cycle with, for the rank graph of one sweep ordering.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \param outgoing Edges reported by the sending ranks.</span>
+<span class="cm"> * \param incoming Edges reported by the receiving ranks. Must equal `outgoing`.</span>
+<span class="cm"> * \return For each rank on a cycle, its neighbors in the same strongly connected component.</span>
+<span class="cm"> * \throw std::logic_error If the sending and receiving ranks report different edges.</span>
+<span class="cm"> */</span>
+<span class="n">std</span><span class="o">::</span><span class="n">map</span><span class="o">&lt;</span><span class="kt">int</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">set</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">FindCyclicRankNeighbors</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">RankEdges</span><span class="o">&amp;</span><span class="w"> </span><span class="n">outgoing</span><span class="p">,</span>
+<span class="w">                                                     </span><span class="k">const</span><span class="w"> </span><span class="n">RankEdges</span><span class="o">&amp;</span><span class="w"> </span><span class="n">incoming</span><span class="p">);</span>
 
 <span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn::detail</span>
 </pre></div>

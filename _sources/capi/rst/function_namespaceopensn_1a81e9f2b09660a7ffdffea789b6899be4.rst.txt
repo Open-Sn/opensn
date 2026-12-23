@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a81e9f2b09660a7ffdffea789b6899be4:
+
+Function opensn::CBCDReadyCellID
+================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_angle_set_cbcd_ready_cell.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::CBCDReadyCellID(std::uint32_t)
+   :project: opensn

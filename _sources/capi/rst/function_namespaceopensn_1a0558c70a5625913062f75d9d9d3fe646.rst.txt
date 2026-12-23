@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a0558c70a5625913062f75d9d9d3fe646:
+
+Function opensn::ProductionFactorTolerance
+==========================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_device_carrier_material_source_plan.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::ProductionFactorTolerance()
+   :project: opensn

@@ -92,7 +92,8 @@
 <section id="nested-types">
 <h3>Nested Types<a class="headerlink" href="#nested-types" title="Link to this heading"></a></h3>
 <ul class="simple">
-<li><p><a class="reference internal" href="structopensn_1_1_material_source_carrier_1_1_material_data.html#exhale-struct-structopensn-1-1-material-source-carrier-1-1-material-data"><span class="std std-ref">Struct MaterialSourceCarrier::MaterialData</span></a></p></li>
+<li><p><a class="reference internal" href="structopensn_1_1_material_source_carrier_1_1_assembly_request.html#exhale-struct-structopensn-1-1-material-source-carrier-1-1-assembly-request"><span class="std std-ref">Struct MaterialSourceCarrier::AssemblyRequest</span></a></p></li>
+<li><p><a class="reference internal" href="structopensn_1_1_material_source_carrier_1_1_tiles.html#exhale-struct-structopensn-1-1-material-source-carrier-1-1-tiles"><span class="std std-ref">Struct MaterialSourceCarrier::Tiles</span></a></p></li>
 </ul>
 </section>
 </section>
@@ -101,62 +102,253 @@
 <dl class="cpp class">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn21MaterialSourceCarrierE">
 <span class="target" id="classopensn_1_1_material_source_carrier"></span><span class="k"><span class="pre">class</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">MaterialSourceCarrier</span></span></span><a class="headerlink" href="#_CPPv4N6opensn21MaterialSourceCarrierE" title="Link to this definition"></a><br /></dt>
-<dd><p>Device copies of the cross sections and local mesh data that build the scattering and prompt fission source moments of a groupset on the GPU. </p>
+<dd><p>Device assembler and buffers for the material source moments of one problem layout. </p>
+<p>Uploads finish before a call returns. Kernels run on the null stream. The sweep streams wait for them (see OrderSourceBeforeSweep). </p>
 <div class="breathe-sectiondef docutils container">
 <p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-functions">Public Functions</p>
 <dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn21MaterialSourceCarrier21MaterialSourceCarrierERK10LBSProblem">
-<span class="target" id="classopensn_1_1_material_source_carrier_1a4f52e224c96995acaf35575d7beabc4f"></span><span class="k"><span class="pre">explicit</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">MaterialSourceCarrier</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_l_b_s_problem.html#_CPPv4N6opensn10LBSProblemE" title="opensn::LBSProblem"><span class="n"><span class="pre">LBSProblem</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">lbs_problem</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn21MaterialSourceCarrier21MaterialSourceCarrierERK10LBSProblem" title="Link to this definition"></a><br /></dt>
-<dd><p>Copies the transfer and production matrices of the problem’s mode (adjoint or forward) and the material of every local node to the device. </p>
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn21MaterialSourceCarrier21MaterialSourceCarrierER10LBSProblem">
+<span class="target" id="classopensn_1_1_material_source_carrier_1a1200e13c140ea70634ee06164ef712b9"></span><span class="k"><span class="pre">explicit</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">MaterialSourceCarrier</span></span></span><span class="sig-paren">(</span><a class="reference internal" href="classopensn_1_1_l_b_s_problem.html#_CPPv4N6opensn10LBSProblemE" title="opensn::LBSProblem"><span class="n"><span class="pre">LBSProblem</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">problem</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn21MaterialSourceCarrier21MaterialSourceCarrierER10LBSProblem" title="Link to this definition"></a><br /></dt>
+<dd><p>Device source assembler for a discrete ordinates problem. </p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>lbs_problem</strong> – <a class="reference internal" href="classopensn_1_1_problem.html#classopensn_1_1_problem"><span class="std std-ref">Problem</span></a> whose cross sections and local mesh are copied. </p>
+<dd class="field-odd"><p><strong>problem</strong> – <a class="reference internal" href="classopensn_1_1_problem.html#classopensn_1_1_problem"><span class="std std-ref">Problem</span></a> that supplies the local mesh, moments, and group layout. </p>
 </dd>
 <dt class="field-even">Throws<span class="colon">:</span></dt>
-<dd class="field-even"><ul class="simple">
-<li><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">overflow_error</span></span></span> – If the group, moment, material, or node counts exceed 32 bits. </p></li>
-<li><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">logic_error</span></span></span> – If the local nodes are not numbered cell by cell. </p></li>
+<dd class="field-even"><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">logic_error</span></span></span> – If the node, moment, or group layout is inconsistent. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn21MaterialSourceCarrier16SetPIFissionBaseER24DiscreteOrdinatesProblemNSt4spanIKdEEd">
+<span class="target" id="classopensn_1_1_material_source_carrier_1abf752362c3cc375d57aeea6f03476d34"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">SetPIFissionBase</span></span></span><span class="sig-paren">(</span><a class="reference internal" href="classopensn_1_1_discrete_ordinates_problem.html#_CPPv4N6opensn24DiscreteOrdinatesProblemE" title="opensn::DiscreteOrdinatesProblem"><span class="n"><span class="pre">DiscreteOrdinatesProblem</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">problem</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">span</span></span><span class="p"><span class="pre">&lt;</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">input</span></span>, <span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">scale</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn21MaterialSourceCarrier16SetPIFissionBaseER24DiscreteOrdinatesProblemNSt4spanIKdEEd" title="Link to this definition"></a><br /></dt>
+<dd><p>Set the scalar flux base for device power-iteration fission. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>problem</strong> – <a class="reference internal" href="classopensn_1_1_problem.html#classopensn_1_1_problem"><span class="std std-ref">Problem</span></a> that owns the flux and source state. </p></li>
+<li><p><strong>input</strong> – Input flux moments in host layout. </p></li>
+<li><p><strong>scale</strong> – Fission source multiplier. </p></li>
 </ul>
+</dd>
+<dt class="field-even">Throws<span class="colon">:</span></dt>
+<dd class="field-even"><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">logic_error</span></span></span> – If the input or the source moments do not match the problem layout. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn21MaterialSourceCarrier18ClearPIFissionBaseEv">
+<span class="target" id="classopensn_1_1_material_source_carrier_1a5b3219bad2eded1effc2d055ed5e1fe4"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ClearPIFissionBase</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn21MaterialSourceCarrier18ClearPIFissionBaseEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Clear the active power-iteration fission base. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn21MaterialSourceCarrier19ActivePIFissionBaseEv">
+<span class="target" id="classopensn_1_1_material_source_carrier_1a2ff743cda5481559ab0750a95322cd12"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="p"><span class="pre">*</span></span><span class="sig-name descname"><span class="n"><span class="pre">ActivePIFissionBase</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn21MaterialSourceCarrier19ActivePIFissionBaseEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Get the active power-iteration fission base. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Device address of the base, or null if it is inactive. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn21MaterialSourceCarrier18CheckPIFissionBaseERK10LBSProblem">
+<span class="target" id="classopensn_1_1_material_source_carrier_1a1eecccfae1f780b3ee7d08343d749c1d"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CheckPIFissionBase</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_l_b_s_problem.html#_CPPv4N6opensn10LBSProblemE" title="opensn::LBSProblem"><span class="n"><span class="pre">LBSProblem</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">problem</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn21MaterialSourceCarrier18CheckPIFissionBaseERK10LBSProblem" title="Link to this definition"></a><br /></dt>
+<dd><p>Clear the active fission base if the problem’s source moments differ from it. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>problem</strong> – <a class="reference internal" href="classopensn_1_1_problem.html#classopensn_1_1_problem"><span class="std std-ref">Problem</span></a> that owns the source moments. </p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn21MaterialSourceCarrier8SupportsERK10LBSProblem11SourceFlags">
-<span class="target" id="classopensn_1_1_material_source_carrier_1a5514fbc502ff7a81ed29d858197bbefd"></span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">Supports</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_l_b_s_problem.html#_CPPv4N6opensn10LBSProblemE" title="opensn::LBSProblem"><span class="n"><span class="pre">LBSProblem</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">lbs_problem</span></span>, <a class="reference internal" href="structopensn_1_1_source_flags.html#_CPPv4N6opensn11SourceFlagsE" title="opensn::SourceFlags"><span class="n"><span class="pre">SourceFlags</span></span></a><span class="w"> </span><span class="n sig-param"><span class="pre">terms</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn21MaterialSourceCarrier8SupportsERK10LBSProblem11SourceFlags" title="Link to this definition"></a><br /></dt>
-<dd><p>Whether Apply computes every term of <code class="docutils literal notranslate"><span class="pre">terms</span></code> for <code class="docutils literal notranslate"><span class="pre">lbs_problem</span></code>. </p>
-<p>Apply computes the within- and across-groupset scattering and prompt fission sources of a steady-state problem in the mode the carrier was built for, and needs at least one scattering term. Refreshes the cached matrices when the cross-section objects or their revisions change. Call before Apply on the same thread. </p>
+<span class="target" id="classopensn_1_1_material_source_carrier_1ab6cb1951c15f5d81b1b81a02e8c2dd2b"></span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">Supports</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_l_b_s_problem.html#_CPPv4N6opensn10LBSProblemE" title="opensn::LBSProblem"><span class="n"><span class="pre">LBSProblem</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">problem</span></span>, <a class="reference internal" href="structopensn_1_1_source_flags.html#_CPPv4N6opensn11SourceFlagsE" title="opensn::SourceFlags"><span class="n"><span class="pre">SourceFlags</span></span></a><span class="w"> </span><span class="n sig-param"><span class="pre">terms</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn21MaterialSourceCarrier8SupportsERK10LBSProblem11SourceFlags" title="Link to this definition"></a><br /></dt>
+<dd><p>Check whether the assembler can build the source terms. </p>
 <dl class="field-list simple">
-<dt class="field-odd">Throws<span class="colon">:</span></dt>
-<dd class="field-odd"><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">runtime_error</span></span></span> – If a material no longer covers all problem groups. </p>
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>problem</strong> – <a class="reference internal" href="classopensn_1_1_problem.html#classopensn_1_1_problem"><span class="std std-ref">Problem</span></a> that owns the time-dependent mode. </p></li>
+<li><p><strong>terms</strong> – Source terms of the evaluation. </p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>True for scattering and fission terms, and for previous precursors in a transient. False without such a term or with any other term. </p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn21MaterialSourceCarrier5ApplyERK11LBSGroupsetRK19GroupsetBlockedSpanIKdEPd11SourceFlagsPKdNSt4spanIKdEEPKd">
-<span class="target" id="classopensn_1_1_material_source_carrier_1acd5c39a6ff71fb05b3362538b990c8ef"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">Apply</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_l_b_s_groupset.html#_CPPv4N6opensn11LBSGroupsetE" title="opensn::LBSGroupset"><span class="n"><span class="pre">LBSGroupset</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">groupset</span></span>, <span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_groupset_blocked_span.html#_CPPv4I0EN6opensn19GroupsetBlockedSpanE" title="opensn::GroupsetBlockedSpan"><span class="n"><span class="pre">GroupsetBlockedSpan</span></span></a><span class="p"><span class="pre">&lt;</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">phi</span></span>, <span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="p"><span class="pre">*</span></span><span class="n sig-param"><span class="pre">q_device</span></span>, <a class="reference internal" href="structopensn_1_1_source_flags.html#_CPPv4N6opensn11SourceFlagsE" title="opensn::SourceFlags"><span class="n"><span class="pre">SourceFlags</span></span></a><span class="w"> </span><span class="n sig-param"><span class="pre">terms</span></span>, <span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="p"><span class="pre">*</span></span><span class="n sig-param"><span class="pre">own_block_device</span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">nullptr</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">span</span></span><span class="p"><span class="pre">&lt;</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">initial_block</span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="p"><span class="pre">{</span></span><span class="p"><span class="pre">}</span></span>, <span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="p"><span class="pre">*</span></span><span class="n sig-param"><span class="pre">initial_block_device</span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">nullptr</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn21MaterialSourceCarrier5ApplyERK11LBSGroupsetRK19GroupsetBlockedSpanIKdEPd11SourceFlagsPKdNSt4spanIKdEEPKd" title="Link to this definition"></a><br /></dt>
-<dd><p>Sets the groupset’s block of <code class="docutils literal notranslate"><span class="pre">q_device</span></code> to its initial values plus the sources of <code class="docutils literal notranslate"><span class="pre">terms</span></code> computed from <code class="docutils literal notranslate"><span class="pre">phi</span></code>. </p>
-<p>Every entry of the block is written. The call returns after the device has finished.</p>
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn21MaterialSourceCarrier5ApplyERK11LBSGroupsetRK19GroupsetBlockedSpanIKdE11SourceFlagsPKdNSt4spanIKdEEPKd">
+<span class="target" id="classopensn_1_1_material_source_carrier_1a1a59ed7405f29898d20c137cf4ff21b4"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">Apply</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_l_b_s_groupset.html#_CPPv4N6opensn11LBSGroupsetE" title="opensn::LBSGroupset"><span class="n"><span class="pre">LBSGroupset</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">groupset</span></span>, <span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_groupset_blocked_span.html#_CPPv4I0EN6opensn19GroupsetBlockedSpanE" title="opensn::GroupsetBlockedSpan"><span class="n"><span class="pre">GroupsetBlockedSpan</span></span></a><span class="p"><span class="pre">&lt;</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">phi</span></span>, <a class="reference internal" href="structopensn_1_1_source_flags.html#_CPPv4N6opensn11SourceFlagsE" title="opensn::SourceFlags"><span class="n"><span class="pre">SourceFlags</span></span></a><span class="w"> </span><span class="n sig-param"><span class="pre">terms</span></span>, <span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="p"><span class="pre">*</span></span><span class="n sig-param"><span class="pre">own_block_device</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">span</span></span><span class="p"><span class="pre">&lt;</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">initial_block</span></span>, <span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="p"><span class="pre">*</span></span><span class="n sig-param"><span class="pre">initial_block_device</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn21MaterialSourceCarrier5ApplyERK11LBSGroupsetRK19GroupsetBlockedSpanIKdE11SourceFlagsPKdNSt4spanIKdEEPKd" title="Link to this definition"></a><br /></dt>
+<dd><p>Assemble one block before sweep preparation, optionally adding to an existing source. </p>
+<p>The result replaces the block in the device copy of the source moments. </p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>groupset</strong> – Groupset whose groups receive the sources. </p></li>
-<li><p><strong>phi</strong> – Host flux moments the sources are computed from. Only the blocks that <code class="docutils literal notranslate"><span class="pre">terms</span></code> read through a nonzero pattern of the cross sections are uploaded. </p></li>
-<li><p><strong>q_device</strong> – Device copy of the whole source-moment vector, in the problem layout. </p></li>
-<li><p><strong>terms</strong> – Source terms; Supports(terms) must be true. </p></li>
-<li><p><strong>own_block_device</strong> – Optional device copy of the groupset’s own flux block, used instead of uploading that block of <code class="docutils literal notranslate"><span class="pre">phi</span></code>. </p></li>
-<li><p><strong>initial_block</strong> – Optional host values the groupset’s block starts from, in the layout of that block. </p></li>
-<li><p><strong>initial_block_device</strong> – Optional device copy of the values the groupset’s block starts from. Without either initial value, the block starts at zero. </p></li>
+<li><p><strong>groupset</strong> – Destination groupset. </p></li>
+<li><p><strong>phi</strong> – Host flux moments of every groupset. </p></li>
+<li><p><strong>terms</strong> – Source terms to assemble. </p></li>
+<li><p><strong>own_block_device</strong> – Device copy of the groupset’s own flux block, or null. </p></li>
+<li><p><strong>initial_block</strong> – Host source to add to, or empty. </p></li>
+<li><p><strong>initial_block_device</strong> – Device source to add to, or null. </p></li>
 </ul>
 </dd>
 <dt class="field-even">Throws<span class="colon">:</span></dt>
-<dd class="field-even"><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">invalid_argument</span></span></span> – If a pointer is null, a block has the wrong size, or both initial values are given. </p>
+<dd class="field-even"><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">invalid_argument</span></span></span> – If the groupset or a block does not match the problem layout. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn21MaterialSourceCarrier8AssembleERK15AssemblyRequest">
+<span class="target" id="classopensn_1_1_material_source_carrier_1a76a98cebc052ec7ff3dfa29a0f9b2c0b"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">Assemble</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="#_CPPv4N6opensn21MaterialSourceCarrier15AssemblyRequestE" title="opensn::MaterialSourceCarrier::AssemblyRequest"><span class="n"><span class="pre">AssemblyRequest</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">request</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn21MaterialSourceCarrier8AssembleERK15AssemblyRequest" title="Link to this definition"></a><br /></dt>
+<dd><p>Assemble source moments for one groupset on the device. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>request</strong> – Source scopes and inputs. </p>
+</dd>
+<dt class="field-even">Throws<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">invalid_argument</span></span></span> – If the request does not match the problem. </p></li>
+<li><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">logic_error</span></span></span> – If the flux or source storage does not match the problem layout. </p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn21MaterialSourceCarrier20ProjectedFixedSourceEv">
+<span class="target" id="classopensn_1_1_material_source_carrier_1ac38c83423459f931ac193a82e52faa1b"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">ProjectedFixedSource</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn21MaterialSourceCarrier20ProjectedFixedSourceEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Clear and get the host buffer for projected fixed-source moments. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Mutable buffer owned by the assembler. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn21MaterialSourceCarrier11CaptureFluxER24DiscreteOrdinatesProblemNSt6size_tE">
+<span class="target" id="classopensn_1_1_material_source_carrier_1ae800ebab93d1d79a3df4ff08d1366a84"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CaptureFlux</span></span></span><span class="sig-paren">(</span><a class="reference internal" href="classopensn_1_1_discrete_ordinates_problem.html#_CPPv4N6opensn24DiscreteOrdinatesProblemE" title="opensn::DiscreteOrdinatesProblem"><span class="n"><span class="pre">DiscreteOrdinatesProblem</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">problem</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">block</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn21MaterialSourceCarrier11CaptureFluxER24DiscreteOrdinatesProblemNSt6size_tE" title="Link to this definition"></a><br /></dt>
+<dd><p>Copy the swept flux of block <code class="docutils literal notranslate"><span class="pre">block</span></code> from the device flux of the sweep to the device copy of phi_old, with the content token of the host phi_new block that the sweep result was just downloaded to. </p>
+<p>A solver that then copies phi_new to phi_old with CopyBlockFrom gives phi_old the same token, and the next source evaluation sends nothing. A redirected phi_new block has no token, and the device copy is kept.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>problem</strong> – <a class="reference internal" href="classopensn_1_1_problem.html#classopensn_1_1_problem"><span class="std std-ref">Problem</span></a> that owns the flux moments. </p></li>
+<li><p><strong>block</strong> – Block index. </p></li>
+</ul>
+</dd>
+<dt class="field-even">Throws<span class="colon">:</span></dt>
+<dd class="field-even"><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">logic_error</span></span></span> – If the device flux does not match the problem layout. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn21MaterialSourceCarrier22OrderSourceBeforeSweepEv">
+<span class="target" id="classopensn_1_1_material_source_carrier_1a571d3443dd0e08e033ecbe3e7d43d53c"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">OrderSourceBeforeSweep</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn21MaterialSourceCarrier22OrderSourceBeforeSweepEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Order the work on the null stream before the sweep kernels, without a wait of the host. </p>
+<p>Record an event after the source kernels and the clears of the sweep results. Each sweep stream waits for the event before its first launch of the sweep (WaitBeforeSweep), so one record and one wait per sweep stream replace a host wait. The PI fission base runs on the same stream before the source kernels, so the event also covers it. Host reads of the source moments use copies on the same stream, which run after the source. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn21MaterialSourceCarrier15WaitBeforeSweepERN7caribou6StreamERNSt8uint64_tE">
+<span class="target" id="classopensn_1_1_material_source_carrier_1aecbc0be91cd8f63d8a6e7a1405cbb1af"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">WaitBeforeSweep</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">caribou</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">Stream</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">stream</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint64_t</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">waited</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn21MaterialSourceCarrier15WaitBeforeSweepERN7caribou6StreamERNSt8uint64_tE" title="Link to this definition"></a><br /></dt>
+<dd><p>Make the work submitted to <code class="docutils literal notranslate"><span class="pre">stream</span></code> after this call start after the last OrderSourceBeforeSweep. </p>
+<p>Do nothing when <code class="docutils literal notranslate"><span class="pre">waited</span></code> is that call or there is none.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>stream</strong> – Sweep stream. </p></li>
+<li><p><strong>waited</strong> – Number of the last call that the stream waited for. The function updates it. </p></li>
+</ul>
 </dd>
 </dl>
 </dd></dl>
 
 </div>
+<dl class="cpp struct">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn21MaterialSourceCarrier15AssemblyRequestE">
+<span class="target" id="structopensn_1_1_material_source_carrier_1_1_assembly_request"></span><span class="k"><span class="pre">struct</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">AssemblyRequest</span></span></span><a class="headerlink" href="#_CPPv4N6opensn21MaterialSourceCarrier15AssemblyRequestE" title="Link to this definition"></a><br /></dt>
+<dd><p>Inputs for one device source assembly. </p>
+<div class="breathe-sectiondef docutils container">
+<p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-members">Public Members</p>
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn21MaterialSourceCarrier15AssemblyRequest8groupsetE">
+<span class="target" id="structopensn_1_1_material_source_carrier_1_1_assembly_request_1ab052c3899a6339b7eba601c0f8587849"></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_l_b_s_groupset.html#_CPPv4N6opensn11LBSGroupsetE" title="opensn::LBSGroupset"><span class="n"><span class="pre">LBSGroupset</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">groupset</span></span></span><a class="headerlink" href="#_CPPv4N6opensn21MaterialSourceCarrier15AssemblyRequest8groupsetE" title="Link to this definition"></a><br /></dt>
+<dd><p>Destination groupset for the source moments. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn21MaterialSourceCarrier15AssemblyRequest5flagsE">
+<span class="target" id="structopensn_1_1_material_source_carrier_1_1_assembly_request_1ac86e143ceb6381fd7758affc34e14824"></span><a class="reference internal" href="structopensn_1_1_source_flags.html#_CPPv4N6opensn11SourceFlagsE" title="opensn::SourceFlags"><span class="n"><span class="pre">SourceFlags</span></span></a><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">flags</span></span></span><a class="headerlink" href="#_CPPv4N6opensn21MaterialSourceCarrier15AssemblyRequest5flagsE" title="Link to this definition"></a><br /></dt>
+<dd><p>Source terms to include in the evaluation. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn21MaterialSourceCarrier15AssemblyRequest12effective_dtE">
+<span class="target" id="structopensn_1_1_material_source_carrier_1_1_assembly_request_1ae7a4a6a3d2ce9fdec097cff3eda7b2c7"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">optional</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">effective_dt</span></span></span><a class="headerlink" href="#_CPPv4N6opensn21MaterialSourceCarrier15AssemblyRequest12effective_dtE" title="Link to this definition"></a><br /></dt>
+<dd><p>Time step times the transient stage weight, if applicable. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn21MaterialSourceCarrier15AssemblyRequest5fixedE">
+<span class="target" id="structopensn_1_1_material_source_carrier_1_1_assembly_request_1a7426b8e2cfd1803edff7a75cc32d363c"></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="structopensn_1_1_fixed_source.html#_CPPv4N6opensn11FixedSourceE" title="opensn::FixedSource"><span class="n"><span class="pre">FixedSource</span></span></a><span class="w"> </span><span class="p"><span class="pre">*</span></span><span class="sig-name descname"><span class="n"><span class="pre">fixed</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">nullptr</span></span><a class="headerlink" href="#_CPPv4N6opensn21MaterialSourceCarrier15AssemblyRequest5fixedE" title="Link to this definition"></a><br /></dt>
+<dd><p>Host fixed-source values to upload when the request includes a fixed source. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn21MaterialSourceCarrier15AssemblyRequest7pi_baseE">
+<span class="target" id="structopensn_1_1_material_source_carrier_1_1_assembly_request_1a8ceb45af056e35694e3b8ca1b720c789"></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="p"><span class="pre">*</span></span><span class="sig-name descname"><span class="n"><span class="pre">pi_base</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">nullptr</span></span><a class="headerlink" href="#_CPPv4N6opensn21MaterialSourceCarrier15AssemblyRequest7pi_baseE" title="Link to this definition"></a><br /></dt>
+<dd><p>Device scalar flux base for power-iteration fission. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn21MaterialSourceCarrier15AssemblyRequest9host_baseE">
+<span class="target" id="structopensn_1_1_material_source_carrier_1_1_assembly_request_1af61d5e34ef2b90dc7cceca4bf102ea38"></span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">host_base</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">false</span></span><a class="headerlink" href="#_CPPv4N6opensn21MaterialSourceCarrier15AssemblyRequest9host_baseE" title="Link to this definition"></a><br /></dt>
+<dd><p>Whether to preserve the host source base in the assembly. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn21MaterialSourceCarrier15AssemblyRequest13fission_scaleE">
+<span class="target" id="structopensn_1_1_material_source_carrier_1_1_assembly_request_1ab37c72d86f26b5e9b8801a317b8b0bc4"></span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">fission_scale</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">1.0</span></span><a class="headerlink" href="#_CPPv4N6opensn21MaterialSourceCarrier15AssemblyRequest13fission_scaleE" title="Link to this definition"></a><br /></dt>
+<dd><p>Multiplier for the fission source. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn21MaterialSourceCarrier15AssemblyRequest4fluxE">
+<span class="target" id="structopensn_1_1_material_source_carrier_1_1_assembly_request_1a80ac13330ed239ea4fefcba34e5b5343"></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_groupset_blocked_span.html#_CPPv4I0EN6opensn19GroupsetBlockedSpanE" title="opensn::GroupsetBlockedSpan"><span class="n"><span class="pre">GroupsetBlockedSpan</span></span></a><span class="p"><span class="pre">&lt;</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">*</span></span><span class="sig-name descname"><span class="n"><span class="pre">flux</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">nullptr</span></span><a class="headerlink" href="#_CPPv4N6opensn21MaterialSourceCarrier15AssemblyRequest4fluxE" title="Link to this definition"></a><br /></dt>
+<dd><p>Host flux moments to use instead of phi_old, or null. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn21MaterialSourceCarrier15AssemblyRequest10own_deviceE">
+<span class="target" id="structopensn_1_1_material_source_carrier_1_1_assembly_request_1a4ac163eed2e0d4baffdd7eb5265d5e03"></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="p"><span class="pre">*</span></span><span class="sig-name descname"><span class="n"><span class="pre">own_device</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">nullptr</span></span><a class="headerlink" href="#_CPPv4N6opensn21MaterialSourceCarrier15AssemblyRequest10own_deviceE" title="Link to this definition"></a><br /></dt>
+<dd><p>Device copy of the groupset’s own block of <code class="docutils literal notranslate"><a class="reference internal" href="structopensn_1_1_material_source_carrier_1_1_assembly_request.html#structopensn_1_1_material_source_carrier_1_1_assembly_request_1a80ac13330ed239ea4fefcba34e5b5343"><span class="std std-ref"><span class="pre">flux</span></span></a></code>, or null. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn21MaterialSourceCarrier15AssemblyRequest7initialE">
+<span class="target" id="structopensn_1_1_material_source_carrier_1_1_assembly_request_1ab25a45a4e531861f38a570b91856585b"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">span</span></span><span class="p"><span class="pre">&lt;</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">initial</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="p"><span class="pre">{</span></span><span class="p"><span class="pre">}</span></span><a class="headerlink" href="#_CPPv4N6opensn21MaterialSourceCarrier15AssemblyRequest7initialE" title="Link to this definition"></a><br /></dt>
+<dd><p>Host source base of the destination block, or empty. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn21MaterialSourceCarrier15AssemblyRequest14initial_deviceE">
+<span class="target" id="structopensn_1_1_material_source_carrier_1_1_assembly_request_1aed5d61f25b9fbe4e510dac247e02f147"></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="p"><span class="pre">*</span></span><span class="sig-name descname"><span class="n"><span class="pre">initial_device</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">nullptr</span></span><a class="headerlink" href="#_CPPv4N6opensn21MaterialSourceCarrier15AssemblyRequest14initial_deviceE" title="Link to this definition"></a><br /></dt>
+<dd><p>Device source base of the destination block, or null. </p>
+</dd></dl>
+
+</div>
+</dd></dl>
+
 </dd></dl>
 
 </section>

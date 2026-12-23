@@ -347,7 +347,10 @@ are solver parameters, not problem options.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">field_function_prefix</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">fused_aao_sweep</span></code> and <code class="docutils literal notranslate"><span class="pre">fused_aao_lanes</span></code> for GPU <code class="docutils literal notranslate"><span class="pre">&quot;AAH&quot;</span></code> sweeps (see
 <a class="reference internal" href="discrete_ordinates_problems.html"><span class="doc">Discrete-Ordinates Problems</span></a>)</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">sweep_setup_threads</span></code> for sweep ordering and supported FLUDS setup (see
+<li><p><code class="docutils literal notranslate"><span class="pre">sweep_setup_threads</span></code> for sweep ordering and FLUDS setup for AAH and CBC on
+CPUs and GPUs, including rebuilds (see
+<a class="reference internal" href="discrete_ordinates_problems.html"><span class="doc">Discrete-Ordinates Problems</span></a>)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">gpu_cbc_sweep_workers</span></code> for GPU <code class="docutils literal notranslate"><span class="pre">&quot;CBC&quot;</span></code> sweeps (see
 <a class="reference internal" href="discrete_ordinates_problems.html"><span class="doc">Discrete-Ordinates Problems</span></a>)</p></li>
 </ul>
 <p><code class="docutils literal notranslate"><span class="pre">use_precursors</span></code> controls whether delayed-neutron precursor treatment is kept
@@ -725,12 +728,14 @@ transient update</p></li>
 </ul>
 <section id="supported-problems">
 <h2><span class="section-number">22.1. </span>Supported problems<a class="headerlink" href="#supported-problems" title="Link to this heading"></a></h2>
-<p>Transient solves do not currently support curvilinear (RZ or 1D spherical) geometry, adjoint
-mode, or GPU acceleration with <code class="docutils literal notranslate"><span class="pre">sweep_type=&quot;CBC&quot;</span></code>. A problem with any of these is rejected when
-it is created with <code class="docutils literal notranslate"><span class="pre">time_dependent=True</span></code> or switched with <code class="docutils literal notranslate"><span class="pre">SetTimeDependentMode()</span></code>.</p>
+<p>Transient solves do not currently support curvilinear (RZ or 1D spherical) geometry or adjoint
+mode. A problem with either is rejected when it is created with <code class="docutils literal notranslate"><span class="pre">time_dependent=True</span></code>
+or switched with <code class="docutils literal notranslate"><span class="pre">SetTimeDependentMode()</span></code>.</p>
 <p>With <code class="docutils literal notranslate"><span class="pre">use_gpus=True</span></code> and <code class="docutils literal notranslate"><span class="pre">sweep_type=&quot;AAH&quot;</span></code>, the transient sweeps run on the GPU with either
 the all-at-once scheduler or <code class="docutils literal notranslate"><span class="pre">options.fused_aao_sweep=True</span></code>. They solve the same theta-scheme
-equations as the CPU sweeps, so the two agree to floating-point rounding and iteration tolerance.</p>
+and BDF2 equations as the CPU sweeps, so the two agree to floating-point rounding and iteration
+tolerance.
+The same holds for <code class="docutils literal notranslate"><span class="pre">sweep_type=&quot;CBC&quot;</span></code>, which uses the workers and MPI settings of steady sweeps.</p>
 </section>
 <section id="id1">
 <h2><span class="section-number">22.2. </span>Constructor<a class="headerlink" href="#id1" title="Link to this heading"></a></h2>
@@ -811,8 +816,10 @@ ratio depends on the step ratios.</p></li>
 <p>The <a class="reference internal" href="../tutorials/numerical_methods/time_discretization/time_schemes.html"><span class="doc">time discretization tutorial</span></a> compares the
 three schemes on problems with exact solutions.</p>
 <p>BDF2 uses the two previous time levels, so it stores one more copy of the
-angular flux, the scalar flux, and the precursors than the theta scheme. Its
-first step after <code class="xref py py-meth docutils literal notranslate"><span class="pre">Initialize()</span></code> is a backward-Euler step, which keeps
+angular flux, the scalar flux, and the precursors than the theta scheme.
+On GPUs with integrated memory, the angular history stays on the device.
+Other systems store it on the host.
+The first step after <code class="xref py py-meth docutils literal notranslate"><span class="pre">Initialize()</span></code> is a backward-Euler step, which keeps
 the transient second-order accurate. A solver that resumes from a checkpoint
 with compatible BDF2 history continues with BDF2 steps (see below). Each later
 step must be less than <span class="math notranslate nohighlight">\(1 + \sqrt{2} \approx 2.414\)</span> times the previous

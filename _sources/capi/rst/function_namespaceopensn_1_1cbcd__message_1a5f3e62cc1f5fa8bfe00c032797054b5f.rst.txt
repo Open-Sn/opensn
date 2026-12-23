@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1_1cbcd__message_1a5f3e62cc1f5fa8bfe00c032797054b5f:
+
+Template Function opensn::cbcd_message::Pack
+============================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_communicators_cbcd_message_size.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::cbcd_message::Pack(std::vector<std::span<const Face>>&, const Limits&, std::uint64_t *)
+   :project: opensn

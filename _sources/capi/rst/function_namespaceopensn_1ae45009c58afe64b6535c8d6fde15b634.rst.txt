@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1ae45009c58afe64b6535c8d6fde15b634:
+
+Function opensn::DrainDeviceSource
+==================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_iterative_methods_device_krylov.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::DrainDeviceSource()
+   :project: opensn

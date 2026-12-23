@@ -121,11 +121,20 @@
 <span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">successors</span><span class="p">;</span>
 <span class="w">  </span><span class="p">};</span>
 
-<span class="w">  </span><span class="c1">/// Task representation that sweep setup selects.</span>
+<span class="w">  </span><span class="c1">/// Local successor rows or ready-cell levels for device CBC.</span>
+<span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">DeviceTaskRows</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">/// Offset of each row and the final end offset.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">offsets</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Local cell IDs and remote-face bits in sweep order.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">cells</span><span class="p">;</span>
+<span class="w">  </span><span class="p">};</span>
+
+<span class="w">  </span><span class="c1">/// Construction and tie order of the local sweep ordering.</span>
 <span class="w">  </span><span class="k">enum</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">TaskStorage</span>
 <span class="w">  </span><span class="p">{</span>
-<span class="w">    </span><span class="n">DEVICE_TASKS</span><span class="p">,</span><span class="w"> </span><span class="c1">///&lt; Per-cell task objects for device sweeps and task-list callers.</span>
-<span class="w">    </span><span class="n">HOST_CSR</span><span class="w">      </span><span class="c1">///&lt; Host compressed sparse row task arrays.</span>
+<span class="w">    </span><span class="n">DEVICE_TASKS</span><span class="p">,</span><span class="w"> </span><span class="c1">///&lt; Device sweep ordering.</span>
+<span class="w">    </span><span class="n">HOST_CSR</span><span class="w">      </span><span class="c1">///&lt; Host sweep ordering.</span>
 <span class="w">  </span><span class="p">};</span>
 
 <span class="w">  </span><span class="c1">/// Dependency through a local face from the upwind cell to the downwind cell.</span>
@@ -140,7 +149,7 @@
 <span class="w">  </span><span class="p">};</span>
 
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Cell-by-cell sweep ordering for one direction and mesh.</span>
+<span class="cm">   * Cell-by-cell sweep ordering for a representative direction and mesh.</span>
 <span class="cm">   *</span>
 <span class="cm">   * \param id Process-independent CBC SPDS ordinal.</span>
 <span class="cm">   * \param omega The angular direction vector.</span>
@@ -148,8 +157,7 @@
 <span class="cm">   * \param face_neighbor_info Cached neighbor information for every local cell face. The SPDS</span>
 <span class="cm">   * keeps a shared reference and uses it again when it rebuilds its tasks. Must not be null.</span>
 <span class="cm">   * \param allow_cycles True to permit local and nonlocal cycle cuts.</span>
-<span class="cm">   * \param task_storage Task representation. Runtime setup selects it from use_gpus.</span>
-<span class="cm">   * Direct C++ calls use per-cell tasks by default.</span>
+<span class="cm">   * \param task_storage Construction and tie order. Runtime setup selects it from use_gpus.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="n">CBC_SPDS</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">id</span><span class="p">,</span>
 <span class="w">           </span><span class="k">const</span><span class="w"> </span><span class="n">Vector3</span><span class="o">&amp;</span><span class="w"> </span><span class="n">omega</span><span class="p">,</span>
@@ -262,30 +270,37 @@
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">AllowCycles</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">noexcept</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">allow_cycles_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Return the per-cell task list.</span>
+<span class="cm">   * Prepare shared task rows during device angle set setup.</span>
 <span class="cm">   *</span>
-<span class="cm">   * \return Reference to the task list that this SPDS owns. A task rebuild replaces the list.</span>
-<span class="cm">   * \throw std::logic_error If this SPDS uses HOST_CSR storage.</span>
+<span class="cm">   * Call after cycle cuts and before sweep workers start.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param local_levels True for ready-cell levels. Use them only for an angle set that has no</span>
+<span class="cm">   * ordinary MPI or reflecting inputs.</span>
+<span class="cm">   * \return Views of rows owned by this SPDS, valid until its tasks rebuild.</span>
+<span class="cm">   * \throw std::logic_error If local levels omit a cell.</span>
+<span class="cm">   * \throw std::length_error If the local cell count exceeds the 31-bit cell ID range.</span>
 <span class="cm">   */</span>
-<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">Task</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">GetTaskList</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<span class="w">  </span><span class="n">DeviceTaskRows</span><span class="w"> </span><span class="nf">PrepareDeviceTaskRows</span><span class="p">(</span><span class="kt">bool</span><span class="w"> </span><span class="n">local_levels</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Prepare the host CSR graph during angle set construction.</span>
-<span class="cm">   * A device-task SPDS caches a CSR graph for host callers. Call only during setup.</span>
-<span class="cm">   * Keep task rebuilds and sweeps separate from this call.</span>
+<span class="cm">   * Get the initially ready device tasks.</span>
 <span class="cm">   *</span>
-<span class="cm">   * \return Read-only reference valid until the next task rebuild or SPDS destruction.</span>
+<span class="cm">   * \return Local cell IDs with their remote-face bits. Empty until PrepareDeviceTaskRows prepares</span>
+<span class="cm">   * the successor rows.</span>
 <span class="cm">   */</span>
-<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">HostTaskGraph</span><span class="o">&amp;</span><span class="w"> </span><span class="nf">PrepareHostTaskGraph</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">GetDeviceInitialReadyTasks</span><span class="p">()</span><span class="w"> </span><span class="k">const</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">device_initial_ready_tasks_</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
 
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Return the host task graph.</span>
-<span class="cm">   * Reset angle sets before a task rebuild. For DEVICE_TASKS, call PrepareHostTaskGraph first.</span>
+<span class="cm">   * Reset angle sets before a task rebuild.</span>
 <span class="cm">   *</span>
 <span class="cm">   * \return Read-only graph that the SPDS owns. A task rebuild replaces its arrays.</span>
 <span class="cm">   * \throw std::logic_error If the host graph is unavailable.</span>
 <span class="cm">   */</span>
-<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">HostTaskGraph</span><span class="o">&amp;</span><span class="w"> </span><span class="nf">GetHostTaskGraph</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">HostTaskGraph</span><span class="o">&amp;</span><span class="w"> </span><span class="n">GetHostTaskGraph</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Return the ordinary local successors of a cell during setup.</span>
@@ -358,12 +373,18 @@
 <span class="w">  </span><span class="kt">int</span><span class="w"> </span><span class="n">id_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Flag that permits lagged angular flux to break cycles.</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">allow_cycles_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Task representation for the lifetime of this SPDS.</span>
+<span class="w">  </span><span class="c1">/// Task ordering strategy for the lifetime of this SPDS.</span>
 <span class="w">  </span><span class="n">TaskStorage</span><span class="w"> </span><span class="n">task_storage_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Per-cell tasks. Host CSR uses no per-cell task list.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">Task</span><span class="o">&gt;</span><span class="w"> </span><span class="n">task_list_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Host CSR arrays. A device ordering creates them only for host callers.</span>
-<span class="w">  </span><span class="k">mutable</span><span class="w"> </span><span class="n">HostTaskGraph</span><span class="w"> </span><span class="n">host_task_graph_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Successors of the host task graph with remote-face bits, built on first use.</span>
+<span class="w">  </span><span class="k">mutable</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">device_successors_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Initially ready cells with remote-face bits, built with the successors.</span>
+<span class="w">  </span><span class="k">mutable</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">device_initial_ready_tasks_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Start of each local sweep level in device_level_cells_ and the end offset, built on first use.</span>
+<span class="w">  </span><span class="k">mutable</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">device_level_offsets_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Local cell IDs with remote-face bits, ordered by local sweep level.</span>
+<span class="w">  </span><span class="k">mutable</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">device_level_cells_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// CSR arrays used by host and device sweeps.</span>
+<span class="w">  </span><span class="n">HostTaskGraph</span><span class="w"> </span><span class="n">host_task_graph_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Contiguous initial dependency counts for each angle set to copy at sweep reset.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">initial_task_dependency_counts_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Initially ready tasks in local-cell order.</span>
@@ -397,8 +418,6 @@
 <span class="w">  </span><span class="c1">/// Replacement task state before publication.</span>
 <span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">PendingTasks</span>
 <span class="w">  </span><span class="p">{</span>
-<span class="w">    </span><span class="c1">/// Device task list.</span>
-<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">Task</span><span class="o">&gt;</span><span class="w"> </span><span class="n">tasks</span><span class="p">;</span>
 <span class="w">    </span><span class="c1">/// Compact host task graph.</span>
 <span class="w">    </span><span class="n">HostTaskGraph</span><span class="w"> </span><span class="n">host_graph</span><span class="p">;</span>
 <span class="w">    </span><span class="c1">/// Initial host dependency count of each task.</span>
@@ -416,9 +435,7 @@
 <span class="w">    </span><span class="n">PendingTasks</span><span class="w"> </span><span class="n">tasks</span><span class="p">;</span>
 <span class="w">  </span><span class="p">};</span>
 
-<span class="w">  </span><span class="n">PendingTasks</span><span class="w"> </span><span class="nf">MakeTaskList</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">remote_cuts</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 <span class="w">  </span><span class="n">PendingTasks</span><span class="w"> </span><span class="nf">MakeHostTaskGraph</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">remote_cuts</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
-<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">HostTaskGraph</span><span class="w"> </span><span class="nf">MakeHostTaskGraphFromTasks</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">Task</span><span class="o">&gt;</span><span class="w"> </span><span class="n">tasks</span><span class="p">);</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">PublishTasks</span><span class="p">(</span><span class="n">PendingTasks</span><span class="w"> </span><span class="n">pending</span><span class="p">)</span><span class="w"> </span><span class="k">noexcept</span><span class="p">;</span>
 <span class="w">  </span><span class="n">PendingCuts</span><span class="w"> </span><span class="nf">StageRemoteCycleFaces</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">faces</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">PublishRemoteCycleFaces</span><span class="p">(</span><span class="n">PendingCuts</span><span class="w"> </span><span class="n">pending</span><span class="p">)</span><span class="w"> </span><span class="k">noexcept</span><span class="p">;</span>

@@ -128,6 +128,13 @@
 <span class="kt">void</span><span class="w"> </span><span class="nf">UseBoundDevice</span><span class="p">();</span>
 
 <span class="cm">/**</span>
+<span class="cm"> * Get the GPU that BindDevice selected for this rank.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \return Index into GetVisibleGPUIDs(), or -1 if none was selected.</span>
+<span class="cm"> */</span>
+<span class="kt">int</span><span class="w"> </span><span class="nf">GetBoundDevice</span><span class="p">();</span>
+
+<span class="cm">/**</span>
 <span class="cm"> * Returns the index, in the device order of node-local rank `node_rank`, of the GPU that the rank</span>
 <span class="cm"> * uses, or -1 when it sees none. `visible_gpus[i]` lists the identifiers, as GetVisibleGPUIDs()</span>
 <span class="cm"> * returns them, of the GPUs that node-local rank i sees, in its device order. Ranks with matching</span>

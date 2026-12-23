@@ -1,0 +1,233 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Program Listing for File cbcd_face_slot_plan.h &mdash; OpenSn 1.0.1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=6a604523" />
+      <link rel="stylesheet" type="text/css" href="../../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
+      <link rel="stylesheet" type="text/css" href="../../_static/pyopensn.css?v=59501074" />
+
+  
+      <script src="../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../_static/documentation_options.js?v=292eb321"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../_static/design-tabs.js?v=fcb327ea"></script>
+      <script src="../../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
+      <script src="../../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
+      <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script src="../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../index.html" class="icon icon-home">
+            OpenSn
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul>
+<li class="toctree-l1"><a class="reference internal" href="../../install/index.html">Quick Install Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../userguide/index.html">OpenSn User Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../theory/index.html">Theory Manual</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../tutorials/index.html">Tutorials</a></li>
+<li class="toctree-l1"><a class="reference internal" href="index.html">C++ API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../pyapi/index.html">Python API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../devguide/index.html">Developer’s Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../appendices/index.html">Appendices</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../gallery/index.html">Gallery</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">OpenSn</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Program Listing for File cbcd_face_slot_plan.h</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="program-listing-for-file-cbcd-face-slot-plan-h">
+<span id="program-listing-file-modules-linear-boltzmann-solvers-discrete-ordinates-problem-sweep-fluds-cbcd-face-slot-plan-h"></span><h1>Program Listing for File cbcd_face_slot_plan.h<a class="headerlink" href="#program-listing-for-file-cbcd-face-slot-plan-h" title="Link to this heading"></a></h1>
+<p>↰ <a class="reference internal" href="file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_fluds_cbcd_face_slot_plan.h.html#file-modules-linear-boltzmann-solvers-discrete-ordinates-problem-sweep-fluds-cbcd-face-slot-plan-h"><span class="std std-ref">Return to documentation for file</span></a> (<code class="docutils literal notranslate"><span class="pre">modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbcd_face_slot_plan.h</span></code>)</p>
+<div class="highlight-cpp notranslate"><div class="highlight"><pre><span></span><span class="c1">// SPDX-FileCopyrightText: 2026 The OpenSn Authors &lt;https://open-sn.github.io/opensn/&gt;</span>
+<span class="c1">// SPDX-License-Identifier: MIT</span>
+
+<span class="cp">#pragma once</span>
+
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbcd_structs.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbc_slot_planner.h"</span>
+
+<span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span>
+<span class="p">{</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">CBC_SPDS</span><span class="p">;</span>
+
+<span class="k">namespace</span><span class="w"> </span><span class="nn">detail</span>
+<span class="p">{</span>
+
+<span class="c1">/// One ordinary receive from the launch census, before sorting by peer.</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">CBCDReceiveFace</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="c1">/// Index of the face among the cell faces of this rank in mesh order.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">incidence</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">CBC_NO_FACE</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Launch metadata of the face.</span>
+<span class="w">  </span><span class="n">CBCD_IncomingNonlocalFace</span><span class="w"> </span><span class="n">launch</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="c1">/// Face with endpoints in task order and flat incidences in mesh order.</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">CBCDFaceSlotInput</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="c1">/// Endpoints in task order and the node count.</span>
+<span class="w">  </span><span class="n">CBCOrdinaryFace</span><span class="w"> </span><span class="n">face</span><span class="p">{};</span>
+<span class="w">  </span><span class="c1">/// Incidence on the upwind cell, or CBC_NO_FACE for a receive.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">writer_incidence</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">CBC_NO_FACE</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Incidence on the downwind cell.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">reader_incidence</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">CBC_NO_FACE</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Local ID of the downwind cell.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">reader_cell</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">CBC_NO_FACE</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Index among the ordinary receives of the downwind cell, or CBC_NO_FACE for a local face.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">incoming_ordinal</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">CBC_NO_FACE</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Storage for one face.</span>
+<span class="cm"> * CBC_NO_FACE marks an unused offset or chain ID.</span>
+<span class="cm"> */</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">CBCDFaceSlot</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="c1">/// Offset of the face's private slot in the local bank in nodes.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">private_node_offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">CBC_NO_FACE</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Index in received_chains for a used receive and its local faces.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">received_chain</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">CBC_NO_FACE</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Whether the writer reads the incoming offset directly from its cell launch.</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">writer_uses_launch_offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Launch operand for one used receive.</span>
+<span class="cm"> * Its ID is the index in received_chains.</span>
+<span class="cm"> */</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">CBCDReceivedChain</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="c1">/// Input index of the received face.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">head</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">CBC_NO_FACE</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Index among the ordinary receives of the downwind cell.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint16_t</span><span class="w"> </span><span class="n">incoming_ordinal</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="c1">/// Storage for one ordering on this rank.</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">CBCDFaceSlotPlan</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="c1">/// Storage of each face in input order.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">CBCDFaceSlot</span><span class="o">&gt;</span><span class="w"> </span><span class="n">faces</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Each angle set has one address per entry, in this order.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">CBCDReceivedChain</span><span class="o">&gt;</span><span class="w"> </span><span class="n">received_chains</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Number of face nodes in all private slots.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">private_nodes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Collect ordinary receives and local faces from a device ordering after all cuts.</span>
+<span class="cm"> * Use the receive indices and cell prefixes from the launch census. The function performs local</span>
+<span class="cm"> * work only.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \param spds Device ordering after local and remote cycle cuts.</span>
+<span class="cm"> * \param receives Ordinary receive records in launch index order.</span>
+<span class="cm"> * \param incoming_offsets Ordinary receive prefix offsets, by local cell.</span>
+<span class="cm"> * \return Owned descriptors with receives first, then local faces in writer task and face order.</span>
+<span class="cm"> * \throw std::length_error If an index or count exceeds its field.</span>
+<span class="cm"> */</span>
+<span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">CBCDFaceSlotInput</span><span class="o">&gt;</span>
+<span class="n">CollectCBCDFaceSlotInputs</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">CBC_SPDS</span><span class="o">&amp;</span><span class="w"> </span><span class="n">spds</span><span class="p">,</span>
+<span class="w">                          </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">CBCDReceiveFace</span><span class="o">&gt;</span><span class="w"> </span><span class="n">receives</span><span class="p">,</span>
+<span class="w">                          </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">incoming_offsets</span><span class="p">);</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Plan private slots and received chains for ordinary faces.</span>
+<span class="cm"> * The plan uses a received chain only when it saves a private slot. A local writer at the reader</span>
+<span class="cm"> * of its received face uses the incoming launch offset directly. Other local faces in the chain</span>
+<span class="cm"> * use the chain address of their angle set.</span>
+<span class="cm"> *</span>
+<span class="cm"> * If all faces have the same width, or if there is no received face, the number of private slots is</span>
+<span class="cm"> * the minimum. Otherwise each width has its own plan, and the number can exceed the minimum. Then</span>
+<span class="cm"> * the faces in a private slot have the width of the slot. The function performs local work only.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \param num_tasks Number of local tasks in topological order after all cuts.</span>
+<span class="cm"> * \param inputs Ordinary face descriptors in the order from CollectCBCDFaceSlotInputs.</span>
+<span class="cm"> * \return An owned plan indexed in input face order.</span>
+<span class="cm"> * \throw std::invalid_argument If the face descriptors are invalid.</span>
+<span class="cm"> * \throw std::length_error If a count exceeds its field.</span>
+<span class="cm"> */</span>
+<span class="n">CBCDFaceSlotPlan</span><span class="w"> </span><span class="nf">BuildCBCDFaceSlotPlan</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">num_tasks</span><span class="p">,</span>
+<span class="w">                                       </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">CBCDFaceSlotInput</span><span class="o">&gt;</span><span class="w"> </span><span class="n">inputs</span><span class="p">);</span>
+
+<span class="p">}</span><span class="w"> </span><span class="c1">// namespace detail</span>
+<span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn</span>
+</pre></div>
+</div>
+</section>
+
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023-present, OpenSn team.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

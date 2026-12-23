@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1ac50c6453b1e7039f32098b239978c5a3:
+
+Function opensn::GetNumAvailableCores
+=====================================
+
+- Defined in :ref:`file_framework_utils_utils.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::GetNumAvailableCores()
+   :project: opensn

@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a6871b640a49a14a155cadf1e184abb27:
+
+Function opensn::PackDeviceProductionMatrix
+===========================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_device_carrier_material_source_plan.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::PackDeviceProductionMatrix(const MultiGroupXS&, unsigned int, bool, std::span<const double>, std::vector<double>&)
+   :project: opensn

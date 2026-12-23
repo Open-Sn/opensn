@@ -98,14 +98,22 @@
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/psi_storage/psi_local_storage.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/mesh/mesh/mesh.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/parameters/parameter_block.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstddef&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;map&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;memory&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;optional&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;set&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;span&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;tuple&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;utility&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
+
+<span class="k">namespace</span><span class="w"> </span><span class="nn">caribou</span>
+<span class="p">{</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">Stream</span><span class="p">;</span>
+<span class="p">}</span><span class="w"> </span><span class="c1">// namespace caribou</span>
 
 <span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span>
 <span class="p">{</span>
@@ -214,9 +222,22 @@
 <span class="cm">   */</span>
 <span class="w">  </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">GetSweepSetupThreads</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return the requested number of sweep workers for each groupset of a GPU CBC sweep.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \return The `gpu_cbc_sweep_workers` option. A groupset uses at most one worker per angle set.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">GetGPUCBCSweepWorkers</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">options_</span><span class="p">.</span><span class="n">gpu_cbc_sweep_workers</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">pair</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">GetNumPhiIterativeUnknowns</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">AGSLinearSolver</span><span class="o">&gt;</span><span class="w"> </span><span class="n">GetAGSSolver</span><span class="p">();</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Reject a sweep while the runtime needs a successful rebuild.</span>
+<span class="cm">   * \throw std::logic_error If a rebuild is pending.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CheckSweepRuntime</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">LinearSolver</span><span class="o">&gt;</span><span class="w"> </span><span class="n">GetWGSSolver</span><span class="p">(</span><span class="kt">size_t</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">);</span>
 <span class="w">  </span><span class="kt">size_t</span><span class="w"> </span><span class="nf">GetNumWGSSolvers</span><span class="p">();</span>
@@ -270,6 +291,14 @@
 <span class="cm">   * `groupset_id` allocated (zeroed). Time-dependent sweep chunks use it as scratch storage.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">unique_ptr</span><span class="o">&lt;</span><span class="n">PsiLocalStorage</span><span class="o">&gt;</span><span class="w"> </span><span class="n">CreateAngularFluxStorage</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Create zeroed storage for the angular flux of an earlier time step, with the groupsets that</span>
+<span class="cm">   * GetPsiNewLocal() holds. It is on the GPU only if the GPU shares the host memory.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \return Storage owned by the caller.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">unique_ptr</span><span class="o">&lt;</span><span class="n">PsiLocalStorage</span><span class="o">&gt;</span><span class="w"> </span><span class="n">CreateAngularFluxHistory</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
 <span class="w">  </span><span class="c1">/// Read/write access to cellwise scalar CSDA slope moments \phi_{E,g}.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">GetPhiENewLocal</span><span class="p">();</span>
@@ -346,7 +375,15 @@
 
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ComputeBalance</span><span class="p">(</span><span class="kt">double</span><span class="w"> </span><span class="n">scaling_factor</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1.0</span><span class="p">);</span>
 
-<span class="w">  </span><span class="c1">/// Returns the sweep boundaries as a read-only reference.</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return a read-only reference to the sweep boundaries.</span>
+<span class="cm">   * For device CBC, the host owns the source and lagged fields.</span>
+<span class="cm">   * After a sweep, call TransferDeviceBoundaryData(groupset_id, false) before you read unlagged</span>
+<span class="cm">   * reflecting flux. A host pointer to that flux is current until the next device CBC sweep</span>
+<span class="cm">   * of its groupset.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \return Sweep boundaries by boundary ID.</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">map</span><span class="o">&lt;</span><span class="kt">uint64_t</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">SweepBoundary</span><span class="o">&gt;&gt;&amp;</span><span class="w"> </span><span class="n">GetSweepBoundaries</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">map</span><span class="o">&lt;</span><span class="kt">uint64_t</span><span class="p">,</span><span class="w"> </span><span class="n">BoundaryDefinition</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">GetBoundaryDefinitions</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
@@ -450,37 +487,143 @@
 <span class="w">  </span><span class="n">BoundaryCarrier</span><span class="o">*</span><span class="w"> </span><span class="nf">GetBoundaryCarrier</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">boundary_carrier_</span><span class="p">.</span><span class="n">get</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">BoundaryCarrier</span><span class="o">*</span><span class="w"> </span><span class="nf">GetBoundaryCarrier</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">boundary_carrier_</span><span class="p">.</span><span class="n">get</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
 
-<span class="w">  </span><span class="c1">/// Copies the source moments of block `flux_block` to the device, unless</span>
-<span class="w">  </span><span class="c1">/// BuildSourceMomentsOnDevice built them there, and zeroes the device destination flux of that</span>
-<span class="w">  </span><span class="c1">/// block.</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CopyPhiAndSrcToDevice</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">flux_block</span><span class="p">);</span>
-<span class="w">  </span><span class="c1">/// Copies the scalar flux of block `flux_block`, and the outflows, back to the host.</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CopyPhiAndOutflowBackToHost</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">flux_block</span><span class="p">);</span>
-
-<span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Makes sweeps of scalar-flux block `flux_block` keep it in device memory: the sweep zeroes the</span>
-<span class="cm">   * block on the device instead of on the host, and leaves the result only on the device, at</span>
-<span class="cm">   * GetPhiBlockDevicePtr. The host block is then stale. Without a value, sweeps transfer every</span>
-<span class="cm">   * block as usual.</span>
-<span class="cm">   */</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">SetSweepFluxOnDevice</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">flux_block</span><span class="p">)</span>
-<span class="w">  </span><span class="p">{</span>
-<span class="w">    </span><span class="n">sweep_flux_block_on_device_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">flux_block</span><span class="p">;</span>
-<span class="w">  </span><span class="p">}</span>
 <span class="w">  </span><span class="c1">/// Whether sweeps keep scalar-flux block `flux_block` in device memory.</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">IsSweepFluxOnDevice</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">flux_block</span><span class="p">)</span><span class="w"> </span><span class="k">const</span>
 <span class="w">  </span><span class="p">{</span>
 <span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">sweep_flux_block_on_device_</span><span class="p">.</span><span class="n">has_value</span><span class="p">()</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">sweep_flux_block_on_device_</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">flux_block</span><span class="p">;</span>
 <span class="w">  </span><span class="p">}</span>
-<span class="w">  </span><span class="c1">/// Device address of scalar-flux block `flux_block`, which a sweep writes.</span>
-<span class="w">  </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="nf">GetPhiBlockDevicePtr</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">flux_block</span><span class="p">);</span>
+
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Transfer data in boundary to device or vice-versa.</span>
+<span class="cm">   * Copy the tail of a compact device vector to the OLD delayed flux, excluding host reflectors.</span>
+<span class="cm">   * Only available when `__OPENSN_WITH_GPU__` is defined.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param groupset Groupset that owns the delayed flux.</span>
+<span class="cm">   * \param tail Delayed angular unknowns of this rank in device memory.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ImportDeviceWGSDelayedFlux</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">LBSGroupset</span><span class="o">&amp;</span><span class="w"> </span><span class="n">groupset</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">tail</span><span class="p">);</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Copy the NEW delayed flux to the tail of a compact device vector, excluding host reflectors.</span>
+<span class="cm">   * Only available when `__OPENSN_WITH_GPU__` is defined.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param groupset Groupset that owns the delayed flux.</span>
+<span class="cm">   * \param tail Destination for the delayed angular unknowns of this rank in device memory.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ExportDeviceWGSDelayedFlux</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">LBSGroupset</span><span class="o">&amp;</span><span class="w"> </span><span class="n">groupset</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">tail</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Make sweeps write scalar-flux block `block` to `flux`, a compact block in device memory, while</span>
+<span class="cm">   * the guard exists. The host block of phi_new is then stale. Keep `flux` valid until the sweep</span>
+<span class="cm">   * finishes.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param block Scalar-flux block of the groupset.</span>
+<span class="cm">   * \param flux Destination with the size of the block.</span>
+<span class="cm">   * \return Guard that restores the previous destination.</span>
+<span class="cm">   * \throw std::logic_error If `flux` does not have the size of the block.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="p">[[</span><span class="na">nodiscard</span><span class="p">]]</span><span class="w"> </span><span class="n">ScopedRestore</span><span class="w"> </span><span class="n">OverrideDeviceWGSSweepFlux</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">block</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">flux</span><span class="p">);</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">GetDeviceWGSSweepFlux</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">device_wgs_sweep_flux_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Assemble source moments for the immediately following within-groupset sweep.</span>
+<span class="cm">   *</span>
+<span class="cm">   * Preparation and assembly are local to the rank. An uncaught error ends the run on every rank.</span>
+<span class="cm">   * OpenSn publishes the device source only to the immediately following sweep.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param groupset Groupset that will consume the source.</span>
+<span class="cm">   * \param flags Source terms to assemble.</span>
+<span class="cm">   * \param host_source Function for source assembly on the host.</span>
+<span class="cm">   * \param has_moment_callbacks Whether moment callbacks require host assembly.</span>
+<span class="cm">   * \param require_host_moments Whether the caller requires host source moments.</span>
+<span class="cm">   * \param zero_base Whether to assemble from zero. On host fallback, zero the active source block.</span>
+<span class="cm">   * \param fission_scale Optional dimensionless fission multiplier for a zero-base request.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="n">AssembleSourceForSweep</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">LBSGroupset</span><span class="o">&amp;</span><span class="w"> </span><span class="n">groupset</span><span class="p">,</span>
+<span class="w">                              </span><span class="n">SourceFlags</span><span class="w"> </span><span class="n">flags</span><span class="p">,</span>
+<span class="w">                              </span><span class="k">const</span><span class="w"> </span><span class="n">SetSourceFunction</span><span class="o">&amp;</span><span class="w"> </span><span class="n">host_source</span><span class="p">,</span>
+<span class="w">                              </span><span class="kt">bool</span><span class="w"> </span><span class="n">has_moment_callbacks</span><span class="p">,</span>
+<span class="w">                              </span><span class="kt">bool</span><span class="w"> </span><span class="n">require_host_moments</span><span class="p">,</span>
+<span class="w">                              </span><span class="kt">bool</span><span class="w"> </span><span class="n">zero_base</span><span class="p">,</span>
+<span class="w">                              </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">fission_scale</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">nullopt</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Build a scaled, lagged PI source.</span>
+<span class="cm">   * The returned scope keeps the device base active.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param phi Flux moments that the source is built from.</span>
+<span class="cm">   * \param scale Multiplier for the fission source.</span>
+<span class="cm">   * \return Guard that ends the use of the device base.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="p">[[</span><span class="na">nodiscard</span><span class="p">]]</span><span class="w"> </span><span class="n">ScopedRestore</span><span class="w"> </span><span class="n">BeginPIFissionSource</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">phi</span><span class="p">,</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">scale</span><span class="p">);</span>
+
+<span class="w">  </span><span class="c1">/// End device reuse when an acceleration pre-hook has changed host Q.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CheckPIFissionSource</span><span class="p">();</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Prepare the device sweep of this rank. Sends the source moments that were not built on the</span>
+<span class="cm">   * device, and clears the flux and the outflow tallies of the groupset. The sweep streams wait for</span>
+<span class="cm">   * the source and the clears (WaitForDeviceSource); the host does not.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param groupset Groupset to sweep.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">PrepareDeviceSweep</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">LBSGroupset</span><span class="o">&amp;</span><span class="w"> </span><span class="n">groupset</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Copy the finished flux to the host and mark the device outflow slice complete.</span>
+<span class="cm">   * The flux is not copied while IsSweepFluxOnDevice() is true for its block.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param groupset Groupset of the finished sweep.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">FinishDeviceSweep</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">LBSGroupset</span><span class="o">&amp;</span><span class="w"> </span><span class="n">groupset</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Copy the groupset's block of the device source moments to the current storage of that block</span>
+<span class="cm">   * of the host source moments. GPU builds only; CPU builds do nothing. Local; for tests and</span>
+<span class="cm">   * diagnostics of device source assembly.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param groupset Groupset whose source moments are copied.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CopyDeviceSourceMomentsToHost</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">LBSGroupset</span><span class="o">&amp;</span><span class="w"> </span><span class="n">groupset</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Make the work that is submitted to `stream` after this call start after the last</span>
+<span class="cm">   * PrepareDeviceSweep, without a wait of the host. `waited` holds the preparation that `stream`</span>
+<span class="cm">   * waited for last, and the call does nothing when it is current, so a sweep stream waits once</span>
+<span class="cm">   * for each preparation. Call it before each sweep launch. GPU builds only; CPU builds do nothing.</span>
+<span class="cm">   * Local.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param stream Stream of the sweep launch.</span>
+<span class="cm">   * \param waited Last preparation that `stream` waited for, updated by the call.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">WaitForDeviceSource</span><span class="p">(</span><span class="n">caribou</span><span class="o">::</span><span class="n">Stream</span><span class="o">&amp;</span><span class="w"> </span><span class="n">stream</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&amp;</span><span class="w"> </span><span class="n">waited</span><span class="p">);</span>
+
+<span class="w">  </span><span class="c1">/// Deterministic sweeps reconstruct their tallies in a fixed order on the host.</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">TalliesOutflowOnDevice</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="k">not</span><span class="w"> </span><span class="n">options_</span><span class="p">.</span><span class="n">deterministic_sweeps</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="c1">/// Copy the local device outflow tallies to the host.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">PublishOutflowForHost</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Copy boundary data between the host and device with no sweep in progress.</span>
+<span class="cm">   * For device CBC with reflecting boundaries, a download makes unlagged reflecting flux current.</span>
+<span class="cm">   * The host owns the source and lagged fields. Device AAH downloads the full bank.</span>
+<span class="cm">   * A host pointer to unlagged reflecting flux is current until the next device CBC sweep</span>
+<span class="cm">   * of its groupset.</span>
+<span class="cm">   * If any unlagged reflecting range is stale on the host, upload only sources and lagged OLD.</span>
+<span class="cm">   * In other cases, upload the full bank.</span>
+<span class="cm">   *</span>
 <span class="cm">   * \param groupset_id Groupset ID.</span>
-<span class="cm">   * \param host_to_device Flag indicating the direction of transfer.</span>
-<span class="cm">   * \param force Force update.</span>
+<span class="cm">   * \param host_to_device True to upload. False to download.</span>
+<span class="cm">   * \param force Transfer data also when the problem has no reflecting boundaries.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">TransferDeviceBoundaryData</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">host_to_device</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">force</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Make requested unlagged reflecting flux current on the host after a device CBC sweep.</span>
+<span class="cm">   * Call on all ranks when the problem uses device CBC and has reflecting boundaries.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param groupset_id Groupset ID.</span>
+<span class="cm">   * \param boundary_ids Boundaries to synchronize.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">SynchronizeCBCDReflectingFlux</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">uint64_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">boundary_ids</span><span class="p">);</span>
 
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">HasUncollidedFlux</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="k">not</span><span class="w"> </span><span class="n">uncollided_flux_file_</span><span class="p">.</span><span class="n">empty</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
 
@@ -606,6 +749,9 @@
 
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">InitializeSolverSchemes</span><span class="p">();</span>
 
+<span class="w">  </span><span class="c1">/// Warn on rank 0 if a GPU CBC sweep uses more threads than the cores that the rank may run on.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">WarnIfGPUCBCThreadsExceedCores</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
 <span class="w">  </span><span class="c1">/// Time-absorption scale 1/(theta dt) for the current mode, time step, and theta (0 when steady).</span>
 <span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="nf">ComputeDSATimeAbsorptionScale</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 <span class="w">  </span><span class="cm">/**</span>
@@ -631,8 +777,18 @@
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">InitializeBoundaryCarrier</span><span class="p">();</span>
 
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Sort the angle indices within each angle set so that one set maps exactly to another under all</span>
-<span class="cm">   * reflected angle mappings.</span>
+<span class="cm">   * Copy the groupset's incident boundary sources to device storage.</span>
+<span class="cm">   * \param groupset_id ID of the groupset whose boundary sources are uploaded.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">UploadDeviceBoundarySources</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Sort the angle indices within each angle set to match the reflected angle sets.</span>
+<span class="cm">   *</span>
+<span class="cm">   * A set can map to itself when all its directions are tangent to the boundary.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \throw std::logic_error If a self-reflected direction is not tangent to every local face of its</span>
+<span class="cm">   *        boundary.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">SortAngleSetsAngleIndices</span><span class="p">();</span>
 
@@ -779,6 +935,8 @@
 <span class="k">private</span><span class="o">:</span>
 <span class="w">  </span><span class="c1">/// Scalar-flux block that sweeps keep in device memory, if any.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">sweep_flux_block_on_device_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Device storage of the block in sweep_flux_block_on_device_.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">device_wgs_sweep_flux_</span><span class="p">;</span>
 
 <span class="w">  </span><span class="c1">/// Adds `sign` times the uncollided flux to the scalar flux. Reads the uncollided flux file.</span>
 <span class="w">  </span><span class="c1">/// Throws if an earlier read of the uncollided flux left the flux moments partly updated.</span>
@@ -796,6 +954,32 @@
 <span class="w">                               </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">uncollided</span><span class="p">,</span>
 <span class="w">                               </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">first_group</span><span class="p">,</span>
 <span class="w">                               </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">destination</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">PendingSweepRebuild</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Boundary types and delayed flux saved across a sweep rebuild.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">unique_ptr</span><span class="o">&lt;</span><span class="n">PendingSweepRebuild</span><span class="o">&gt;</span><span class="w"> </span><span class="n">pending_sweep_rebuild_</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Assemble supported source terms on the device.</span>
+<span class="cm">   * \param groupset Destination groupset.</span>
+<span class="cm">   * \param flags Source terms to assemble.</span>
+<span class="cm">   * \param source Source function that supplies the source representation and settings.</span>
+<span class="cm">   * \param zero_base Whether to start with a zero source base.</span>
+<span class="cm">   * \param fission_scale Multiplier for fission production.</span>
+<span class="cm">   * \return True if assembly uses the device path.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">TryDeviceSource</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">LBSGroupset</span><span class="o">&amp;</span><span class="w"> </span><span class="n">groupset</span><span class="p">,</span>
+<span class="w">                       </span><span class="n">SourceFlags</span><span class="w"> </span><span class="n">flags</span><span class="p">,</span>
+<span class="w">                       </span><span class="n">SourceFunction</span><span class="o">&amp;</span><span class="w"> </span><span class="n">source</span><span class="p">,</span>
+<span class="w">                       </span><span class="kt">bool</span><span class="w"> </span><span class="n">zero_base</span><span class="p">,</span>
+<span class="w">                       </span><span class="kt">double</span><span class="w"> </span><span class="n">fission_scale</span><span class="p">);</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Install the device fission base for a power iteration.</span>
+<span class="cm">   * \param phi Input flux moments for the fission base.</span>
+<span class="cm">   * \param scale Multiplier for the fission source.</span>
+<span class="cm">   * \return Guard that clears the active base on destruction.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">ScopedRestore</span><span class="w"> </span><span class="nf">BeginDevicePIFissionSource</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">phi</span><span class="p">,</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">scale</span><span class="p">);</span>
 
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * @name Angular flux field-function helpers</span>
@@ -823,16 +1007,13 @@
 <span class="w">                      </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">size_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">angle_indices</span><span class="p">,</span>
 <span class="w">                      </span><span class="n">std</span><span class="o">::</span><span class="n">map</span><span class="o">&lt;</span><span class="kt">uint64_t</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">SweepBoundary</span><span class="o">&gt;&gt;&amp;</span><span class="w"> </span><span class="n">boundaries</span><span class="p">,</span>
 <span class="w">                      </span><span class="kt">int</span><span class="w"> </span><span class="n">maximum_message_size</span><span class="p">,</span>
-<span class="w">                      </span><span class="k">const</span><span class="w"> </span><span class="n">SweepCommunicator</span><span class="o">&amp;</span><span class="w"> </span><span class="n">sweep_communicator</span><span class="p">);</span>
+<span class="w">                      </span><span class="k">const</span><span class="w"> </span><span class="n">SweepCommunicator</span><span class="o">&amp;</span><span class="w"> </span><span class="n">sweep_communicator</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Creates the device AAH sweep chunk, the time-dependent one if `time_dependent`.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">SweepChunk</span><span class="o">&gt;</span><span class="w"> </span><span class="n">CreateAAHD_SweepChunk</span><span class="p">(</span><span class="n">LBSGroupset</span><span class="o">&amp;</span><span class="w"> </span><span class="n">groupset</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">time_dependent</span><span class="p">);</span>
 
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">FLUDS</span><span class="o">&gt;</span><span class="w"> </span><span class="n">CreateCBCD_FLUDS</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_groups</span><span class="p">,</span>
 <span class="w">                                          </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_angles</span><span class="p">,</span>
-<span class="w">                                          </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_local_cells</span><span class="p">,</span>
-<span class="w">                                          </span><span class="k">const</span><span class="w"> </span><span class="n">FLUDSCommonData</span><span class="o">&amp;</span><span class="w"> </span><span class="n">common_data</span><span class="p">,</span>
-<span class="w">                                          </span><span class="k">const</span><span class="w"> </span><span class="n">UnknownManager</span><span class="o">&amp;</span><span class="w"> </span><span class="n">psi_uk_man</span><span class="p">,</span>
-<span class="w">                                          </span><span class="k">const</span><span class="w"> </span><span class="n">SpatialDiscretization</span><span class="o">&amp;</span><span class="w"> </span><span class="n">sdm</span><span class="p">);</span>
+<span class="w">                                          </span><span class="k">const</span><span class="w"> </span><span class="n">FLUDSCommonData</span><span class="o">&amp;</span><span class="w"> </span><span class="n">common_data</span><span class="p">);</span>
 
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">AngleSet</span><span class="o">&gt;</span>
 <span class="w">  </span><span class="n">CreateCBCD_AngleSet</span><span class="p">(</span><span class="kt">size_t</span><span class="w"> </span><span class="n">id</span><span class="p">,</span>
@@ -842,7 +1023,13 @@
 <span class="w">                      </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">size_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">angle_indices</span><span class="p">,</span>
 <span class="w">                      </span><span class="n">std</span><span class="o">::</span><span class="n">map</span><span class="o">&lt;</span><span class="kt">uint64_t</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">SweepBoundary</span><span class="o">&gt;&gt;&amp;</span><span class="w"> </span><span class="n">boundaries</span><span class="p">,</span>
 <span class="w">                      </span><span class="k">const</span><span class="w"> </span><span class="n">SweepCommunicator</span><span class="o">&amp;</span><span class="w"> </span><span class="n">sweep_communicator</span><span class="p">);</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">SweepChunk</span><span class="o">&gt;</span><span class="w"> </span><span class="n">CreateCBCDSweepChunk</span><span class="p">(</span><span class="n">LBSGroupset</span><span class="o">&amp;</span><span class="w"> </span><span class="n">groupset</span><span class="p">);</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Create the GPU cell-by-cell sweep chunk.</span>
+<span class="cm">   * \param groupset Groupset that owns the sweep.</span>
+<span class="cm">   * \param time_dependent Whether to use the time-dependent transport equation.</span>
+<span class="cm">   * \return Sweep chunk for the requested groupset and equation.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">SweepChunk</span><span class="o">&gt;</span><span class="w"> </span><span class="n">CreateCBCDSweepChunk</span><span class="p">(</span><span class="n">LBSGroupset</span><span class="o">&amp;</span><span class="w"> </span><span class="n">groupset</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">time_dependent</span><span class="p">);</span>
 
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Configures the angular-flux storage for the current angle sets and allocates or releases each</span>

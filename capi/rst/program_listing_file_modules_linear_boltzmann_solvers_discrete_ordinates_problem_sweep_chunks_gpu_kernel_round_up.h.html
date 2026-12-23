@@ -98,10 +98,16 @@
 <span class="p">{</span>
 
 <span class="cp">#ifdef __NVCC__</span>
+<span class="c1">/// Threads per sweep block: four groups of 32 lanes. This value applies if `__NVCC__` is defined.</span>
 <span class="k">constexpr</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">threshold</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">128</span><span class="p">;</span>
 <span class="cp">#elif defined(__HIPCC__)</span>
+<span class="c1">/// Threads per sweep block: one group of 64 lanes. This value applies if `__HIPCC__` is defined.</span>
 <span class="k">constexpr</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">threshold</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">64</span><span class="p">;</span>
 <span class="cp">#elif defined(SYCL_LANGUAGE_VERSION) &amp;&amp; defined(__INTEL_LLVM_COMPILER)</span>
+<span class="cm">/**</span>
+<span class="cm"> * Threads per sweep block: one sub-group of 32 lanes. This value applies if</span>
+<span class="cm"> * `SYCL_LANGUAGE_VERSION` and `__INTEL_LLVM_COMPILER` are defined.</span>
+<span class="cm"> */</span>
 <span class="k">constexpr</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">threshold</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">32</span><span class="p">;</span>
 <span class="cp">#endif</span>
 

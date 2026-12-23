@@ -1,0 +1,517 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Program Listing for File sweep_rows.h &mdash; OpenSn 1.0.1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=6a604523" />
+      <link rel="stylesheet" type="text/css" href="../../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
+      <link rel="stylesheet" type="text/css" href="../../_static/pyopensn.css?v=59501074" />
+
+  
+      <script src="../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../_static/documentation_options.js?v=292eb321"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../_static/design-tabs.js?v=fcb327ea"></script>
+      <script src="../../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
+      <script src="../../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
+      <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script src="../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../index.html" class="icon icon-home">
+            OpenSn
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul>
+<li class="toctree-l1"><a class="reference internal" href="../../install/index.html">Quick Install Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../userguide/index.html">OpenSn User Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../theory/index.html">Theory Manual</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../tutorials/index.html">Tutorials</a></li>
+<li class="toctree-l1"><a class="reference internal" href="index.html">C++ API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../pyapi/index.html">Python API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../devguide/index.html">Developer’s Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../appendices/index.html">Appendices</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../gallery/index.html">Gallery</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">OpenSn</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Program Listing for File sweep_rows.h</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="program-listing-for-file-sweep-rows-h">
+<span id="program-listing-file-modules-linear-boltzmann-solvers-discrete-ordinates-problem-sweep-chunks-gpu-kernel-sweep-rows-h"></span><h1>Program Listing for File sweep_rows.h<a class="headerlink" href="#program-listing-for-file-sweep-rows-h" title="Link to this heading"></a></h1>
+<p>↰ <a class="reference internal" href="file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_chunks_gpu_kernel_sweep_rows.h.html#file-modules-linear-boltzmann-solvers-discrete-ordinates-problem-sweep-chunks-gpu-kernel-sweep-rows-h"><span class="std std-ref">Return to documentation for file</span></a> (<code class="docutils literal notranslate"><span class="pre">modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/sweep_rows.h</span></code>)</p>
+<div class="highlight-cpp notranslate"><div class="highlight"><pre><span></span><span class="c1">// SPDX-FileCopyrightText: 2026 The OpenSn Authors &lt;https://open-sn.github.io/opensn/&gt;</span>
+<span class="c1">// SPDX-License-Identifier: MIT</span>
+
+<span class="cp">#pragma once</span>
+
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/round_up.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/utils/error.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/row_tile.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/solver.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/mesh/mesh/cell.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;array&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstddef&gt;</span>
+
+<span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span><span class="o">::</span><span class="nn">gpu_kernel</span>
+<span class="p">{</span>
+
+<span class="c1">/// Fixed node and face counts of a cell shape with a row kernel.</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">RowShapeTraits</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="c1">/// Cell shape.</span>
+<span class="w">  </span><span class="n">CellType</span><span class="w"> </span><span class="n">type</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Number of nodes in the cell.</span>
+<span class="w">  </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">nodes</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Number of faces of the cell.</span>
+<span class="w">  </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">faces</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Number of nodes on the largest face.</span>
+<span class="w">  </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_nodes</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Number of three-node faces, or zero if no face has three nodes.</span>
+<span class="w">  </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">triangle_faces</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Description of the row kernel for log messages.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="o">*</span><span class="w"> </span><span class="n">name</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Check whether the shape has three-node faces and larger faces.</span>
+<span class="cm">   * \return True if the faces have different node counts.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">constexpr</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">HasMixedFaces</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">triangle_faces</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="n">triangle_faces</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">faces</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="p">};</span>
+
+<span class="c1">/// Traits of every cell shape with a row kernel.</span>
+<span class="kr">inline</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">array</span><span class="w"> </span><span class="n">row_shapes</span><span class="p">{</span>
+<span class="w">  </span><span class="n">RowShapeTraits</span><span class="p">{</span><span class="n">CellType</span><span class="o">::</span><span class="n">TRIANGLE</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="s">"row-streamed triangle kernel for 3-DOF cells"</span><span class="p">},</span>
+<span class="w">  </span><span class="n">RowShapeTraits</span><span class="p">{</span><span class="n">CellType</span><span class="o">::</span><span class="n">QUADRILATERAL</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="s">"row-streamed quad kernel for 4-DOF cells"</span><span class="p">},</span>
+<span class="w">  </span><span class="n">RowShapeTraits</span><span class="p">{</span><span class="n">CellType</span><span class="o">::</span><span class="n">TETRAHEDRON</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="s">"row-streamed tet kernel for 4-DOF cells"</span><span class="p">},</span>
+<span class="w">  </span><span class="n">RowShapeTraits</span><span class="p">{</span><span class="n">CellType</span><span class="o">::</span><span class="n">PYRAMID</span><span class="p">,</span><span class="w"> </span><span class="mi">5</span><span class="p">,</span><span class="w"> </span><span class="mi">5</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="s">"row-streamed pyramid kernel for 5-DOF cells"</span><span class="p">},</span>
+<span class="w">  </span><span class="n">RowShapeTraits</span><span class="p">{</span><span class="n">CellType</span><span class="o">::</span><span class="n">WEDGE</span><span class="p">,</span><span class="w"> </span><span class="mi">6</span><span class="p">,</span><span class="w"> </span><span class="mi">5</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="s">"row-streamed wedge kernel for 6-DOF cells"</span><span class="p">},</span>
+<span class="w">  </span><span class="n">RowShapeTraits</span><span class="p">{</span><span class="n">CellType</span><span class="o">::</span><span class="n">HEXAHEDRON</span><span class="p">,</span><span class="w"> </span><span class="mi">8</span><span class="p">,</span><span class="w"> </span><span class="mi">6</span><span class="p">,</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="s">"row-streamed hex kernel for 8-DOF cells"</span><span class="p">},</span>
+<span class="p">};</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Get the traits of a cell shape with a row kernel.</span>
+<span class="cm"> * \tparam shape Cell shape from row_shapes.</span>
+<span class="cm"> * \return Traits of the shape.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="n">CellType</span><span class="w"> </span><span class="n">shape</span><span class="o">&gt;</span>
+<span class="k">constexpr</span><span class="w"> </span><span class="n">RowShapeTraits</span>
+<span class="n">GetRowShapeTraits</span><span class="p">()</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">constexpr</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">index</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[]</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">row_shapes</span><span class="p">.</span><span class="n">size</span><span class="p">();</span><span class="w"> </span><span class="o">++</span><span class="n">i</span><span class="p">)</span>
+<span class="w">      </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">row_shapes</span><span class="p">[</span><span class="n">i</span><span class="p">].</span><span class="n">type</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">shape</span><span class="p">)</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">i</span><span class="p">;</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">row_shapes</span><span class="p">.</span><span class="n">size</span><span class="p">();</span>
+<span class="w">  </span><span class="p">}();</span>
+<span class="w">  </span><span class="k">static_assert</span><span class="p">(</span><span class="n">index</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">row_shapes</span><span class="p">.</span><span class="n">size</span><span class="p">(),</span><span class="w"> </span><span class="s">"The cell shape has no row kernel"</span><span class="p">);</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">row_shapes</span><span class="p">[</span><span class="n">index</span><span class="p">];</span>
+<span class="p">}</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Call select with the cell shape as its template argument.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \tparam shape_index First entry of row_shapes to compare with the shape.</span>
+<span class="cm"> * \param type Cell shape.</span>
+<span class="cm"> * \param select Callable object with a CellType template parameter.</span>
+<span class="cm"> * \return Result of select.</span>
+<span class="cm"> * \throw std::logic_error If the shape has no row kernel.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">shape_index</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">Select</span><span class="o">&gt;</span>
+<span class="k">auto</span>
+<span class="n">DispatchRowShape</span><span class="p">(</span><span class="n">CellType</span><span class="w"> </span><span class="n">type</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">Select</span><span class="o">&amp;</span><span class="w"> </span><span class="n">select</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">constexpr</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">shape</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">row_shapes</span><span class="p">[</span><span class="n">shape_index</span><span class="p">];</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">type</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">shape</span><span class="p">.</span><span class="n">type</span><span class="p">)</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">select</span><span class="p">.</span><span class="k">template</span><span class="w"> </span><span class="k">operator</span><span class="p">()</span><span class="o">&lt;</span><span class="n">shape</span><span class="p">.</span><span class="n">type</span><span class="o">&gt;</span><span class="p">();</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="p">(</span><span class="n">shape_index</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">row_shapes</span><span class="p">.</span><span class="n">size</span><span class="p">())</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">DispatchRowShape</span><span class="o">&lt;</span><span class="n">shape_index</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="o">&gt;</span><span class="p">(</span><span class="n">type</span><span class="p">,</span><span class="w"> </span><span class="n">select</span><span class="p">);</span>
+<span class="w">  </span><span class="k">else</span>
+<span class="w">    </span><span class="n">OpenSnLogicalError</span><span class="p">(</span><span class="s">"Invalid row kernel cell type"</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Dispatch the selected shape and packing mode to the row launch builder.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \param shape Cell shape.</span>
+<span class="cm"> * \param packed True for packed rows (see SweepRows).</span>
+<span class="cm"> * \param select Callable object with a CellType and a bool template parameter.</span>
+<span class="cm"> * \return Result of select.</span>
+<span class="cm"> * \throw std::logic_error If the shape has no row kernel.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">Select</span><span class="o">&gt;</span>
+<span class="k">auto</span>
+<span class="n">DispatchPackedRow</span><span class="p">(</span><span class="n">CellType</span><span class="w"> </span><span class="n">shape</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">packed</span><span class="p">,</span><span class="w"> </span><span class="n">Select</span><span class="w"> </span><span class="n">select</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">DispatchRowShape</span><span class="p">(</span><span class="n">shape</span><span class="p">,</span>
+<span class="w">                          </span><span class="p">[</span><span class="o">&amp;</span><span class="p">]</span><span class="o">&lt;</span><span class="n">CellType</span><span class="w"> </span><span class="n">type</span><span class="o">&gt;</span><span class="p">()</span>
+<span class="w">                          </span><span class="p">{</span>
+<span class="w">                            </span><span class="k">return</span><span class="w"> </span><span class="n">packed</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">select</span><span class="p">.</span><span class="k">template</span><span class="w"> </span><span class="k">operator</span><span class="p">()</span><span class="o">&lt;</span><span class="n">type</span><span class="p">,</span><span class="w"> </span><span class="nb">true</span><span class="o">&gt;</span><span class="p">()</span>
+<span class="w">                                          </span><span class="o">:</span><span class="w"> </span><span class="n">select</span><span class="p">.</span><span class="k">template</span><span class="w"> </span><span class="k">operator</span><span class="p">()</span><span class="o">&lt;</span><span class="n">type</span><span class="p">,</span><span class="w"> </span><span class="nb">false</span><span class="o">&gt;</span><span class="p">();</span>
+<span class="w">                          </span><span class="p">});</span>
+<span class="p">}</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Geometry for one cell and direction.</span>
+<span class="cm"> * Each active lane owns one group.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \tparam shape Cell shape from row_shapes.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="n">CellType</span><span class="w"> </span><span class="n">shape</span><span class="o">&gt;</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">WaveMatrices</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="c1">/// Number of DOFs in the cell.</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">ndofs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">GetRowShapeTraits</span><span class="o">&lt;</span><span class="n">shape</span><span class="o">&gt;</span><span class="p">().</span><span class="n">nodes</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Number of nodes on the largest face.</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_nodes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">GetRowShapeTraits</span><span class="o">&lt;</span><span class="n">shape</span><span class="o">&gt;</span><span class="p">().</span><span class="n">face_nodes</span><span class="p">;</span>
+
+<span class="w">  </span><span class="c1">/// Streaming matrix with the coupling of the incoming faces.</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">streaming</span><span class="p">[</span><span class="n">ndofs</span><span class="p">][</span><span class="n">ndofs</span><span class="p">];</span>
+<span class="w">  </span><span class="c1">/// Mass matrix.</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">mass</span><span class="p">[</span><span class="n">ndofs</span><span class="p">][</span><span class="n">ndofs</span><span class="p">];</span>
+<span class="w">  </span><span class="c1">/// Surface mass matrix of the current incoming face, multiplied by minus the direction cosine.</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">face_weight</span><span class="p">[</span><span class="n">face_nodes</span><span class="p">][</span><span class="n">face_nodes</span><span class="p">];</span>
+<span class="p">};</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Assemble and eliminate one row at a time.</span>
+<span class="cm"> * Only entries strictly above each completed pivot survive. All factors are private to this group</span>
+<span class="cm"> * and sweep.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \tparam shape Cell shape from row_shapes.</span>
+<span class="cm"> * \tparam ndofs Number of DOFs in the cell.</span>
+<span class="cm"> * \param matrices Completed streaming and mass matrices of the cell.</span>
+<span class="cm"> * \param sigma Coefficient of the mass matrix: total cross section plus time absorption.</span>
+<span class="cm"> * \param psi Right-hand side on entry and angular flux on return.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="n">CellType</span><span class="w"> </span><span class="n">shape</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">ndofs</span><span class="o">&gt;</span>
+<span class="n">__CRB_DEVICE_FUNC__</span><span class="w"> </span><span class="kt">void</span>
+<span class="n">SolveRows</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">WaveMatrices</span><span class="o">&lt;</span><span class="n">shape</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">matrices</span><span class="p">,</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">sigma</span><span class="p">,</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="p">(</span><span class="o">&amp;</span><span class="n">psi</span><span class="p">)[</span><span class="n">ndofs</span><span class="p">])</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">upper</span><span class="p">[</span><span class="n">ndofs</span><span class="p">][</span><span class="n">ndofs</span><span class="p">];</span>
+<span class="w">  </span><span class="n">StaticFor</span><span class="o">&lt;</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">ndofs</span><span class="o">&gt;</span><span class="p">(</span>
+<span class="w">    </span><span class="p">[</span><span class="o">&amp;</span><span class="p">](</span><span class="k">auto</span><span class="w"> </span><span class="n">row_index</span><span class="p">)</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="k">constexpr</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">decltype</span><span class="p">(</span><span class="n">row_index</span><span class="p">)</span><span class="o">::</span><span class="n">value</span><span class="p">;</span>
+<span class="w">      </span><span class="kt">double</span><span class="w"> </span><span class="n">row</span><span class="p">[</span><span class="n">ndofs</span><span class="p">];</span>
+<span class="w">      </span><span class="n">StaticFor</span><span class="o">&lt;</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">ndofs</span><span class="o">&gt;</span><span class="p">(</span>
+<span class="w">        </span><span class="p">[</span><span class="o">&amp;</span><span class="p">](</span><span class="k">auto</span><span class="w"> </span><span class="n">col_index</span><span class="p">)</span>
+<span class="w">        </span><span class="p">{</span>
+<span class="w">          </span><span class="k">constexpr</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">j</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">decltype</span><span class="p">(</span><span class="n">col_index</span><span class="p">)</span><span class="o">::</span><span class="n">value</span><span class="p">;</span>
+<span class="w">          </span><span class="n">row</span><span class="p">[</span><span class="n">j</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fma</span><span class="p">(</span><span class="n">sigma</span><span class="p">,</span><span class="w"> </span><span class="n">matrices</span><span class="p">.</span><span class="n">mass</span><span class="p">[</span><span class="n">i</span><span class="p">][</span><span class="n">j</span><span class="p">],</span><span class="w"> </span><span class="n">matrices</span><span class="p">.</span><span class="n">streaming</span><span class="p">[</span><span class="n">i</span><span class="p">][</span><span class="n">j</span><span class="p">]);</span>
+<span class="w">        </span><span class="p">});</span>
+<span class="w">      </span><span class="n">StaticFor</span><span class="o">&lt;</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">i</span><span class="o">&gt;</span><span class="p">(</span>
+<span class="w">        </span><span class="p">[</span><span class="o">&amp;</span><span class="p">](</span><span class="k">auto</span><span class="w"> </span><span class="n">pivot_index</span><span class="p">)</span>
+<span class="w">        </span><span class="p">{</span>
+<span class="w">          </span><span class="k">constexpr</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">p</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">decltype</span><span class="p">(</span><span class="n">pivot_index</span><span class="p">)</span><span class="o">::</span><span class="n">value</span><span class="p">;</span>
+<span class="w">          </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">factor</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="n">row</span><span class="p">[</span><span class="n">p</span><span class="p">];</span>
+<span class="w">          </span><span class="n">StaticFor</span><span class="o">&lt;</span><span class="n">p</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">ndofs</span><span class="o">&gt;</span><span class="p">(</span>
+<span class="w">            </span><span class="p">[</span><span class="o">&amp;</span><span class="p">](</span><span class="k">auto</span><span class="w"> </span><span class="n">col_index</span><span class="p">)</span>
+<span class="w">            </span><span class="p">{</span>
+<span class="w">              </span><span class="k">constexpr</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">j</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">decltype</span><span class="p">(</span><span class="n">col_index</span><span class="p">)</span><span class="o">::</span><span class="n">value</span><span class="p">;</span>
+<span class="w">              </span><span class="n">row</span><span class="p">[</span><span class="n">j</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fma</span><span class="p">(</span><span class="n">factor</span><span class="p">,</span><span class="w"> </span><span class="n">upper</span><span class="p">[</span><span class="n">p</span><span class="p">][</span><span class="n">j</span><span class="p">],</span><span class="w"> </span><span class="n">row</span><span class="p">[</span><span class="n">j</span><span class="p">]);</span>
+<span class="w">            </span><span class="p">});</span>
+<span class="w">          </span><span class="n">psi</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fma</span><span class="p">(</span><span class="n">factor</span><span class="p">,</span><span class="w"> </span><span class="n">psi</span><span class="p">[</span><span class="n">p</span><span class="p">],</span><span class="w"> </span><span class="n">psi</span><span class="p">[</span><span class="n">i</span><span class="p">]);</span>
+<span class="w">        </span><span class="p">});</span>
+<span class="w">      </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">inv_diag</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1.0</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">row</span><span class="p">[</span><span class="n">i</span><span class="p">];</span>
+<span class="w">      </span><span class="n">psi</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">*=</span><span class="w"> </span><span class="n">inv_diag</span><span class="p">;</span>
+<span class="w">      </span><span class="n">StaticFor</span><span class="o">&lt;</span><span class="n">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">ndofs</span><span class="o">&gt;</span><span class="p">(</span>
+<span class="w">        </span><span class="p">[</span><span class="o">&amp;</span><span class="p">](</span><span class="k">auto</span><span class="w"> </span><span class="n">col_index</span><span class="p">)</span>
+<span class="w">        </span><span class="p">{</span>
+<span class="w">          </span><span class="k">constexpr</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">j</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">decltype</span><span class="p">(</span><span class="n">col_index</span><span class="p">)</span><span class="o">::</span><span class="n">value</span><span class="p">;</span>
+<span class="w">          </span><span class="n">upper</span><span class="p">[</span><span class="n">i</span><span class="p">][</span><span class="n">j</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">row</span><span class="p">[</span><span class="n">j</span><span class="p">]</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">inv_diag</span><span class="p">;</span>
+<span class="w">        </span><span class="p">});</span>
+<span class="w">    </span><span class="p">});</span>
+<span class="w">  </span><span class="n">StaticFor</span><span class="o">&lt;</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="n">ndofs</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="o">&gt;</span><span class="p">(</span>
+<span class="w">    </span><span class="p">[</span><span class="o">&amp;</span><span class="p">](</span><span class="k">auto</span><span class="w"> </span><span class="n">reverse_index</span><span class="p">)</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="k">constexpr</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ndofs</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="k">decltype</span><span class="p">(</span><span class="n">reverse_index</span><span class="p">)</span><span class="o">::</span><span class="n">value</span><span class="p">;</span>
+<span class="w">      </span><span class="n">StaticFor</span><span class="o">&lt;</span><span class="n">i</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w"> </span><span class="n">ndofs</span><span class="o">&gt;</span><span class="p">(</span>
+<span class="w">        </span><span class="p">[</span><span class="o">&amp;</span><span class="p">](</span><span class="k">auto</span><span class="w"> </span><span class="n">col_index</span><span class="p">)</span>
+<span class="w">        </span><span class="p">{</span>
+<span class="w">          </span><span class="k">constexpr</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">j</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">decltype</span><span class="p">(</span><span class="n">col_index</span><span class="p">)</span><span class="o">::</span><span class="n">value</span><span class="p">;</span>
+<span class="w">          </span><span class="n">psi</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fma</span><span class="p">(</span><span class="o">-</span><span class="n">upper</span><span class="p">[</span><span class="n">i</span><span class="p">][</span><span class="n">j</span><span class="p">],</span><span class="w"> </span><span class="n">psi</span><span class="p">[</span><span class="n">j</span><span class="p">],</span><span class="w"> </span><span class="n">psi</span><span class="p">[</span><span class="n">i</span><span class="p">]);</span>
+<span class="w">        </span><span class="p">});</span>
+<span class="w">    </span><span class="p">});</span>
+<span class="p">}</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Order access to the geometry table within a tile. When caribou::sync_lanes_needs_sub_group</span>
+<span class="cm"> * is true, every lane of the sub-group must call this function.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \tparam packed_rows See SweepRows.</span>
+<span class="cm"> * \param index Kernel index of the lane.</span>
+<span class="cm"> * \param tile_width Lanes in one tile, used only with packed rows.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="kt">bool</span><span class="w"> </span><span class="n">packed_rows</span><span class="o">&gt;</span>
+<span class="n">__CRB_DEVICE_FUNC__</span><span class="w"> </span><span class="kt">void</span>
+<span class="n">SyncRowTile</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">crb</span><span class="o">::</span><span class="n">Index</span><span class="o">&amp;</span><span class="w"> </span><span class="n">index</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">tile_width</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="p">(</span><span class="n">packed_rows</span><span class="p">)</span>
+<span class="w">    </span><span class="n">index</span><span class="p">.</span><span class="n">sync_lanes</span><span class="p">((</span><span class="n">index</span><span class="p">.</span><span class="n">get_local_id</span><span class="o">&lt;</span><span class="mi">0</span><span class="o">&gt;</span><span class="p">()</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">ROW_WAVE_SIZE</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="o">~</span><span class="p">(</span><span class="n">tile_width</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">),</span><span class="w"> </span><span class="n">tile_width</span><span class="p">);</span>
+<span class="w">  </span><span class="k">else</span>
+<span class="w">    </span><span class="n">index</span><span class="p">.</span><span class="n">sync_sub_group</span><span class="p">();</span>
+<span class="p">}</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Get the dynamic shared memory for one row kernel block, in bytes. A block needs one</span>
+<span class="cm"> * geometry table per tile. Return zero when the kernel uses static storage for unpacked rows.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \tparam shape Cell shape from row_shapes.</span>
+<span class="cm"> * \tparam packed_rows See SweepRows.</span>
+<span class="cm"> * \param tile_width Lanes in one tile (ROW_WAVE_SIZE without packed rows).</span>
+<span class="cm"> * \return Bytes of dynamic shared memory for one block of threshold threads.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="n">CellType</span><span class="w"> </span><span class="n">shape</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">packed_rows</span><span class="o">&gt;</span>
+<span class="kr">inline</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span>
+<span class="n">GetRowSharedBytes</span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">tile_width</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="cp">#if defined(__NVCC__) || defined(__HIPCC__)</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="p">(</span><span class="k">not</span><span class="w"> </span><span class="n">packed_rows</span><span class="p">)</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="cp">#endif</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">WaveMatrices</span><span class="o">&lt;</span><span class="n">shape</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">(</span><span class="n">threshold</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">tile_width</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Sweep one cell, direction, and group with the geometry of the tile in shared memory (AAH and</span>
+<span class="cm"> * CBC). The lanes of a tile have the same cell and direction. They assemble the geometry together</span>
+<span class="cm"> * and then each lane solves the system of its group. Only the face direction test and the upwind</span>
+<span class="cm"> * read are different for AAH and CBC.</span>
+<span class="cm"> *</span>
+<span class="cm"> * When a barrier spans the sub-group, every lane must reach each barrier. Tiles without</span>
+<span class="cm"> * a cell use a valid cell for padding so that their lanes take part too.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \tparam shape Cell shape from row_shapes.</span>
+<span class="cm"> * \tparam k Sweep kind.</span>
+<span class="cm"> * \tparam packed_rows If true, a tile has tile_width lanes and its geometry is in dynamic shared</span>
+<span class="cm"> *         memory. Lanes with a group past the last group are padding. If false, a tile is one</span>
+<span class="cm"> *         wave of ROW_WAVE_SIZE lanes with no padding.</span>
+<span class="cm"> * \tparam time_dependent If true, add the time absorption and the previous angular flux.</span>
+<span class="cm"> * \param index Kernel index of the lane.</span>
+<span class="cm"> * \param args Kernel arguments of the angle set.</span>
+<span class="cm"> * \param cell Cell of the tile.</span>
+<span class="cm"> * \param direction Direction of the tile.</span>
+<span class="cm"> * \param cell_edge_data Face flux entries of the cell.</span>
+<span class="cm"> * \param angle_group_idx Index of the direction and group pair in the angle set.</span>
+<span class="cm"> * \param group_idx Group index in the groupset. A padding lane has a value past the last group.</span>
+<span class="cm"> * \param num_moments Number of flux moments.</span>
+<span class="cm"> * \param tile_width Lanes in one tile, used only with packed rows.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="n">CellType</span><span class="w"> </span><span class="n">shape</span><span class="p">,</span><span class="w"> </span><span class="n">SweepKind</span><span class="w"> </span><span class="n">k</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">packed_rows</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">time_dependent</span><span class="o">&gt;</span>
+<span class="n">__CRB_DEVICE_FUNC__</span><span class="w"> </span><span class="kt">void</span>
+<span class="n">SweepRows</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">crb</span><span class="o">::</span><span class="n">Index</span><span class="o">&amp;</span><span class="w"> </span><span class="n">index</span><span class="p">,</span>
+<span class="w">          </span><span class="k">const</span><span class="w"> </span><span class="n">Arguments</span><span class="o">&lt;</span><span class="n">k</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">args</span><span class="p">,</span>
+<span class="w">          </span><span class="n">CellView</span><span class="o">&amp;</span><span class="w"> </span><span class="n">cell</span><span class="p">,</span>
+<span class="w">          </span><span class="n">DirectionView</span><span class="o">&amp;</span><span class="w"> </span><span class="n">direction</span><span class="p">,</span>
+<span class="w">          </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">*</span><span class="w"> </span><span class="n">cell_edge_data</span><span class="p">,</span>
+<span class="w">          </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">angle_group_idx</span><span class="p">,</span>
+<span class="w">          </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">group_idx</span><span class="p">,</span>
+<span class="w">          </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">num_moments</span><span class="p">,</span>
+<span class="w">          </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">tile_width</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">static_assert</span><span class="p">(</span><span class="n">threshold</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">ROW_WAVE_SIZE</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
+<span class="w">  </span><span class="k">constexpr</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">ndofs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">WaveMatrices</span><span class="o">&lt;</span><span class="n">shape</span><span class="o">&gt;::</span><span class="n">ndofs</span><span class="p">;</span>
+<span class="w">  </span><span class="k">constexpr</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">face_nodes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">WaveMatrices</span><span class="o">&lt;</span><span class="n">shape</span><span class="o">&gt;::</span><span class="n">face_nodes</span><span class="p">;</span>
+<span class="w">  </span><span class="k">constexpr</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">mixed_face_widths</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">GetRowShapeTraits</span><span class="o">&lt;</span><span class="n">shape</span><span class="o">&gt;</span><span class="p">().</span><span class="n">HasMixedFaces</span><span class="p">();</span>
+<span class="w">  </span><span class="k">auto</span><span class="o">&amp;</span><span class="w"> </span><span class="n">matrices</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="o">&amp;</span><span class="p">]()</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">WaveMatrices</span><span class="o">&lt;</span><span class="n">shape</span><span class="o">&gt;&amp;</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="cp">#if defined(__NVCC__) || defined(__HIPCC__)</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="p">(</span><span class="n">packed_rows</span><span class="p">)</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="k">extern</span><span class="w"> </span><span class="n">__shared__</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">shared_rows</span><span class="p">[];</span>
+<span class="w">      </span><span class="kt">void</span><span class="o">*</span><span class="w"> </span><span class="n">storage</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">shared_rows</span><span class="p">;</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">WaveMatrices</span><span class="o">&lt;</span><span class="n">shape</span><span class="o">&gt;*&gt;</span><span class="p">(</span><span class="n">storage</span><span class="p">)[</span><span class="n">index</span><span class="p">.</span><span class="n">get_local_id</span><span class="o">&lt;</span><span class="mi">0</span><span class="o">&gt;</span><span class="p">()</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">tile_width</span><span class="p">];</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">else</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="n">__shared__</span><span class="w"> </span><span class="n">WaveMatrices</span><span class="o">&lt;</span><span class="n">shape</span><span class="o">&gt;</span><span class="w"> </span><span class="n">wave_matrices</span><span class="p">[</span><span class="n">threshold</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">ROW_WAVE_SIZE</span><span class="p">];</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">wave_matrices</span><span class="p">[</span><span class="n">index</span><span class="p">.</span><span class="n">get_local_id</span><span class="o">&lt;</span><span class="mi">0</span><span class="o">&gt;</span><span class="p">()</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">ROW_WAVE_SIZE</span><span class="p">];</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="cp">#else</span>
+<span class="w">    </span><span class="kt">void</span><span class="o">*</span><span class="w"> </span><span class="n">storage</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">index</span><span class="p">.</span><span class="n">get_shared_mem</span><span class="p">();</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">WaveMatrices</span><span class="o">&lt;</span><span class="n">shape</span><span class="o">&gt;*&gt;</span><span class="p">(</span>
+<span class="w">      </span><span class="n">storage</span><span class="p">)[</span><span class="n">index</span><span class="p">.</span><span class="n">get_local_id</span><span class="o">&lt;</span><span class="mi">0</span><span class="o">&gt;</span><span class="p">()</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="p">(</span><span class="n">packed_rows</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">tile_width</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">ROW_WAVE_SIZE</span><span class="p">)];</span>
+<span class="cp">#endif</span>
+<span class="w">  </span><span class="p">}();</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="p">(</span><span class="k">not</span><span class="w"> </span><span class="n">packed_rows</span><span class="p">)</span>
+<span class="w">    </span><span class="n">tile_width</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ROW_WAVE_SIZE</span><span class="p">;</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">lane</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">index</span><span class="p">.</span><span class="n">get_local_id</span><span class="o">&lt;</span><span class="mi">0</span><span class="o">&gt;</span><span class="p">()</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="p">(</span><span class="n">tile_width</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">active_group</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">not</span><span class="w"> </span><span class="n">packed_rows</span><span class="w"> </span><span class="k">or</span><span class="w"> </span><span class="n">group_idx</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">args</span><span class="p">.</span><span class="n">groupset_size</span><span class="p">;</span>
+<span class="w">  </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">entry</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">lane</span><span class="p">;</span><span class="w"> </span><span class="n">entry</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">ndofs</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">ndofs</span><span class="p">;</span><span class="w"> </span><span class="n">entry</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">tile_width</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">gm</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">cell</span><span class="p">.</span><span class="n">GM_data</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">4</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">entry</span><span class="p">);</span>
+<span class="w">    </span><span class="n">matrices</span><span class="p">.</span><span class="n">mass</span><span class="p">[</span><span class="n">entry</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">ndofs</span><span class="p">][</span><span class="n">entry</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">ndofs</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">gm</span><span class="p">[</span><span class="mi">3</span><span class="p">];</span>
+<span class="w">    </span><span class="n">matrices</span><span class="p">.</span><span class="n">streaming</span><span class="p">[</span><span class="n">entry</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">ndofs</span><span class="p">][</span><span class="n">entry</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">ndofs</span><span class="p">]</span><span class="w"> </span><span class="o">=</span>
+<span class="w">      </span><span class="n">direction</span><span class="p">.</span><span class="n">omega</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">gm</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">direction</span><span class="p">.</span><span class="n">omega</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">gm</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">direction</span><span class="p">.</span><span class="n">omega</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">gm</span><span class="p">[</span><span class="mi">2</span><span class="p">];</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="w">  </span><span class="n">SyncRowTile</span><span class="o">&lt;</span><span class="n">packed_rows</span><span class="o">&gt;</span><span class="p">(</span><span class="n">index</span><span class="p">,</span><span class="w"> </span><span class="n">tile_width</span><span class="p">);</span>
+
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">psi</span><span class="p">[</span><span class="n">ndofs</span><span class="p">]{};</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">tau</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.0</span><span class="p">;</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">active_group</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">source</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">LoadCellSource</span><span class="o">&lt;</span><span class="n">ndofs</span><span class="o">&gt;</span><span class="p">(</span><span class="n">args</span><span class="p">,</span><span class="w"> </span><span class="n">cell</span><span class="p">,</span><span class="w"> </span><span class="n">direction</span><span class="p">,</span><span class="w"> </span><span class="n">group_idx</span><span class="p">,</span><span class="w"> </span><span class="n">num_moments</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="p">(</span><span class="n">time_dependent</span><span class="p">)</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="n">tau</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">TimeAbsorption</span><span class="p">(</span><span class="n">cell</span><span class="p">,</span><span class="w"> </span><span class="n">group_idx</span><span class="p">,</span><span class="w"> </span><span class="n">args</span><span class="p">);</span>
+<span class="w">      </span><span class="n">AddTimeSource</span><span class="p">(</span><span class="n">source</span><span class="p">,</span><span class="w"> </span><span class="n">cell</span><span class="p">,</span><span class="w"> </span><span class="n">angle_group_idx</span><span class="p">,</span><span class="w"> </span><span class="n">tau</span><span class="p">,</span><span class="w"> </span><span class="n">args</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="k">_Pragma</span><span class="p">(</span><span class="s">"unroll"</span><span class="p">)</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">ndofs</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">i</span><span class="p">)</span>
+<span class="w">      </span><span class="k">_Pragma</span><span class="p">(</span><span class="s">"unroll"</span><span class="p">)</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">j</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">j</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">ndofs</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">j</span><span class="p">)</span><span class="w"> </span><span class="n">psi</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="w"> </span><span class="o">=</span>
+<span class="w">        </span><span class="n">fma</span><span class="p">(</span><span class="n">matrices</span><span class="p">.</span><span class="n">mass</span><span class="p">[</span><span class="n">i</span><span class="p">][</span><span class="n">j</span><span class="p">],</span><span class="w"> </span><span class="n">source</span><span class="p">[</span><span class="n">j</span><span class="p">],</span><span class="w"> </span><span class="n">psi</span><span class="p">[</span><span class="n">i</span><span class="p">]);</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="c1">// All tiles in a sub-group must reach the same barriers even on different inflow faces.</span>
+<span class="w">  </span><span class="k">constexpr</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">all_faces</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">crb</span><span class="o">::</span><span class="n">sync_lanes_needs_sub_group</span><span class="p">;</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">face_node_offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">f</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">f</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">cell</span><span class="p">.</span><span class="n">num_faces</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">f</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="n">FaceView</span><span class="w"> </span><span class="n">face</span><span class="p">;</span>
+<span class="w">    </span><span class="n">cell</span><span class="p">.</span><span class="n">GetFaceView</span><span class="p">(</span><span class="n">face</span><span class="p">,</span><span class="w"> </span><span class="n">f</span><span class="p">);</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">width</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">mixed_face_widths</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">face</span><span class="p">.</span><span class="n">num_face_nodes</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">face_nodes</span><span class="p">;</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">face_index</span><span class="w"> </span><span class="o">=</span>
+<span class="w">      </span><span class="n">GetFaceFluxIndex</span><span class="o">&lt;</span><span class="n">k</span><span class="o">&gt;</span><span class="p">(</span><span class="n">cell_edge_data</span><span class="p">,</span><span class="w"> </span><span class="n">f</span><span class="p">,</span><span class="w"> </span><span class="n">mixed_face_widths</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">face_node_offset</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">f</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">face_nodes</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="p">(</span><span class="n">mixed_face_widths</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="n">k</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">SweepKind</span><span class="o">::</span><span class="n">AAH</span><span class="p">)</span>
+<span class="w">      </span><span class="n">face_node_offset</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">width</span><span class="p">;</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">incoming</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">MatchesFaceDirection</span><span class="o">&lt;</span><span class="nb">false</span><span class="p">,</span><span class="w"> </span><span class="n">k</span><span class="o">&gt;</span><span class="p">(</span><span class="n">face_index</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">not</span><span class="w"> </span><span class="n">all_faces</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="k">not</span><span class="w"> </span><span class="n">incoming</span><span class="p">)</span>
+<span class="w">      </span><span class="k">continue</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">double</span><span class="w"> </span><span class="n">mu</span><span class="p">;</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="p">(</span><span class="n">ndofs</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">max_register_resident_dofs</span><span class="p">)</span>
+<span class="w">      </span><span class="n">mu</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">CosineRoundingSecondProduct</span><span class="p">(</span><span class="n">direction</span><span class="p">,</span><span class="w"> </span><span class="n">face</span><span class="p">);</span>
+<span class="w">    </span><span class="k">else</span>
+<span class="w">      </span><span class="n">mu</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">DirectionCosine</span><span class="p">(</span><span class="n">direction</span><span class="p">,</span><span class="w"> </span><span class="n">face</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">not</span><span class="w"> </span><span class="n">all_faces</span><span class="w"> </span><span class="k">or</span><span class="w"> </span><span class="n">incoming</span><span class="p">)</span>
+<span class="w">      </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">auto</span><span class="w"> </span><span class="n">entry</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">lane</span><span class="p">;</span><span class="w"> </span><span class="n">entry</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">width</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">width</span><span class="p">;</span><span class="w"> </span><span class="n">entry</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">tile_width</span><span class="p">)</span>
+<span class="w">      </span><span class="p">{</span>
+<span class="w">        </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">fi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">entry</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">width</span><span class="p">;</span>
+<span class="w">        </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">fj</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">entry</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">width</span><span class="p">;</span>
+<span class="w">        </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">face</span><span class="p">.</span><span class="n">cell_mapping_data</span><span class="p">[</span><span class="n">fi</span><span class="p">];</span>
+<span class="w">        </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">j</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">face</span><span class="p">.</span><span class="n">cell_mapping_data</span><span class="p">[</span><span class="n">fj</span><span class="p">];</span>
+<span class="w">        </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">surface_mass</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">face</span><span class="p">.</span><span class="n">M_surf_data</span><span class="p">[</span><span class="n">entry</span><span class="p">];</span>
+<span class="w">        </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">weight</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">-</span><span class="n">mu</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">surface_mass</span><span class="p">;</span>
+<span class="w">        </span><span class="n">matrices</span><span class="p">.</span><span class="n">face_weight</span><span class="p">[</span><span class="n">fi</span><span class="p">][</span><span class="n">fj</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">weight</span><span class="p">;</span>
+<span class="w">        </span><span class="n">matrices</span><span class="p">.</span><span class="n">streaming</span><span class="p">[</span><span class="n">i</span><span class="p">][</span><span class="n">j</span><span class="p">]</span><span class="w"> </span><span class="o">=</span>
+<span class="w">          </span><span class="n">AddFaceCouplingToEntry</span><span class="p">(</span><span class="n">matrices</span><span class="p">.</span><span class="n">streaming</span><span class="p">[</span><span class="n">i</span><span class="p">][</span><span class="n">j</span><span class="p">],</span><span class="w"> </span><span class="n">mu</span><span class="p">,</span><span class="w"> </span><span class="n">surface_mass</span><span class="p">,</span><span class="w"> </span><span class="n">weight</span><span class="p">);</span>
+<span class="w">      </span><span class="p">}</span>
+<span class="w">    </span><span class="n">SyncRowTile</span><span class="o">&lt;</span><span class="n">packed_rows</span><span class="o">&gt;</span><span class="p">(</span><span class="n">index</span><span class="p">,</span><span class="w"> </span><span class="n">tile_width</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">active_group</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="p">(</span><span class="k">not</span><span class="w"> </span><span class="n">all_faces</span><span class="w"> </span><span class="k">or</span><span class="w"> </span><span class="n">incoming</span><span class="p">))</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">upwind</span><span class="w"> </span><span class="o">=</span>
+<span class="w">        </span><span class="n">ReadIncomingFace</span><span class="o">&lt;</span><span class="n">face_nodes</span><span class="o">&gt;</span><span class="p">(</span><span class="n">args</span><span class="p">,</span><span class="w"> </span><span class="n">face_index</span><span class="p">,</span><span class="w"> </span><span class="n">f</span><span class="p">,</span><span class="w"> </span><span class="n">width</span><span class="p">,</span><span class="w"> </span><span class="n">angle_group_idx</span><span class="p">,</span><span class="w"> </span><span class="n">group_idx</span><span class="p">);</span>
+<span class="w">      </span><span class="k">_Pragma</span><span class="p">(</span><span class="s">"unroll"</span><span class="p">)</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">fi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">fi</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">face_nodes</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">fi</span><span class="p">)</span>
+<span class="w">      </span><span class="p">{</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="p">(</span><span class="n">mixed_face_widths</span><span class="p">)</span>
+<span class="w">          </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">fi</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="n">width</span><span class="p">)</span>
+<span class="w">            </span><span class="k">break</span><span class="p">;</span>
+<span class="w">        </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">face</span><span class="p">.</span><span class="n">cell_mapping_data</span><span class="p">[</span><span class="n">fi</span><span class="p">];</span>
+<span class="w">        </span><span class="kt">double</span><span class="w"> </span><span class="n">value</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ValueAtIndex</span><span class="o">&lt;</span><span class="n">ndofs</span><span class="p">,</span><span class="w"> </span><span class="nb">true</span><span class="o">&gt;</span><span class="p">(</span><span class="n">psi</span><span class="p">,</span><span class="w"> </span><span class="n">i</span><span class="p">);</span>
+<span class="w">        </span><span class="k">_Pragma</span><span class="p">(</span><span class="s">"unroll"</span><span class="p">)</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">fj</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">fj</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">face_nodes</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">fj</span><span class="p">)</span>
+<span class="w">        </span><span class="p">{</span>
+<span class="w">          </span><span class="k">if</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="p">(</span><span class="n">mixed_face_widths</span><span class="p">)</span>
+<span class="w">            </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">fj</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="n">width</span><span class="p">)</span>
+<span class="w">              </span><span class="k">break</span><span class="p">;</span>
+<span class="w">          </span><span class="n">value</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fma</span><span class="p">(</span><span class="n">upwind</span><span class="p">[</span><span class="n">fj</span><span class="p">],</span><span class="w"> </span><span class="n">matrices</span><span class="p">.</span><span class="n">face_weight</span><span class="p">[</span><span class="n">fi</span><span class="p">][</span><span class="n">fj</span><span class="p">],</span><span class="w"> </span><span class="n">value</span><span class="p">);</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">        </span><span class="k">_Pragma</span><span class="p">(</span><span class="s">"unroll"</span><span class="p">)</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">r</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">r</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">ndofs</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">r</span><span class="p">)</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">r</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">i</span><span class="p">)</span><span class="w"> </span><span class="n">psi</span><span class="p">[</span><span class="n">r</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">value</span><span class="p">;</span>
+<span class="w">      </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="c1">// Wait for all lanes to finish reading the weights before any lane writes the next face.</span>
+<span class="w">    </span><span class="n">SyncRowTile</span><span class="o">&lt;</span><span class="n">packed_rows</span><span class="o">&gt;</span><span class="p">(</span><span class="n">index</span><span class="p">,</span><span class="w"> </span><span class="n">tile_width</span><span class="p">);</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">not</span><span class="w"> </span><span class="n">active_group</span><span class="p">)</span>
+<span class="w">    </span><span class="k">return</span><span class="p">;</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">sigma_t</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">cell</span><span class="p">.</span><span class="n">total_xs</span><span class="p">[</span><span class="n">args</span><span class="p">.</span><span class="n">groupset_start</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">group_idx</span><span class="p">];</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="p">(</span><span class="n">time_dependent</span><span class="p">)</span>
+<span class="w">    </span><span class="n">sigma_t</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">tau</span><span class="p">;</span>
+<span class="w">  </span><span class="n">SolveRows</span><span class="p">(</span><span class="n">matrices</span><span class="p">,</span><span class="w"> </span><span class="n">sigma_t</span><span class="p">,</span><span class="w"> </span><span class="n">psi</span><span class="p">);</span>
+<span class="w">  </span><span class="n">WritePsiToFludsAndOutflow</span><span class="o">&lt;</span><span class="n">ndofs</span><span class="p">,</span><span class="w"> </span><span class="n">k</span><span class="p">,</span><span class="w"> </span><span class="nb">true</span><span class="o">&gt;</span><span class="p">(</span>
+<span class="w">    </span><span class="n">psi</span><span class="p">,</span><span class="w"> </span><span class="n">cell</span><span class="p">,</span><span class="w"> </span><span class="n">direction</span><span class="p">,</span><span class="w"> </span><span class="n">cell_edge_data</span><span class="p">,</span><span class="w"> </span><span class="n">angle_group_idx</span><span class="p">,</span><span class="w"> </span><span class="n">group_idx</span><span class="p">,</span><span class="w"> </span><span class="n">args</span><span class="p">);</span>
+<span class="w">  </span><span class="n">ComputePhi</span><span class="o">&lt;</span><span class="n">ndofs</span><span class="p">,</span><span class="w"> </span><span class="n">k</span><span class="o">&gt;</span><span class="p">(</span><span class="n">psi</span><span class="p">,</span><span class="w"> </span><span class="n">cell</span><span class="p">,</span><span class="w"> </span><span class="n">direction</span><span class="p">,</span><span class="w"> </span><span class="n">group_idx</span><span class="p">,</span><span class="w"> </span><span class="n">num_moments</span><span class="p">,</span><span class="w"> </span><span class="n">args</span><span class="p">);</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">args</span><span class="p">.</span><span class="n">saved_psi</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">)</span>
+<span class="w">    </span><span class="n">SaveAngularFlux</span><span class="o">&lt;</span><span class="n">ndofs</span><span class="p">,</span><span class="w"> </span><span class="n">k</span><span class="p">,</span><span class="w"> </span><span class="n">time_dependent</span><span class="o">&gt;</span><span class="p">(</span><span class="n">psi</span><span class="p">,</span><span class="w"> </span><span class="n">cell</span><span class="p">,</span><span class="w"> </span><span class="n">angle_group_idx</span><span class="p">,</span><span class="w"> </span><span class="n">args</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn::gpu_kernel</span>
+</pre></div>
+</div>
+</section>
+
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023-present, OpenSn team.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

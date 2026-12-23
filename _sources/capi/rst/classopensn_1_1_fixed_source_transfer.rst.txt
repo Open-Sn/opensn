@@ -1,0 +1,17 @@
+.. _exhale_class_classopensn_1_1_fixed_source_transfer:
+
+Class FixedSourceTransfer
+=========================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_source_functions_fixed_source_transfer.h`
+
+
+Class Documentation
+-------------------
+
+
+.. doxygenclass:: opensn::FixedSourceTransfer
+   :project: opensn
+   :members:
+   :protected-members:
+   :undoc-members:

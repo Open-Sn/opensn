@@ -147,7 +147,7 @@
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Device copy of the sources of the right-hand-side scope, in the groupset's block layout, which</span>
 <span class="cm">   * the rebuild after the solve starts from (see WGSContext::device_rebuild_inputs). Created with</span>
-<span class="cm">   * device vectors when the GPU builds sources, and current when rhs_sources_current_ is set.</span>
+<span class="cm">   * device vectors when the GPU builds sources. Only the solve that saved them can reuse them.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="n">Vec</span><span class="w"> </span><span class="n">rhs_sources_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">rhs_sources_current_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>

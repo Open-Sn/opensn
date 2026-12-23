@@ -1,0 +1,14 @@
+.. _exhale_variable_namespaceopensn_1_1cbcd__rows_1adeca58535fae015e390063d57c908046:
+
+Variable opensn::cbcd_rows::node_bits
+=====================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_fluds_cbcd_face_rows.h`
+
+
+Variable Documentation
+----------------------
+
+
+.. doxygenvariable:: opensn::cbcd_rows::node_bits
+   :project: opensn

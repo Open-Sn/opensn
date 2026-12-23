@@ -30,6 +30,8 @@ Includes
 --------
 
 
+- ``atomic``
+
 - ``cassert``
 
 - ``cstddef``
@@ -37,6 +39,8 @@ Includes
 - ``cstdint``
 
 - ``framework/simd/simd_allocator.h`` (:ref:`file_framework_simd_simd_allocator.h`)
+
+- ``memory`` (:ref:`file_framework_utils_memory.h`)
 
 - ``span``
 
@@ -59,8 +63,6 @@ Included By
 - :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_chunks_sweep_chunk.h`
 
 - :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_compute_lbs_compute.h`
-
-- :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_device_carrier_material_source_carrier.h`
 
 - :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_device_device_vector_mirror.h`
 

@@ -876,6 +876,9 @@ that callback.</p>
 </dd>
 </dl>
 <p class="rubric">Notes</p>
+<p>A GPU angle set may reflect onto itself when each direction maps to itself.
+Each such direction must satisfy <span class="math notranslate nohighlight">\(|\Omega \cdot n| \le 10^{-12}\)</span> for every face of the
+reflecting boundary.</p>
 <p>Mode transitions via <a class="reference internal" href="pyopensn.solver.LBSProblem.html#pyopensn.solver.LBSProblem.SetAdjoint" title="pyopensn.solver.LBSProblem.SetAdjoint"><code class="xref py py-meth docutils literal notranslate"><span class="pre">LBSProblem.SetAdjoint()</span></code></a> clear isotropic and arbitrary boundaries,
 which become vacuum, and keep vacuum and reflecting boundaries. Apply the boundary sources of
 the new mode with this method before solving.</p>
@@ -932,8 +935,8 @@ internals (sweep chunk mode and source-function) while preserving user boundary
 conditions and fixed sources.</p>
 <p>Requires <code class="docutils literal notranslate"><span class="pre">options.save_angular_flux=True</span></code> at problem creation and <code class="docutils literal notranslate"><span class="pre">VELOCITY</span></code> or
 <code class="docutils literal notranslate"><span class="pre">INV_VELOCITY</span></code> data in every cross section. Not supported for adjoint, curvilinear,
-or uncollided-flux problems, or for GPU problems with <code class="docutils literal notranslate"><span class="pre">sweep_type=&quot;CBC&quot;</span></code>. An
-unsupported request raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> before any state changes.</p>
+or uncollided-flux problems. An unsupported request raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> before any
+state changes.</p>
 <p>This is a collective operation and must be called on all ranks.</p>
 </dd></dl>
 

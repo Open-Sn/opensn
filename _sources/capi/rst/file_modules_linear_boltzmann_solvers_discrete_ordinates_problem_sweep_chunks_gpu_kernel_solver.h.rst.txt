@@ -30,7 +30,13 @@ Includes
 --------
 
 
+- ``array`` (:ref:`file_framework_data_types_byte_array.h`)
+
 - ``caribou/main.hpp``
+
+- ``cstdint``
+
+- ``modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbcd_face_rows.h`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_fluds_cbcd_face_rows.h`)
 
 - ``modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/arguments.h`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_chunks_gpu_kernel_arguments.h`)
 
@@ -40,6 +46,8 @@ Includes
 
 - ``modules/linear_boltzmann_solvers/lbs_problem/device/view/quadrature_view.h`` (:ref:`file_modules_linear_boltzmann_solvers_lbs_problem_device_view_quadrature_view.h`)
 
+- ``type_traits``
+
 
 
 Included By
@@ -47,6 +55,8 @@ Included By
 
 
 - :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_chunks_gpu_kernel_main.h`
+
+- :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_chunks_gpu_kernel_sweep_rows.h`
 
 
 

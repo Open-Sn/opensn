@@ -80,6 +80,8 @@ Classes
 
 - :ref:`exhale_struct_structopensn_1_1_c_b_c___s_p_d_s_1_1_cyclic_ordering`
 
+- :ref:`exhale_struct_structopensn_1_1_c_b_c___s_p_d_s_1_1_device_task_rows`
+
 - :ref:`exhale_struct_structopensn_1_1_c_b_c___s_p_d_s_1_1_host_task_graph`
 
 - :ref:`exhale_struct_structopensn_1_1_c_b_c___s_p_d_s_1_1_local_face_edge`

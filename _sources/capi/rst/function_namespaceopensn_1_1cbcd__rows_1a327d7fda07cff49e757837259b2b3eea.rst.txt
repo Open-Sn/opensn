@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1_1cbcd__rows_1a327d7fda07cff49e757837259b2b3eea:
+
+Template Function opensn::cbcd_rows::Resolve
+============================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_fluds_cbcd_face_rows.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::cbcd_rows::Resolve(Word, const CBCD_FLUDSPointerSet&, std::uint32_t, unsigned int, unsigned int, double *, double *, bool)
+   :project: opensn

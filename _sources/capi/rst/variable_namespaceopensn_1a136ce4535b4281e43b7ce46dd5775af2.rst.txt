@@ -1,0 +1,14 @@
+.. _exhale_variable_namespaceopensn_1a136ce4535b4281e43b7ce46dd5775af2:
+
+Variable opensn::CBCD_NONREFLECTING_OUTPUT
+==========================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_fluds_cbcd_structs.h`
+
+
+Variable Documentation
+----------------------
+
+
+.. doxygenvariable:: opensn::CBCD_NONREFLECTING_OUTPUT
+   :project: opensn

@@ -106,7 +106,6 @@
 <span class="w">  </span><span class="p">{</span>
 <span class="w">    </span><span class="n">A_</span><span class="p">.</span><span class="n">fill</span><span class="p">(</span><span class="mf">0.0</span><span class="p">);</span>
 <span class="w">    </span><span class="n">b_</span><span class="p">.</span><span class="n">fill</span><span class="p">(</span><span class="mf">0.0</span><span class="p">);</span>
-<span class="w">    </span><span class="n">s_</span><span class="p">.</span><span class="n">fill</span><span class="p">(</span><span class="mf">0.0</span><span class="p">);</span>
 <span class="w">  </span><span class="p">}</span>
 
 <span class="w">  </span><span class="c1">/// Get pointer to the linear system matrix.</span>
@@ -115,16 +114,11 @@
 <span class="w">  </span><span class="c1">/// Get poitner to the vector containing the angular flux.</span>
 <span class="w">  </span><span class="k">constexpr</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="nf">b</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">b_</span><span class="p">.</span><span class="n">data</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
 
-<span class="w">  </span><span class="c1">/// Get pointer to the source vector.</span>
-<span class="w">  </span><span class="k">constexpr</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="nf">s</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">s_</span><span class="p">.</span><span class="n">data</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
-
 <span class="k">private</span><span class="o">:</span>
 <span class="w">  </span><span class="c1">/// Linear system matrix.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">array</span><span class="o">&lt;</span><span class="kt">double</span><span class="p">,</span><span class="w"> </span><span class="n">ndofs</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">ndofs</span><span class="o">&gt;</span><span class="w"> </span><span class="n">A_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Vector containing the angular flux.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">array</span><span class="o">&lt;</span><span class="kt">double</span><span class="p">,</span><span class="w"> </span><span class="n">ndofs</span><span class="o">&gt;</span><span class="w"> </span><span class="n">b_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Source.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">array</span><span class="o">&lt;</span><span class="kt">double</span><span class="p">,</span><span class="w"> </span><span class="n">ndofs</span><span class="o">&gt;</span><span class="w"> </span><span class="n">s_</span><span class="p">;</span>
 <span class="p">};</span>
 
 <span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn::gpu_kernel</span>

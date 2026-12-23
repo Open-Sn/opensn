@@ -60,6 +60,8 @@ Classes
 
 - :ref:`exhale_struct_structopensn_1_1_cell_view`
 
+- :ref:`exhale_struct_structopensn_1_1_face_header`
+
 - :ref:`exhale_struct_structopensn_1_1_face_view`
 
 - :ref:`exhale_struct_structopensn_1_1_mesh_view`

@@ -19,5 +19,6 @@ Files
 - :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_outflow_cell_outflow_view.h`
 - :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_outflow_outflow_bank.h`
 - :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_outflow_outflow_carrier.h`
+- :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_outflow_outflow_launch_geometry.h`
 
 

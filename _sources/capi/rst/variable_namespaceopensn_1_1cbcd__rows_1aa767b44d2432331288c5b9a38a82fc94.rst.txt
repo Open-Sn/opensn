@@ -1,0 +1,14 @@
+.. _exhale_variable_namespaceopensn_1_1cbcd__rows_1aa767b44d2432331288c5b9a38a82fc94:
+
+Variable opensn::cbcd_rows::value_mask
+======================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_fluds_cbcd_face_rows.h`
+
+
+Variable Documentation
+----------------------
+
+
+.. doxygenvariable:: opensn::cbcd_rows::value_mask
+   :project: opensn

@@ -159,13 +159,24 @@
 <span class="w">  </span><span class="kt">int</span><span class="w"> </span><span class="nf">MatrixAction</span><span class="p">(</span><span class="n">Mat</span><span class="o">&amp;</span><span class="w"> </span><span class="n">matrix</span><span class="p">,</span><span class="w"> </span><span class="n">Vec</span><span class="o">&amp;</span><span class="w"> </span><span class="n">action_vector</span><span class="p">,</span><span class="w"> </span><span class="n">Vec</span><span class="o">&amp;</span><span class="w"> </span><span class="n">action</span><span class="p">)</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Computes the transport part of the operator action, DL^-1 M S v, entirely on the GPU when the</span>
+<span class="cm">   * Compute the transport part of the operator action, DL^-1 M S v, entirely on the GPU when the</span>
 <span class="cm">   * Krylov vectors live in device memory and the GPU builds the built-in source. The flux part of</span>
-<span class="cm">   * `v` feeds the source kernel directly, the sweep keeps its flux on the device, and only the</span>
-<span class="cm">   * delayed angular unknowns pass through the host. Returns false, changing nothing, when that path</span>
-<span class="cm">   * does not apply.</span>
+<span class="cm">   * `v` feeds the source kernel directly, the sweep keeps its flux on the device, and supported</span>
+<span class="cm">   * delayed banks exchange their entries directly with the vector tail.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param action_vector Krylov vector `v`.</span>
+<span class="cm">   * \param action Destination for the transport part of the action.</span>
+<span class="cm">   * \return True if computed. False, changing nothing, when that path does not apply.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">DeviceTransportAction</span><span class="p">(</span><span class="n">Vec</span><span class="w"> </span><span class="n">action_vector</span><span class="p">,</span><span class="w"> </span><span class="n">Vec</span><span class="w"> </span><span class="n">action</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Sweep into the moment block of out. Stage unsupported delayed angular entries.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param scope Source terms of the sweep, whose source moments are already assembled.</span>
+<span class="cm">   * \param out Device vector for the flux block and the new delayed angular unknowns.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">SweepToDeviceVec</span><span class="p">(</span><span class="n">SourceFlags</span><span class="w"> </span><span class="n">scope</span><span class="p">,</span><span class="w"> </span><span class="n">Vec</span><span class="w"> </span><span class="n">out</span><span class="p">);</span>
 
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Whether a sweep may keep its destination flux on the device. With deterministic sweeps the</span>
@@ -174,20 +185,6 @@
 <span class="cm">   */</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">KeepsSweepFluxOnDevice</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
-<span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Sweeps with the sources of `scope`, keeping the groupset's destination flux on the device at</span>
-<span class="cm">   * DiscreteOrdinatesProblem::GetPhiBlockDevicePtr. The host block of phi_new is left stale. Needs</span>
-<span class="cm">   * KeepsSweepFluxOnDevice().</span>
-<span class="cm">   */</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ApplyInverseTransportOperatorOnDevice</span><span class="p">(</span><span class="n">SourceFlags</span><span class="w"> </span><span class="n">scope</span><span class="p">);</span>
-
-<span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Copies the device flux of the last ApplyInverseTransportOperatorOnDevice into the first local</span>
-<span class="cm">   * entries of the device vector `out`, followed by the new delayed angular unknowns, which pass</span>
-<span class="cm">   * through delayed_staging.</span>
-<span class="cm">   */</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CopySweepResultToDeviceVec</span><span class="p">(</span><span class="n">Vec</span><span class="w"> </span><span class="n">out</span><span class="p">);</span>
-
 <span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">pair</span><span class="o">&lt;</span><span class="kt">int64_t</span><span class="p">,</span><span class="w"> </span><span class="kt">int64_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">GetSystemSize</span><span class="p">()</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
 
 <span class="w">  </span><span class="cm">/**</span>
@@ -195,6 +192,22 @@
 <span class="cm">   * vector x's underlying implementing is always LBS's q_moments_local vextor.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">ApplyInverseTransportOperator</span><span class="p">(</span><span class="n">SourceFlags</span><span class="w"> </span><span class="n">scope</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Assemble the source and apply the transport sweep. Collective.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param scope Source terms to assemble.</span>
+<span class="cm">   * \param require_host_moments Whether to make the resulting source moments current on the host.</span>
+<span class="cm">   * \param rhs_time_term Whether to include the right-hand-side time term, or empty to keep the</span>
+<span class="cm">   *        current setting.</span>
+<span class="cm">   * \param zero_base Whether to start with a zero source base.</span>
+<span class="cm">   * \param fission_scale Optional multiplier for fission production.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">AssembleAndSweep</span><span class="p">(</span><span class="n">SourceFlags</span><span class="w"> </span><span class="n">scope</span><span class="p">,</span>
+<span class="w">                                </span><span class="kt">bool</span><span class="w"> </span><span class="n">require_host_moments</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">,</span>
+<span class="w">                                </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="kt">bool</span><span class="o">&gt;</span><span class="w"> </span><span class="n">rhs_time_term</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">nullopt</span><span class="p">,</span>
+<span class="w">                                </span><span class="kt">bool</span><span class="w"> </span><span class="n">zero_base</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">,</span>
+<span class="w">                                </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">fission_scale</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">nullopt</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
 
 <span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">PostSolveCallback</span><span class="p">()</span><span class="w"> </span><span class="p">{};</span>
 
@@ -276,6 +289,8 @@
 <span class="cm">   * preconditioner stages its vector through krylov_in in the same way.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">device_krylov</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Whether the delayed flux stays on the device: no rank has host-managed reflecting flux.</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">device_delayed_flux</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">delayed_staging</span><span class="p">;</span>
 
 <span class="w">  </span><span class="c1">/// Device blocks that let a rebuild after the solve skip building every source on the host.</span>

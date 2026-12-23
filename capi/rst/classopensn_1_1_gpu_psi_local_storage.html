@@ -103,7 +103,7 @@
 <span class="target" id="classopensn_1_1_gpu_psi_local_storage"></span><span class="k"><span class="pre">class</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GpuPsiLocalStorage</span></span></span><span class="w"> </span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="k"><span class="pre">public</span></span><span class="w"> </span><span class="n"><span class="pre">opensn</span></span><span class="p"><span class="pre">::</span></span><a class="reference internal" href="classopensn_1_1_psi_local_storage.html#_CPPv4N6opensn15PsiLocalStorageE" title="opensn::PsiLocalStorage"><span class="n"><span class="pre">PsiLocalStorage</span></span></a><a class="headerlink" href="#_CPPv4N6opensn18GpuPsiLocalStorageE" title="Link to this definition"></a><br /></dt>
 <dd><p>Angular flux on the device with a host copy, laid out cell &gt; angle set &gt; node &gt; direction &gt; group. </p>
 <p>With O_c the nodes of the local cells before cell c, N_c the nodes of cell c, A the directions and G the groups of the groupset, S the directions of the angle sets before the one holding direction d, n the size of that angle set, and k the position of d in it, group g of direction d at node i of cell c is at O_c * A * G + S * G * N_c + i * n * G + k * G + g. For a fixed node, the threads of a GPU sweep kernel, which enumerate (k, g) of one angle set, write consecutive addresses.</p>
-<p>The host copy is authoritative outside a sweep. A sweep that writes the device values copies them to the host when it ends (CopyToHost). A write through the non-const Get marks the groupset as changed on the host, and CopyToDeviceIfHostChanged uploads it before a sweep reads the device values. With integrated memory (<a class="reference internal" href="classopensn_1_1_l_b_s_problem.html#classopensn_1_1_l_b_s_problem_1af1bd470e0feb82d0c128b708c3a66220"><span class="std std-ref">LBSProblem::HasIntegratedMemory</span></a>) there is no separate host copy: host access goes through the device pointer and the copy functions do nothing. </p>
+<p>A sweep that writes the device values leaves them on the device until an operation reads them on the host. A write through non-const Get marks the device copy stale, and CopyToDeviceIfHostChanged uploads those values before a sweep reads them. With integrated memory (<a class="reference internal" href="classopensn_1_1_l_b_s_problem.html#classopensn_1_1_l_b_s_problem_1af1bd470e0feb82d0c128b708c3a66220"><span class="std std-ref">LBSProblem::HasIntegratedMemory</span></a>), host access uses the device allocation directly. </p>
 <div class="breathe-sectiondef docutils container">
 <p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-functions">Public Functions</p>
 <dl class="cpp function">
@@ -141,6 +141,32 @@
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn18GpuPsiLocalStorage11IsAllocatedENSt6size_tE">
 <span class="target" id="classopensn_1_1_gpu_psi_local_storage_1a3ab602787d7a5e5ad9b80d72c367f3c0"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">IsAllocated</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">groupset_id</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4NK6opensn18GpuPsiLocalStorage11IsAllocatedENSt6size_tE" title="Link to this definition"></a><br /></dt>
 <dd><p>Whether a groupset’s values are allocated. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn18GpuPsiLocalStorage9AdoptFromER15PsiLocalStorageNSt6size_tE">
+<span class="target" id="classopensn_1_1_gpu_psi_local_storage_1a56db6c34b29c3fc02e257f4465fa5bf2"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">AdoptFrom</span></span></span><span class="sig-paren">(</span><a class="reference internal" href="classopensn_1_1_psi_local_storage.html#_CPPv4N6opensn15PsiLocalStorageE" title="opensn::PsiLocalStorage"><span class="n"><span class="pre">PsiLocalStorage</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">scratch</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">groupset_id</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn18GpuPsiLocalStorage9AdoptFromER15PsiLocalStorageNSt6size_tE" title="Link to this definition"></a><br /></dt>
+<dd><p>Publish a scratch groupset’s values. </p>
+<p>The scratch values may change.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>scratch</strong> – Storage with the same groupset layouts and mesh. </p></li>
+<li><p><strong>groupset_id</strong> – Groupset index. </p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn18GpuPsiLocalStorage23MarkDeviceValuesChangedENSt6size_tE">
+<span class="target" id="classopensn_1_1_gpu_psi_local_storage_1a0d31b7152d78e83eb7170d43e3e4dff2"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">MarkDeviceValuesChanged</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">groupset_id</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn18GpuPsiLocalStorage23MarkDeviceValuesChangedENSt6size_tE" title="Link to this definition"></a><br /></dt>
+<dd><p>Mark the host copy stale after asynchronous device writes have completed. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>groupset_id</strong> – Groupset index. </p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">
@@ -201,9 +227,42 @@
 <dd></dd></dl>
 
 <dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn18GpuPsiLocalStorage20HostDataForOverwriteENSt6size_tE">
+<span class="target" id="classopensn_1_1_gpu_psi_local_storage_1a1e8a2f034b5c356f4efd4064b27e4cb3"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="p"><span class="pre">*</span></span><span class="sig-name descname"><span class="n"><span class="pre">HostDataForOverwrite</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">groupset_id</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn18GpuPsiLocalStorage20HostDataForOverwriteENSt6size_tE" title="Link to this definition"></a><br /></dt>
+<dd><p>Return host storage for writing every value, followed by HostValuesChanged. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>groupset_id</strong> – Groupset index. </p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Host storage, which may hold stale values. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn18GpuPsiLocalStorage17HostValuesChangedENSt6size_tE">
 <span class="target" id="classopensn_1_1_gpu_psi_local_storage_1aa147b865d13a6621e4c37f69211e7c6c"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">HostValuesChanged</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">groupset_id</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn18GpuPsiLocalStorage17HostValuesChangedENSt6size_tE" title="Link to this definition"></a><br /></dt>
 <dd><p>Called after the host values of a groupset were written in bulk, to write them through. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn18GpuPsiLocalStorage29FormBDF2StartingStateOnDeviceER15PsiLocalStorageNSt6size_tEd">
+<span class="target" id="classopensn_1_1_gpu_psi_local_storage_1aceff952f19734ed11dc94258edfbe85e"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">FormBDF2StartingStateOnDevice</span></span></span><span class="sig-paren">(</span><a class="reference internal" href="classopensn_1_1_psi_local_storage.html#_CPPv4N6opensn15PsiLocalStorageE" title="opensn::PsiLocalStorage"><span class="n"><span class="pre">PsiLocalStorage</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">history</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">groupset_id</span></span>, <span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">weight</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn18GpuPsiLocalStorage29FormBDF2StartingStateOnDeviceER15PsiLocalStorageNSt6size_tEd" title="Link to this definition"></a><br /></dt>
+<dd><p>Form the BDF2 starting state on the device. </p>
+<p>See FormBDF2StartingState.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>history</strong> – Storage of the older values. </p></li>
+<li><p><strong>groupset_id</strong> – Groupset index. </p></li>
+<li><p><strong>weight</strong> – Extrapolation weight. </p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>True if done, false if a store has no device values or the layouts differ. </p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">

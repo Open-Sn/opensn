@@ -6,6 +6,16 @@ Class AngleAggregation
 - Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_angle_aggregation_angle_aggregation.h`
 
 
+Nested Relationships
+--------------------
+
+
+Nested Types
+************
+
+- :ref:`exhale_class_classopensn_1_1_angle_aggregation_1_1_device_delayed_flux`
+
+
 Class Documentation
 -------------------
 

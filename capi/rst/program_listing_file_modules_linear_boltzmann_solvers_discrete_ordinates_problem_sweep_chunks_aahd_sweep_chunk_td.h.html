@@ -91,7 +91,6 @@
 <span class="cp">#pragma once</span>
 
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/aahd_sweep_chunk.h"</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;memory&gt;</span>
 
 <span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span>
 <span class="p">{</span>
@@ -153,11 +152,8 @@
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">SetDestinationsFromAngularFlux</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">AngleAggregation</span><span class="o">&amp;</span><span class="w"> </span><span class="n">angle_agg</span><span class="p">)</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 
 <span class="k">private</span><span class="o">:</span>
-<span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * With deterministic sweeps, the angular flux psi^{n+1} of each sweep, from which the flux</span>
-<span class="cm">   * moments are rebuilt. Otherwise null.</span>
-<span class="cm">   */</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">unique_ptr</span><span class="o">&lt;</span><span class="n">PsiLocalStorage</span><span class="o">&gt;</span><span class="w"> </span><span class="n">deterministic_psi_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Destination of the endpoint flux psi^{n+1}, with scratch for deterministic sweeps.</span>
+<span class="w">  </span><span class="n">DeviceTransientAngularFlux</span><span class="w"> </span><span class="n">transient_angular_flux_</span><span class="p">;</span>
 <span class="p">};</span>
 
 <span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn</span>

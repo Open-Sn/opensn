@@ -109,6 +109,20 @@
 <span class="k">class</span><span class="w"> </span><span class="nc">AAHD_AngleSet</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="k">public</span><span class="w"> </span><span class="n">AngleSet</span>
 <span class="p">{</span>
 <span class="k">public</span><span class="o">:</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Device AAH angle set with its communicator and device direction indices.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param id Angle-set index in the groupset.</span>
+<span class="cm">   * \param groupset Groupset that owns the angle set.</span>
+<span class="cm">   * \param spds Sweep ordering borrowed for the lifetime of the angle set.</span>
+<span class="cm">   * \param fluds Flux data shared with the angle set.</span>
+<span class="cm">   * \param angle_indices Direction indices in the groupset quadrature.</span>
+<span class="cm">   * \param boundaries Boundary map borrowed for the lifetime of the angle set.</span>
+<span class="cm">   * \param maximum_message_size Maximum MPI message size in bytes.</span>
+<span class="cm">   * \param sweep_communicator Communicator borrowed for the lifetime of the angle set.</span>
+<span class="cm">   * \param use_fused_aao True if a fused scheduler supplies the stream. Otherwise, the angle set</span>
+<span class="cm">   * creates its own stream.</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="n">AAHD_AngleSet</span><span class="p">(</span><span class="kt">size_t</span><span class="w"> </span><span class="n">id</span><span class="p">,</span>
 <span class="w">                </span><span class="k">const</span><span class="w"> </span><span class="n">LBSGroupset</span><span class="o">&amp;</span><span class="w"> </span><span class="n">groupset</span><span class="p">,</span>
 <span class="w">                </span><span class="k">const</span><span class="w"> </span><span class="n">SPDS</span><span class="o">&amp;</span><span class="w"> </span><span class="n">spds</span><span class="p">,</span>
@@ -116,7 +130,8 @@
 <span class="w">                </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">size_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">angle_indices</span><span class="p">,</span>
 <span class="w">                </span><span class="n">std</span><span class="o">::</span><span class="n">map</span><span class="o">&lt;</span><span class="kt">uint64_t</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">SweepBoundary</span><span class="o">&gt;&gt;&amp;</span><span class="w"> </span><span class="n">boundaries</span><span class="p">,</span>
 <span class="w">                </span><span class="kt">int</span><span class="w"> </span><span class="n">maximum_message_size</span><span class="p">,</span>
-<span class="w">                </span><span class="k">const</span><span class="w"> </span><span class="n">SweepCommunicator</span><span class="o">&amp;</span><span class="w"> </span><span class="n">sweep_communicator</span><span class="p">);</span>
+<span class="w">                </span><span class="k">const</span><span class="w"> </span><span class="n">SweepCommunicator</span><span class="o">&amp;</span><span class="w"> </span><span class="n">sweep_communicator</span><span class="p">,</span>
+<span class="w">                </span><span class="kt">bool</span><span class="w"> </span><span class="n">use_fused_aao</span><span class="p">);</span>
 
 <span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">Stream</span><span class="o">&amp;</span><span class="w"> </span><span class="nf">GetStream</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">stream_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
@@ -131,6 +146,14 @@
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">PrepostReceives</span><span class="p">();</span>
 
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">IsReady</span><span class="p">();</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Test readiness while predecessor angle sets can finish on pool workers.</span>
+<span class="cm">   * Synchronize dependency-counter reads with AngleSetAdvance's decrements.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \return True if the upstream flux has arrived and all predecessor angle sets have finished.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">IsReadyForThreadedSweep</span><span class="p">();</span>
 
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">WaitForDownstreamAndDelayed</span><span class="p">();</span>
 
@@ -211,7 +234,10 @@
 <span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">mutex</span><span class="w"> </span><span class="n">m</span><span class="p">;</span>
 
 <span class="k">protected</span><span class="o">:</span>
-<span class="w">  </span><span class="c1">/// Associated CUDA stream.</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Stream for unfused sweeps.</span>
+<span class="cm">   * Fused sweeps use the scheduler's lane streams.</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">Stream</span><span class="w"> </span><span class="n">stream_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">crb</span><span class="o">::</span><span class="n">Stream</span><span class="o">::</span><span class="n">get_null_stream</span><span class="p">();</span>
 
 <span class="w">  </span><span class="c1">/// Asynchronous communicator.</span>

@@ -92,6 +92,8 @@
 <section id="nested-types">
 <h3>Nested Types<a class="headerlink" href="#nested-types" title="Link to this heading"></a></h3>
 <ul class="simple">
+<li><p><a class="reference internal" href="structopensn_1_1_sweep_w_g_s_context_1_1_source_assembly.html#exhale-struct-structopensn-1-1-sweep-w-g-s-context-1-1-source-assembly"><span class="std std-ref">Struct SweepWGSContext::SourceAssembly</span></a></p></li>
+<li><p><a class="reference internal" href="structopensn_1_1_sweep_w_g_s_context_1_1_sweep_request.html#exhale-struct-structopensn-1-1-sweep-w-g-s-context-1-1-sweep-request"><span class="std std-ref">Struct SweepWGSContext::SweepRequest</span></a></p></li>
 <li><p><a class="reference internal" href="structopensn_1_1_sweep_w_g_s_context_1_1_sweep_stats.html#exhale-struct-structopensn-1-1-sweep-w-g-s-context-1-1-sweep-stats"><span class="std std-ref">Struct SweepWGSContext::SweepStats</span></a></p></li>
 </ul>
 </section>
@@ -136,6 +138,24 @@
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn15SweepWGSContext29ApplyInverseTransportOperatorE11SourceFlags">
 <span class="target" id="structopensn_1_1_sweep_w_g_s_context_1a78a176fb6bfbb4eebab14b795c35032b"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ApplyInverseTransportOperator</span></span></span><span class="sig-paren">(</span><a class="reference internal" href="structopensn_1_1_source_flags.html#_CPPv4N6opensn11SourceFlagsE" title="opensn::SourceFlags"><span class="n"><span class="pre">SourceFlags</span></span></a><span class="w"> </span><span class="n sig-param"><span class="pre">scope</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn15SweepWGSContext29ApplyInverseTransportOperatorE11SourceFlags" title="Link to this definition"></a><br /></dt>
 <dd><p>This operation applies the inverse of the transform operator in the form Ay = x where the the vector x’s underlying implementing is always LBS’s q_moments_local vextor. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn15SweepWGSContext16AssembleAndSweepE11SourceFlagsbNSt8optionalIbEEbNSt8optionalIdEE">
+<span class="target" id="structopensn_1_1_sweep_w_g_s_context_1ae5ac159d472e1131cb25e1f0c7789897"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">AssembleAndSweep</span></span></span><span class="sig-paren">(</span><a class="reference internal" href="structopensn_1_1_source_flags.html#_CPPv4N6opensn11SourceFlagsE" title="opensn::SourceFlags"><span class="n"><span class="pre">SourceFlags</span></span></a><span class="w"> </span><span class="n sig-param"><span class="pre">scope</span></span>, <span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">require_host_moments</span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">false</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">optional</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">bool</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">rhs_time_term</span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">nullopt</span></span>, <span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">zero_base</span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">false</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">optional</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">fission_scale</span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">nullopt</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn15SweepWGSContext16AssembleAndSweepE11SourceFlagsbNSt8optionalIbEEbNSt8optionalIdEE" title="Link to this definition"></a><br /></dt>
+<dd><p>Assemble the requested groupset source and apply the inverse transport operator. </p>
+<p>All ranks in the problem communicator must call this function.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>scope</strong> – Source terms to assemble. </p></li>
+<li><p><strong>require_host_moments</strong> – Whether to make the resulting source moments current on the host. </p></li>
+<li><p><strong>rhs_time_term</strong> – Optional setting for including the time-discretization term on the right-hand side. </p></li>
+<li><p><strong>zero_base</strong> – Whether to start with a zero source base. </p></li>
+<li><p><strong>fission_scale</strong> – Optional multiplier for fission production. </p></li>
+</ul>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">
@@ -211,6 +231,12 @@
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn15SweepWGSContext10SweepStats10num_sweepsE">
 <span class="target" id="structopensn_1_1_sweep_w_g_s_context_1_1_sweep_stats_1a0db99860aadbcd470f72b9e40f385d5d"></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">num_sweeps</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">0</span></span><a class="headerlink" href="#_CPPv4N6opensn15SweepWGSContext10SweepStats10num_sweepsE" title="Link to this definition"></a><br /></dt>
 <dd></dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn15SweepWGSContext10SweepStats14num_rhs_reusesE">
+<span class="target" id="structopensn_1_1_sweep_w_g_s_context_1_1_sweep_stats_1a6ec92ab5877f0a9f102332283e0a43d6"></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">num_rhs_reuses</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">0</span></span><a class="headerlink" href="#_CPPv4N6opensn15SweepWGSContext10SweepStats14num_rhs_reusesE" title="Link to this definition"></a><br /></dt>
+<dd><p>Final sweeps that used the saved right-hand-side sources. </p>
+</dd></dl>
 
 </div>
 </dd></dl>

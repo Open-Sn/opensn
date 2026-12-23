@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1_1outflow__launch_1af41f4c116712893bb36d1579923336d4:
+
+Function opensn::outflow_launch::MaxBlocks
+==========================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_outflow_outflow_launch_geometry.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::outflow_launch::MaxBlocks()
+   :project: opensn

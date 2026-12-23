@@ -1,0 +1,67 @@
+
+.. _file_modules_linear_boltzmann_solvers_lbs_problem_outflow_outflow_launch_geometry.h:
+
+File outflow_launch_geometry.h
+==============================
+
+|exhale_lsh| :ref:`Parent directory <dir_modules_linear_boltzmann_solvers_lbs_problem_outflow>` (``modules/linear_boltzmann_solvers/lbs_problem/outflow``)
+
+.. |exhale_lsh| unicode:: U+021B0 .. UPWARDS ARROW WITH TIP LEFTWARDS
+
+
+.. contents:: Contents
+   :local:
+   :backlinks: none
+
+Definition (``modules/linear_boltzmann_solvers/lbs_problem/outflow/outflow_launch_geometry.h``)
+-----------------------------------------------------------------------------------------------
+
+
+.. toctree::
+   :maxdepth: 1
+
+   program_listing_file_modules_linear_boltzmann_solvers_lbs_problem_outflow_outflow_launch_geometry.h.rst
+
+
+
+
+
+Includes
+--------
+
+
+- ``algorithm``
+
+- ``caribou/main.hpp``
+
+- ``cstddef``
+
+
+
+
+
+
+Namespaces
+----------
+
+
+- :ref:`namespace_opensn`
+
+- :ref:`namespace_opensn__outflow_launch`
+
+
+Functions
+---------
+
+
+- :ref:`exhale_function_namespaceopensn_1_1outflow__launch_1a69c6a6d8f89f7bf99c3ec51df1ec986b`
+
+- :ref:`exhale_function_namespaceopensn_1_1outflow__launch_1af41f4c116712893bb36d1579923336d4`
+
+
+Variables
+---------
+
+
+- :ref:`exhale_variable_namespaceopensn_1_1outflow__launch_1a040820f38eae8ab45b32fb54a74d6899`
+

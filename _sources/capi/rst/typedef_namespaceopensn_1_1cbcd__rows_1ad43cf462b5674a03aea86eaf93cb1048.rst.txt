@@ -1,0 +1,14 @@
+.. _exhale_typedef_namespaceopensn_1_1cbcd__rows_1ad43cf462b5674a03aea86eaf93cb1048:
+
+Typedef opensn::cbcd_rows::Word
+===============================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_fluds_cbcd_face_rows.h`
+
+
+Typedef Documentation
+---------------------
+
+
+.. doxygentypedef:: opensn::cbcd_rows::Word
+   :project: opensn

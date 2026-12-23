@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1_1cbcd__rows_1a5fbfc2accc5e6427777d4b7d92954932:
+
+Function opensn::cbcd_rows::IncomingPermutation
+===============================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_fluds_cbcd_face_rows.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::cbcd_rows::IncomingPermutation(Word, Word)
+   :project: opensn

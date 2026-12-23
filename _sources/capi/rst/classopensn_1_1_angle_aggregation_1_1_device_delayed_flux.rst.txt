@@ -1,0 +1,32 @@
+.. _exhale_class_classopensn_1_1_angle_aggregation_1_1_device_delayed_flux:
+
+Class AngleAggregation::DeviceDelayedFlux
+=========================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_angle_aggregation_angle_aggregation.h`
+
+
+Nested Relationships
+--------------------
+
+This class is a nested type of :ref:`exhale_class_classopensn_1_1_angle_aggregation`.
+
+
+Inheritance Relationships
+-------------------------
+
+Derived Type
+************
+
+- ``public opensn::CBCD_DelayedFlux`` (:ref:`exhale_class_classopensn_1_1_c_b_c_d___delayed_flux`)
+
+
+Class Documentation
+-------------------
+
+
+.. doxygenclass:: opensn::AngleAggregation::DeviceDelayedFlux
+   :project: opensn
+   :members:
+   :protected-members:
+   :undoc-members:

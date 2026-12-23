@@ -84,13 +84,24 @@ Program Listing for File wgs_context.h
      int MatrixAction(Mat& matrix, Vec& action_vector, Vec& action) override;
    
      /**
-      * Computes the transport part of the operator action, DL^-1 M S v, entirely on the GPU when the
+      * Compute the transport part of the operator action, DL^-1 M S v, entirely on the GPU when the
       * Krylov vectors live in device memory and the GPU builds the built-in source. The flux part of
-      * `v` feeds the source kernel directly, the sweep keeps its flux on the device, and only the
-      * delayed angular unknowns pass through the host. Returns false, changing nothing, when that path
-      * does not apply.
+      * `v` feeds the source kernel directly, the sweep keeps its flux on the device, and supported
+      * delayed banks exchange their entries directly with the vector tail.
+      *
+      * \param action_vector Krylov vector `v`.
+      * \param action Destination for the transport part of the action.
+      * \return True if computed. False, changing nothing, when that path does not apply.
       */
      bool DeviceTransportAction(Vec action_vector, Vec action);
+   
+     /**
+      * Sweep into the moment block of out. Stage unsupported delayed angular entries.
+      *
+      * \param scope Source terms of the sweep, whose source moments are already assembled.
+      * \param out Device vector for the flux block and the new delayed angular unknowns.
+      */
+     void SweepToDeviceVec(SourceFlags scope, Vec out);
    
      /**
       * Whether a sweep may keep its destination flux on the device. With deterministic sweeps the
@@ -99,20 +110,6 @@ Program Listing for File wgs_context.h
       */
      bool KeepsSweepFluxOnDevice() const;
    
-     /**
-      * Sweeps with the sources of `scope`, keeping the groupset's destination flux on the device at
-      * DiscreteOrdinatesProblem::GetPhiBlockDevicePtr. The host block of phi_new is left stale. Needs
-      * KeepsSweepFluxOnDevice().
-      */
-     void ApplyInverseTransportOperatorOnDevice(SourceFlags scope);
-   
-     /**
-      * Copies the device flux of the last ApplyInverseTransportOperatorOnDevice into the first local
-      * entries of the device vector `out`, followed by the new delayed angular unknowns, which pass
-      * through delayed_staging.
-      */
-     void CopySweepResultToDeviceVec(Vec out);
-   
      virtual std::pair<int64_t, int64_t> GetSystemSize() = 0;
    
      /**
@@ -120,6 +117,22 @@ Program Listing for File wgs_context.h
       * vector x's underlying implementing is always LBS's q_moments_local vextor.
       */
      virtual void ApplyInverseTransportOperator(SourceFlags scope) = 0;
+   
+     /**
+      * Assemble the source and apply the transport sweep. Collective.
+      *
+      * \param scope Source terms to assemble.
+      * \param require_host_moments Whether to make the resulting source moments current on the host.
+      * \param rhs_time_term Whether to include the right-hand-side time term, or empty to keep the
+      *        current setting.
+      * \param zero_base Whether to start with a zero source base.
+      * \param fission_scale Optional multiplier for fission production.
+      */
+     virtual void AssembleAndSweep(SourceFlags scope,
+                                   bool require_host_moments = false,
+                                   std::optional<bool> rhs_time_term = std::nullopt,
+                                   bool zero_base = false,
+                                   std::optional<double> fission_scale = std::nullopt) = 0;
    
      virtual void PostSolveCallback() {};
    
@@ -201,6 +214,8 @@ Program Listing for File wgs_context.h
       * preconditioner stages its vector through krylov_in in the same way.
       */
      bool device_krylov = false;
+     /// Whether the delayed flux stays on the device: no rank has host-managed reflecting flux.
+     bool device_delayed_flux = false;
      std::vector<double> delayed_staging;
    
      /// Device blocks that let a rebuild after the solve skip building every source on the host.

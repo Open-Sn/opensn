@@ -90,6 +90,7 @@
 
 <span class="cp">#pragma once</span>
 
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_aggregation/flux_version.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_set/angle_set.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/boundary/sweep_boundary.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/spds/spds.h"</span>
@@ -99,6 +100,7 @@
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;memory&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;map&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;set&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;span&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
 
 <span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span>
@@ -176,7 +178,7 @@
 <span class="w">  </span><span class="c1">/// Resets all the outgoing intra-location and inter-location cyclic interfaces.</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="n">ZeroOutgoingDelayedPsi</span><span class="p">();</span>
 
-<span class="w">  </span><span class="c1">/// Resets all the incoming intra-location and inter-location cyclic interfaces.</span>
+<span class="w">  </span><span class="c1">/// Zero the incoming intra-location and inter-location cyclic angular flux.</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ZeroIncomingDelayedPsi</span><span class="p">();</span>
 
 <span class="w">  </span><span class="c1">/// Resets dependencies between anglesets.</span>
@@ -201,8 +203,11 @@
 <span class="w">  </span><span class="p">}</span>
 
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Returns a pair of numbers containing the number of delayed angular unknowns both locally and</span>
-<span class="cm">   * globally, respectively.</span>
+<span class="cm">   * Return the number of delayed angular unknowns.</span>
+<span class="cm">   *</span>
+<span class="cm">   * Call collectively to populate the cache after a change to the delayed layout.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \return Local count and global count.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">pair</span><span class="o">&lt;</span><span class="kt">size_t</span><span class="p">,</span><span class="w"> </span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">GetNumDelayedAngularDOFs</span><span class="p">();</span>
 
@@ -218,6 +223,24 @@
 <span class="w">  </span><span class="c1">/// Assembles angular unknowns into the reference vector.</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">SetNewDelayedAngularDOFsFromArray</span><span class="p">(</span><span class="kt">int64_t</span><span class="o">&amp;</span><span class="w"> </span><span class="n">index</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">x_ref</span><span class="p">);</span>
 
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Copy the CBC lagged banks to a device vector in the same order as the host array.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param destination Device memory with one entry for each lagged value in device storage. Empty</span>
+<span class="cm">   * without device storage.</span>
+<span class="cm">   * \throw std::logic_error If the destination has the wrong size.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CopyNewDelayedAngularDOFsToDevice</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">destination</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Set the CBC lagged banks from a device vector in the same order as the host array.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param source Device memory with one entry for each lagged value in device storage. Empty</span>
+<span class="cm">   * without device storage.</span>
+<span class="cm">   * \throw std::logic_error If the source has the wrong size.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">SetOldDelayedAngularDOFsFromDevice</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">source</span><span class="p">);</span>
+
 <span class="w">  </span><span class="c1">/// Gets the current values of the angular unknowns as an STL vector.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">GetNewDelayedAngularDOFsAsSTLVector</span><span class="p">();</span>
 
@@ -227,7 +250,14 @@
 <span class="w">  </span><span class="c1">/// Gets the current values of the angular unknowns as an STL vector.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">GetOldDelayedAngularDOFsAsSTLVector</span><span class="p">();</span>
 
-<span class="w">  </span><span class="c1">/// Gets the current values of the angular unknowns as an STL vector.</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Set the previous delayed angular flux from a vector in the local delayed-DOF order.</span>
+<span class="cm">   *</span>
+<span class="cm">   * Validate the vector against the rank-local layout without a collective.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param stl_vector Previous delayed angular flux values for this rank.</span>
+<span class="cm">   * \throw std::logic_error If the vector size differs from the local count.</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">SetOldDelayedAngularDOFsFromSTLVector</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">stl_vector</span><span class="p">);</span>
 
 <span class="w">  </span><span class="cm">/**</span>
@@ -275,10 +305,142 @@
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span>
 <span class="w">  </span><span class="n">MapNodalValuesToDelayedAngularDOFs</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">FLUDS</span><span class="o">::</span><span class="n">DelayedFluxCorrection</span><span class="o">&amp;</span><span class="w"> </span><span class="n">nodal_value</span><span class="p">);</span>
 
+<span class="w">  </span><span class="c1">/// Interface to the device layout of lagged angular flux.</span>
+<span class="w">  </span><span class="k">class</span><span class="w"> </span><span class="nc">DeviceDelayedFlux</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">  </span><span class="k">public</span><span class="o">:</span>
+<span class="w">    </span><span class="cm">/**</span>
+<span class="cm">     * Count the lagged values in device storage on this rank.</span>
+<span class="cm">     *</span>
+<span class="cm">     * \return Number of values in one version.</span>
+<span class="cm">     */</span>
+<span class="w">    </span><span class="k">virtual</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">Count</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="cm">/**</span>
+<span class="cm">     * Check whether an angle set has lagged values in device storage.</span>
+<span class="cm">     *</span>
+<span class="cm">     * \param angle_set Angle-set index in the aggregation.</span>
+<span class="cm">     * \return True if the angle set has at least one lagged value.</span>
+<span class="cm">     */</span>
+<span class="w">    </span><span class="k">virtual</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">HasAngleSetValues</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">angle_set</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="cm">/**</span>
+<span class="cm">     * Set the selected version to zero.</span>
+<span class="cm">     *</span>
+<span class="cm">     * \param version Version to clear.</span>
+<span class="cm">     */</span>
+<span class="w">    </span><span class="k">virtual</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">Clear</span><span class="p">(</span><span class="n">FluxVersion</span><span class="w"> </span><span class="n">version</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="cm">/**</span>
+<span class="cm">     * Copy the selected version to the first Count() entries of the host destination.</span>
+<span class="cm">     *</span>
+<span class="cm">     * \param version Version to read.</span>
+<span class="cm">     * \param destination Host memory with at least Count() entries.</span>
+<span class="cm">     */</span>
+<span class="w">    </span><span class="k">virtual</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">Read</span><span class="p">(</span><span class="n">FluxVersion</span><span class="w"> </span><span class="n">version</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">destination</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="cm">/**</span>
+<span class="cm">     * Overwrite the selected version from the first Count() entries of the host source.</span>
+<span class="cm">     *</span>
+<span class="cm">     * \param version Version to overwrite.</span>
+<span class="cm">     * \param source Host memory with at least Count() entries.</span>
+<span class="cm">     */</span>
+<span class="w">    </span><span class="k">virtual</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">Write</span><span class="p">(</span><span class="n">FluxVersion</span><span class="w"> </span><span class="n">version</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">source</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="cm">/**</span>
+<span class="cm">     * Copy the other version into the selected destination version.</span>
+<span class="cm">     *</span>
+<span class="cm">     * \param destination Version to overwrite.</span>
+<span class="cm">     */</span>
+<span class="w">    </span><span class="k">virtual</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">CopyVersion</span><span class="p">(</span><span class="n">FluxVersion</span><span class="w"> </span><span class="n">destination</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="cm">/**</span>
+<span class="cm">     * Read NEW into device memory.</span>
+<span class="cm">     *</span>
+<span class="cm">     * \param destination Device memory with Count() entries.</span>
+<span class="cm">     */</span>
+<span class="w">    </span><span class="k">virtual</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">ReadNewToDevice</span><span class="p">(</span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">destination</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="cm">/**</span>
+<span class="cm">     * Write OLD from device memory.</span>
+<span class="cm">     *</span>
+<span class="cm">     * \param source Device memory with Count() entries.</span>
+<span class="cm">     */</span>
+<span class="w">    </span><span class="k">virtual</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">WriteOldFromDevice</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">source</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="cm">/**</span>
+<span class="cm">     * Add a correction to NEW.</span>
+<span class="cm">     *</span>
+<span class="cm">     * \param correction Correction by cell, face, face node, and group.</span>
+<span class="cm">     */</span>
+<span class="w">    </span><span class="k">virtual</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">Correct</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">FLUDS</span><span class="o">::</span><span class="n">DelayedFluxCorrection</span><span class="o">&amp;</span><span class="w"> </span><span class="n">correction</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="cm">/**</span>
+<span class="cm">     * Tally NEW, or the difference between NEW and OLD if `subtract_old` is true.</span>
+<span class="cm">     *</span>
+<span class="cm">     * \param quadrature Quadrature that supplies the directions and weights.</span>
+<span class="cm">     * \param subtract_old Whether to subtract OLD from NEW.</span>
+<span class="cm">     * \param tally Function that receives the inward partial currents.</span>
+<span class="cm">     */</span>
+<span class="w">    </span><span class="k">virtual</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">Tally</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">AngularQuadrature</span><span class="o">&amp;</span><span class="w"> </span><span class="n">quadrature</span><span class="p">,</span>
+<span class="w">                       </span><span class="kt">bool</span><span class="w"> </span><span class="n">subtract_old</span><span class="p">,</span>
+<span class="w">                       </span><span class="k">const</span><span class="w"> </span><span class="n">FLUDS</span><span class="o">::</span><span class="n">DelayedCurrentTally</span><span class="o">&amp;</span><span class="w"> </span><span class="n">tally</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="k">virtual</span><span class="w"> </span><span class="o">~</span><span class="n">DeviceDelayedFlux</span><span class="p">()</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">default</span><span class="p">;</span>
+<span class="w">  </span><span class="p">};</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Set the device storage and invalidate the delayed count.</span>
+<span class="cm">   * Call on every device CBC rank.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param storage Lagged flux storage that the aggregation owns.</span>
+<span class="cm">   * \throw std::logic_error If the problem uses CSDA.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">SetDeviceDelayedFlux</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">unique_ptr</span><span class="o">&lt;</span><span class="n">DeviceDelayedFlux</span><span class="o">&gt;</span><span class="w"> </span><span class="n">storage</span><span class="p">);</span>
+
 <span class="k">private</span><span class="o">:</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Count the lagged angular flux values owned by this rank.</span>
+<span class="cm">   * \return Local count across the active lagged flux layout.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">GetLocalNumDelayedAngularDOFs</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Get one version of the local delayed angular flux in restart order.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param version Version to read.</span>
+<span class="cm">   * \return One value for each local delayed unknown.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">GetDelayedVector</span><span class="p">(</span><span class="n">FluxVersion</span><span class="w"> </span><span class="n">version</span><span class="p">);</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Set one version of the local delayed angular flux from a vector in restart order.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param version Version to overwrite.</span>
+<span class="cm">   * \param stl_vector One value for each local delayed unknown.</span>
+<span class="cm">   * \throw std::logic_error If the vector size differs from the local count.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">SetDelayedVector</span><span class="p">(</span><span class="n">FluxVersion</span><span class="w"> </span><span class="n">version</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">stl_vector</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Write one version of the local delayed angular flux to an array.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param version Version to read.</span>
+<span class="cm">   * \param index Position before the first value. On return, the position of the last value.</span>
+<span class="cm">   * \param x_ref Array that receives the values.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">AppendDelayedToArray</span><span class="p">(</span><span class="n">FluxVersion</span><span class="w"> </span><span class="n">version</span><span class="p">,</span><span class="w"> </span><span class="kt">int64_t</span><span class="o">&amp;</span><span class="w"> </span><span class="n">index</span><span class="p">,</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">x_ref</span><span class="p">);</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Set one version of the local delayed angular flux from an array.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param version Version to overwrite.</span>
+<span class="cm">   * \param index Position before the first value. On return, the position of the last value.</span>
+<span class="cm">   * \param x_ref Array that holds the values.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">SetDelayedFromArray</span><span class="p">(</span><span class="n">FluxVersion</span><span class="w"> </span><span class="n">version</span><span class="p">,</span><span class="w"> </span><span class="kt">int64_t</span><span class="o">&amp;</span><span class="w"> </span><span class="n">index</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">x_ref</span><span class="p">);</span>
+
 <span class="w">  </span><span class="kt">int</span><span class="w"> </span><span class="n">groupset_id_</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">num_ang_unknowns_avail_</span><span class="p">;</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">pair</span><span class="o">&lt;</span><span class="kt">size_t</span><span class="p">,</span><span class="w"> </span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">number_angular_unknowns_</span><span class="p">;</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Visit host FLUDS banks in restart order, after the reflecting boundaries.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \tparam Visit Callable that accepts a span of values.</span>
+<span class="cm">   * \param version Version to visit.</span>
+<span class="cm">   * \param visit Function to call for each bank.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">class</span><span class="w"> </span><span class="nc">Visit</span><span class="o">&gt;</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="n">VisitHostDelayedFlux</span><span class="p">(</span><span class="n">FluxVersion</span><span class="w"> </span><span class="n">version</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">Visit</span><span class="o">&amp;</span><span class="w"> </span><span class="n">visit</span><span class="p">);</span>
+
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">csda_enabled_</span><span class="p">;</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">Mesh</span><span class="o">&gt;</span><span class="w"> </span><span class="n">grid_</span><span class="p">;</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">AngularQuadrature</span><span class="o">&gt;</span><span class="w"> </span><span class="n">quadrature_</span><span class="p">;</span>
@@ -286,6 +448,8 @@
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">AngleSet</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">angle_set_groups_</span><span class="p">;</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">map</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="p">,</span><span class="w"> </span><span class="n">AngleSet</span><span class="o">*&gt;</span><span class="w"> </span><span class="n">dir_to_angleset_</span><span class="p">;</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">map</span><span class="o">&lt;</span><span class="n">AngleSet</span><span class="o">*</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">set</span><span class="o">&lt;</span><span class="n">AngleSet</span><span class="o">*&gt;&gt;</span><span class="w"> </span><span class="n">following_angle_sets_map_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Device-backed lagged flux implementation when present.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">unique_ptr</span><span class="o">&lt;</span><span class="n">DeviceDelayedFlux</span><span class="o">&gt;</span><span class="w"> </span><span class="n">device_delayed_flux_</span><span class="p">;</span>
 <span class="p">};</span>
 
 <span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn</span>

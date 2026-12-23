@@ -1,0 +1,395 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Program Listing for File cbcd_face_rows.h &mdash; OpenSn 1.0.1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=6a604523" />
+      <link rel="stylesheet" type="text/css" href="../../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
+      <link rel="stylesheet" type="text/css" href="../../_static/pyopensn.css?v=59501074" />
+
+  
+      <script src="../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../_static/documentation_options.js?v=292eb321"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../_static/design-tabs.js?v=fcb327ea"></script>
+      <script src="../../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
+      <script src="../../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
+      <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script src="../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../index.html" class="icon icon-home">
+            OpenSn
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul>
+<li class="toctree-l1"><a class="reference internal" href="../../install/index.html">Quick Install Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../userguide/index.html">OpenSn User Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../theory/index.html">Theory Manual</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../tutorials/index.html">Tutorials</a></li>
+<li class="toctree-l1"><a class="reference internal" href="index.html">C++ API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../pyapi/index.html">Python API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../devguide/index.html">Developer’s Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../appendices/index.html">Appendices</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../gallery/index.html">Gallery</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">OpenSn</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Program Listing for File cbcd_face_rows.h</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="program-listing-for-file-cbcd-face-rows-h">
+<span id="program-listing-file-modules-linear-boltzmann-solvers-discrete-ordinates-problem-sweep-fluds-cbcd-face-rows-h"></span><h1>Program Listing for File cbcd_face_rows.h<a class="headerlink" href="#program-listing-for-file-cbcd-face-rows-h" title="Link to this heading"></a></h1>
+<p>↰ <a class="reference internal" href="file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_fluds_cbcd_face_rows.h.html#file-modules-linear-boltzmann-solvers-discrete-ordinates-problem-sweep-fluds-cbcd-face-rows-h"><span class="std std-ref">Return to documentation for file</span></a> (<code class="docutils literal notranslate"><span class="pre">modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbcd_face_rows.h</span></code>)</p>
+<div class="highlight-cpp notranslate"><div class="highlight"><pre><span></span><span class="c1">// SPDX-FileCopyrightText: 2026 The OpenSn Authors &lt;https://open-sn.github.io/opensn/&gt;</span>
+<span class="c1">// SPDX-License-Identifier: MIT</span>
+
+<span class="cp">#pragma once</span>
+
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbcd_structs.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/utils/error.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;bit&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstddef&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;limits&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;span&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdexcept&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span>
+
+<span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span><span class="o">::</span><span class="nn">cbcd_rows</span>
+<span class="p">{</span>
+
+<span class="k">using</span><span class="w"> </span><span class="n">Word</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="p">;</span>
+<span class="c1">/// Source or destination kind encoded in a face row.</span>
+<span class="k">enum</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">FaceKind</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">Word</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="n">LOCAL</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span><span class="w">            </span><span class="c1">///&lt; Private slot in the local bank.</span>
+<span class="w">  </span><span class="n">RECEIVED_CHAIN</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span><span class="w">   </span><span class="c1">///&lt; Slot of a received face, addressed through its chain.</span>
+<span class="w">  </span><span class="n">RECEIVED_OR_SENT</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="p">,</span><span class="w"> </span><span class="c1">///&lt; Nonlocal face addressed through the launch metadata.</span>
+<span class="w">  </span><span class="n">BOUNDARY</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">3</span><span class="w">          </span><span class="c1">///&lt; Boundary face.</span>
+<span class="p">};</span>
+
+<span class="c1">/// Number of bits in a packed row word.</span>
+<span class="kr">inline</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">word_bits</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">numeric_limits</span><span class="o">&lt;</span><span class="n">Word</span><span class="o">&gt;::</span><span class="n">digits</span><span class="p">;</span>
+<span class="c1">/// Number of bits for the face number within a cell launch, below the chain index.</span>
+<span class="kr">inline</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">node_bits</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">numeric_limits</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint16_t</span><span class="o">&gt;::</span><span class="n">digits</span><span class="p">;</span>
+<span class="c1">/// Number of bits in one packed node position.</span>
+<span class="kr">inline</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">position_bits</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4</span><span class="p">;</span>
+<span class="c1">/// Mask for one position in a packed word.</span>
+<span class="kr">inline</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">Word</span><span class="w"> </span><span class="n">position_mask</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">Word</span><span class="p">{</span><span class="mi">1</span><span class="p">}</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">position_bits</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="c1">/// Number of complete positions in one packed word.</span>
+<span class="kr">inline</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">positions_per_word</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">word_bits</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">position_bits</span><span class="p">;</span>
+<span class="k">static_assert</span><span class="p">(</span><span class="n">positions_per_word</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="n">position_mask</span><span class="p">);</span>
+<span class="c1">/// Flag for an outgoing face.</span>
+<span class="kr">inline</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">Word</span><span class="w"> </span><span class="n">outgoing_bit</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Word</span><span class="p">{</span><span class="mi">1</span><span class="p">}</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="p">(</span><span class="n">word_bits</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
+<span class="c1">/// Bit offset of the encoded face kind.</span>
+<span class="kr">inline</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">kind_shift</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">word_bits</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">3</span><span class="p">;</span>
+<span class="c1">/// Mask for the value below the face kind.</span>
+<span class="kr">inline</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">Word</span><span class="w"> </span><span class="n">value_mask</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">Word</span><span class="p">{</span><span class="mi">1</span><span class="p">}</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">kind_shift</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="c1">/// Number of bits reserved for a chain index.</span>
+<span class="kr">inline</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">chain_bits</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">numeric_limits</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;::</span><span class="n">digits</span><span class="p">;</span>
+<span class="c1">/// Flag for an incoming launch entry that supplies the address of a chain.</span>
+<span class="kr">inline</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">Word</span><span class="w"> </span><span class="n">head_bit</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Word</span><span class="p">{</span><span class="mi">1</span><span class="p">}</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="p">(</span><span class="n">kind_shift</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
+<span class="c1">/// Flag for an outgoing face that writes to a received range of its own cell.</span>
+<span class="kr">inline</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">Word</span><span class="w"> </span><span class="n">same_cell_bit</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Word</span><span class="p">{</span><span class="mi">1</span><span class="p">}</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">chain_bits</span><span class="p">;</span>
+<span class="k">static_assert</span><span class="p">(</span><span class="n">node_bits</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">chain_bits</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">kind_shift</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
+<span class="c1">/// Sentinel word for a face parallel to the sweep direction.</span>
+<span class="kr">inline</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">Word</span><span class="w"> </span><span class="n">parallel</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">numeric_limits</span><span class="o">&lt;</span><span class="n">Word</span><span class="o">&gt;::</span><span class="n">max</span><span class="p">();</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Pack a neighbor's node positions, or the identity on a boundary face.</span>
+<span class="cm"> * \param nodes Number of face nodes. Must be between 1 and positions_per_word.</span>
+<span class="cm"> * \param neighbor Whether the face has a neighbor cell.</span>
+<span class="cm"> * \param positions Position of each face node on the neighbor's face. Unused on a boundary face.</span>
+<span class="cm"> * \param cell Cell ID for the error message.</span>
+<span class="cm"> * \param face Face index for the error message.</span>
+<span class="cm"> * \return Packed positions, with node 0 in the lowest bits.</span>
+<span class="cm"> * \throw std::logic_error If the node count is invalid or the positions are not a permutation.</span>
+<span class="cm"> */</span>
+<span class="kr">inline</span><span class="w"> </span><span class="n">Word</span>
+<span class="nf">PackFacePermutation</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">nodes</span><span class="p">,</span>
+<span class="w">                    </span><span class="kt">bool</span><span class="w"> </span><span class="n">neighbor</span><span class="p">,</span>
+<span class="w">                    </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">short</span><span class="o">&gt;</span><span class="w"> </span><span class="n">positions</span><span class="p">,</span>
+<span class="w">                    </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">cell</span><span class="p">,</span>
+<span class="w">                    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">face</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="n">OpenSnLogicalErrorIf</span><span class="p">(</span><span class="n">nodes</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="k">or</span><span class="w"> </span><span class="n">nodes</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">positions_per_word</span><span class="w"> </span><span class="k">or</span>
+<span class="w">                         </span><span class="p">(</span><span class="n">neighbor</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="n">positions</span><span class="p">.</span><span class="n">size</span><span class="p">()</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">nodes</span><span class="p">),</span>
+<span class="w">                       </span><span class="s">"Device CBC: invalid face node count on cell "</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">to_string</span><span class="p">(</span><span class="n">cell</span><span class="p">)</span><span class="w"> </span><span class="o">+</span>
+<span class="w">                         </span><span class="s">", face "</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">to_string</span><span class="p">(</span><span class="n">face</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s">"."</span><span class="p">);</span>
+
+<span class="w">  </span><span class="n">Word</span><span class="w"> </span><span class="n">permutation</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="n">Word</span><span class="w"> </span><span class="n">seen</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">node</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">node</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">nodes</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">node</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">position</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">neighbor</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">Word</span><span class="o">&gt;</span><span class="p">(</span><span class="n">positions</span><span class="p">[</span><span class="n">node</span><span class="p">])</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">node</span><span class="p">;</span>
+<span class="w">    </span><span class="n">OpenSnLogicalErrorIf</span><span class="p">(</span><span class="n">position</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="n">nodes</span><span class="w"> </span><span class="k">or</span><span class="w"> </span><span class="p">(</span><span class="n">seen</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="p">(</span><span class="n">Word</span><span class="p">{</span><span class="mi">1</span><span class="p">}</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">position</span><span class="p">))</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+<span class="w">                         </span><span class="s">"Device CBC: invalid or repeated face node position on cell "</span><span class="w"> </span><span class="o">+</span>
+<span class="w">                           </span><span class="n">std</span><span class="o">::</span><span class="n">to_string</span><span class="p">(</span><span class="n">cell</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s">", face "</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">to_string</span><span class="p">(</span><span class="n">face</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="s">"."</span><span class="p">);</span>
+<span class="w">    </span><span class="n">seen</span><span class="w"> </span><span class="o">|=</span><span class="w"> </span><span class="n">Word</span><span class="p">{</span><span class="mi">1</span><span class="p">}</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">position</span><span class="p">;</span>
+<span class="w">    </span><span class="n">permutation</span><span class="w"> </span><span class="o">|=</span><span class="w"> </span><span class="n">position</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="p">(</span><span class="n">node</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">position_bits</span><span class="p">);</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">permutation</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Count the words of a face in the outgoing boundary map.</span>
+<span class="cm"> * The entry holds an offset, and a stride for a face with multiple nodes.</span>
+<span class="cm"> * \param num_nodes Number of face nodes.</span>
+<span class="cm"> * \return Number of 64-bit words.</span>
+<span class="cm"> */</span>
+<span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span>
+<span class="nf">BoundaryOutputWords</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_nodes</span><span class="p">)</span><span class="w"> </span><span class="k">noexcept</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">(</span><span class="n">num_nodes</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Encode a face word.</span>
+<span class="cm"> * \param kind Source or destination kind.</span>
+<span class="cm"> * \param value Local node base, chain number, launch face number, or boundary map index.</span>
+<span class="cm"> * \param outgoing Whether the face is outgoing.</span>
+<span class="cm"> * \return Encoded face word.</span>
+<span class="cm"> * \throw std::length_error If the value does not fit its field.</span>
+<span class="cm"> */</span>
+<span class="k">constexpr</span><span class="w"> </span><span class="n">Word</span>
+<span class="nf">Face</span><span class="p">(</span><span class="n">FaceKind</span><span class="w"> </span><span class="n">kind</span><span class="p">,</span><span class="w"> </span><span class="n">Word</span><span class="w"> </span><span class="n">value</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">outgoing</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">value</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">value_mask</span><span class="p">)</span>
+<span class="w">    </span><span class="k">throw</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">length_error</span><span class="p">(</span><span class="s">"Device CBC: a face address exceeds its 61-bit range."</span><span class="p">);</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">Word</span><span class="w"> </span><span class="n">face</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">Word</span><span class="o">&gt;</span><span class="p">(</span><span class="n">kind</span><span class="p">)</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">kind_shift</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="n">value</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="p">(</span><span class="n">outgoing</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">outgoing_bit</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">face</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">parallel</span><span class="p">)</span>
+<span class="w">    </span><span class="k">throw</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">length_error</span><span class="p">(</span><span class="s">"Device CBC: a face address uses the parallel face value."</span><span class="p">);</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">face</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Encode the incoming launch entry that supplies the address of a chain.</span>
+<span class="cm"> * \param chain Chain index in the received chains of the face-slot plan.</span>
+<span class="cm"> * \param ordinal Index of the face among the cell's incoming nonlocal faces.</span>
+<span class="cm"> * \return Encoded incoming face word.</span>
+<span class="cm"> */</span>
+<span class="k">constexpr</span><span class="w"> </span><span class="n">Word</span>
+<span class="nf">IncomingHead</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">chain</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint16_t</span><span class="w"> </span><span class="n">ordinal</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">Face</span><span class="p">(</span><span class="n">FaceKind</span><span class="o">::</span><span class="n">RECEIVED_OR_SENT</span><span class="p">,</span><span class="w"> </span><span class="n">head_bit</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="p">(</span><span class="n">Word</span><span class="p">{</span><span class="n">chain</span><span class="p">}</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">node_bits</span><span class="p">)</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="n">ordinal</span><span class="p">,</span><span class="w"> </span><span class="nb">false</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Encode an outgoing face that writes to a received range of its own cell.</span>
+<span class="cm"> * \param ordinal Index of the received face among the cell's incoming nonlocal faces.</span>
+<span class="cm"> * \return Encoded outgoing face word.</span>
+<span class="cm"> */</span>
+<span class="k">constexpr</span><span class="w"> </span><span class="n">Word</span>
+<span class="nf">SameCellWriter</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint16_t</span><span class="w"> </span><span class="n">ordinal</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">Face</span><span class="p">(</span><span class="n">FaceKind</span><span class="o">::</span><span class="n">RECEIVED_OR_SENT</span><span class="p">,</span><span class="w"> </span><span class="n">same_cell_bit</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="n">ordinal</span><span class="p">,</span><span class="w"> </span><span class="nb">true</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Select the node permutation of an incoming face.</span>
+<span class="cm"> * Local slots use upwind node order.</span>
+<span class="cm"> * Wire payloads already have downwind node order.</span>
+<span class="cm"> * \param face Encoded incoming face word.</span>
+<span class="cm"> * \param permutation Packed node positions on the neighbor's face.</span>
+<span class="cm"> * \return The identity for a received payload, and `permutation` otherwise.</span>
+<span class="cm"> */</span>
+<span class="k">constexpr</span><span class="w"> </span><span class="n">Word</span>
+<span class="nf">IncomingPermutation</span><span class="p">(</span><span class="n">Word</span><span class="w"> </span><span class="n">face</span><span class="p">,</span><span class="w"> </span><span class="n">Word</span><span class="w"> </span><span class="n">permutation</span><span class="p">)</span><span class="w"> </span><span class="k">noexcept</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">constexpr</span><span class="w"> </span><span class="n">Word</span><span class="w"> </span><span class="n">identity</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[]</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="n">Word</span><span class="w"> </span><span class="n">word</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">Word</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">positions_per_word</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">i</span><span class="p">)</span>
+<span class="w">      </span><span class="n">word</span><span class="w"> </span><span class="o">|=</span><span class="w"> </span><span class="n">i</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="p">(</span><span class="n">i</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">position_bits</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">word</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}();</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">FaceKind</span><span class="o">&gt;</span><span class="p">(</span><span class="n">face</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">kind_shift</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">FaceKind</span><span class="o">::</span><span class="n">RECEIVED_OR_SENT</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">identity</span>
+<span class="w">                                                                                 </span><span class="o">:</span><span class="w"> </span><span class="n">permutation</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Check the direction encoded in the face word.</span>
+<span class="cm"> * \tparam outgoing Select outgoing faces when true and incoming faces otherwise.</span>
+<span class="cm"> * \param face Encoded face word.</span>
+<span class="cm"> * \return True if the face is nonparallel and has the selected direction.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="kt">bool</span><span class="w"> </span><span class="n">outgoing</span><span class="o">&gt;</span>
+<span class="k">constexpr</span><span class="w"> </span><span class="kt">bool</span>
+<span class="n">MatchesDirection</span><span class="p">(</span><span class="n">Word</span><span class="w"> </span><span class="n">face</span><span class="p">)</span><span class="w"> </span><span class="k">noexcept</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">face</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">parallel</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="p">((</span><span class="n">face</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">outgoing_bit</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">outgoing</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="c1">/// Borrowed flux address of a face with the stride between its nodes.</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">ResolvedFace</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="c1">/// Device address of the first node's value, or null for an outgoing face without storage.</span>
+<span class="w">  </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">address</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Number of doubles between consecutive nodes.</span>
+<span class="w">  </span><span class="n">Word</span><span class="w"> </span><span class="n">stride</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Resolve the address of a face that has the selected direction.</span>
+<span class="cm"> * For the first component of a chain head, the function also stores the chain address.</span>
+<span class="cm"> * \tparam outgoing Whether the face is outgoing.</span>
+<span class="cm"> * \param face Encoded face word.</span>
+<span class="cm"> * \param fluds Device views with the payload offsets of the cell.</span>
+<span class="cm"> * \param num_face_nodes Number of face nodes.</span>
+<span class="cm"> * \param component Index of the angle and group within the stride.</span>
+<span class="cm"> * \param group Group index in the groupset.</span>
+<span class="cm"> * \param chain_addresses Chain addresses of the angle set.</span>
+<span class="cm"> * \param boundary Boundary flux bank of the groupset.</span>
+<span class="cm"> * \param source_active Whether the sweep applies the boundary sources.</span>
+<span class="cm"> * \return Flux address and node stride. The address is null for a nonreflecting outgoing face.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="kt">bool</span><span class="w"> </span><span class="n">outgoing</span><span class="o">&gt;</span>
+<span class="k">constexpr</span><span class="w"> </span><span class="n">ResolvedFace</span>
+<span class="n">Resolve</span><span class="p">(</span><span class="n">Word</span><span class="w"> </span><span class="n">face</span><span class="p">,</span>
+<span class="w">        </span><span class="k">const</span><span class="w"> </span><span class="n">CBCD_FLUDSPointerSet</span><span class="o">&amp;</span><span class="w"> </span><span class="n">fluds</span><span class="p">,</span>
+<span class="w">        </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">num_face_nodes</span><span class="p">,</span>
+<span class="w">        </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">component</span><span class="p">,</span>
+<span class="w">        </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">group</span><span class="p">,</span>
+<span class="w">        </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">chain_addresses</span><span class="p">,</span>
+<span class="w">        </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">boundary</span><span class="p">,</span>
+<span class="w">        </span><span class="kt">bool</span><span class="w"> </span><span class="n">source_active</span><span class="p">)</span><span class="w"> </span><span class="k">noexcept</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">value</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">face</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">value_mask</span><span class="p">;</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">kind</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">FaceKind</span><span class="o">&gt;</span><span class="p">((</span><span class="n">outgoing</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">face</span><span class="w"> </span><span class="o">^</span><span class="w"> </span><span class="n">outgoing_bit</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">face</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">kind_shift</span><span class="p">);</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">kind</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">FaceKind</span><span class="o">::</span><span class="n">BOUNDARY</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">using</span><span class="w"> </span><span class="n">Address</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">CBCD_BoundaryFaceAddress</span><span class="p">;</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="p">(</span><span class="n">outgoing</span><span class="p">)</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="o">*</span><span class="w"> </span><span class="n">faces</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fluds</span><span class="p">.</span><span class="n">outgoing_boundary_map</span><span class="p">;</span>
+<span class="w">      </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">faces</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="nb">nullptr</span><span class="w"> </span><span class="k">or</span><span class="w"> </span><span class="n">faces</span><span class="p">[</span><span class="n">value</span><span class="p">]</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">CBCD_NONREFLECTING_OUTPUT</span><span class="p">)</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="p">{};</span>
+<span class="w">      </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">stride</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">num_face_nodes</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">faces</span><span class="p">[</span><span class="n">value</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="p">{</span><span class="n">boundary</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">(</span><span class="n">faces</span><span class="p">[</span><span class="n">value</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">component</span><span class="p">),</span><span class="w"> </span><span class="n">stride</span><span class="p">};</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">else</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="o">&amp;</span><span class="w"> </span><span class="n">entry</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fluds</span><span class="p">.</span><span class="n">incoming_boundary_map</span><span class="p">[</span><span class="n">value</span><span class="p">];</span>
+<span class="w">      </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">flags</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">entry</span><span class="p">.</span><span class="n">stride_and_flags</span><span class="p">;</span>
+<span class="w">      </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">not</span><span class="p">(</span><span class="n">flags</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">Address</span><span class="o">::</span><span class="n">reflecting</span><span class="p">)</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="k">not</span><span class="w"> </span><span class="n">source_active</span><span class="p">)</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="p">{</span><span class="n">boundary</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">group</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="p">};</span>
+<span class="w">      </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">index</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">flags</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="o">~</span><span class="n">Address</span><span class="o">::</span><span class="n">stride_mask</span><span class="p">)</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">component</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">group</span><span class="p">;</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="p">{</span><span class="n">boundary</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">(</span><span class="n">entry</span><span class="p">.</span><span class="n">offset</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">index</span><span class="p">),</span><span class="w"> </span><span class="n">flags</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">Address</span><span class="o">::</span><span class="n">stride_mask</span><span class="p">};</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">stride</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fluds</span><span class="p">.</span><span class="n">stride_size</span><span class="p">;</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">kind</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">FaceKind</span><span class="o">::</span><span class="n">LOCAL</span><span class="p">)</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">{</span><span class="n">fluds</span><span class="p">.</span><span class="n">local_psi</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">(</span><span class="n">value</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">stride</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">component</span><span class="p">),</span><span class="w"> </span><span class="n">stride</span><span class="p">};</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">kind</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">FaceKind</span><span class="o">::</span><span class="n">RECEIVED_CHAIN</span><span class="p">)</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">{</span><span class="n">fluds</span><span class="p">.</span><span class="n">nonlocal_incoming_psi</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">bit_cast</span><span class="o">&lt;</span><span class="n">Word</span><span class="o">&gt;</span><span class="p">(</span><span class="n">chain_addresses</span><span class="p">[</span><span class="n">value</span><span class="p">])</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">component</span><span class="p">),</span>
+<span class="w">            </span><span class="n">stride</span><span class="p">};</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="p">(</span><span class="n">outgoing</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">incoming</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">value</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">same_cell_bit</span><span class="p">)</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="o">*</span><span class="w"> </span><span class="n">offsets</span><span class="w"> </span><span class="o">=</span>
+<span class="w">      </span><span class="n">incoming</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">fluds</span><span class="p">.</span><span class="n">incoming_payload_offsets</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">fluds</span><span class="p">.</span><span class="n">outgoing_payload_offsets</span><span class="p">;</span>
+<span class="w">    </span><span class="k">auto</span><span class="o">*</span><span class="w"> </span><span class="n">bank</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">incoming</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">fluds</span><span class="p">.</span><span class="n">nonlocal_incoming_psi</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">fluds</span><span class="p">.</span><span class="n">nonlocal_outgoing_psi</span><span class="p">;</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">{</span><span class="n">bank</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">(</span><span class="n">offsets</span><span class="p">[</span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint16_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">value</span><span class="p">)]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">component</span><span class="p">),</span><span class="w"> </span><span class="n">stride</span><span class="p">};</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="w">  </span><span class="k">else</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">fluds</span><span class="p">.</span><span class="n">incoming_payload_offsets</span><span class="p">[</span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint16_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">value</span><span class="p">)];</span>
+<span class="w">    </span><span class="c1">// Later batches read this address after the head batch completes.</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">component</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="p">(</span><span class="n">value</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">head_bit</span><span class="p">))</span>
+<span class="w">      </span><span class="n">chain_addresses</span><span class="p">[</span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">value</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">node_bits</span><span class="p">)]</span><span class="w"> </span><span class="o">=</span>
+<span class="w">        </span><span class="n">std</span><span class="o">::</span><span class="n">bit_cast</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="p">(</span><span class="n">offset</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">{</span><span class="n">fluds</span><span class="p">.</span><span class="n">nonlocal_incoming_psi</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">(</span><span class="n">offset</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">component</span><span class="p">),</span><span class="w"> </span><span class="n">stride</span><span class="p">};</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Get the flux address for a node in the resolved face's storage order.</span>
+<span class="cm"> * \param face Resolved address and node stride.</span>
+<span class="cm"> * \param node Node index in the resolved storage order.</span>
+<span class="cm"> * \return Borrowed device address of the node's first value.</span>
+<span class="cm"> */</span>
+<span class="k">constexpr</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span>
+<span class="n">Node</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">ResolvedFace</span><span class="o">&amp;</span><span class="w"> </span><span class="n">face</span><span class="p">,</span><span class="w"> </span><span class="n">Word</span><span class="w"> </span><span class="n">node</span><span class="p">)</span><span class="w"> </span><span class="k">noexcept</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">face</span><span class="p">.</span><span class="n">address</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">node</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">face</span><span class="p">.</span><span class="n">stride</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn::cbcd_rows</span>
+</pre></div>
+</div>
+</section>
+
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023-present, OpenSn team.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

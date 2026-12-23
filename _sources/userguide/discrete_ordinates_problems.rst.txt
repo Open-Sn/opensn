@@ -184,7 +184,7 @@ mesh, source, or groupset definitions.
 This selects the sweep type:
 
 * ``"AAH"``: the aggregated sweeper with cycle breaking
-* ``"CBC"``: the cell-by-cell sweeper, with cycle breaking on the CPU
+* ``"CBC"``: the cell-by-cell sweeper with cycle breaking
 
 ``use_gpus``
 ------------
@@ -224,6 +224,35 @@ each rank. The default is 8 and the value must be at least 1. With one lane, a r
 before the next starts, which serializes the small batches that form when angle
 sets become ready a few at a time on multiple ranks. More lanes help until the
 ready work no longer fills them. The option is ignored unless ``fused_aao_sweep=True``.
+
+GPU CBC sweep workers
+---------------------
+
+A GPU ``"CBC"`` sweep uses worker threads on each MPI rank. Each worker
+submits ready cells from its angle sets on its own GPU stream. The
+``gpu_cbc_sweep_workers`` option sets the worker limit for each groupset.
+
+Set ``options={"gpu_cbc_sweep_workers": 4}`` when constructing a
+``DiscreteOrdinatesProblem`` with ``sweep_type="CBC"`` and ``use_gpus=True``
+to limit each groupset to four workers.
+
+The default is 8, and the value must be at least 1. A groupset uses at most one
+worker for each angle set. ``OPENSN_NUM_THREADS`` does not change the number of
+workers. GPU CBC requires MPI initialized with ``MPI_THREAD_MULTIPLE``.
+Each groupset has its own worker pool on each rank. A groupset with ordinary
+sends or receives also uses one MPI progress thread on that rank. The calling
+thread exchanges lagged data after ordinary traffic finishes.
+
+The workers and the progress thread poll while they have no work. Set the
+number of workers below the number of cores bound to each rank, so that each of
+these threads has its own core. With fewer cores, the progress thread can wait
+for a core while messages arrive. On Linux, OpenSn prints a warning if rank 0 has
+fewer cores than threads. OpenSn ignores the option unless ``sweep_type="CBC"``
+and ``use_gpus=True``.
+
+The worker count changes how OpenSn assigns angle sets and batches ready cells.
+With ``deterministic_sweeps``, changing the worker count preserves the
+bitwise sweep result.
 
 ``time_dependent``
 ------------------
@@ -357,11 +386,10 @@ reproducible. After each sweep, OpenSn recomputes the flux moments and outflows
 on the host from the stored angular flux, in a fixed order: angle sets in
 aggregation order, then their directions. The option applies to every solver and
 to AAH and CBC sweeps. On CPUs this includes time-dependent, CSDA, and
-curvilinear problems. On GPUs it covers the configurations that GPU sweeps
-support: time-dependent problems with ``sweep_type="AAH"``, and neither CSDA nor
-curvilinear problems. It is meant for debugging and for
-comparisons that need identical iteration histories, not as a production
-setting.
+curvilinear problems. On GPUs it covers steady and time-dependent Cartesian
+problems with either sweep type. GPU sweeps do not support CSDA. It is meant for
+debugging and for comparisons that need identical iteration histories, not as a
+production setting.
 
 The option stores the angular flux in host memory, as ``save_angular_flux``
 does, but it does not enable ``save_angular_flux``. Steady-state restart files
@@ -372,9 +400,7 @@ is set. ``WriteAngularFluxes`` writes whatever angular flux is stored, so it
 also writes the angular flux stored by this option.
 Each sweep makes one extra pass over the stored flux on the host. GPU sweeps
 also copy the angular flux from the device to the host after every sweep, so
-deterministic GPU sweeps are roughly 1.5-4.5 times slower than default ones;
-the fused all-at-once scheduler, being the fastest default, shows the largest
-ratio.
+deterministic GPU sweeps are slower than default ones.
 Time-dependent sweeps keep one more angular-flux-sized buffer for the
 end-of-step flux of each sweep, because the stored angular flux holds the state
 at the start of the step until the step converges. CSDA sweeps keep the
@@ -393,8 +419,8 @@ Sweep setup threads
 -------------------
 
 Set ``sweep_setup_threads`` to limit host threads per rank for sweep ordering
-and FLUDS setup, including rebuilds. GPU CBC FLUDS setup is serial. The
-number of independent setup tasks also limits the thread count.
+and FLUDS setup, including rebuilds. The number of
+independent setup tasks also limits the thread count.
 
 The default, ``0``, uses the OpenSn thread count set by ``OPENSN_NUM_THREADS``
 (default ``1``). Positive values are capped at that count. To use two setup
@@ -448,21 +474,22 @@ Operationally, the two sweep types are different:
 
 The practical differences are:
 
+* Host CBC starts angle sets in configured order and starts more when all
+  active sets have to wait. Each ready cell runs when its required face values
+  are available. The host queues ordinary outgoing values as cells finish.
+  Device CBC publishes them after the submitted work completes.
 * ``AAH`` has explicit delayed-angular-flux machinery for cycle handling.
 * ``AAH`` can break both local and inter-partition sweep cycles by removing
   feedback-arc-set edges and lagging the corresponding angular-flux
   dependencies.
-* Host CBC starts angle sets in configured order and starts more when all
-  active sets have to wait. Each ready cell runs when its required face values
-  are available. The host queues ordinary outgoing values as cells finish.
-* Host CBC cuts local cell dependencies and selected nonlocal faces in cell
+* ``CBC`` cuts local cell dependencies and selected nonlocal faces in cell
   cycles with ``allow_cycles=True``. It uses delayed angular flux on cut faces.
   With an acyclic global cell graph, CBC needs no spatial cuts even if rank
   dependencies are cyclic.
 
 .. note::
 
-   In the ``AAH`` implementation, spatial lagging is tied specifically to
+   In both implementations, spatial lagging is tied specifically to
    cycle-breaking dependencies. Opposing reflecting boundaries can also lag
    incoming angular flux. It is not a general statement that all angular
    fluxes are always lagged.
@@ -470,11 +497,10 @@ The practical differences are:
 Practical recommendation:
 
 * ``AAH`` remains the default production choice and is the safer option for
-  most users, particularly for problems with cyclic sweep dependencies.
-* Both ``AAH`` and ``CBC`` support time-dependent (transient) mode on the CPU.
+  most users.
+* Both ``AAH`` and ``CBC`` support time-dependent (transient) mode.
 * Both ``AAH`` and ``CBC`` are available for CPU curvilinear
   :py:class:`pyopensn.solver.DiscreteOrdinatesCurvilinearProblem` solves.
-* GPU ``CBC`` requires an acyclic cell graph. GPU transient mode requires ``AAH``.
 
 Problem Modes
 =============
@@ -513,9 +539,34 @@ later.
 Current restrictions:
 
 * both ``"AAH"`` and ``"CBC"`` sweep types support GPU acceleration,
+* both sweep types support time-dependent GPU sweeps,
 * curvilinear problems do not support GPU acceleration,
-* time-dependent problems support GPU acceleration only with ``sweep_type="AAH"``,
-* ``options.fused_aao_sweep=True`` requires ``sweep_type="AAH"``.
+* ``options.fused_aao_sweep=True`` requires ``sweep_type="AAH"``,
+* ``"CBC"`` requires a GPU with double-precision atomic addition and with the
+  block size and kernel-argument size of the build. Construction reports an
+  error on every rank if the GPU of any rank does not meet these limits,
+* a GPU angle set may reflect onto itself only if its directions are tangent to
+  the boundary (see :doc:`boundary_conditions_sources`).
+
+GPU sweeps have fixed kernels for cells with 2, 3, 4, 5, 6, or 8 degrees of
+freedom. AAH and CBC can also share cell geometry across energy groups in a
+row kernel. OpenSn selects a row kernel for a groupset with more than one
+group when all cells on the rank have the same supported shape (triangle,
+quadrilateral, tetrahedron, pyramid, wedge, or hexahedron), the device supports
+the required sub-group size, and the tiles in a block fit in shared memory. If
+an AAH launch exceeds the device grid limit, it uses the fixed kernel. CBC puts
+fewer cells in each launch instead. Deterministic sweeps use the same selection
+rules.
+
+A row kernel handles the groups of one cell and direction together. When the
+number of groups is not a multiple of the sub-group size, part of a sub-group
+is idle. CUDA and HIP builds then choose for each launch how many cells and
+directions share a sub-group. A launch that fits on the GPU at once keeps one
+cell and direction per sub-group. A larger launch puts more of them in each
+sub-group. The sweep workers of CBC can have launches on the GPU at the same
+time, so CBC compares each launch with an equal share of the GPU per worker. CBC
+applies the same rule to its fixed kernels when all cells on the rank have the
+same number of nodes. The choice does not affect the result.
 
 With ``sweep_type="AAH"`` and the default all-at-once GPU scheduler
 (``fused_aao_sweep=False``), each rank sweeps its ready angle sets on a pool of
@@ -527,26 +578,27 @@ counts as ``1``. A pool smaller than the number of angle sets limits how many
 angle sets run on the GPU at once. The fused scheduler does not use this pool.
 
 With ``use_gpus=True``, the within-group solve can also build its scattering
-and fission sources on the GPU. When PETSc 3.19 or later is built with CUDA,
-the within-group Krylov vectors stay in GPU memory as well, which reduces host
-memory use, particularly with large Krylov restart lengths.
+and fission sources on the GPU. This includes the delayed neutron sources of
+steady and time-dependent problems. When PETSc 3.19 or later is built with the
+same GPU backend as OpenSn (CUDA or HIP), the within-group Krylov vectors stay in
+GPU memory as well, which reduces host memory use, particularly with large
+Krylov restart lengths. This requires that PETSc uses the GPU that OpenSn
+selected on every rank. PETSc does so unless its options, for example in
+``PETSC_OPTIONS``, select another device. SYCL builds keep these vectors in host
+memory.
 
-The within-group solve builds its sources on the host instead in these cases:
-
-* time-dependent problems,
-* problems with delayed neutron precursors (``use_precursors``) whose sources
-  include fission.
-
-In these cases, and with ``options.deterministic_sweeps=True``, the transport
-operator copies its input and output vectors through two host buffers of the
-same size as a Krylov vector. With ``options.deterministic_sweeps=True``, the
-sources can still be built on the GPU.
+The within-group solve builds its sources on the host when the solver uses a
+custom source function. In this case, and with
+``options.deterministic_sweeps=True``, the transport operator copies its input
+and output vectors through two host buffers of the same size as a Krylov vector.
+With ``options.deterministic_sweeps=True``, the sources can still be built on the
+GPU.
 
 Diffusion synthetic acceleration (WGDSA and TGDSA) runs on the host. It copies
 the vector it preconditions through one host buffer of the same size, which it
 shares with the transport operator. In all of these cases, the Krylov basis
-stays in GPU memory. Without CUDA in PETSc, or with a PETSc version before
-3.19, the Krylov vectors stay in host memory.
+stays in GPU memory. If PETSc lacks the GPU backend, uses another GPU, or is
+older than 3.19, the Krylov vectors stay in host memory.
 
 Most users should treat this as a deployment choice after the base problem is
 already running correctly on the CPU.

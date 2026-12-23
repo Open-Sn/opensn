@@ -13,6 +13,7 @@ Nested Relationships
 Nested Types
 ************
 
+- :ref:`exhale_class_classopensn_1_1_sweep_chunk_1_1_device_transient_angular_flux`
 - :ref:`exhale_struct_structopensn_1_1_sweep_chunk_1_1_groupset_moments`
 
 

@@ -213,7 +213,7 @@
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn15WGSLinearSolver12rhs_sources_E">
 <span class="target" id="classopensn_1_1_w_g_s_linear_solver_1aefebfb8dd8dda2f4bd0254cc27ce5ad2"></span><span class="n"><span class="pre">Vec</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">rhs_sources_</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">nullptr</span></span><a class="headerlink" href="#_CPPv4N6opensn15WGSLinearSolver12rhs_sources_E" title="Link to this definition"></a><br /></dt>
 <dd><p>Device copy of the sources of the right-hand-side scope, in the groupset’s block layout, which the rebuild after the solve starts from (see <a class="reference internal" href="structopensn_1_1_w_g_s_context.html#structopensn_1_1_w_g_s_context_1a48649bb7d953f3890a403e2ecfaa51e8"><span class="std std-ref">WGSContext::device_rebuild_inputs</span></a>). </p>
-<p>Created with device vectors when the GPU builds sources, and current when rhs_sources_current_ is set. </p>
+<p>Created with device vectors when the GPU builds sources. Only the solve that saved them can reuse them. </p>
 </dd></dl>
 
 <dl class="cpp var">

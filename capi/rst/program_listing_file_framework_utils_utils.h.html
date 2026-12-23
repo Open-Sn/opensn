@@ -93,6 +93,7 @@
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/data_types/byte_array.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/data_types/ndarray.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstddef&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;optional&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;string&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;algorithm&gt;</span>
@@ -151,6 +152,17 @@
 <span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="w"> </span><span class="nf">UpperCase</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">name</span><span class="p">);</span>
 
 <span class="kt">void</span><span class="w"> </span><span class="nf">AssertReadableFile</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&amp;</span><span class="w"> </span><span class="n">file_name</span><span class="p">);</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Return the number of cores that the calling thread may run on.</span>
+<span class="cm"> *</span>
+<span class="cm"> * Hardware threads of the same core count once. A batch system or MPI launcher that binds a rank</span>
+<span class="cm"> * to some cores limits the count to those cores.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \return Number of cores, or no value if the operating system does not report it. Only Linux</span>
+<span class="cm"> * reports it.</span>
+<span class="cm"> */</span>
+<span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">GetNumAvailableCores</span><span class="p">();</span>
 
 <span class="cm">/**</span>
 <span class="cm"> * Reads a decimal floating-point number from a stream, with the same result on every platform.</span>

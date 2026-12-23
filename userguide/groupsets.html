@@ -425,10 +425,9 @@ passes: with more than one groupset, or when more than one pass is allowed.</p>
 <h3><span class="section-number">7.5.3. </span>Allowing cycles<a class="headerlink" href="#allowing-cycles" title="Link to this heading"></a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">allow_cycles</span></code> controls whether the sweep construction is allowed to break
 cyclic dependencies where the chosen sweep path supports that behavior.
-The default is <code class="docutils literal notranslate"><span class="pre">True</span></code>. Host CBC rejects cell cycles during setup when
+The default is <code class="docutils literal notranslate"><span class="pre">True</span></code>. CBC rejects cell cycles during setup when
 <code class="docutils literal notranslate"><span class="pre">allow_cycles=False</span></code>. With an acyclic global cell graph, it needs no spatial
-cuts even if rank dependencies are cyclic. GPU CBC requires an acyclic cell
-graph with either setting.</p>
+cuts even if rank dependencies are cyclic.</p>
 <p>Most users will not need to set this field explicitly, but it belongs to the
 groupset because it is part of the transport-sweep behavior for that energy
 range.</p>

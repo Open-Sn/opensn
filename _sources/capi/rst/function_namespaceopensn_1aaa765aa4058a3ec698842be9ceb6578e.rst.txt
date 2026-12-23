@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1aaa765aa4058a3ec698842be9ceb6578e:
+
+Function opensn::SynchronizeDeviceKrylov
+========================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_iterative_methods_device_krylov.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::SynchronizeDeviceKrylov()
+   :project: opensn

@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1_1cbcd__rows_1ad1e6e0ddb6e6c73ac411e48d5cada223:
+
+Function opensn::cbcd_rows::IncomingHead
+========================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_fluds_cbcd_face_rows.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::cbcd_rows::IncomingHead(std::uint32_t, std::uint16_t)
+   :project: opensn

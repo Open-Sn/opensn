@@ -30,15 +30,21 @@ Includes
 --------
 
 
-- ``caribou/main.hpp``
+- ``caribou/event.hpp``
 
 - ``cstddef``
 
 - ``cstdint``
 
-- ``modules/linear_boltzmann_solvers/lbs_problem/groupset_blocked_vector.h`` (:ref:`file_modules_linear_boltzmann_solvers_lbs_problem_groupset_blocked_vector.h`)
+- ``map`` (:ref:`file_framework_math_spatial_discretization_cell_mappings_cell_mapping.h`)
 
-- ``modules/linear_boltzmann_solvers/lbs_problem/source_functions/source_flags.h`` (:ref:`file_modules_linear_boltzmann_solvers_lbs_problem_source_functions_source_flags.h`)
+- ``modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_discrete_ordinates_problem.h`)
+
+- ``modules/linear_boltzmann_solvers/discrete_ordinates_problem/source_functions/fixed_source_transfer.h`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_source_functions_fixed_source_transfer.h`)
+
+- ``modules/linear_boltzmann_solvers/lbs_problem/device/carrier/material_source_plan.h`` (:ref:`file_modules_linear_boltzmann_solvers_lbs_problem_device_carrier_material_source_plan.h`)
+
+- ``optional``
 
 - ``span``
 
@@ -62,7 +68,9 @@ Classes
 -------
 
 
-- :ref:`exhale_struct_structopensn_1_1_material_source_carrier_1_1_material_data`
+- :ref:`exhale_struct_structopensn_1_1_material_source_carrier_1_1_assembly_request`
+
+- :ref:`exhale_struct_structopensn_1_1_material_source_carrier_1_1_tiles`
 
 - :ref:`exhale_class_classopensn_1_1_material_source_carrier`
 

@@ -1,0 +1,255 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Program Listing for File cbcd_row_launch.h &mdash; OpenSn 1.0.1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=6a604523" />
+      <link rel="stylesheet" type="text/css" href="../../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
+      <link rel="stylesheet" type="text/css" href="../../_static/pyopensn.css?v=59501074" />
+
+  
+      <script src="../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../_static/documentation_options.js?v=292eb321"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../_static/design-tabs.js?v=fcb327ea"></script>
+      <script src="../../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
+      <script src="../../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
+      <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script src="../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../index.html" class="icon icon-home">
+            OpenSn
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul>
+<li class="toctree-l1"><a class="reference internal" href="../../install/index.html">Quick Install Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../userguide/index.html">OpenSn User Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../theory/index.html">Theory Manual</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../tutorials/index.html">Tutorials</a></li>
+<li class="toctree-l1"><a class="reference internal" href="index.html">C++ API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../pyapi/index.html">Python API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../devguide/index.html">Developer’s Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../appendices/index.html">Appendices</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../gallery/index.html">Gallery</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">OpenSn</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Program Listing for File cbcd_row_launch.h</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="program-listing-for-file-cbcd-row-launch-h">
+<span id="program-listing-file-modules-linear-boltzmann-solvers-discrete-ordinates-problem-sweep-chunks-gpu-kernel-cbcd-row-launch-h"></span><h1>Program Listing for File cbcd_row_launch.h<a class="headerlink" href="#program-listing-for-file-cbcd-row-launch-h" title="Link to this heading"></a></h1>
+<p>↰ <a class="reference internal" href="file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_chunks_gpu_kernel_cbcd_row_launch.h.html#file-modules-linear-boltzmann-solvers-discrete-ordinates-problem-sweep-chunks-gpu-kernel-cbcd-row-launch-h"><span class="std std-ref">Return to documentation for file</span></a> (<code class="docutils literal notranslate"><span class="pre">modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/cbcd_row_launch.h</span></code>)</p>
+<div class="highlight-cpp notranslate"><div class="highlight"><pre><span></span><span class="c1">// SPDX-FileCopyrightText: 2026 The OpenSn Authors &lt;https://open-sn.github.io/opensn/&gt;</span>
+<span class="c1">// SPDX-License-Identifier: MIT</span>
+
+<span class="cp">#pragma once</span>
+
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/arguments.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/cbcd_batch_slot.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/mesh/mesh/cell.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"caribou/main.hpp"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;algorithm&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;array&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span>
+
+<span class="k">namespace</span><span class="w"> </span><span class="nn">crb</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nn">caribou</span><span class="p">;</span>
+
+<span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span><span class="o">::</span><span class="nn">gpu_kernel</span>
+<span class="p">{</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Budget for kernel launch metadata in bytes.</span>
+<span class="cm"> * Reserve the other arguments when passing by value. A device pointer uses the small class.</span>
+<span class="cm"> * - If `__NVCC__` and `__CUDA_ARCH_LIST__` are defined, see CBCDCUDALaunchBudget.</span>
+<span class="cm"> * - If `__HIPCC__` is defined, the budget comes from CBCD_HIP_PARAMETER_BYTES.</span>
+<span class="cm"> * - Otherwise, the budget is CBCD_SMALL_LAUNCH_BYTES.</span>
+<span class="cm"> */</span>
+<span class="kr">inline</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">CBCD_LAUNCH_BYTES</span><span class="w"> </span><span class="o">=</span>
+<span class="cp">#if defined(__NVCC__) &amp;&amp; defined(__CUDA_ARCH_LIST__)</span>
+<span class="w">  </span><span class="n">CBCDCUDALaunchBudget</span><span class="p">(</span><span class="n">__CUDACC_VER_MAJOR__</span><span class="p">,</span><span class="w"> </span><span class="n">__CUDACC_VER_MINOR__</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">min</span><span class="p">({</span><span class="n">__CUDA_ARCH_LIST__</span><span class="p">}));</span>
+<span class="cp">#elif defined(__HIPCC__)</span>
+<span class="w">  </span><span class="n">CBCD_HIP_PARAMETER_BYTES</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">CBCD_OTHER_PARAMETER_ALLOWANCE</span><span class="p">;</span>
+<span class="cp">#else</span>
+<span class="w">  </span><span class="n">CBCD_SMALL_LAUNCH_BYTES</span><span class="p">;</span>
+<span class="cp">#endif</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Metadata size classes in bytes, smallest first.</span>
+<span class="cm"> * Dispatch uses the smallest distinct class that fits.</span>
+<span class="cm"> */</span>
+<span class="kr">inline</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">array</span><span class="w"> </span><span class="n">CBCD_LAUNCH_CLASS_BYTES</span><span class="p">{</span><span class="n">CBCD_SMALL_LAUNCH_BYTES</span><span class="p">,</span><span class="w"> </span><span class="n">CBCD_LAUNCH_BYTES</span><span class="p">};</span>
+
+<span class="c1">/// Number of positions in the launch-function table, including duplicate size classes.</span>
+<span class="kr">inline</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">CBCD_NUM_LAUNCH_CLASSES</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">CBCD_LAUNCH_CLASS_BYTES</span><span class="p">.</span><span class="n">size</span><span class="p">();</span>
+
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">launch_class</span><span class="o">&gt;</span>
+<span class="k">using</span><span class="w"> </span><span class="n">CBCD_LaunchClass</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">CBCD_LaunchOf</span><span class="o">&lt;</span><span class="n">CBCD_LAUNCH_CLASS_BYTES</span><span class="p">[</span><span class="n">launch_class</span><span class="p">]</span><span class="o">&gt;</span><span class="p">;</span>
+
+<span class="k">using</span><span class="w"> </span><span class="n">CBCD_Launch</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">CBCD_LaunchClass</span><span class="o">&lt;</span><span class="n">CBCD_NUM_LAUNCH_CLASSES</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="o">&gt;</span><span class="p">;</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Check whether a launch class differs in size from the next class.</span>
+<span class="cm"> * The full-budget class is always used.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \param launch_class Launch class index.</span>
+<span class="cm"> * \return True if launches use the class.</span>
+<span class="cm"> */</span>
+<span class="k">constexpr</span><span class="w"> </span><span class="kt">bool</span>
+<span class="nf">IsCBCDLaunchClassUsed</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">launch_class</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">launch_class</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">CBCD_NUM_LAUNCH_CLASSES</span><span class="w"> </span><span class="k">or</span>
+<span class="w">         </span><span class="n">CBCD_LAUNCH_CLASS_BYTES</span><span class="p">[</span><span class="n">launch_class</span><span class="p">]</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">CBCD_LAUNCH_CLASS_BYTES</span><span class="p">[</span><span class="n">launch_class</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">];</span>
+<span class="p">}</span>
+
+<span class="c1">// NOLINTNEXTLINE(misc-redundant-expression)</span>
+<span class="k">static_assert</span><span class="p">(</span><span class="n">IsCBCDLaunchLayoutValid</span><span class="o">&lt;</span><span class="n">CBCD_LAUNCH_CLASS_BYTES</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">&gt;</span><span class="p">()</span><span class="w"> </span><span class="k">and</span>
+<span class="w">                </span><span class="n">IsCBCDLaunchLayoutValid</span><span class="o">&lt;</span><span class="n">CBCD_LAUNCH_CLASS_BYTES</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">&gt;</span><span class="p">(),</span>
+<span class="w">              </span><span class="s">"Device CBC launch header, slots, entries or metadata extent changed."</span><span class="p">);</span>
+
+<span class="cp">#if defined(SYCL_LANGUAGE_VERSION) &amp;&amp; defined(__INTEL_LLVM_COMPILER)</span>
+<span class="cm">/**</span>
+<span class="cm"> * Borrowed submission state, retained by its owning lane until completion.</span>
+<span class="cm"> * Only available when `SYCL_LANGUAGE_VERSION` and `__INTEL_LLVM_COMPILER` are defined.</span>
+<span class="cm"> */</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">CBCD_LaunchStream</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="c1">/// Stream that receives the launch.</span>
+<span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">Stream</span><span class="o">&amp;</span><span class="w"> </span><span class="n">queue</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Device pointer to the launch metadata.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">CBCD_Launch</span><span class="o">*</span><span class="w"> </span><span class="n">metadata</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Largest number of work-groups in the launch.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">grid_blocks</span><span class="p">;</span>
+<span class="p">};</span>
+<span class="cp">#else</span>
+<span class="k">using</span><span class="w"> </span><span class="n">CBCD_LaunchStream</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">crb</span><span class="o">::</span><span class="n">Stream</span><span class="p">;</span>
+<span class="cp">#endif</span>
+
+<span class="k">using</span><span class="w"> </span><span class="n">CBCD_LaunchFunction</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">(</span><span class="o">*</span><span class="p">)(</span><span class="k">const</span><span class="w"> </span><span class="n">CBCD_Launch</span><span class="o">&amp;</span><span class="w"> </span><span class="n">launch</span><span class="p">,</span>
+<span class="w">                                     </span><span class="k">const</span><span class="w"> </span><span class="n">Arguments</span><span class="o">&lt;</span><span class="n">SweepKind</span><span class="o">::</span><span class="n">CBC</span><span class="o">&gt;*</span><span class="w"> </span><span class="n">arguments</span><span class="p">,</span>
+<span class="w">                                     </span><span class="n">CBCD_LaunchStream</span><span class="o">&amp;</span><span class="w"> </span><span class="n">stream</span><span class="p">);</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Return fixed-DOF launch functions by size class, all null if the count is unsupported.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \param ndofs DOF count of every local cell.</span>
+<span class="cm"> * \param time_dependent Select the transient kernel.</span>
+<span class="cm"> * \return Launch function of each size class.</span>
+<span class="cm"> */</span>
+<span class="n">std</span><span class="o">::</span><span class="n">array</span><span class="o">&lt;</span><span class="n">CBCD_LaunchFunction</span><span class="p">,</span><span class="w"> </span><span class="n">CBCD_NUM_LAUNCH_CLASSES</span><span class="o">&gt;</span>
+<span class="n">CBCDFixedSweepLaunches</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">ndofs</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">time_dependent</span><span class="p">);</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Return row launch functions by size class for the selected cell shape.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \param shape Cell type with a row kernel.</span>
+<span class="cm"> * \param packed True for packed rows (see SweepRows).</span>
+<span class="cm"> * \param time_dependent Select the transient kernel.</span>
+<span class="cm"> * \return Launch function of each size class.</span>
+<span class="cm"> * \throw std::logic_error If the shape has no row kernel.</span>
+<span class="cm"> */</span>
+<span class="n">std</span><span class="o">::</span><span class="n">array</span><span class="o">&lt;</span><span class="n">CBCD_LaunchFunction</span><span class="p">,</span><span class="w"> </span><span class="n">CBCD_NUM_LAUNCH_CLASSES</span><span class="o">&gt;</span>
+<span class="n">CBCDRowSweepLaunches</span><span class="p">(</span><span class="n">CellType</span><span class="w"> </span><span class="n">shape</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">packed</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">time_dependent</span><span class="p">);</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Get the fixed kernel's resident blocks per compute unit by size class (zero on SYCL).</span>
+<span class="cm"> *</span>
+<span class="cm"> * \param ndofs DOF count of every local cell.</span>
+<span class="cm"> * \param time_dependent Select the transient kernel.</span>
+<span class="cm"> * \return Resident blocks. Zero for an unused size class and for an unsupported count.</span>
+<span class="cm"> */</span>
+<span class="n">std</span><span class="o">::</span><span class="n">array</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="p">,</span><span class="w"> </span><span class="n">CBCD_NUM_LAUNCH_CLASSES</span><span class="o">&gt;</span><span class="w"> </span><span class="n">CBCDFixedResidentBlocks</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">ndofs</span><span class="p">,</span>
+<span class="w">                                                                          </span><span class="kt">bool</span><span class="w"> </span><span class="n">time_dependent</span><span class="p">);</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Get the resident blocks per compute unit of a packed CBC row kernel by launch size class.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \param shape Cell type with a row kernel.</span>
+<span class="cm"> * \param tile_width Lanes in one tile.</span>
+<span class="cm"> * \param time_dependent Select the transient kernel.</span>
+<span class="cm"> * \return Resident blocks. Zero for an unused size class, if the kernel cannot run with this tile</span>
+<span class="cm"> *         width, and on SYCL, which has no query for them.</span>
+<span class="cm"> * \throw std::logic_error If the shape has no row kernel.</span>
+<span class="cm"> */</span>
+<span class="n">std</span><span class="o">::</span><span class="n">array</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="p">,</span><span class="w"> </span><span class="n">CBCD_NUM_LAUNCH_CLASSES</span><span class="o">&gt;</span>
+<span class="n">CBCDRowResidentBlocks</span><span class="p">(</span><span class="n">CellType</span><span class="w"> </span><span class="n">shape</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">tile_width</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">time_dependent</span><span class="p">);</span>
+
+<span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn::gpu_kernel</span>
+</pre></div>
+</div>
+</section>
+
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023-present, OpenSn team.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

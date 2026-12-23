@@ -93,6 +93,7 @@
 <h3>Nested Types<a class="headerlink" href="#nested-types" title="Link to this heading"></a></h3>
 <ul class="simple">
 <li><p><a class="reference internal" href="structopensn_1_1_l_b_s_problem_1_1_restart_cellwise_vector.html#exhale-struct-structopensn-1-1-l-b-s-problem-1-1-restart-cellwise-vector"><span class="std std-ref">Struct LBSProblem::RestartCellwiseVector</span></a></p></li>
+<li><p><a class="reference internal" href="classopensn_1_1_l_b_s_problem_1_1_revised_values.html#exhale-class-classopensn-1-1-l-b-s-problem-1-1-revised-values"><span class="std std-ref">Class LBSProblem::RevisedValues</span></a></p></li>
 </ul>
 </section>
 </section>
@@ -478,6 +479,17 @@
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn10LBSProblem17GetTotalXSCarrierEv">
 <span class="target" id="classopensn_1_1_l_b_s_problem_1a5718dc25a30067e2a7c4510f2478f176"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_total_x_s_carrier.html#_CPPv4N6opensn14TotalXSCarrierE" title="opensn::TotalXSCarrier"><span class="n"><span class="pre">TotalXSCarrier</span></span></a><span class="w"> </span><span class="p"><span class="pre">*</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetTotalXSCarrier</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn10LBSProblem17GetTotalXSCarrierEv" title="Link to this definition"></a><br /></dt>
 <dd></dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn10LBSProblem22TalliesOutflowOnDeviceEv">
+<span class="target" id="classopensn_1_1_l_b_s_problem_1a77a85dd9b4bbbea002f39c59cbcdcd36"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">TalliesOutflowOnDevice</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn10LBSProblem22TalliesOutflowOnDeviceEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Return whether sweep kernels accumulate into the device outflow bank. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>True unless a derived problem tallies the outflow on the host. </p>
+</dd>
+</dl>
+</dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn10LBSProblem17GetOutflowCarrierEv">
@@ -869,7 +881,7 @@
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn10LBSProblem17use_gpu_aware_mpiE">
 <span class="target" id="classopensn_1_1_l_b_s_problem_1a706d148d3992222e06a1e56abbb86447"></span><span class="k"><span class="pre">static</span></span><span class="w"> </span><span class="k"><span class="pre">constexpr</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">use_gpu_aware_mpi</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">false</span></span><a class="headerlink" href="#_CPPv4N6opensn10LBSProblem17use_gpu_aware_mpiE" title="Link to this definition"></a><br /></dt>
 <dd><p>Flag indicating if OpenSn is compiled with GPU-aware MPI. </p>
-<p>This flag enables fast non-copy path for AAH sweep. Data are transferred between MPI ranks without copied back from the host. This acceleration significantly reduces sweep time for intra-node GPU data transfers. </p>
+<p>This flag enables fast non-copy path for AAH sweep. Data are transferred between MPI ranks without copied back from the host. This acceleration significantly reduces sweep time for intra-node GPU data transfers. Device CBC uses the progress thread for ordinary MPI traffic. The caller thread exchanges lagged values after ordinary traffic finishes. Both modes use the same device buffers. Without GPU-aware MPI, both exchanges copy data through pinned host buffers. </p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>Memory error will be thrown when MPI library is not compiled with GPU support. </p>
@@ -1187,7 +1199,7 @@
 
 <dl class="cpp var">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn10LBSProblem22ext_src_moments_local_E">
-<span class="target" id="classopensn_1_1_l_b_s_problem_1ad218406ae9bea2696a18265b7e63eabc"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ext_src_moments_local_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn10LBSProblem22ext_src_moments_local_E" title="Link to this definition"></a><br /></dt>
+<span class="target" id="classopensn_1_1_l_b_s_problem_1ac3eb7846f6b97a98112a2573493bf603"></span><a class="reference internal" href="#_CPPv4N6opensn10LBSProblem13RevisedValuesE" title="opensn::LBSProblem::RevisedValues"><span class="n"><span class="pre">RevisedValues</span></span></a><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ext_src_moments_local_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn10LBSProblem22ext_src_moments_local_E" title="Link to this definition"></a><br /></dt>
 <dd><p>External source moments in the flux-moment layout; never redirected, so a plain vector. </p>
 </dd></dl>
 
@@ -1240,7 +1252,7 @@
 <dl class="cpp var">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn10LBSProblem23source_block_on_device_E">
 <span class="target" id="classopensn_1_1_l_b_s_problem_1aa3093a8a6ef07c4839641eb15e9b5e44"></span><span class="k"><span class="pre">mutable</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">optional</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">source_block_on_device_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn10LBSProblem23source_block_on_device_E" title="Link to this definition"></a><br /></dt>
-<dd><p>Source-moment block whose device copy BuildSourceMomentsOnDevice wrote, if any. </p>
+<dd><p>Source-moment block whose current values a device assembly wrote, if any. </p>
 </dd></dl>
 
 <dl class="cpp var">
@@ -1304,6 +1316,37 @@
 <dl class="cpp var">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn10LBSProblem21RestartCellwiseVector8per_nodeE">
 <span class="target" id="structopensn_1_1_l_b_s_problem_1_1_restart_cellwise_vector_1a561f55e75a24ec69056031288fef226f"></span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">per_node</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">true</span></span><a class="headerlink" href="#_CPPv4N6opensn10LBSProblem21RestartCellwiseVector8per_nodeE" title="Link to this definition"></a><br /></dt>
+<dd></dd></dl>
+
+</div>
+</dd></dl>
+
+<dl class="cpp class">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn10LBSProblem13RevisedValuesE">
+<span class="target" id="classopensn_1_1_l_b_s_problem_1_1_revised_values"></span><span class="k"><span class="pre">class</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">RevisedValues</span></span></span><a class="headerlink" href="#_CPPv4N6opensn10LBSProblem13RevisedValuesE" title="Link to this definition"></a><br /></dt>
+<dd><p>Values with a content token. </p>
+<p>Get gives read access. Mutable gives write access and first gives the values a new token from the counter of <a class="reference internal" href="classopensn_1_1_groupset_blocked_vector.html#classopensn_1_1_groupset_blocked_vector_1a90aef55693fe49ca207da7445e37ae20"><span class="std std-ref">GroupsetBlockedVector::NewRevision</span></a>, so a device copy with the old token is not used again. Code must not keep the reference from Mutable for writes after a later token read. </p>
+<div class="breathe-sectiondef docutils container">
+<p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-functions">Public Functions</p>
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn10LBSProblem13RevisedValues3GetEv">
+<span class="target" id="classopensn_1_1_l_b_s_problem_1_1_revised_values_1a6ac157001ed290b0d193a4633fa11ad1"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">Get</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn10LBSProblem13RevisedValues3GetEv" title="Link to this definition"></a><br /></dt>
+<dd></dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn10LBSProblem13RevisedValues7MutableEv">
+<span class="target" id="classopensn_1_1_l_b_s_problem_1_1_revised_values_1a12e3986045f274399543f1cfc2246582"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">Mutable</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn10LBSProblem13RevisedValues7MutableEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Get write access and give the values a new token. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Values in host layout. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn10LBSProblem13RevisedValues11GetRevisionEv">
+<span class="target" id="classopensn_1_1_l_b_s_problem_1_1_revised_values_1aacf5ba8d835e66bfcad6b0b6525ea8c0"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint64_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetRevision</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn10LBSProblem13RevisedValues11GetRevisionEv" title="Link to this definition"></a><br /></dt>
 <dd></dd></dl>
 
 </div>

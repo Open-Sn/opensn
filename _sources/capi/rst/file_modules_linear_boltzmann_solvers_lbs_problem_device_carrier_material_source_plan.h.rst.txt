@@ -1,0 +1,87 @@
+
+.. _file_modules_linear_boltzmann_solvers_lbs_problem_device_carrier_material_source_plan.h:
+
+File material_source_plan.h
+===========================
+
+|exhale_lsh| :ref:`Parent directory <dir_modules_linear_boltzmann_solvers_lbs_problem_device_carrier>` (``modules/linear_boltzmann_solvers/lbs_problem/device/carrier``)
+
+.. |exhale_lsh| unicode:: U+021B0 .. UPWARDS ARROW WITH TIP LEFTWARDS
+
+
+.. contents:: Contents
+   :local:
+   :backlinks: none
+
+Definition (``modules/linear_boltzmann_solvers/lbs_problem/device/carrier/material_source_plan.h``)
+---------------------------------------------------------------------------------------------------
+
+
+.. toctree::
+   :maxdepth: 1
+
+   program_listing_file_modules_linear_boltzmann_solvers_lbs_problem_device_carrier_material_source_plan.h.rst
+
+
+
+
+
+Includes
+--------
+
+
+- ``cstddef``
+
+- ``cstdint``
+
+- ``span``
+
+- ``utility``
+
+- ``vector`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_acceleration_cmfd_vector_tools.h`)
+
+
+
+Included By
+-----------
+
+
+- :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_source_functions_gpu_kernel_device_source_kernels.h`
+
+- :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_device_carrier_material_source_carrier.h`
+
+
+
+
+Namespaces
+----------
+
+
+- :ref:`namespace_opensn`
+
+
+Classes
+-------
+
+
+- :ref:`exhale_struct_structopensn_1_1_device_source_row_ranges`
+
+- :ref:`exhale_struct_structopensn_1_1_device_source_transfer_rows`
+
+
+Functions
+---------
+
+
+- :ref:`exhale_function_namespaceopensn_1a4da03ec8357fd3fc0b0878bcb44dca89`
+
+- :ref:`exhale_function_namespaceopensn_1aacce4864cf39f0b02758e84f3c4bab19`
+
+- :ref:`exhale_function_namespaceopensn_1a6871b640a49a14a155cadf1e184abb27`
+
+- :ref:`exhale_function_namespaceopensn_1a69187f363ad36b687ba69070c1a2439a`
+
+- :ref:`exhale_function_namespaceopensn_1a0558c70a5625913062f75d9d9d3fe646`
+
+- :ref:`exhale_function_namespaceopensn_1a662a574b4ade3b64a21061f113aae571`
+

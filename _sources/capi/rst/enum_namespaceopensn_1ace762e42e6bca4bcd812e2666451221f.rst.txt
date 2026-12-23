@@ -1,0 +1,14 @@
+.. _exhale_enum_namespaceopensn_1ace762e42e6bca4bcd812e2666451221f:
+
+Enum FaceDirection
+==================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_fluds_cbcd_fluds_common_data.h`
+
+
+Enum Documentation
+------------------
+
+
+.. doxygenenum:: opensn::FaceDirection
+   :project: opensn

@@ -1,0 +1,14 @@
+.. _exhale_variable_namespaceopensn_1_1cbcd__rows_1a99667f5da64ac320fabb5084b201e01f:
+
+Variable opensn::cbcd_rows::kind_shift
+======================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_fluds_cbcd_face_rows.h`
+
+
+Variable Documentation
+----------------------
+
+
+.. doxygenvariable:: opensn::cbcd_rows::kind_shift
+   :project: opensn

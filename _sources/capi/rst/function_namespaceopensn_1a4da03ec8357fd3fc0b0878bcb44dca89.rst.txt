@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a4da03ec8357fd3fc0b0878bcb44dca89:
+
+Function opensn::DeviceSourceTileNodes
+======================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_device_carrier_material_source_plan.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::DeviceSourceTileNodes(std::size_t, unsigned int, unsigned int, unsigned int)
+   :project: opensn

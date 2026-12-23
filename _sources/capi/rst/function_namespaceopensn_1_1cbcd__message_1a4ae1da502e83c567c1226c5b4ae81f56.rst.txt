@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1_1cbcd__message_1a4ae1da502e83c567c1226c5b4ae81f56:
+
+Function opensn::cbcd_message::CompletePayloadChunk
+===================================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_communicators_cbcd_message_size.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::cbcd_message::CompletePayloadChunk(std::size_t *)
+   :project: opensn

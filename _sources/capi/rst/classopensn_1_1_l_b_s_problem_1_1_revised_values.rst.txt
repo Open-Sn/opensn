@@ -1,0 +1,23 @@
+.. _exhale_class_classopensn_1_1_l_b_s_problem_1_1_revised_values:
+
+Class LBSProblem::RevisedValues
+===============================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_lbs_problem.h`
+
+
+Nested Relationships
+--------------------
+
+This class is a nested type of :ref:`exhale_class_classopensn_1_1_l_b_s_problem`.
+
+
+Class Documentation
+-------------------
+
+
+.. doxygenclass:: opensn::LBSProblem::RevisedValues
+   :project: opensn
+   :members:
+   :protected-members:
+   :undoc-members:

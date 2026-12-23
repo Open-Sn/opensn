@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a662a574b4ade3b64a21061f113aae571:
+
+Function opensn::UseDeviceSourceTiles
+=====================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_device_carrier_material_source_plan.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::UseDeviceSourceTiles(double, double, double)
+   :project: opensn

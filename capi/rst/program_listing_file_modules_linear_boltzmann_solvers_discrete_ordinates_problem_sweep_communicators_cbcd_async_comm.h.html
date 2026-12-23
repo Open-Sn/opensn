@@ -90,136 +90,422 @@
 
 <span class="cp">#pragma once</span>
 
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/communicators/async_comm.h"</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/data_types/byte_array.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/communicators/cbcd_message_size.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/communicators/lock_free_spsc_queue.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/scheduler/spmd_threadpool.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbcd_mpi_buffer.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"mpicpp-lite/mpicpp-lite.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;algorithm&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;atomic&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstddef&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;unordered_map&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;memory&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;span&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
+
+<span class="k">namespace</span><span class="w"> </span><span class="nn">mpi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nn">mpicpp_lite</span><span class="p">;</span>
 
 <span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span>
 <span class="p">{</span>
 
-<span class="k">namespace</span><span class="w"> </span><span class="nn">mpi</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nn">mpicpp_lite</span><span class="p">;</span>
-
-<span class="k">class</span><span class="w"> </span><span class="nc">SweepCommunicator</span><span class="p">;</span>
-<span class="k">class</span><span class="w"> </span><span class="nc">ByteArray</span><span class="p">;</span>
-<span class="k">class</span><span class="w"> </span><span class="nc">FLUDS</span><span class="p">;</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">CBCD_FLUDS</span><span class="p">;</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">CBCD_NonLocalBank</span><span class="p">;</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">SweepCommunicator</span><span class="p">;</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">CBCD_IncomingNonlocalFace</span><span class="p">;</span>
 
-<span class="c1">/// Device CBC asynchronous communicator.</span>
-<span class="k">class</span><span class="w"> </span><span class="nc">CBCD_AsynchronousCommunicator</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="k">public</span><span class="w"> </span><span class="n">AsynchronousCommunicator</span>
+<span class="cm">/**</span>
+<span class="cm"> * Map an angle set to its sweep worker.</span>
+<span class="cm"> * The scheduler and communicator use the same assignment.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \param angle_set_id Angle-set index in the groupset.</span>
+<span class="cm"> * \param num_workers Number of sweep workers. Must be at least 1.</span>
+<span class="cm"> * \return Index of the worker that advances the angle set.</span>
+<span class="cm"> */</span>
+<span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span>
+<span class="nf">CBCD_AngleSetWorker</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">angle_set_id</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_workers</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">angle_set_id</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">num_workers</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Return the number of sweep workers of a groupset.</span>
+<span class="cm"> *</span>
+<span class="cm"> * The progress thread is not a sweep worker. OPENSN_NUM_THREADS does not change the count.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \param num_angle_sets Number of angle sets of the groupset. Must be at least 1.</span>
+<span class="cm"> * \param requested_workers Requested number of workers (the `gpu_cbc_sweep_workers` option).</span>
+<span class="cm"> * \return min(num_angle_sets, max(requested_workers, 1)). A worker without an angle set does no</span>
+<span class="cm"> * work, so the number of angle sets limits the count.</span>
+<span class="cm"> */</span>
+<span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span>
+<span class="nf">CBCD_NumSweepWorkers</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_angle_sets</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">requested_workers</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">min</span><span class="p">(</span><span class="n">num_angle_sets</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">max</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">requested_workers</span><span class="p">,</span><span class="w"> </span><span class="mi">1</span><span class="p">));</span>
+<span class="p">}</span>
+
+<span class="c1">/// One outgoing nonlocal face published by a sweep worker.</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">CBCD_OutgoingFaceRecord</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="c1">/// Angle-set index in the groupset.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">angle_set_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Index of the face among the faces that the destination rank receives from this angle set.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">destination_face_index</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Offset of the face's values in the outgoing bank, in destination-node order.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Number of doubles in the face's payload.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_values</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Device CBC communicator shared by a groupset's angle sets.</span>
+<span class="cm"> *</span>
+<span class="cm"> * Each contiguous run uses a control tag and a payload tag. The control starts with a 64-bit</span>
+<span class="cm"> * payload length in doubles. Each subsequent 64-bit entry gives the angle-set index in bits</span>
+<span class="cm"> * 32–63 and the receiving face index in bits 0–31. The payload follows control order.</span>
+<span class="cm"> * Message ordering for each source and tag pairs the controls and payloads.</span>
+<span class="cm"> *</span>
+<span class="cm"> * All ranks use the same message limit, which applies to each control and each payload chunk.</span>
+<span class="cm"> * A face larger than the payload limit uses consecutive chunks described by a single control.</span>
+<span class="cm"> *</span>
+<span class="cm"> * Initialize MPI with MPI_THREAD_MULTIPLE and keep it active through destruction. A rank with</span>
+<span class="cm"> * ordinary sends or receives uses one MPI progress thread. The calling thread exchanges lagged</span>
+<span class="cm"> * data after ordinary traffic finishes.</span>
+<span class="cm"> *</span>
+<span class="cm"> * The sweep communicator and FLUDS must outlive this communicator. It shares ownership of the</span>
+<span class="cm"> * nonlocal flux banks.</span>
+<span class="cm"> */</span>
+<span class="c1">// Keep comm_pool_ last so its thread joins before the state it uses is destroyed.</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">CBCD_AsynchronousCommunicator</span><span class="w"> </span><span class="c1">// NOLINT(clang-analyzer-optin.performance.Padding)</span>
 <span class="p">{</span>
 <span class="k">public</span><span class="o">:</span>
-<span class="w">  </span><span class="k">explicit</span><span class="w"> </span><span class="n">CBCD_AsynchronousCommunicator</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">,</span>
-<span class="w">                                         </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">angle_set_id</span><span class="p">,</span>
-<span class="w">                                         </span><span class="n">FLUDS</span><span class="o">&amp;</span><span class="w"> </span><span class="n">fluds</span><span class="p">,</span>
-<span class="w">                                         </span><span class="k">const</span><span class="w"> </span><span class="n">SweepCommunicator</span><span class="o">&amp;</span><span class="w"> </span><span class="n">sweep_communicator</span><span class="p">);</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Communicator for all angle sets of a groupset, with shared nonlocal banks.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param fluds_by_angle_set Flux data in angle-set index order.</span>
+<span class="cm">   * \param groupset_id Groupset index used to obtain MPI tags.</span>
+<span class="cm">   * \param sweep_communicator Communicator borrowed for ordinary sweep traffic.</span>
+<span class="cm">   * \param num_workers Scheduler worker count from CBCD_NumSweepWorkers.</span>
+<span class="cm">   * \param max_mpi_message_size Message limit in bytes, including the control header.</span>
+<span class="cm">   * \throw std::invalid_argument If there is no angle set, or if the limit cannot hold a control</span>
+<span class="cm">   * header and a face.</span>
+<span class="cm">   * \throw std::length_error If the number of angle sets exceeds the 32-bit message field.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">CBCD_AsynchronousCommunicator</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">CBCD_FLUDS</span><span class="o">*&gt;&amp;</span><span class="w"> </span><span class="n">fluds_by_angle_set</span><span class="p">,</span>
+<span class="w">                                </span><span class="kt">int</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">,</span>
+<span class="w">                                </span><span class="k">const</span><span class="w"> </span><span class="n">SweepCommunicator</span><span class="o">&amp;</span><span class="w"> </span><span class="n">sweep_communicator</span><span class="p">,</span>
+<span class="w">                                </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_workers</span><span class="p">,</span>
+<span class="w">                                </span><span class="kt">int</span><span class="w"> </span><span class="n">max_mpi_message_size</span><span class="p">);</span>
+
+<span class="w">  </span><span class="n">CBCD_AsynchronousCommunicator</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">CBCD_AsynchronousCommunicator</span><span class="o">&amp;</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">delete</span><span class="p">;</span>
+<span class="w">  </span><span class="n">CBCD_AsynchronousCommunicator</span><span class="o">&amp;</span><span class="w"> </span><span class="k">operator</span><span class="o">=</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">CBCD_AsynchronousCommunicator</span><span class="o">&amp;</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">delete</span><span class="p">;</span>
+
+<span class="w">  </span><span class="o">~</span><span class="n">CBCD_AsynchronousCommunicator</span><span class="p">();</span>
+
+<span class="w">  </span><span class="c1">/// Get the number of destination peers. Peer indices equal the outgoing-bank range indices.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">GetNumDestinationPeers</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">destination_peers_</span><span class="p">.</span><span class="n">size</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
 
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Return writable outgoing face-psi storage for a downwind face.</span>
+<span class="cm">   * Borrow the unpublished queue suffix for the next submission's outgoing faces.</span>
 <span class="cm">   *</span>
-<span class="cm">   * The storage is zero-initialized only when a destination-face entry is first created.</span>
+<span class="cm">   * The owning worker is the sole producer for this queue. It must publish the records from</span>
+<span class="cm">   * this borrow after the device completion event and before it borrows the next suffix.</span>
 <span class="cm">   *</span>
-<span class="cm">   * \param location_id Destination location ID.</span>
-<span class="cm">   * \param cell_global_id Downstream cell global ID.</span>
-<span class="cm">   * \param face_id Downstream face ID.</span>
-<span class="cm">   * \param data_size Number of psi values for the destination face.</span>
-<span class="cm">   * \return Outgoing face-psi storage for the specified destination face.</span>
+<span class="cm">   * \param destination_peer Index of the destination in the outgoing-bank peer ranges.</span>
+<span class="cm">   * \param worker_id Index of the owning sweep worker.</span>
+<span class="cm">   * \return Unpublished suffix of the worker's queue for this peer.</span>
 <span class="cm">   */</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">InitGetDownwindMessageData</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">location_id</span><span class="p">,</span>
-<span class="w">                                                  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">cell_global_id</span><span class="p">,</span>
-<span class="w">                                                  </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_id</span><span class="p">,</span>
-<span class="w">                                                  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">data_size</span><span class="p">);</span>
-
-<span class="w">  </span><span class="c1">/// Start or progress pending nonblocking sends.</span>
-<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">SendData</span><span class="p">();</span>
-
-<span class="w">  </span><span class="c1">/// Receive available nonlocal face psi and return cells with newly received face data.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">ReceiveData</span><span class="p">();</span>
-
-<span class="w">  </span><span class="c1">/// Clear queued outgoing messages and send buffers.</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Reset</span><span class="p">()</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="n">CBCD_OutgoingFaceRecord</span><span class="o">&gt;</span><span class="w"> </span><span class="n">GetOutgoingFaceSpace</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">destination_peer</span><span class="p">,</span>
+<span class="w">                                                          </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">worker_id</span><span class="p">)</span>
 <span class="w">  </span><span class="p">{</span>
-<span class="w">    </span><span class="n">outgoing_message_queue_</span><span class="p">.</span><span class="n">clear</span><span class="p">();</span>
-<span class="w">    </span><span class="n">send_buffer_</span><span class="p">.</span><span class="n">clear</span><span class="p">();</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">destination_peers_</span><span class="p">[</span><span class="n">destination_peer</span><span class="p">].</span><span class="n">worker_queues</span><span class="p">[</span><span class="n">worker_id</span><span class="p">]</span><span class="o">-&gt;</span><span class="n">GetAppendSpace</span><span class="p">();</span>
 <span class="w">  </span><span class="p">}</span>
 
-<span class="k">protected</span><span class="o">:</span>
-<span class="w">  </span><span class="c1">/// Validated angle-set MPI message tag.</span>
-<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">mpi</span><span class="o">::</span><span class="n">Tag</span><span class="w"> </span><span class="n">message_tag_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// CBCD FLUDS receiving nonlocal face psi.</span>
-<span class="w">  </span><span class="n">CBCD_FLUDS</span><span class="o">&amp;</span><span class="w"> </span><span class="n">cbcd_fluds_</span><span class="p">;</span>
-
-<span class="w">  </span><span class="c1">/// Key for one outgoing nonlocal face message.</span>
-<span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">MessageKey</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Publish the prepared faces after their submission completes.</span>
+<span class="cm">   *</span>
+<span class="cm">   * The owning worker publishes after the device completion event and before its next borrow.</span>
+<span class="cm">   * It appends faces in increasing payload-offset order and publishes submissions in order.</span>
+<span class="cm">   * The queue's release and acquire operations synchronize publication with the MPI progress</span>
+<span class="cm">   * thread.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param destination_peer Index of the destination in the outgoing-bank peer ranges.</span>
+<span class="cm">   * \param worker_id Index of the owning sweep worker and sole producer for this queue.</span>
+<span class="cm">   * \param end One past the last prepared record in the borrowed unpublished suffix.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="n">PublishFaces</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">destination_peer</span><span class="p">,</span>
+<span class="w">                    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">worker_id</span><span class="p">,</span>
+<span class="w">                    </span><span class="k">const</span><span class="w"> </span><span class="n">CBCD_OutgoingFaceRecord</span><span class="o">*</span><span class="w"> </span><span class="n">end</span><span class="p">)</span>
 <span class="w">  </span><span class="p">{</span>
-<span class="w">    </span><span class="c1">/// Destination location.</span>
-<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">location_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
-<span class="w">    </span><span class="c1">/// Downstream cell global ID.</span>
-<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">cell_global_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
-<span class="w">    </span><span class="c1">/// Downstream face ID.</span>
-<span class="w">    </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
-<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="k">operator</span><span class="o">==</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">MessageKey</span><span class="o">&amp;</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">default</span><span class="p">;</span>
+<span class="w">    </span><span class="n">destination_peers_</span><span class="p">[</span><span class="n">destination_peer</span><span class="p">].</span><span class="n">worker_queues</span><span class="p">[</span><span class="n">worker_id</span><span class="p">]</span><span class="o">-&gt;</span><span class="n">PublishThrough</span><span class="p">(</span><span class="n">end</span><span class="p">);</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Take local IDs of cells whose incoming flux is ready on the owning worker.</span>
+<span class="cm">   * The worker can read the offsets and device flux after it acquires the queue entries.</span>
+<span class="cm">   * Resetting the queues or destroying the communicator invalidates the span.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param angle_set_id Angle-set index in the groupset.</span>
+<span class="cm">   * \return Local cell IDs with the remote-face bit set, one for each face received since the</span>
+<span class="cm">   * previous call.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">TakeIncomingDependencies</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">angle_set_id</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">incoming_cell_queues_</span><span class="p">[</span><span class="n">angle_set_id</span><span class="p">]</span><span class="o">-&gt;</span><span class="n">Take</span><span class="p">();</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Reset the banks and start MPI progress on ranks with sweep peers. Call serially with all</span>
+<span class="cm">   * workers idle.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \throw std::logic_error If Start is called again before Stop returns.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="n">Start</span><span class="p">();</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Wait for all sends and expected receives to drain. Call serially after all workers</span>
+<span class="cm">   * finish publishing faces.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Stop</span><span class="p">();</span>
+
+<span class="k">private</span><span class="o">:</span>
+<span class="w">  </span><span class="c1">/// Upper bounds of the ordinary traffic that this rank receives in one sweep.</span>
+<span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">IncomingCensus</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">/// Number of incoming nonlocal faces of all angle sets.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">faces</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Number of payload messages if each face arrives in its own packet.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">payloads</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Number of faces that need more than one payload message.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">chunked_receives</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="p">};</span>
+
+<span class="w">  </span><span class="c1">/// Upper bounds of the ordinary traffic that this rank sends in one sweep.</span>
+<span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">OutgoingCensus</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">/// Number of outgoing nonlocal faces of all angle sets.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">faces</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Number of payload messages if each face leaves in its own packet.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">payloads</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
 <span class="w">  </span><span class="p">};</span>
 
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Hash functor for `MessageKey`.</span>
+<span class="cm">   * Build the source peers and the queue of received cells for each angle set.</span>
 <span class="cm">   *</span>
-<span class="cm">   * Adapted from Wolfgang Brehm's answer to mitigate systematic hash collisions in unordered maps</span>
-<span class="cm">   * keyed by aggregate types (https://stackoverflow.com/a/50978188).</span>
+<span class="cm">   * \return Upper bounds that size the receive storage.</span>
 <span class="cm">   */</span>
-<span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">MessageKeyHash</span>
+<span class="w">  </span><span class="n">IncomingCensus</span><span class="w"> </span><span class="nf">BuildIncomingQueues</span><span class="p">();</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Build the destination peers and their queues of outgoing faces.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param num_workers Number of sweep workers.</span>
+<span class="cm">   * \return Upper bounds that size the send storage.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">OutgoingCensus</span><span class="w"> </span><span class="nf">BuildOutgoingQueues</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_workers</span><span class="p">);</span>
+
+<span class="w">  </span><span class="k">using</span><span class="w"> </span><span class="n">FaceQueue</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">LockFreeSPSCQueue</span><span class="o">&lt;</span><span class="n">CBCD_OutgoingFaceRecord</span><span class="o">&gt;</span><span class="p">;</span>
+
+<span class="w">  </span><span class="c1">/// Send state for a rank receiving ordinary face flux.</span>
+<span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">DestinationPeer</span>
 <span class="w">  </span><span class="p">{</span>
-<span class="w">    </span><span class="c1">/// Return a mixed hash for a message key.</span>
-<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">operator</span><span class="p">()(</span><span class="k">const</span><span class="w"> </span><span class="n">MessageKey</span><span class="o">&amp;</span><span class="w"> </span><span class="n">key</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">noexcept</span>
-<span class="w">    </span><span class="p">{</span>
-<span class="w">      </span><span class="k">auto</span><span class="w"> </span><span class="n">seed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Mix</span><span class="p">(</span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;</span><span class="p">(</span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">key</span><span class="p">.</span><span class="n">location_id</span><span class="p">)));</span>
-<span class="w">      </span><span class="n">seed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Combine</span><span class="p">(</span><span class="n">seed</span><span class="p">,</span><span class="w"> </span><span class="n">Mix</span><span class="p">(</span><span class="n">key</span><span class="p">.</span><span class="n">cell_global_id</span><span class="p">));</span>
-<span class="w">      </span><span class="n">seed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Combine</span><span class="p">(</span><span class="n">seed</span><span class="p">,</span><span class="w"> </span><span class="n">Mix</span><span class="p">(</span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">key</span><span class="p">.</span><span class="n">face_id</span><span class="p">)));</span>
-<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">seed</span><span class="p">);</span>
-<span class="w">    </span><span class="p">}</span>
-
-<span class="w">  </span><span class="k">private</span><span class="o">:</span>
-<span class="w">    </span><span class="k">static</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">Combine</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">seed</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">value</span><span class="p">)</span><span class="w"> </span><span class="k">noexcept</span>
-<span class="w">    </span><span class="p">{</span>
-<span class="w">      </span><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0x9e3779b97f4a7c15ULL</span><span class="p">;</span>
-<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">Mix</span><span class="p">(</span><span class="n">seed</span><span class="w"> </span><span class="o">^</span><span class="w"> </span><span class="p">(</span><span class="n">value</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">offset</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">(</span><span class="n">seed</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="mi">6</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">(</span><span class="n">seed</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="mi">2</span><span class="p">)));</span>
-<span class="w">    </span><span class="p">}</span>
-
-<span class="w">    </span><span class="k">static</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">Mix</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">value</span><span class="p">)</span><span class="w"> </span><span class="k">noexcept</span>
-<span class="w">    </span><span class="p">{</span>
-<span class="w">      </span><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">multiplier</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mh">0xe9846afb1a615dULL</span><span class="p">;</span>
-<span class="w">      </span><span class="n">value</span><span class="w"> </span><span class="o">^=</span><span class="w"> </span><span class="n">value</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="mi">32</span><span class="p">;</span>
-<span class="w">      </span><span class="n">value</span><span class="w"> </span><span class="o">*=</span><span class="w"> </span><span class="n">multiplier</span><span class="p">;</span>
-<span class="w">      </span><span class="n">value</span><span class="w"> </span><span class="o">^=</span><span class="w"> </span><span class="n">value</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="mi">32</span><span class="p">;</span>
-<span class="w">      </span><span class="n">value</span><span class="w"> </span><span class="o">*=</span><span class="w"> </span><span class="n">multiplier</span><span class="p">;</span>
-<span class="w">      </span><span class="n">value</span><span class="w"> </span><span class="o">^=</span><span class="w"> </span><span class="n">value</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="mi">28</span><span class="p">;</span>
-<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">value</span><span class="p">;</span>
-<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="c1">/// Destination rank in the sweep communicator.</span>
+<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">peer_rank</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// One queue per sweep worker (nullptr for workers without faces for this destination).</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">unique_ptr</span><span class="o">&lt;</span><span class="n">FaceQueue</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">worker_queues</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Indices of the workers that have a queue.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">active_workers</span><span class="p">;</span>
 <span class="w">  </span><span class="p">};</span>
 
-<span class="w">  </span><span class="c1">/// Queued outgoing face psi by destination face.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">unordered_map</span><span class="o">&lt;</span><span class="n">MessageKey</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="n">MessageKeyHash</span><span class="o">&gt;</span><span class="w"> </span><span class="n">outgoing_message_queue_</span><span class="p">;</span>
-
-<span class="w">  </span><span class="c1">/// Destination-batched nonblocking send buffer.</span>
-<span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">BufferItem</span>
+<span class="w">  </span><span class="c1">/// Outstanding sends of one payload chunk and, for the first chunk, of its control message.</span>
+<span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">MessagePairSend</span>
 <span class="w">  </span><span class="p">{</span>
-<span class="w">    </span><span class="c1">/// Destination location.</span>
-<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">destination</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
-<span class="w">    </span><span class="c1">/// Active nonblocking send request.</span>
-<span class="w">    </span><span class="n">mpi</span><span class="o">::</span><span class="n">Request</span><span class="w"> </span><span class="n">mpi_request</span><span class="p">;</span>
-<span class="w">    </span><span class="c1">/// Nonblocking-send state.</span>
-<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">send_initiated</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
-<span class="w">    </span><span class="c1">/// Send completion state.</span>
-<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">completed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
-<span class="w">    </span><span class="c1">/// Serialized face-psi data.</span>
-<span class="w">    </span><span class="n">ByteArray</span><span class="w"> </span><span class="n">data_array</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Index in destination_peers_, with the same numbering as outgoing-bank ranges.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">destination_peer</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Request of the control send, or a null request after the first chunk.</span>
+<span class="w">    </span><span class="n">mpi</span><span class="o">::</span><span class="n">Request</span><span class="w"> </span><span class="n">control_request</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Request of the payload send.</span>
+<span class="w">    </span><span class="n">mpi</span><span class="o">::</span><span class="n">Request</span><span class="w"> </span><span class="n">payload_request</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// MPI buffer that holds the payload chunk.</span>
+<span class="w">    </span><span class="p">[[</span><span class="na">no_unique_address</span><span class="p">]]</span><span class="w"> </span><span class="n">detail</span><span class="o">::</span><span class="n">CBCD_MPIBuffer</span><span class="o">::</span><span class="n">Slot</span><span class="w"> </span><span class="n">slot</span><span class="p">{};</span>
 <span class="w">  </span><span class="p">};</span>
 
-<span class="w">  </span><span class="c1">/// Active nonblocking send buffers.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">BufferItem</span><span class="o">&gt;</span><span class="w"> </span><span class="n">send_buffer_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Receive state for a rank sending ordinary face flux.</span>
+<span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">SourcePeer</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">/// Source rank in the sweep communicator.</span>
+<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">peer_rank</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Number of faces received from the source in each sweep.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_faces</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Number of faces not yet announced by a control message in the current sweep.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">remaining_faces</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Start of the source's control entries in receive_control_.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">control_begin</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// End of the source's control entries in receive_control_.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">control_end</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Offset of the next control message in receive_control_.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">control_offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="p">};</span>
+
+<span class="w">  </span><span class="c1">/// Buffer and request state for an incoming payload chunk.</span>
+<span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">PayloadReceive</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">/// Request of the payload receive.</span>
+<span class="w">    </span><span class="n">mpi</span><span class="o">::</span><span class="n">Request</span><span class="w"> </span><span class="n">request</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Offset of the message pair's first face entry in receive_control_.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">first_face_entry</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Number of faces in the packet.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_faces</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Counter of missing chunks in chunked_receives_, or null for a payload of one message.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">*</span><span class="w"> </span><span class="n">remaining_chunks</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Number of doubles in this chunk.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">expected_values</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// MPI buffer that receives the payload chunk.</span>
+<span class="w">    </span><span class="p">[[</span><span class="na">no_unique_address</span><span class="p">]]</span><span class="w"> </span><span class="n">detail</span><span class="o">::</span><span class="n">CBCD_MPIBuffer</span><span class="o">::</span><span class="n">Slot</span><span class="w"> </span><span class="n">slot</span><span class="p">{};</span>
+<span class="w">  </span><span class="p">};</span>
+
+<span class="w">  </span><span class="c1">/// Run MPI progress until Stop is requested and all traffic has drained.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CommThreadLoop</span><span class="p">();</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Send the published faces to each peer that has accepted its previous packets.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \return True if the function made progress.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">Flush</span><span class="p">();</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Release the buffers of completed sends.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \return True if a send completed.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">PollSends</span><span class="p">();</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Post the payload receives that arrived control messages announce.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \return True if a control message arrived.</span>
+<span class="cm">   * \throw std::runtime_error If a control message does not match the face layout.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">PollControls</span><span class="p">();</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Publish the cells of completed payloads to their angle sets.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \return True if the function made progress.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">PollReceives</span><span class="p">();</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Post the next control receive from a source that has faces left to announce.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param source_id Index in sources_.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">PostControl</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">source_id</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Check the face identifiers and exact payload extent before reserving a buffer.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param source_id Index in sources_.</span>
+<span class="cm">   * \param first_face_entry Offset of the packet's first face entry in receive_control_.</span>
+<span class="cm">   * \param num_faces Number of faces in the packet.</span>
+<span class="cm">   * \param num_values Number of doubles in the payload.</span>
+<span class="cm">   * \throw std::out_of_range If an angle-set index or a face index is invalid.</span>
+<span class="cm">   * \throw std::runtime_error If the faces do not fill the payload exactly.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CheckControlFaces</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">source_id</span><span class="p">,</span>
+<span class="w">                         </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">first_face_entry</span><span class="p">,</span>
+<span class="w">                         </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_faces</span><span class="p">,</span>
+<span class="w">                         </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_values</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Record each face's offset and reuse its control entry for the angle-set and cell IDs.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param source_id Index in sources_.</span>
+<span class="cm">   * \param first_face_entry Offset of the packet's first face entry in receive_control_.</span>
+<span class="cm">   * \param num_faces Number of faces in the packet.</span>
+<span class="cm">   * \param payload_offset Offset of the payload in the incoming bank.</span>
+<span class="cm">   * \throw std::logic_error If the sweep has already received one of the faces.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">WriteFaceOffsets</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">source_id</span><span class="p">,</span>
+<span class="w">                        </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">first_face_entry</span><span class="p">,</span>
+<span class="w">                        </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_faces</span><span class="p">,</span>
+<span class="w">                        </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">payload_offset</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Check whether all published faces have been taken for sending.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \return True if no worker queue has unread entries.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">OutgoingQueuesEmpty</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="c1">/// Borrowed communicator context, immutable while the sweep workers run.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">SweepCommunicator</span><span class="o">&amp;</span><span class="w"> </span><span class="n">sweep_communicator_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Ordinary downstream peers in send order.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">DestinationPeer</span><span class="o">&gt;</span><span class="w"> </span><span class="n">destination_peers_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Mailboxes of received downwind-cell IDs from the progress thread, indexed by angle set.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">unique_ptr</span><span class="o">&lt;</span><span class="n">LockFreeSPSCQueue</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;&gt;&gt;</span><span class="w"> </span><span class="n">incoming_cell_queues_</span><span class="p">;</span>
+
+<span class="w">  </span><span class="c1">/// Communicator for control and payload messages.</span>
+<span class="w">  </span><span class="n">mpi</span><span class="o">::</span><span class="n">Communicator</span><span class="w"> </span><span class="n">comm_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Limits on packet size and MPI element counts.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">cbcd_message</span><span class="o">::</span><span class="n">Limits</span><span class="w"> </span><span class="n">message_limits_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// MPI tag for packet control messages.</span>
+<span class="w">  </span><span class="n">mpi</span><span class="o">::</span><span class="n">Tag</span><span class="w"> </span><span class="n">control_tag_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// MPI tag for packet payloads.</span>
+<span class="w">  </span><span class="n">mpi</span><span class="o">::</span><span class="n">Tag</span><span class="w"> </span><span class="n">payload_tag_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Device and host storage for outgoing nonlocal angular flux.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">CBCD_NonLocalBank</span><span class="o">&gt;</span><span class="w"> </span><span class="n">outgoing_bank_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Device and host storage for incoming nonlocal angular flux.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">CBCD_NonLocalBank</span><span class="o">&gt;</span><span class="w"> </span><span class="n">incoming_bank_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// FLUDS indexed by angle set.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">CBCD_FLUDS</span><span class="o">*&gt;</span><span class="w"> </span><span class="n">fluds_by_angle_set_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// For each angle set, its incoming nonlocal faces indexed by source peer.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">CBCD_IncomingNonlocalFace</span><span class="o">&gt;&gt;&gt;</span><span class="w"> </span><span class="n">incoming_faces_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Source peers, in increasing partition order.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">SourcePeer</span><span class="o">&gt;</span><span class="w"> </span><span class="n">sources_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Control words of the message pairs sent in the current sweep.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">send_control_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Storage for incoming control words.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">receive_control_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Number of incomplete payload sends by destination peer.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">in_flight_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// MPI requests for incoming control words.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">mpi</span><span class="o">::</span><span class="n">Request</span><span class="o">&gt;</span><span class="w"> </span><span class="n">control_requests_</span><span class="p">;</span>
+
+<span class="w">  </span><span class="c1">// Only the progress thread writes this state.</span>
+<span class="w">  </span><span class="c1">/// Sends that MPI has not completed.</span>
+<span class="w">  </span><span class="k">alignas</span><span class="p">(</span><span class="n">HardwareInterferenceSize</span><span class="p">)</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">MessagePairSend</span><span class="o">&gt;</span><span class="w"> </span><span class="n">sending_</span><span class="p">;</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Snapshots of one destination's nonempty worker queues.</span>
+<span class="cm">   * The queues own the records.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">CBCD_OutgoingFaceRecord</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">ready_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Receive state for incoming payloads.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">PayloadReceive</span><span class="o">&gt;</span><span class="w"> </span><span class="n">receiving_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Payload chunks that wait for a copy to the host before their send.</span>
+<span class="w">  </span><span class="p">[[</span><span class="na">no_unique_address</span><span class="p">]]</span><span class="w"> </span><span class="n">detail</span><span class="o">::</span><span class="n">CBCD_MPIBuffer</span><span class="o">::</span><span class="n">Batch</span><span class="o">&lt;</span><span class="n">MessagePairSend</span><span class="o">&gt;</span><span class="w"> </span><span class="n">send_copies_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Received payload chunks that wait for a copy to the device.</span>
+<span class="w">  </span><span class="p">[[</span><span class="na">no_unique_address</span><span class="p">]]</span><span class="w"> </span><span class="n">detail</span><span class="o">::</span><span class="n">CBCD_MPIBuffer</span><span class="o">::</span><span class="n">Batch</span><span class="o">&lt;</span><span class="n">PayloadReceive</span><span class="o">&gt;</span><span class="w"> </span><span class="n">receive_copies_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Indices returned by the MPI control request test.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">control_indices_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Statuses returned by the MPI control request test.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">mpi</span><span class="o">::</span><span class="n">Status</span><span class="o">&gt;</span><span class="w"> </span><span class="n">control_statuses_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Offset of the next unused uint64 entry in send_control_.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">send_control_offset_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Number of outstanding control receives.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">active_controls_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Number of missing chunks of each payload split into multiple MPI messages.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">chunked_receives_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Index of the next unused counter in chunked_receives_.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">next_chunked_receive_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Stop flag shared by the caller and the progress thread.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">atomic</span><span class="o">&lt;</span><span class="kt">bool</span><span class="o">&gt;</span><span class="w"> </span><span class="n">stop_requested_</span><span class="p">{</span><span class="nb">false</span><span class="p">};</span>
+<span class="w">  </span><span class="c1">/// Whether the ordinary peer exchange is active.</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">started_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Pool with the MPI progress thread, created on first Start and reused across sweeps.</span>
+<span class="cm">   * Declared last so destruction joins the thread before destroying its state.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">SPMD_ThreadPool</span><span class="w"> </span><span class="n">comm_pool_</span><span class="p">;</span>
 <span class="p">};</span>
 
 <span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn</span>

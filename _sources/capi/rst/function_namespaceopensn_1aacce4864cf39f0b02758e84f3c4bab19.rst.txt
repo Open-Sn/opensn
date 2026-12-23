@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1aacce4864cf39f0b02758e84f3c4bab19:
+
+Function opensn::FactorProductionMatrix
+=======================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_device_carrier_material_source_plan.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::FactorProductionMatrix(std::span<const double>, unsigned int, std::span<double>, std::span<double>)
+   :project: opensn

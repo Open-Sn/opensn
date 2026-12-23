@@ -79,7 +79,8 @@
 <li class="toctree-l4"><a class="reference internal" href="#sweep-type">11.3.9. <code class="docutils literal notranslate"><span class="pre">sweep_type</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#use-gpus">11.3.10. <code class="docutils literal notranslate"><span class="pre">use_gpus</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="#fused-gpu-scheduling-options">11.3.11. Fused GPU scheduling options</a></li>
-<li class="toctree-l4"><a class="reference internal" href="#time-dependent">11.3.12. <code class="docutils literal notranslate"><span class="pre">time_dependent</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="#gpu-cbc-sweep-workers">11.3.12. GPU CBC sweep workers</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#time-dependent">11.3.13. <code class="docutils literal notranslate"><span class="pre">time_dependent</span></code></a></li>
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="#shared-lbs-interface">11.4. Shared LBS Interface</a></li>
@@ -352,7 +353,7 @@ mesh, source, or groupset definitions.</p>
 <p>This selects the sweep type:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">&quot;AAH&quot;</span></code>: the aggregated sweeper with cycle breaking</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">&quot;CBC&quot;</span></code>: the cell-by-cell sweeper, with cycle breaking on the CPU</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;CBC&quot;</span></code>: the cell-by-cell sweeper with cycle breaking</p></li>
 </ul>
 </section>
 <section id="use-gpus">
@@ -389,8 +390,32 @@ before the next starts, which serializes the small batches that form when angle
 sets become ready a few at a time on multiple ranks. More lanes help until the
 ready work no longer fills them. The option is ignored unless <code class="docutils literal notranslate"><span class="pre">fused_aao_sweep=True</span></code>.</p>
 </section>
+<section id="gpu-cbc-sweep-workers">
+<h3><span class="section-number">11.3.12. </span>GPU CBC sweep workers<a class="headerlink" href="#gpu-cbc-sweep-workers" title="Link to this heading"></a></h3>
+<p>A GPU <code class="docutils literal notranslate"><span class="pre">&quot;CBC&quot;</span></code> sweep uses worker threads on each MPI rank. Each worker
+submits ready cells from its angle sets on its own GPU stream. The
+<code class="docutils literal notranslate"><span class="pre">gpu_cbc_sweep_workers</span></code> option sets the worker limit for each groupset.</p>
+<p>Set <code class="docutils literal notranslate"><span class="pre">options={&quot;gpu_cbc_sweep_workers&quot;:</span> <span class="pre">4}</span></code> when constructing a
+<code class="docutils literal notranslate"><span class="pre">DiscreteOrdinatesProblem</span></code> with <code class="docutils literal notranslate"><span class="pre">sweep_type=&quot;CBC&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">use_gpus=True</span></code>
+to limit each groupset to four workers.</p>
+<p>The default is 8, and the value must be at least 1. A groupset uses at most one
+worker for each angle set. <code class="docutils literal notranslate"><span class="pre">OPENSN_NUM_THREADS</span></code> does not change the number of
+workers. GPU CBC requires MPI initialized with <code class="docutils literal notranslate"><span class="pre">MPI_THREAD_MULTIPLE</span></code>.
+Each groupset has its own worker pool on each rank. A groupset with ordinary
+sends or receives also uses one MPI progress thread on that rank. The calling
+thread exchanges lagged data after ordinary traffic finishes.</p>
+<p>The workers and the progress thread poll while they have no work. Set the
+number of workers below the number of cores bound to each rank, so that each of
+these threads has its own core. With fewer cores, the progress thread can wait
+for a core while messages arrive. On Linux, OpenSn prints a warning if rank 0 has
+fewer cores than threads. OpenSn ignores the option unless <code class="docutils literal notranslate"><span class="pre">sweep_type=&quot;CBC&quot;</span></code>
+and <code class="docutils literal notranslate"><span class="pre">use_gpus=True</span></code>.</p>
+<p>The worker count changes how OpenSn assigns angle sets and batches ready cells.
+With <code class="docutils literal notranslate"><span class="pre">deterministic_sweeps</span></code>, changing the worker count preserves the
+bitwise sweep result.</p>
+</section>
 <section id="time-dependent">
-<h3><span class="section-number">11.3.12. </span><code class="docutils literal notranslate"><span class="pre">time_dependent</span></code><a class="headerlink" href="#time-dependent" title="Link to this heading"></a></h3>
+<h3><span class="section-number">11.3.13. </span><code class="docutils literal notranslate"><span class="pre">time_dependent</span></code><a class="headerlink" href="#time-dependent" title="Link to this heading"></a></h3>
 <p>This puts the problem into time-dependent mode at construction time.</p>
 </section>
 </section>
@@ -510,11 +535,10 @@ reproducible. After each sweep, OpenSn recomputes the flux moments and outflows
 on the host from the stored angular flux, in a fixed order: angle sets in
 aggregation order, then their directions. The option applies to every solver and
 to AAH and CBC sweeps. On CPUs this includes time-dependent, CSDA, and
-curvilinear problems. On GPUs it covers the configurations that GPU sweeps
-support: time-dependent problems with <code class="docutils literal notranslate"><span class="pre">sweep_type=&quot;AAH&quot;</span></code>, and neither CSDA nor
-curvilinear problems. It is meant for debugging and for
-comparisons that need identical iteration histories, not as a production
-setting.</p>
+curvilinear problems. On GPUs it covers steady and time-dependent Cartesian
+problems with either sweep type. GPU sweeps do not support CSDA. It is meant for
+debugging and for comparisons that need identical iteration histories, not as a
+production setting.</p>
 <p>The option stores the angular flux in host memory, as <code class="docutils literal notranslate"><span class="pre">save_angular_flux</span></code>
 does, but it does not enable <code class="docutils literal notranslate"><span class="pre">save_angular_flux</span></code>. Steady-state restart files
 include the angular flux only when both <code class="docutils literal notranslate"><span class="pre">save_angular_flux</span></code> and
@@ -524,9 +548,7 @@ is set. <code class="docutils literal notranslate"><span class="pre">WriteAngula
 also writes the angular flux stored by this option.
 Each sweep makes one extra pass over the stored flux on the host. GPU sweeps
 also copy the angular flux from the device to the host after every sweep, so
-deterministic GPU sweeps are roughly 1.5-4.5 times slower than default ones;
-the fused all-at-once scheduler, being the fastest default, shows the largest
-ratio.
+deterministic GPU sweeps are slower than default ones.
 Time-dependent sweeps keep one more angular-flux-sized buffer for the
 end-of-step flux of each sweep, because the stored angular flux holds the state
 at the start of the step until the step converges. CSDA sweeps keep the
@@ -542,8 +564,8 @@ a SuperLU_DIST coarse solve can still change the last bits from run to run. See
 <section id="sweep-setup-threads">
 <h3><span class="section-number">11.5.2. </span>Sweep setup threads<a class="headerlink" href="#sweep-setup-threads" title="Link to this heading"></a></h3>
 <p>Set <code class="docutils literal notranslate"><span class="pre">sweep_setup_threads</span></code> to limit host threads per rank for sweep ordering
-and FLUDS setup, including rebuilds. GPU CBC FLUDS setup is serial. The
-number of independent setup tasks also limits the thread count.</p>
+and FLUDS setup, including rebuilds. The number of
+independent setup tasks also limits the thread count.</p>
 <p>The default, <code class="docutils literal notranslate"><span class="pre">0</span></code>, uses the OpenSn thread count set by <code class="docutils literal notranslate"><span class="pre">OPENSN_NUM_THREADS</span></code>
 (default <code class="docutils literal notranslate"><span class="pre">1</span></code>). Positive values are capped at that count. To use two setup
 threads, set <code class="docutils literal notranslate"><span class="pre">OPENSN_NUM_THREADS=2</span></code> and leave the option at zero.
@@ -590,21 +612,22 @@ dependencies on ordinary upwind faces.</p></li>
 </ul>
 <p>The practical differences are:</p>
 <ul class="simple">
+<li><p>Host CBC starts angle sets in configured order and starts more when all
+active sets have to wait. Each ready cell runs when its required face values
+are available. The host queues ordinary outgoing values as cells finish.
+Device CBC publishes them after the submitted work completes.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">AAH</span></code> has explicit delayed-angular-flux machinery for cycle handling.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">AAH</span></code> can break both local and inter-partition sweep cycles by removing
 feedback-arc-set edges and lagging the corresponding angular-flux
 dependencies.</p></li>
-<li><p>Host CBC starts angle sets in configured order and starts more when all
-active sets have to wait. Each ready cell runs when its required face values
-are available. The host queues ordinary outgoing values as cells finish.</p></li>
-<li><p>Host CBC cuts local cell dependencies and selected nonlocal faces in cell
+<li><p><code class="docutils literal notranslate"><span class="pre">CBC</span></code> cuts local cell dependencies and selected nonlocal faces in cell
 cycles with <code class="docutils literal notranslate"><span class="pre">allow_cycles=True</span></code>. It uses delayed angular flux on cut faces.
 With an acyclic global cell graph, CBC needs no spatial cuts even if rank
 dependencies are cyclic.</p></li>
 </ul>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>In the <code class="docutils literal notranslate"><span class="pre">AAH</span></code> implementation, spatial lagging is tied specifically to
+<p>In both implementations, spatial lagging is tied specifically to
 cycle-breaking dependencies. Opposing reflecting boundaries can also lag
 incoming angular flux. It is not a general statement that all angular
 fluxes are always lagged.</p>
@@ -612,11 +635,10 @@ fluxes are always lagged.</p>
 <p>Practical recommendation:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">AAH</span></code> remains the default production choice and is the safer option for
-most users, particularly for problems with cyclic sweep dependencies.</p></li>
-<li><p>Both <code class="docutils literal notranslate"><span class="pre">AAH</span></code> and <code class="docutils literal notranslate"><span class="pre">CBC</span></code> support time-dependent (transient) mode on the CPU.</p></li>
+most users.</p></li>
+<li><p>Both <code class="docutils literal notranslate"><span class="pre">AAH</span></code> and <code class="docutils literal notranslate"><span class="pre">CBC</span></code> support time-dependent (transient) mode.</p></li>
 <li><p>Both <code class="docutils literal notranslate"><span class="pre">AAH</span></code> and <code class="docutils literal notranslate"><span class="pre">CBC</span></code> are available for CPU curvilinear
 <a class="reference internal" href="../pyapi/generated/pyopensn.solver.DiscreteOrdinatesCurvilinearProblem.html#pyopensn.solver.DiscreteOrdinatesCurvilinearProblem" title="pyopensn.solver.DiscreteOrdinatesCurvilinearProblem"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.DiscreteOrdinatesCurvilinearProblem</span></code></a> solves.</p></li>
-<li><p>GPU <code class="docutils literal notranslate"><span class="pre">CBC</span></code> requires an acyclic cell graph. GPU transient mode requires <code class="docutils literal notranslate"><span class="pre">AAH</span></code>.</p></li>
 </ul>
 </section>
 <section id="problem-modes">
@@ -648,10 +670,33 @@ later.</p>
 <p>Current restrictions:</p>
 <ul class="simple">
 <li><p>both <code class="docutils literal notranslate"><span class="pre">&quot;AAH&quot;</span></code> and <code class="docutils literal notranslate"><span class="pre">&quot;CBC&quot;</span></code> sweep types support GPU acceleration,</p></li>
+<li><p>both sweep types support time-dependent GPU sweeps,</p></li>
 <li><p>curvilinear problems do not support GPU acceleration,</p></li>
-<li><p>time-dependent problems support GPU acceleration only with <code class="docutils literal notranslate"><span class="pre">sweep_type=&quot;AAH&quot;</span></code>,</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">options.fused_aao_sweep=True</span></code> requires <code class="docutils literal notranslate"><span class="pre">sweep_type=&quot;AAH&quot;</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">options.fused_aao_sweep=True</span></code> requires <code class="docutils literal notranslate"><span class="pre">sweep_type=&quot;AAH&quot;</span></code>,</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;CBC&quot;</span></code> requires a GPU with double-precision atomic addition and with the
+block size and kernel-argument size of the build. Construction reports an
+error on every rank if the GPU of any rank does not meet these limits,</p></li>
+<li><p>a GPU angle set may reflect onto itself only if its directions are tangent to
+the boundary (see <a class="reference internal" href="boundary_conditions_sources.html"><span class="doc">Boundary Conditions and Sources</span></a>).</p></li>
 </ul>
+<p>GPU sweeps have fixed kernels for cells with 2, 3, 4, 5, 6, or 8 degrees of
+freedom. AAH and CBC can also share cell geometry across energy groups in a
+row kernel. OpenSn selects a row kernel for a groupset with more than one
+group when all cells on the rank have the same supported shape (triangle,
+quadrilateral, tetrahedron, pyramid, wedge, or hexahedron), the device supports
+the required sub-group size, and the tiles in a block fit in shared memory. If
+an AAH launch exceeds the device grid limit, it uses the fixed kernel. CBC puts
+fewer cells in each launch instead. Deterministic sweeps use the same selection
+rules.</p>
+<p>A row kernel handles the groups of one cell and direction together. When the
+number of groups is not a multiple of the sub-group size, part of a sub-group
+is idle. CUDA and HIP builds then choose for each launch how many cells and
+directions share a sub-group. A launch that fits on the GPU at once keeps one
+cell and direction per sub-group. A larger launch puts more of them in each
+sub-group. The sweep workers of CBC can have launches on the GPU at the same
+time, so CBC compares each launch with an equal share of the GPU per worker. CBC
+applies the same rule to its fixed kernels when all cells on the rank have the
+same number of nodes. The choice does not affect the result.</p>
 <p>With <code class="docutils literal notranslate"><span class="pre">sweep_type=&quot;AAH&quot;</span></code> and the default all-at-once GPU scheduler
 (<code class="docutils literal notranslate"><span class="pre">fused_aao_sweep=False</span></code>), each rank sweeps its ready angle sets on a pool of
 host threads. Each thread launches one angle set on the GPU at a time and waits
@@ -661,24 +706,25 @@ that is not a positive decimal integer, such as <code class="docutils literal no
 counts as <code class="docutils literal notranslate"><span class="pre">1</span></code>. A pool smaller than the number of angle sets limits how many
 angle sets run on the GPU at once. The fused scheduler does not use this pool.</p>
 <p>With <code class="docutils literal notranslate"><span class="pre">use_gpus=True</span></code>, the within-group solve can also build its scattering
-and fission sources on the GPU. When PETSc 3.19 or later is built with CUDA,
-the within-group Krylov vectors stay in GPU memory as well, which reduces host
-memory use, particularly with large Krylov restart lengths.</p>
-<p>The within-group solve builds its sources on the host instead in these cases:</p>
-<ul class="simple">
-<li><p>time-dependent problems,</p></li>
-<li><p>problems with delayed neutron precursors (<code class="docutils literal notranslate"><span class="pre">use_precursors</span></code>) whose sources
-include fission.</p></li>
-</ul>
-<p>In these cases, and with <code class="docutils literal notranslate"><span class="pre">options.deterministic_sweeps=True</span></code>, the transport
-operator copies its input and output vectors through two host buffers of the
-same size as a Krylov vector. With <code class="docutils literal notranslate"><span class="pre">options.deterministic_sweeps=True</span></code>, the
-sources can still be built on the GPU.</p>
+and fission sources on the GPU. This includes the delayed neutron sources of
+steady and time-dependent problems. When PETSc 3.19 or later is built with the
+same GPU backend as OpenSn (CUDA or HIP), the within-group Krylov vectors stay in
+GPU memory as well, which reduces host memory use, particularly with large
+Krylov restart lengths. This requires that PETSc uses the GPU that OpenSn
+selected on every rank. PETSc does so unless its options, for example in
+<code class="docutils literal notranslate"><span class="pre">PETSC_OPTIONS</span></code>, select another device. SYCL builds keep these vectors in host
+memory.</p>
+<p>The within-group solve builds its sources on the host when the solver uses a
+custom source function. In this case, and with
+<code class="docutils literal notranslate"><span class="pre">options.deterministic_sweeps=True</span></code>, the transport operator copies its input
+and output vectors through two host buffers of the same size as a Krylov vector.
+With <code class="docutils literal notranslate"><span class="pre">options.deterministic_sweeps=True</span></code>, the sources can still be built on the
+GPU.</p>
 <p>Diffusion synthetic acceleration (WGDSA and TGDSA) runs on the host. It copies
 the vector it preconditions through one host buffer of the same size, which it
 shares with the transport operator. In all of these cases, the Krylov basis
-stays in GPU memory. Without CUDA in PETSc, or with a PETSc version before
-3.19, the Krylov vectors stay in host memory.</p>
+stays in GPU memory. If PETSc lacks the GPU backend, uses another GPU, or is
+older than 3.19, the Krylov vectors stay in host memory.</p>
 <p>Most users should treat this as a deployment choice after the base problem is
 already running correctly on the CPU.</p>
 </section>

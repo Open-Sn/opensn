@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a69187f363ad36b687ba69070c1a2439a:
+
+Function opensn::PackDeviceSourceTransferRows
+=============================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_device_carrier_material_source_plan.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::PackDeviceSourceTransferRows(const std::vector<const MultiGroupXS *>&, std::size_t, unsigned int, const std::vector<std::pair<unsigned int, unsigned int>>&, bool)
+   :project: opensn

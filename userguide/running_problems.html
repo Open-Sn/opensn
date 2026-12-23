@@ -202,6 +202,7 @@ below the limit are not affected, so the default rarely needs changing.</p>
 The minimum is 1024 bytes, including the OpenSn message header where present.
 All ranks must use the same limit. Delayed host CBC chunks round it down to
 whole doubles.</p>
+<p>Device CBC applies the limit to each control message and each payload chunk.</p>
 <p>The <code class="docutils literal notranslate"><span class="pre">max_mpi_outstanding_sends</span></code> problem option limits how many sweep messages
 each rank may have posted and not yet completed in a CPU AAH or CBC sweep. Messages
 beyond the limit wait in a queue and are posted as earlier ones complete. With
@@ -239,16 +240,17 @@ still run with the normal OpenSn executable, either in serial or under MPI:</p>
 <ul class="simple">
 <li><p>OpenSn must be built with GPU support.</p></li>
 <li><p>Curvilinear discrete ordinates problems do not support GPU acceleration.</p></li>
-<li><p>Time-dependent problems support GPU acceleration only with <code class="docutils literal notranslate"><span class="pre">sweep_type=&quot;AAH&quot;</span></code>.</p></li>
 <li><p>OpenSn uses one GPU per MPI rank.</p></li>
+<li><p>Time-dependent Cartesian problems support GPU acceleration with either sweep type.</p></li>
 </ul>
 <p>Practical guidance:</p>
 <ul class="simple">
 <li><p>First make the problem work on the CPU path.</p></li>
 <li><p>Then enable <code class="docutils literal notranslate"><span class="pre">use_gpus=True</span></code> and keep the rest of the input as unchanged as
 possible.</p></li>
-<li><p>If a GPU run fails immediately, check the build configuration, and whether the
-problem is steady-state or transient.</p></li>
+<li><p>If a GPU run fails immediately, check the build configuration.</p></li>
+<li><p>See <a class="reference internal" href="discrete_ordinates_problems.html"><span class="doc">Discrete-Ordinates Problems</span></a> for GPU AAH and CBC scheduling options.
+See <a class="reference internal" href="#gpu-aware-mpi"><span class="std std-ref">GPU-aware MPI</span></a> for MPI buffer support.</p></li>
 </ul>
 <p>Each MPI rank selects its GPU at startup:</p>
 <ul class="simple">
@@ -289,10 +291,18 @@ formulation. The same mesh, materials, groupsets, sources, and solver setup
 should usually be validated on CPU first.</p>
 </div>
 <section id="gpu-aware-mpi">
-<h3><span class="section-number">30.3.1. </span>GPU-aware MPI<a class="headerlink" href="#gpu-aware-mpi" title="Link to this heading"></a></h3>
-<p>With <code class="docutils literal notranslate"><span class="pre">-DOPENSN_USE_GPU_AWARE_MPI=ON</span></code>, AAH sweeps on the GPU pass device
-buffers directly to MPI instead of copying them through host memory. The MPI
-library must support the GPU backend. CMake checks the library when it can:</p>
+<span id="id1"></span><h3><span class="section-number">30.3.1. </span>GPU-aware MPI<a class="headerlink" href="#gpu-aware-mpi" title="Link to this heading"></a></h3>
+<p>With <code class="docutils literal notranslate"><span class="pre">-DOPENSN_USE_GPU_AWARE_MPI=ON</span></code>, AAH and CBC sweeps on the GPU pass
+ordinary angular-flux buffers directly to MPI instead of copying them through
+host memory. The MPI library must support the GPU backend. With GPU-aware MPI,
+unfused and fused AAH receive lagged angular flux directly into device buffers
+on GPUs with integrated memory. On other GPUs, AAH receives lagged angular
+flux in host buffers and copies it to the device. CBC receives lagged angular
+flux directly into device buffers with GPU-aware MPI. AAH and CBC store
+spatial lagged flux on the device. With the option disabled, all three
+schedules stage MPI transfers through host buffers. Device CBC keeps
+ordinary control messages on the host in both modes. CMake checks the
+library when it can:</p>
 <ul class="simple">
 <li><p>Cray MPICH: CMake links the GPU Transport Layer library (<code class="docutils literal notranslate"><span class="pre">libmpi_gtl_hsa</span></code>
 for HIP, <code class="docutils literal notranslate"><span class="pre">libmpi_gtl_cuda</span></code> for CUDA). Set <code class="docutils literal notranslate"><span class="pre">MPICH_GPU_SUPPORT_ENABLED=1</span></code>

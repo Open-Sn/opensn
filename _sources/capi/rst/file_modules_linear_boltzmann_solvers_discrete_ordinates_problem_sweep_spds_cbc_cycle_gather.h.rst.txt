@@ -38,7 +38,11 @@ Includes
 
 - ``mpicpp-lite/mpicpp-lite.h``
 
+- ``set`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_angle_set_aah_angle_set.h`)
+
 - ``span``
+
+- ``utility``
 
 - ``vector`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_acceleration_cmfd_vector_tools.h`)
 

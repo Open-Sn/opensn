@@ -116,6 +116,17 @@
 </dd></dl>
 
 <dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn15CellOutflowView21SetHostAccessCallbackEPK19OutflowHostObserver">
+<span class="target" id="classopensn_1_1_cell_outflow_view_1a7e21016bea823376fba0a017e8c20a4b"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">SetHostAccessCallback</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="typedef_namespaceopensn_1a1235a28f0bffab7f5a4bfcc6d46bd475.html#_CPPv4N6opensn19OutflowHostObserverE" title="opensn::OutflowHostObserver"><span class="n"><span class="pre">OutflowHostObserver</span></span></a><span class="w"> </span><span class="p"><span class="pre">*</span></span><span class="n sig-param"><span class="pre">callback</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn15CellOutflowView21SetHostAccessCallbackEPK19OutflowHostObserver" title="Link to this definition"></a><br /></dt>
+<dd><p>Attach the bank’s stable host-observation hook; the bank must outlive this view. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>callback</strong> – Hook owned by the bank, or null for no observation. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn15CellOutflowView13IsInitializedEv">
 <span class="target" id="classopensn_1_1_cell_outflow_view_1adc84b3482368364536f8a362324a2e31"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">IsInitialized</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn15CellOutflowView13IsInitializedEv" title="Link to this definition"></a><br /></dt>
 <dd><p>Return whether the view was initialized with at least one face or group. </p>
@@ -186,7 +197,7 @@
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn15CellOutflowView21GetWritableFaceGroupsENSt6size_tEjj">
 <span class="target" id="classopensn_1_1_cell_outflow_view_1ad33ed6da3c15c7bd3efdb5c895d2f4f5"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">span</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetWritableFaceGroups</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">f</span></span>, <span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">first_group</span></span>, <span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">count</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn15CellOutflowView21GetWritableFaceGroupsENSt6size_tEjj" title="Link to this definition"></a><br /></dt>
 <dd><p>Borrow a face’s contiguous group slice for immediate writes, or an empty view if absent. </p>
-<p>The requested range must be within the cell’s groups. The borrow is valid until the next solver operation or outflow storage rebuild.</p>
+<p>The requested range must be within the cell’s groups. The borrow is valid until the next solver operation or outflow storage rebuild. A writable borrow synchronizes locally and makes the host copy authoritative.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">

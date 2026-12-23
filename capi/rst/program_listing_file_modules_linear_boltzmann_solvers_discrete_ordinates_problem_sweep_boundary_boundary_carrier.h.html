@@ -89,7 +89,12 @@
 <span class="c1">// SPDX-License-Identifier: MIT</span>
 
 <span class="cp">#pragma once</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/source_functions/fixed_source_transfer.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"caribou/main.hpp"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;map&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;memory&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;optional&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
 
 <span class="k">namespace</span><span class="w"> </span><span class="nn">crb</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nn">caribou</span><span class="p">;</span>
@@ -99,11 +104,11 @@
 
 <span class="k">class</span><span class="w"> </span><span class="nc">BoundaryBank</span><span class="p">;</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">LBSGroupset</span><span class="p">;</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">SweepBoundary</span><span class="p">;</span>
 
 <span class="cm">/**</span>
 <span class="cm"> * Object managing boundary flux data on GPU.</span>
-<span class="cm"> * This class pins the host static boundary flux banks owned by SweepBoundary and allocates matching</span>
-<span class="cm"> * device memory for each groupset.</span>
+<span class="cm"> * The carrier allocates device storage that matches the host bank for each groupset.</span>
 <span class="cm"> */</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">BoundaryCarrier</span>
 <span class="p">{</span>
@@ -111,10 +116,82 @@
 <span class="w">  </span><span class="c1">/// Constructor from the list of groupsets.</span>
 <span class="w">  </span><span class="n">BoundaryCarrier</span><span class="p">(</span><span class="n">BoundaryBank</span><span class="o">&amp;</span><span class="w"> </span><span class="n">bank</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">LBSGroupset</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">groupsets</span><span class="p">);</span>
 
-<span class="w">  </span><span class="c1">/// Copy the boundary flux data for the specified groupset from host to device.</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Upload the bank.</span>
+<span class="cm">   * If the host copy of a CBC reflecting range is stale, upload only sources and lagged OLD.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param groupset_id Groupset index.</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">UploadToDevice</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">);</span>
-<span class="w">  </span><span class="c1">/// Copy the boundary flux data for the specified groupset from device to host.</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Copy boundary flux from device to host.</span>
+<span class="cm">   * With CBC transfer ranges, copy only stale unlagged reflecting flux.</span>
+<span class="cm">   * The host owns source and lagged fields. Without CBC transfer ranges, copy the full bank.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param groupset_id Groupset index.</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">DownloadToHost</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">);</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Record the CBC transfer ranges for all groupsets on this rank.</span>
+<span class="cm">   * Call once after the host bank is complete and before any sweep.</span>
+<span class="cm">   * The recorded offsets remain valid for the lifetime of this carrier.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param boundaries Boundary objects on this rank.</span>
+<span class="cm">   * \param groupsets Problem groupsets.</span>
+<span class="cm">   * \param track_sources True if the host can evaluate source rows again.</span>
+<span class="cm">   * \throw std::logic_error If a non-reflecting boundary has storage outside the source prefix.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">SetUpCBCDTransfers</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">map</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">SweepBoundary</span><span class="o">&gt;&gt;&amp;</span><span class="w"> </span><span class="n">boundaries</span><span class="p">,</span>
+<span class="w">                          </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">LBSGroupset</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">groupsets</span><span class="p">,</span>
+<span class="w">                          </span><span class="kt">bool</span><span class="w"> </span><span class="n">track_sources</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Check whether this rank has lagged CBC reflecting flux.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param groupset_id Groupset index.</span>
+<span class="cm">   * \return True if the groupset has a lagged reflecting range.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">HasCBCDDelayedFlux</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Check whether this rank has CBC reflecting flux.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param groupset_id Groupset index.</span>
+<span class="cm">   * \return True if the groupset has a lagged or unlagged reflecting range.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">HasCBCDReflectingFlux</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Copy lagged reflecting OLD to the device before the sweep.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param groupset_id Groupset index.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">UploadCBCDDelayedFlux</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Mark unlagged reflecting flux as stale on the host and download lagged NEW after a sweep.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param groupset_id Groupset index.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CompleteCBCDBoundarySweep</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Copy the groupset's source prefix to the device after the host evaluates the boundary sources.</span>
+<span class="cm">   * Call after SetUpCBCDTransfers with no sweep in progress.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param groupset_id Groupset index.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">UploadCBCDBoundarySources</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Copy one unlagged reflecting boundary to the host if its values are stale.</span>
+<span class="cm">   * Call after SetUpCBCDTransfers. The function does nothing if this rank has no such range.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param groupset_id Groupset index.</span>
+<span class="cm">   * \param boundary_id Boundary ID.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">DownloadCBCDReflectingFlux</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">boundary_id</span><span class="p">);</span>
+
 <span class="w">  </span><span class="c1">/// Get device pointer of a given groupset.</span>
 <span class="w">  </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="nf">GetDevicePtr</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">device_boundary_flux_</span><span class="p">[</span><span class="n">groupset_id</span><span class="p">].</span><span class="n">get</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
 
@@ -123,6 +200,62 @@
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">crb</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">device_boundary_flux_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Reference to boundary bank.</span>
 <span class="w">  </span><span class="n">BoundaryBank</span><span class="o">&amp;</span><span class="w"> </span><span class="n">bank_</span><span class="p">;</span>
+
+<span class="k">private</span><span class="o">:</span>
+<span class="w">  </span><span class="c1">/// A contiguous range of boundary angular flux.</span>
+<span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">FluxRange</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">/// Offset of the first value in the groupset's boundary bank.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">offset</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Number of values.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">size</span><span class="p">;</span>
+<span class="w">  </span><span class="p">};</span>
+
+<span class="w">  </span><span class="c1">/// Flux of one unlagged reflecting boundary.</span>
+<span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">UnlaggedRange</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">/// Boundary ID.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">boundary_id</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Position of the flux in the boundary bank.</span>
+<span class="w">    </span><span class="n">FluxRange</span><span class="w"> </span><span class="n">flux</span><span class="p">{};</span>
+<span class="w">    </span><span class="c1">/// True from the end of a sweep until the host copy is updated.</span>
+<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">stale</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">  </span><span class="p">};</span>
+
+<span class="w">  </span><span class="c1">/// Transfers of adjacent lagged reflecting boundaries before and after a sweep.</span>
+<span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">LaggedTransfer</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">/// Range copied to the device before a sweep. It contains OLD of each boundary.</span>
+<span class="w">    </span><span class="n">FluxRange</span><span class="w"> </span><span class="n">upload</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Range copied to the host after a sweep. It contains NEW of each boundary.</span>
+<span class="w">    </span><span class="n">FluxRange</span><span class="w"> </span><span class="n">download</span><span class="p">;</span>
+<span class="w">  </span><span class="p">};</span>
+
+<span class="w">  </span><span class="c1">/// Boundary flux transfers associated with one groupset.</span>
+<span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">CBCDTransfers</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">/// Number of values before the first reflecting range. They hold the boundary sources.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">source_size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Record of source uploads, or empty if the host cannot evaluate source rows again.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">FixedSourceTransfer</span><span class="o">&gt;</span><span class="w"> </span><span class="n">source_transfer</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// OLD range of each lagged reflecting boundary.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">FluxRange</span><span class="o">&gt;</span><span class="w"> </span><span class="n">delayed_old</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Transfers of lagged reflecting flux, merged for adjacent boundaries.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">LaggedTransfer</span><span class="o">&gt;</span><span class="w"> </span><span class="n">lagged_transfers</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Reflecting boundaries without lagged flux.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">UnlaggedRange</span><span class="o">&gt;</span><span class="w"> </span><span class="n">unlagged</span><span class="p">;</span>
+<span class="w">  </span><span class="p">};</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Copy the range to the host if its host copy is stale.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param groupset_id Groupset index.</span>
+<span class="cm">   * \param range Range to copy. Its host copy is current on return.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">DownloadCBCDReflectingRange</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">,</span><span class="w"> </span><span class="n">UnlaggedRange</span><span class="o">&amp;</span><span class="w"> </span><span class="n">range</span><span class="p">);</span>
+
+<span class="w">  </span><span class="c1">/// Boundary transfer data indexed by groupset.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">CBCDTransfers</span><span class="o">&gt;</span><span class="w"> </span><span class="n">cbcd_transfers_</span><span class="p">;</span>
 <span class="p">};</span>
 
 <span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn</span>

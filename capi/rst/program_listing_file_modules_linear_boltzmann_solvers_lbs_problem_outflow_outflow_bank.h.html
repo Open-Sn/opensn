@@ -91,6 +91,7 @@
 <span class="cp">#pragma once</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/lbs_problem/outflow/cell_outflow_view.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;map&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;memory&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;utility&gt;</span>
 
 <span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span>
@@ -108,6 +109,8 @@
 <span class="p">{</span>
 <span class="k">public</span><span class="o">:</span>
 <span class="w">  </span><span class="n">OutflowBank</span><span class="p">()</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">default</span><span class="p">;</span>
+<span class="w">  </span><span class="n">OutflowBank</span><span class="p">(</span><span class="n">OutflowBank</span><span class="o">&amp;&amp;</span><span class="p">)</span><span class="w"> </span><span class="k">noexcept</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">default</span><span class="p">;</span>
+<span class="w">  </span><span class="n">OutflowBank</span><span class="o">&amp;</span><span class="w"> </span><span class="k">operator</span><span class="o">=</span><span class="p">(</span><span class="n">OutflowBank</span><span class="o">&amp;&amp;</span><span class="p">)</span><span class="w"> </span><span class="k">noexcept</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">default</span><span class="p">;</span>
 
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Construct outflow storage and cell-local views for a mesh.</span>
@@ -126,8 +129,43 @@
 <span class="cm">   */</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">CellOutflowView</span><span class="o">&gt;</span><span class="w"> </span><span class="n">GetCellOutflowViews</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">move</span><span class="p">(</span><span class="n">views_</span><span class="p">);</span><span class="w"> </span><span class="p">}</span>
 
-<span class="w">  </span><span class="c1">/// Return read/write access to the contiguous outflow values.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">GetOutflowData</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">outflows_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return a writable borrow of the fixed-size storage, valid until the next solver operation.</span>
+<span class="cm">   * \return Current outflow values. The host copy becomes authoritative.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">GetOutflowData</span><span class="p">()</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">host_access_</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="o">*</span><span class="n">host_access_</span><span class="p">)</span>
+<span class="w">      </span><span class="p">(</span><span class="o">*</span><span class="n">host_access_</span><span class="p">)(</span><span class="n">OutflowHostAccess</span><span class="o">::</span><span class="n">WRITE</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">outflows_</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return a read-only borrow of the published data until the next solver operation.</span>
+<span class="cm">   * \return Current outflow values.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">ReadOutflowData</span><span class="p">()</span><span class="w"> </span><span class="k">const</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="n">Publish</span><span class="p">();</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">outflows_</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="c1">/// Publish pending values for a host reader without marking the host copy writable.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="n">Publish</span><span class="p">()</span><span class="w"> </span><span class="k">const</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">host_access_</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="o">*</span><span class="n">host_access_</span><span class="p">)</span>
+<span class="w">      </span><span class="p">(</span><span class="o">*</span><span class="n">host_access_</span><span class="p">)(</span><span class="n">OutflowHostAccess</span><span class="o">::</span><span class="n">READ</span><span class="p">);</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Replace all values from a snapshot of the same size, discarding pending device values.</span>
+<span class="cm">   * \param values New outflow values in the layout of the bank.</span>
+<span class="cm">   * \throw std::invalid_argument If the snapshot and the bank differ in size.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="n">OverwriteOutflowData</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">values</span><span class="p">);</span>
+
+<span class="w">  </span><span class="c1">/// Get the hook shared with a device carrier. Moving the bank preserves view hook addresses.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">OutflowHostObserver</span><span class="o">&gt;</span><span class="w"> </span><span class="n">GetHostAccessCallback</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">host_access_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Return the first group offset for a face.</span>
@@ -157,6 +195,9 @@
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">GetSize</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">outflows_</span><span class="p">.</span><span class="n">size</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
 
 <span class="k">private</span><span class="o">:</span>
+<span class="w">  </span><span class="c1">/// Hook called before each host access. The function is empty when no carrier observes the bank.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">OutflowHostObserver</span><span class="o">&gt;</span><span class="w"> </span><span class="n">host_access_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">make_shared</span><span class="o">&lt;</span><span class="n">OutflowHostObserver</span><span class="o">&gt;</span><span class="p">();</span>
+
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Group-wise outflow values for all local faces.</span>
 <span class="cm">   * Energy groups are the most contiguous index.</span>

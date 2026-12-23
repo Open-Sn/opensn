@@ -237,6 +237,43 @@
 </dd></dl>
 
 <dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn21GroupsetBlockedVector16GetBlockRevisionENSt6size_tE">
+<span class="target" id="classopensn_1_1_groupset_blocked_vector_1aef53cf11e5315f79636e40a346cc38b8"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint64_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetBlockRevision</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">block</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn21GroupsetBlockedVector16GetBlockRevisionENSt6size_tE" title="Link to this definition"></a><br /></dt>
+<dd><p>Get the content token of block <code class="docutils literal notranslate"><span class="pre">block</span></code>, for copies that live elsewhere, such as on a GPU. </p>
+<p>Each call that gives write access to the block’s owned storage first gives the block a new token: the non-const Block, OwnedBlock, OwnedBlockWithTail, Data and Blocks, and Fill, Scale, Assign, Resize and ReserveTail, and the installation and removal of a <a class="reference internal" href="classopensn_1_1_groupset_blocked_vector_1_1_scoped_block_override.html#classopensn_1_1_groupset_blocked_vector_1_1_scoped_block_override"><span class="std std-ref">ScopedBlockOverride</span></a>. CopyBlockFrom gives the block the token of its source. Tokens come from one counter for the whole process, so two blocks with the same nonzero token hold the same values. A redirected block has token 0, because the vector does not own its storage.</p>
+<p>The guarantee holds when code writes through a span only before the next call that reads a token of the block. Code that keeps a span from a non-const access and writes through it later breaks the guarantee.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>block</strong> – Block index. </p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Content token, or zero for a redirected block. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn21GroupsetBlockedVector13CopyBlockFromERK21GroupsetBlockedVectorNSt6size_tE">
+<span class="target" id="classopensn_1_1_groupset_blocked_vector_1a2ff22db95662855cf864f38ab59acc2f"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CopyBlockFrom</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="#_CPPv4N6opensn21GroupsetBlockedVectorE" title="opensn::GroupsetBlockedVector"><span class="n"><span class="pre">GroupsetBlockedVector</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">source</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">block</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn21GroupsetBlockedVector13CopyBlockFromERK21GroupsetBlockedVectorNSt6size_tE" title="Link to this definition"></a><br /></dt>
+<dd><p>Copy block <code class="docutils literal notranslate"><span class="pre">block</span></code> of <code class="docutils literal notranslate"><span class="pre">source</span></code>, in its current storage, to the current storage of block <code class="docutils literal notranslate"><span class="pre">block</span></code>. </p>
+<p>The block then has the token of the source block.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>source</strong> – <a class="reference internal" href="classopensn_1_1_vector.html#classopensn_1_1_vector"><span class="std std-ref">Vector</span></a> to copy from. </p></li>
+<li><p><strong>block</strong> – Block index. </p></li>
+</ul>
+</dd>
+<dt class="field-even">Throws<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">invalid_argument</span></span></span> – If the block does not have the same size in both vectors. </p></li>
+<li><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">logic_error</span></span></span> – If the block has a read-only override. </p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn21GroupsetBlockedVector5BlockENSt6size_tE">
 <span class="target" id="classopensn_1_1_groupset_blocked_vector_1a4a537b014cab58040df161202d9df471"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">span</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">Block</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">block</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn21GroupsetBlockedVector5BlockENSt6size_tE" title="Link to this definition"></a><br /></dt>
 <dd><p>Current storage of block <code class="docutils literal notranslate"><span class="pre">block</span></code>. Throws std::logic_error under a read-only override. </p>
@@ -336,6 +373,20 @@
 <li><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">invalid_argument</span></span></span> – If values does not contain <a class="reference internal" href="#classopensn_1_1_groupset_blocked_vector_1a7b4bee4c5517c90fbdb664819e528faa"><span class="std std-ref">Size()</span></a> entries. </p></li>
 <li><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">logic_error</span></span></span> – If any block has an active override. </p></li>
 </ul>
+</dd>
+</dl>
+</dd></dl>
+
+</div>
+<div class="breathe-sectiondef docutils container">
+<p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-static-functions">Public Static Functions</p>
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn21GroupsetBlockedVector11NewRevisionEv">
+<span class="target" id="classopensn_1_1_groupset_blocked_vector_1a90aef55693fe49ca207da7445e37ae20"></span><span class="k"><span class="pre">static</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint64_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">NewRevision</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn21GroupsetBlockedVector11NewRevisionEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Return a token that no block had before. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Nonzero token, unique in the process. </p>
 </dd>
 </dl>
 </dd></dl>

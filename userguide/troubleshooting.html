@@ -229,10 +229,9 @@ structure. If a problem behaves strangely in parallel:</p>
 </ul>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>Host <code class="docutils literal notranslate"><span class="pre">CBC</span></code> breaks cell cycles with <code class="docutils literal notranslate"><span class="pre">allow_cycles=True</span></code>.
-CBC needs no spatial cuts when its global cell graph is
-acyclic, even if rank dependencies are cyclic.
-GPU <code class="docutils literal notranslate"><span class="pre">CBC</span></code> requires an acyclic cell graph.</p>
+<p>Both sweep types can break spatial cycles with <code class="docutils literal notranslate"><span class="pre">allow_cycles=True</span></code>
+on CPUs and GPUs. CBC needs no spatial cuts when its global cell graph
+is acyclic, even if rank dependencies are cyclic.</p>
 </div>
 </section>
 <section id="if-imported-cross-sections-behave-unexpectedly">

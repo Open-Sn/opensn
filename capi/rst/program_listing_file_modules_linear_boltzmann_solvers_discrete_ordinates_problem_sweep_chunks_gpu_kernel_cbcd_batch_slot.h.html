@@ -1,0 +1,544 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Program Listing for File cbcd_batch_slot.h &mdash; OpenSn 1.0.1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=6a604523" />
+      <link rel="stylesheet" type="text/css" href="../../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
+      <link rel="stylesheet" type="text/css" href="../../_static/pyopensn.css?v=59501074" />
+
+  
+      <script src="../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../_static/documentation_options.js?v=292eb321"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../_static/design-tabs.js?v=fcb327ea"></script>
+      <script src="../../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
+      <script src="../../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
+      <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script src="../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../index.html" class="icon icon-home">
+            OpenSn
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul>
+<li class="toctree-l1"><a class="reference internal" href="../../install/index.html">Quick Install Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../userguide/index.html">OpenSn User Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../theory/index.html">Theory Manual</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../tutorials/index.html">Tutorials</a></li>
+<li class="toctree-l1"><a class="reference internal" href="index.html">C++ API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../pyapi/index.html">Python API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../devguide/index.html">Developer’s Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../appendices/index.html">Appendices</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../gallery/index.html">Gallery</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">OpenSn</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Program Listing for File cbcd_batch_slot.h</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="program-listing-for-file-cbcd-batch-slot-h">
+<span id="program-listing-file-modules-linear-boltzmann-solvers-discrete-ordinates-problem-sweep-chunks-gpu-kernel-cbcd-batch-slot-h"></span><h1>Program Listing for File cbcd_batch_slot.h<a class="headerlink" href="#program-listing-for-file-cbcd-batch-slot-h" title="Link to this heading"></a></h1>
+<p>↰ <a class="reference internal" href="file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_chunks_gpu_kernel_cbcd_batch_slot.h.html#file-modules-linear-boltzmann-solvers-discrete-ordinates-problem-sweep-chunks-gpu-kernel-cbcd-batch-slot-h"><span class="std std-ref">Return to documentation for file</span></a> (<code class="docutils literal notranslate"><span class="pre">modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/cbcd_batch_slot.h</span></code>)</p>
+<div class="highlight-cpp notranslate"><div class="highlight"><pre><span></span><span class="c1">// SPDX-FileCopyrightText: 2026 The OpenSn Authors &lt;https://open-sn.github.io/opensn/&gt;</span>
+<span class="c1">// SPDX-License-Identifier: MIT</span>
+
+<span class="cp">#pragma once</span>
+
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/sweep.h"</span>
+<span class="cp">#if defined(__NVCC__) || defined(__HIPCC__)</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"caribou/index.hpp"</span>
+<span class="cp">#define CBCD_HOST_DEVICE __host__ __device__</span>
+<span class="cp">#else</span>
+<span class="cp">#define CBCD_HOST_DEVICE</span>
+<span class="cp">#endif</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;algorithm&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;array&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstddef&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstring&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;limits&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;type_traits&gt;</span>
+
+<span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span><span class="o">::</span><span class="nn">gpu_kernel</span>
+<span class="p">{</span>
+
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="n">SweepKind</span><span class="o">&gt;</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">Arguments</span><span class="p">;</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Explicit kernel argument layout for size and alignment checks.</span>
+<span class="cm"> * The kernel receives metadata by value or through a device pointer.</span>
+<span class="cm"> * - If `__NVCC__` or `__HIPCC__` is defined, the metadata is a value and follows the index.</span>
+<span class="cm"> * - Otherwise, the metadata is a device pointer and there is no index.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \tparam Launch Launch metadata type.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">Launch</span><span class="o">&gt;</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">CBCD_ExplicitArguments</span>
+<span class="p">{</span>
+<span class="cp">#if defined(__NVCC__) || defined(__HIPCC__)</span>
+<span class="w">  </span><span class="c1">/// Execution index. Only available when `__NVCC__` or `__HIPCC__` is defined.</span>
+<span class="w">  </span><span class="n">caribou</span><span class="o">::</span><span class="n">Index</span><span class="w"> </span><span class="n">index</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Launch metadata by value.</span>
+<span class="w">  </span><span class="n">Launch</span><span class="w"> </span><span class="n">launch</span><span class="p">;</span>
+<span class="cp">#else</span>
+<span class="w">  </span><span class="c1">/// Device pointer to the launch metadata.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">Launch</span><span class="o">*</span><span class="w"> </span><span class="n">launch</span><span class="p">;</span>
+<span class="cp">#endif</span>
+<span class="w">  </span><span class="c1">/// Device arguments indexed by angle set.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">Arguments</span><span class="o">&lt;</span><span class="n">SweepKind</span><span class="o">::</span><span class="n">CBC</span><span class="o">&gt;*</span><span class="w"> </span><span class="n">arguments</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Number of logical blocks in the launch.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">num_blocks</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="c1">// One entry has the alignment of the launch. Subtract its field to keep the index padding.</span>
+<span class="k">using</span><span class="w"> </span><span class="n">CBCD_ArgumentLayout</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">CBCD_ExplicitArguments</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;</span><span class="p">;</span>
+<span class="c1">/// Bytes of the kernel parameters other than the launch metadata, with the index padding.</span>
+<span class="kr">inline</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">CBCD_OTHER_PARAMETER_ALLOWANCE</span><span class="w"> </span><span class="o">=</span>
+<span class="w">  </span><span class="k">sizeof</span><span class="p">(</span><span class="n">CBCD_ArgumentLayout</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">CBCD_ArgumentLayout</span><span class="o">::</span><span class="n">launch</span><span class="p">);</span>
+
+<span class="c1">/// CUDA limit for the kernel parameters in bytes, without support for large parameters.</span>
+<span class="kr">inline</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">CBCD_CUDA_SMALL_PARAMETER_BYTES</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4096</span><span class="p">;</span>
+<span class="c1">/// CUDA limit for the kernel parameters in bytes, with support for large parameters.</span>
+<span class="kr">inline</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">CBCD_CUDA_LARGE_PARAMETER_BYTES</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">32764</span><span class="p">;</span>
+<span class="cm">/**</span>
+<span class="cm"> * Budget for the CBC kernel parameters on HIP in bytes. HIP has no query for a limit, so this is a</span>
+<span class="cm"> * choice: about the CUDA limit for large parameters, which keeps the batches of both backends</span>
+<span class="cm"> * similar. MI300A with ROCm 7.2.1 also accepts 65536 bytes. Each launch copies its parameters, so</span>
+<span class="cm"> * a larger budget also costs more per launch.</span>
+<span class="cm"> */</span>
+<span class="kr">inline</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">CBCD_HIP_PARAMETER_BYTES</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">32768</span><span class="p">;</span>
+<span class="c1">/// Bytes of launch metadata in the small class, after space for the other arguments.</span>
+<span class="kr">inline</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">CBCD_SMALL_LAUNCH_BYTES</span><span class="w"> </span><span class="o">=</span>
+<span class="w">  </span><span class="n">CBCD_CUDA_SMALL_PARAMETER_BYTES</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">CBCD_OTHER_PARAMETER_ALLOWANCE</span><span class="p">;</span>
+<span class="c1">/// Whole 64-bit words of launch metadata in the large class, in bytes, after the other arguments.</span>
+<span class="kr">inline</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">CBCD_LARGE_LAUNCH_BYTES</span><span class="w"> </span><span class="o">=</span>
+<span class="w">  </span><span class="p">(</span><span class="n">CBCD_CUDA_LARGE_PARAMETER_BYTES</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">CBCD_OTHER_PARAMETER_ALLOWANCE</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="p">)</span><span class="w"> </span><span class="o">*</span>
+<span class="w">  </span><span class="k">sizeof</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="p">);</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Choose the large class only when the CUDA compiler (12.1 or newer) and all compilation targets</span>
+<span class="cm"> * (Volta or newer) support it.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \param compiler_major Major version of the CUDA compiler.</span>
+<span class="cm"> * \param compiler_minor Minor version of the CUDA compiler.</span>
+<span class="cm"> * \param oldest_architecture Oldest compilation target as a `__CUDA_ARCH__` value, such as 700.</span>
+<span class="cm"> * \return Budget for the launch metadata in bytes.</span>
+<span class="cm"> */</span>
+<span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span>
+<span class="nf">CBCDCUDALaunchBudget</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">compiler_major</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">compiler_minor</span><span class="p">,</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">oldest_architecture</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">compiler_support</span><span class="w"> </span><span class="o">=</span>
+<span class="w">    </span><span class="n">compiler_major</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">12</span><span class="w"> </span><span class="k">or</span><span class="w"> </span><span class="p">(</span><span class="n">compiler_major</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">12</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="n">compiler_minor</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">compiler_support</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="n">oldest_architecture</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="mi">700</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">CBCD_LARGE_LAUNCH_BYTES</span>
+<span class="w">                                                         </span><span class="o">:</span><span class="w"> </span><span class="n">CBCD_SMALL_LAUNCH_BYTES</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="c1">/// Number of 32-bit header words: the used slot count and the used entry count.</span>
+<span class="kr">inline</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">CBCD_LAUNCH_HEADER_ENTRIES</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span>
+
+<span class="c1">/// Bit width of a cell identifier in a packed batch slot.</span>
+<span class="kr">inline</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">CBCD_CELL_ID_BITS</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">numeric_limits</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;::</span><span class="n">digits</span><span class="p">;</span>
+<span class="c1">/// Bit width of each face offset in a packed batch slot.</span>
+<span class="kr">inline</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">CBCD_FACE_OFFSET_BITS</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">numeric_limits</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint16_t</span><span class="o">&gt;::</span><span class="n">digits</span><span class="p">;</span>
+<span class="c1">/// Bit offset of the outgoing face offset.</span>
+<span class="kr">inline</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">CBCD_OUTGOING_OFFSET_SHIFT</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">CBCD_CELL_ID_BITS</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">CBCD_FACE_OFFSET_BITS</span><span class="p">;</span>
+<span class="c1">/// Mask for one packed face offset.</span>
+<span class="kr">inline</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">CBCD_FACE_OFFSET_MASK</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">numeric_limits</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint16_t</span><span class="o">&gt;::</span><span class="n">max</span><span class="p">();</span>
+
+<span class="c1">/// Sentinel for a slot with no incoming or outgoing remote faces.</span>
+<span class="kr">inline</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">CBCD_LOCAL_ONLY</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">numeric_limits</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;::</span><span class="n">max</span><span class="p">();</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Count the packed entries required by a local-only batch slot.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \param cells Number of cells in the slot.</span>
+<span class="cm"> * \return Number of entries at two cell IDs per entry.</span>
+<span class="cm"> */</span>
+<span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span>
+<span class="nf">CBCDLocalCellEntries</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">cells</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">cells</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">cells</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Pack two rank-local cell IDs into one entry.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \param first Cell ID stored in the lower half.</span>
+<span class="cm"> * \param second Cell ID stored in the upper half.</span>
+<span class="cm"> * \return Packed entry.</span>
+<span class="cm"> */</span>
+<span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span>
+<span class="nf">EncodeCBCDLocalCells</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">first</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">second</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="p">{</span><span class="n">first</span><span class="p">}</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="p">{</span><span class="n">second</span><span class="p">}</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">CBCD_CELL_ID_BITS</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Extract the rank-local cell ID from a batch entry.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \param entry Packed cell data.</span>
+<span class="cm"> * \param cell Cell index within the slot.</span>
+<span class="cm"> * \param has_remote_faces Whether the slot uses the remote face representation.</span>
+<span class="cm"> * \return Rank-local cell ID.</span>
+<span class="cm"> */</span>
+<span class="n">CBCD_HOST_DEVICE</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span>
+<span class="n">DecodeCBCDCellID</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">entry</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">cell</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">has_remote_faces</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">upper</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">(</span><span class="n">cell</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="k">not</span><span class="w"> </span><span class="n">has_remote_faces</span><span class="p">;</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">entry</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="p">(</span><span class="n">upper</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">CBCD_CELL_ID_BITS</span><span class="p">));</span>
+<span class="p">}</span>
+
+<span class="c1">/// One angle set's ready cells in a fused CBCD launch.</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">CBCD_BatchSlot</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="c1">/// One past the last thread block of this slot within the launch.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">block_end</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Word index of the slot's first cell. Payload offsets follow the cell entries.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">first_entry</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Number of cells included in the slot.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">num_cells</span><span class="p">;</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Number of incoming offsets.</span>
+<span class="cm">   * Use CBCD_LOCAL_ONLY if the slot has no remote faces.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">num_incoming_faces</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Angle set that owns the work in the slot.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">angle_set_id</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Lanes in one tile (see GetRowTileLane). All slots of a launch have the same width.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">tile_width</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return whether the launch payload includes offsets for remote faces.</span>
+<span class="cm">   * \return True if the slot has remote faces.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">CBCD_HOST_DEVICE</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">HasRemoteFaces</span><span class="p">()</span><span class="w"> </span><span class="k">const</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">num_incoming_faces</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">CBCD_LOCAL_ONLY</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">};</span>
+
+<span class="c1">/// Pointers to a cell's incoming and outgoing remote face offsets.</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">CBCD_CellOffsets</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="c1">/// Start of the cell's incoming remote face offsets.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">*</span><span class="w"> </span><span class="n">incoming</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Start of the cell's outgoing remote face offsets.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">*</span><span class="w"> </span><span class="n">outgoing</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Decode the incoming and outgoing offsets for a cell in a slot.</span>
+<span class="cm"> * A local slot uses its entry base for both pointers because its faces do not read these ranges.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \param entries Array of packed launch entries.</span>
+<span class="cm"> * \param slot Slot that contains the cell.</span>
+<span class="cm"> * \param cell_data Packed cell data from that slot.</span>
+<span class="cm"> * \return Cell offsets used to read and write remote face data.</span>
+<span class="cm"> */</span>
+<span class="n">CBCD_HOST_DEVICE</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">CBCD_CellOffsets</span>
+<span class="n">GetCBCDCellOffsets</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">*</span><span class="w"> </span><span class="n">entries</span><span class="p">,</span>
+<span class="w">                   </span><span class="k">const</span><span class="w"> </span><span class="n">CBCD_BatchSlot</span><span class="o">&amp;</span><span class="w"> </span><span class="n">slot</span><span class="p">,</span>
+<span class="w">                   </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">cell_data</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">has_remote_faces</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">slot</span><span class="p">.</span><span class="n">HasRemoteFaces</span><span class="p">();</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">word</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">has_remote_faces</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">cell_data</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="o">*</span><span class="w"> </span><span class="n">faces</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">entries</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">(</span><span class="n">has_remote_faces</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">slot</span><span class="p">.</span><span class="n">num_cells</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="p">{</span><span class="n">faces</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">((</span><span class="n">word</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">CBCD_CELL_ID_BITS</span><span class="p">)</span><span class="w"> </span><span class="o">&amp;</span><span class="w"> </span><span class="n">CBCD_FACE_OFFSET_MASK</span><span class="p">),</span>
+<span class="w">          </span><span class="n">faces</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">(</span><span class="n">has_remote_faces</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">slot</span><span class="p">.</span><span class="n">num_incoming_faces</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="o">+</span>
+<span class="w">            </span><span class="p">(</span><span class="n">word</span><span class="w"> </span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">CBCD_OUTGOING_OFFSET_SHIFT</span><span class="p">)};</span>
+<span class="p">}</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Fused launch metadata bounded by bytes.</span>
+<span class="cm"> * Slots and entries share one array of 64-bit words, so neither count has its own cap. Slots</span>
+<span class="cm"> * grow from the front, three words per slot. Each slot takes its entries from the back.</span>
+<span class="cm"> * Local-only slots store two cell IDs per entry. Slots with remote faces store the cell ID and two</span>
+<span class="cm"> * 16-bit indices in each cell entry. The incoming and outgoing payload offsets follow the cell</span>
+<span class="cm"> * entries in face order.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \tparam bytes Size of the launch metadata in bytes.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">bytes</span><span class="o">&gt;</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">CBCD_LaunchOf</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">static_assert</span><span class="p">(</span><span class="n">bytes</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="n">CBCD_LAUNCH_HEADER_ENTRIES</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="p">),</span>
+<span class="w">                </span><span class="s">"Device CBC launch extent is too small for its header."</span><span class="p">);</span>
+<span class="w">  </span><span class="c1">/// Number of words shared by the slots and the entries.</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">num_words</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="p">(</span>
+<span class="w">    </span><span class="p">(</span><span class="n">bytes</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">CBCD_LAUNCH_HEADER_ENTRIES</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="p">))</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="p">));</span>
+<span class="w">  </span><span class="c1">/// Number of words of one stored slot.</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">slot_words</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">CBCD_BatchSlot</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="p">);</span>
+<span class="w">  </span><span class="k">static_assert</span><span class="p">(</span><span class="n">slot_words</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">CBCD_BatchSlot</span><span class="p">),</span>
+<span class="w">                </span><span class="s">"A device CBC batch slot must fill whole words."</span><span class="p">);</span>
+<span class="w">  </span><span class="c1">/// Most slots the words can hold, reached only with no entries.</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">max_slots</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">num_words</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">slot_words</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Pack the cell ID and remote face offsets into one entry.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param cell_local_id Rank-local cell ID.</span>
+<span class="cm">   * \param first_incoming Offset to the first incoming face entry.</span>
+<span class="cm">   * \param first_outgoing Offset to the first outgoing face entry.</span>
+<span class="cm">   * \return Packed cell entry.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="nf">EncodeCellData</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">cell_local_id</span><span class="p">,</span>
+<span class="w">                                                </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">first_incoming</span><span class="p">,</span>
+<span class="w">                                                </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">first_outgoing</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="p">{</span><span class="n">cell_local_id</span><span class="p">}</span><span class="w"> </span><span class="o">|</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="p">{</span><span class="n">first_incoming</span><span class="p">}</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">CBCD_CELL_ID_BITS</span><span class="p">)</span><span class="w"> </span><span class="o">|</span>
+<span class="w">           </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="p">{</span><span class="n">first_outgoing</span><span class="p">}</span><span class="w"> </span><span class="o">&lt;&lt;</span><span class="w"> </span><span class="n">CBCD_OUTGOING_OFFSET_SHIFT</span><span class="p">);</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Check whether the launch storage can hold the requested metadata.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param num_slots Number of slots needed.</span>
+<span class="cm">   * \param num_entries Number of entries needed.</span>
+<span class="cm">   * \return True if the slots and the entries fit in the shared words together.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">Fits</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">num_slots</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">num_entries</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">num_slots</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="n">max_slots</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="n">num_entries</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="n">num_words</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">num_slots</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">slot_words</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Get the number of words not used by the given slots and entries.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param num_slots Number of slots. The slots and the entries must fit (see Fits).</span>
+<span class="cm">   * \param num_entries Number of entries.</span>
+<span class="cm">   * \return Number of free 64-bit words.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="nf">FreeWords</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">num_slots</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">num_entries</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">num_words</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">num_slots</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">slot_words</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">num_entries</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Read the slot representation checked by the layout assertions below.</span>
+<span class="cm">   * \param j Slot index, below num_slots.</span>
+<span class="cm">   * \return Copy of the slot.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">CBCD_HOST_DEVICE</span><span class="w"> </span><span class="n">CBCD_BatchSlot</span><span class="w"> </span><span class="n">GetSlot</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">j</span><span class="p">)</span><span class="w"> </span><span class="k">const</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="n">CBCD_BatchSlot</span><span class="w"> </span><span class="n">slot</span><span class="p">{};</span>
+<span class="w">    </span><span class="n">memcpy</span><span class="p">(</span><span class="o">&amp;</span><span class="n">slot</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">words</span><span class="p">[</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="p">{</span><span class="n">j</span><span class="p">}</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">slot_words</span><span class="p">],</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">slot</span><span class="p">));</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">slot</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return one past the last block of the slot at index j.</span>
+<span class="cm">   * \param j Slot index, below num_slots.</span>
+<span class="cm">   * \return End of the slot's block range in the launch.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">CBCD_HOST_DEVICE</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">GetSlotBlockEnd</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">j</span><span class="p">)</span><span class="w"> </span><span class="k">const</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">GetSlot</span><span class="p">(</span><span class="n">j</span><span class="p">).</span><span class="n">block_end</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Store the slot at index j.</span>
+<span class="cm">   * \param j Slot index, below max_slots.</span>
+<span class="cm">   * \param slot Slot to store.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="n">SetSlot</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">j</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">CBCD_BatchSlot</span><span class="o">&amp;</span><span class="w"> </span><span class="n">slot</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">memcpy</span><span class="p">(</span><span class="o">&amp;</span><span class="n">words</span><span class="p">[</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="p">{</span><span class="n">j</span><span class="p">}</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">slot_words</span><span class="p">],</span><span class="w"> </span><span class="o">&amp;</span><span class="n">slot</span><span class="p">,</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">slot</span><span class="p">));</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Copy used metadata.</span>
+<span class="cm">   * The source counts must fit the destination.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \tparam other_bytes Size of the source metadata in bytes.</span>
+<span class="cm">   * \param launch Source metadata.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">other_bytes</span><span class="o">&gt;</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="n">CopyUsed</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">CBCD_LaunchOf</span><span class="o">&lt;</span><span class="n">other_bytes</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">launch</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="n">num_slots</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">launch</span><span class="p">.</span><span class="n">num_slots</span><span class="p">;</span>
+<span class="w">    </span><span class="n">num_entries</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">launch</span><span class="p">.</span><span class="n">num_entries</span><span class="p">;</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">source_begin</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">launch</span><span class="p">.</span><span class="n">num_words</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">num_entries</span><span class="p">;</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">begin</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">num_words</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">num_entries</span><span class="p">;</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">copy_n</span><span class="p">(</span><span class="n">launch</span><span class="p">.</span><span class="n">words</span><span class="p">.</span><span class="n">data</span><span class="p">()</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">source_begin</span><span class="p">,</span><span class="w"> </span><span class="n">num_entries</span><span class="p">,</span><span class="w"> </span><span class="n">words</span><span class="p">.</span><span class="n">data</span><span class="p">()</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">begin</span><span class="p">);</span>
+<span class="w">    </span><span class="c1">// Each slot addresses its cells by word index in this launch.</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">j</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">j</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">num_slots</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">j</span><span class="p">)</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="k">auto</span><span class="w"> </span><span class="n">slot</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">launch</span><span class="p">.</span><span class="n">GetSlot</span><span class="p">(</span><span class="n">j</span><span class="p">);</span>
+<span class="w">      </span><span class="n">slot</span><span class="p">.</span><span class="n">first_entry</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">begin</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">(</span><span class="n">slot</span><span class="p">.</span><span class="n">first_entry</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">source_begin</span><span class="p">);</span>
+<span class="w">      </span><span class="n">SetSlot</span><span class="p">(</span><span class="n">j</span><span class="p">,</span><span class="w"> </span><span class="n">slot</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="c1">/// Number of occupied slots.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">num_slots</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Number of occupied entries.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">num_entries</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Slots from the front, entries from the back.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">array</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="p">,</span><span class="w"> </span><span class="n">num_words</span><span class="o">&gt;</span><span class="w"> </span><span class="n">words</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Select the smaller argument type only when it is distinct and holds the entire batch.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \param full_bytes Size of the full launch metadata in bytes.</span>
+<span class="cm"> * \param num_slots Number of used slots.</span>
+<span class="cm"> * \param num_entries Number of used entries.</span>
+<span class="cm"> * \return Launch class index: 0 for the small class and 1 for the full class.</span>
+<span class="cm"> */</span>
+<span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span>
+<span class="nf">GetCBCDLaunchClass</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">full_bytes</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">num_slots</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">num_entries</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">full_bytes</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">CBCD_SMALL_LAUNCH_BYTES</span><span class="w"> </span><span class="k">and</span>
+<span class="w">             </span><span class="n">CBCD_LaunchOf</span><span class="o">&lt;</span><span class="n">CBCD_SMALL_LAUNCH_BYTES</span><span class="o">&gt;::</span><span class="n">Fits</span><span class="p">(</span><span class="n">num_slots</span><span class="p">,</span><span class="w"> </span><span class="n">num_entries</span><span class="p">)</span>
+<span class="w">           </span><span class="o">?</span><span class="w"> </span><span class="mi">0</span>
+<span class="w">           </span><span class="o">:</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="c1">/// Batch slot index and the block index within that slot.</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">CBCD_SlotBlock</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="c1">/// Index of the slot in the launch.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">slot</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Index of the block relative to the slot.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">block</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Locate a block in the launch's slot ranges.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \tparam Launch Type of the launch metadata.</span>
+<span class="cm"> * \param launch Packed launch metadata.</span>
+<span class="cm"> * \param block Block index in the full launch.</span>
+<span class="cm"> * \return Slot index and block index within the slot.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">Launch</span><span class="o">&gt;</span>
+<span class="n">CBCD_HOST_DEVICE</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">CBCD_SlotBlock</span>
+<span class="n">GetCBCDSlotBlock</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Launch</span><span class="o">&amp;</span><span class="w"> </span><span class="n">launch</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">block</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">begin</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">end</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">launch</span><span class="p">.</span><span class="n">num_slots</span><span class="p">;</span>
+<span class="w">  </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="n">begin</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">end</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">mid</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">begin</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="p">(</span><span class="n">end</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">begin</span><span class="p">)</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">block</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">launch</span><span class="p">.</span><span class="n">GetSlotBlockEnd</span><span class="p">(</span><span class="n">mid</span><span class="p">))</span>
+<span class="w">      </span><span class="n">end</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">mid</span><span class="p">;</span>
+<span class="w">    </span><span class="k">else</span>
+<span class="w">      </span><span class="n">begin</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">mid</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="p">{</span><span class="n">begin</span><span class="p">,</span><span class="w"> </span><span class="n">block</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="p">(</span><span class="n">begin</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">launch</span><span class="p">.</span><span class="n">GetSlotBlockEnd</span><span class="p">(</span><span class="n">begin</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">))};</span>
+<span class="p">}</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Check the size, alignment, and field offsets of the launch metadata.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \tparam bytes Size of the launch metadata in bytes.</span>
+<span class="cm"> * \return True if the metadata layout and entry capacity satisfy the kernel contract.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">bytes</span><span class="o">&gt;</span>
+<span class="k">constexpr</span><span class="w"> </span><span class="kt">bool</span>
+<span class="n">IsCBCDLaunchLayoutValid</span><span class="p">()</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">using</span><span class="w"> </span><span class="n">Launch</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">CBCD_LaunchOf</span><span class="o">&lt;</span><span class="n">bytes</span><span class="o">&gt;</span><span class="p">;</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">is_standard_layout_v</span><span class="o">&lt;</span><span class="n">Launch</span><span class="o">&gt;</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">is_trivially_copyable_v</span><span class="o">&lt;</span><span class="n">Launch</span><span class="o">&gt;</span><span class="w"> </span><span class="k">and</span>
+<span class="w">         </span><span class="n">offsetof</span><span class="p">(</span><span class="n">Launch</span><span class="p">,</span><span class="w"> </span><span class="n">num_slots</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="k">and</span>
+<span class="w">         </span><span class="n">offsetof</span><span class="p">(</span><span class="n">Launch</span><span class="p">,</span><span class="w"> </span><span class="n">num_entries</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="p">)</span><span class="w"> </span><span class="k">and</span>
+<span class="w">         </span><span class="n">offsetof</span><span class="p">(</span><span class="n">Launch</span><span class="p">,</span><span class="w"> </span><span class="n">words</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">CBCD_LAUNCH_HEADER_ENTRIES</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="p">)</span><span class="w"> </span><span class="k">and</span>
+<span class="w">         </span><span class="k">sizeof</span><span class="p">(</span><span class="n">Launch</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">bytes</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="k">alignof</span><span class="p">(</span><span class="n">Launch</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="k">alignof</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="p">)</span><span class="w"> </span><span class="k">and</span>
+<span class="w">         </span><span class="n">Launch</span><span class="o">::</span><span class="n">num_words</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="n">CBCD_FACE_OFFSET_MASK</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="k">static_assert</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">is_standard_layout_v</span><span class="o">&lt;</span><span class="n">CBCD_BatchSlot</span><span class="o">&gt;</span><span class="w"> </span><span class="k">and</span>
+<span class="w">                </span><span class="n">std</span><span class="o">::</span><span class="n">is_trivially_copyable_v</span><span class="o">&lt;</span><span class="n">CBCD_BatchSlot</span><span class="o">&gt;</span><span class="w"> </span><span class="k">and</span>
+<span class="w">                </span><span class="k">sizeof</span><span class="p">(</span><span class="n">CBCD_BatchSlot</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">6</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="p">)</span><span class="w"> </span><span class="k">and</span>
+<span class="w">                </span><span class="k">alignof</span><span class="p">(</span><span class="n">CBCD_BatchSlot</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="k">alignof</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="p">)</span><span class="w"> </span><span class="k">and</span>
+<span class="w">                </span><span class="n">offsetof</span><span class="p">(</span><span class="n">CBCD_BatchSlot</span><span class="p">,</span><span class="w"> </span><span class="n">block_end</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="k">and</span>
+<span class="w">                </span><span class="n">offsetof</span><span class="p">(</span><span class="n">CBCD_BatchSlot</span><span class="p">,</span><span class="w"> </span><span class="n">first_entry</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="p">)</span><span class="w"> </span><span class="k">and</span>
+<span class="w">                </span><span class="n">offsetof</span><span class="p">(</span><span class="n">CBCD_BatchSlot</span><span class="p">,</span><span class="w"> </span><span class="n">num_cells</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="p">)</span><span class="w"> </span><span class="k">and</span>
+<span class="w">                </span><span class="n">offsetof</span><span class="p">(</span><span class="n">CBCD_BatchSlot</span><span class="p">,</span><span class="w"> </span><span class="n">num_incoming_faces</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">3</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="p">)</span><span class="w"> </span><span class="k">and</span>
+<span class="w">                </span><span class="n">offsetof</span><span class="p">(</span><span class="n">CBCD_BatchSlot</span><span class="p">,</span><span class="w"> </span><span class="n">angle_set_id</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">4</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="p">)</span><span class="w"> </span><span class="k">and</span>
+<span class="w">                </span><span class="n">offsetof</span><span class="p">(</span><span class="n">CBCD_BatchSlot</span><span class="p">,</span><span class="w"> </span><span class="n">tile_width</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">5</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="p">),</span>
+<span class="w">              </span><span class="s">"Device CBC batch-slot field layout changed."</span><span class="p">);</span>
+
+<span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn::gpu_kernel</span>
+
+<span class="cp">#undef CBCD_HOST_DEVICE</span>
+</pre></div>
+</div>
+</section>
+
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023-present, OpenSn team.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

@@ -114,6 +114,8 @@
 <span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span>
 <span class="p">{</span>
 
+<span class="k">class</span><span class="w"> </span><span class="nc">DiscreteOrdinatesProblem</span><span class="p">;</span>
+
 <span class="c1">/// Sweep work function</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">SweepChunk</span>
 <span class="p">{</span>
@@ -208,15 +210,21 @@
 <span class="cm">   */</span>
 <span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="n">PsiLocalStorage</span><span class="o">*</span><span class="w"> </span><span class="nf">GetAngularFluxStore</span><span class="p">()</span>
 <span class="w">  </span><span class="p">{</span>
-<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">SaveAngularFluxEnabled</span><span class="p">()</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="o">&amp;</span><span class="n">destination_psi_</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">SaveAngularFluxEnabled</span><span class="p">()</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="k">not</span><span class="w"> </span><span class="n">omit_angular_store_</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="o">&amp;</span><span class="n">destination_psi_</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
 <span class="w">  </span><span class="p">}</span>
 
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Copies the groupset's angular flux from the device to the host.</span>
+<span class="cm">   * Mark the host angular-flux copy stale after a device sweep writes the groupset.</span>
 <span class="cm">   * The sweep scheduler calls this after EndSweep, when every stream of the sweep has completed.</span>
 <span class="cm">   * Device sweep chunks override it; host chunks write the host values directly.</span>
 <span class="cm">   */</span>
-<span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">CopyDestinationPsiToHost</span><span class="p">()</span><span class="w"> </span><span class="p">{}</span>
+<span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">MarkDestinationPsiChanged</span><span class="p">()</span><span class="w"> </span><span class="p">{}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Omit the steady angular store for an intermediate sweep followed by reconstruction.</span>
+<span class="cm">   * \param omit True to omit the store, false to restore it.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">OmitAngularStore</span><span class="p">(</span><span class="kt">bool</span><span class="w"> </span><span class="n">omit</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">omit_angular_store_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">omit</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
 <span class="w">  </span><span class="c1">/// Activates or deactivates the surface src flag.</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">SetBoundarySourceActiveFlag</span><span class="p">(</span><span class="kt">bool</span><span class="w"> </span><span class="n">flag_value</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">surface_source_active_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">flag_value</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
@@ -236,6 +244,9 @@
 
 <span class="w">  </span><span class="c1">/// Returns whether the chunk sweeps a step of the time-dependent theta scheme.</span>
 <span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">IsTimeDependent</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="c1">/// Prepare chunk-specific device inputs after the problem's device preparation.</span>
+<span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">PrepareDeviceSweep</span><span class="p">()</span><span class="w"> </span><span class="p">{}</span>
 
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Overwrite this groupset's scalar flux moments and outflows with sums over the stored angular</span>
@@ -303,6 +314,50 @@
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">MomentCallbackFunc</span><span class="o">&gt;</span><span class="w"> </span><span class="n">moment_callbacks</span><span class="p">;</span>
 
 <span class="k">protected</span><span class="o">:</span>
+<span class="w">  </span><span class="c1">/// Endpoint scratch and publication for a time-dependent device sweep chunk.</span>
+<span class="w">  </span><span class="k">class</span><span class="w"> </span><span class="nc">DeviceTransientAngularFlux</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">  </span><span class="k">public</span><span class="o">:</span>
+<span class="w">    </span><span class="cm">/**</span>
+<span class="cm">     * Allocate scratch for the groupset if the problem uses deterministic sweeps.</span>
+<span class="cm">     *</span>
+<span class="cm">     * \param problem Problem that defines the angular-flux layout.</span>
+<span class="cm">     * \param groupset_id Groupset whose endpoint flux the scratch holds.</span>
+<span class="cm">     */</span>
+<span class="w">    </span><span class="kt">void</span><span class="w"> </span><span class="n">Initialize</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">DiscreteOrdinatesProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">problem</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">);</span>
+
+<span class="w">    </span><span class="cm">/**</span>
+<span class="cm">     * Select the endpoint destination for the current sweep.</span>
+<span class="cm">     *</span>
+<span class="cm">     * \param chunk Chunk that owns this helper and borrows the stored angular flux.</span>
+<span class="cm">     * \return Scratch for a deterministic sweep, the stored flux for any other final sweep,</span>
+<span class="cm">     *         or nullptr if the sweep does not store an endpoint.</span>
+<span class="cm">     */</span>
+<span class="w">    </span><span class="n">PsiLocalStorage</span><span class="o">*</span><span class="w"> </span><span class="nf">GetStore</span><span class="p">(</span><span class="n">SweepChunk</span><span class="o">&amp;</span><span class="w"> </span><span class="n">chunk</span><span class="p">)</span><span class="w"> </span><span class="k">const</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">deterministic_psi_</span><span class="p">)</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">deterministic_psi_</span><span class="p">.</span><span class="n">get</span><span class="p">();</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">chunk</span><span class="p">.</span><span class="n">advance_angular_flux_</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="o">&amp;</span><span class="n">chunk</span><span class="p">.</span><span class="n">destination_psi_</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">    </span><span class="cm">/**</span>
+<span class="cm">     * Rebuild stage moments and outflows, then publish the endpoint on the final sweep.</span>
+<span class="cm">     *</span>
+<span class="cm">     * The scheduler must complete the sweep and copy its endpoint to the host first.</span>
+<span class="cm">     *</span>
+<span class="cm">     * \param chunk Chunk whose moments, outflows and stored angular flux are updated.</span>
+<span class="cm">     * \param angle_agg Angle aggregation that specifies the order of summation.</span>
+<span class="cm">     * \param theta Time-integration parameter of the theta scheme.</span>
+<span class="cm">     * \throw std::logic_error If the chunk has no deterministic scratch.</span>
+<span class="cm">     */</span>
+<span class="w">    </span><span class="kt">void</span>
+<span class="w">    </span><span class="nf">RebuildDestinations</span><span class="p">(</span><span class="n">SweepChunk</span><span class="o">&amp;</span><span class="w"> </span><span class="n">chunk</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">AngleAggregation</span><span class="o">&amp;</span><span class="w"> </span><span class="n">angle_agg</span><span class="p">,</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">theta</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="k">private</span><span class="o">:</span>
+<span class="w">    </span><span class="c1">/// Endpoint angular flux for the current deterministic sweep.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">unique_ptr</span><span class="o">&lt;</span><span class="n">PsiLocalStorage</span><span class="o">&gt;</span><span class="w"> </span><span class="n">deterministic_psi_</span><span class="p">;</span>
+<span class="w">  </span><span class="p">};</span>
+
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Makes the sweeps of this chunk use contiguous copies of the groupset's moments.</span>
 <span class="cm">   * When `layout` does not store the groupset's moments of a node together, that is, when the</span>
@@ -313,7 +368,7 @@
 <span class="cm">   * runs reads the moments through GetGroupsetMoments(). `layout` is the layout of the</span>
 <span class="cm">   * flux-moment vectors whose groupset block the chunk sweeps.</span>
 <span class="cm">   */</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="n">EnableCompactGroupsetMoments</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">FluxMomentLayout</span><span class="o">&amp;</span><span class="w"> </span><span class="n">layout</span><span class="p">);</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">EnableCompactGroupsetMoments</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">FluxMomentLayout</span><span class="o">&amp;</span><span class="w"> </span><span class="n">layout</span><span class="p">);</span>
 
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Where the current sweep reads the source moments and adds the flux moments, within the</span>
@@ -408,6 +463,8 @@
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">Cell</span><span class="o">*</span><span class="w"> </span><span class="n">cell_</span><span class="p">;</span>
 
 <span class="k">private</span><span class="o">:</span>
+<span class="w">  </span><span class="c1">/// See OmitAngularStore().</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">omit_angular_store_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Number of (node, moment) pairs of the moments; zero until EnableCompactGroupsetMoments.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_node_moments_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Index of node 0, moment 0 of the groupset's first group in the groupset's block.</span>

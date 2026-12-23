@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a13cc2cb3a15d43c7f21ed7c41cc26d40:
+
+Function opensn::CBCD_AngleSetWorker
+====================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_communicators_cbcd_async_comm.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::CBCD_AngleSetWorker(std::size_t, std::size_t)
+   :project: opensn

@@ -23,10 +23,16 @@ Program Listing for File round_up.h
    {
    
    #ifdef __NVCC__
+   /// Threads per sweep block: four groups of 32 lanes. This value applies if `__NVCC__` is defined.
    constexpr unsigned int threshold = 128;
    #elif defined(__HIPCC__)
+   /// Threads per sweep block: one group of 64 lanes. This value applies if `__HIPCC__` is defined.
    constexpr unsigned int threshold = 64;
    #elif defined(SYCL_LANGUAGE_VERSION) && defined(__INTEL_LLVM_COMPILER)
+   /**
+    * Threads per sweep block: one sub-group of 32 lanes. This value applies if
+    * `SYCL_LANGUAGE_VERSION` and `__INTEL_LLVM_COMPILER` are defined.
+    */
    constexpr unsigned int threshold = 32;
    #endif
    

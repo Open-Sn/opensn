@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1_1cbcd__rows_1a2c9baa9bd9f88a39c659f4447e660c2a:
+
+Function opensn::cbcd_rows::SameCellWriter
+==========================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_fluds_cbcd_face_rows.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::cbcd_rows::SameCellWriter(std::uint16_t)
+   :project: opensn

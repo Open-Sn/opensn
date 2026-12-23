@@ -91,9 +91,11 @@
 <span class="cp">#pragma once</span>
 
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/simd/simd_allocator.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;atomic&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cassert&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstddef&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;memory&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;span&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;type_traits&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
@@ -222,10 +224,51 @@
 <span class="w">  </span><span class="c1">/// True while any block is redirected.</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">IsRedirected</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">num_redirected_</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Get the content token of block `block`, for copies that live elsewhere, such as on a GPU.</span>
+<span class="cm">   *</span>
+<span class="cm">   * Each call that gives write access to the block's owned storage first gives the block a new</span>
+<span class="cm">   * token: the non-const Block, OwnedBlock, OwnedBlockWithTail, Data and Blocks, and Fill, Scale,</span>
+<span class="cm">   * Assign, Resize and ReserveTail, and the installation and removal of a ScopedBlockOverride.</span>
+<span class="cm">   * CopyBlockFrom gives the block the token of its source. Tokens come from one counter for the</span>
+<span class="cm">   * whole process, so two blocks with the same nonzero token hold the same values. A redirected</span>
+<span class="cm">   * block has token 0, because the vector does not own its storage.</span>
+<span class="cm">   *</span>
+<span class="cm">   * The guarantee holds when code writes through a span only before the next call that reads a</span>
+<span class="cm">   * token of the block. Code that keeps a span from a non-const access and writes through it later</span>
+<span class="cm">   * breaks the guarantee.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param block Block index.</span>
+<span class="cm">   * \return Content token, or zero for a redirected block.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="nf">GetBlockRevision</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">block</span><span class="p">)</span><span class="w"> </span><span class="k">const</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="n">assert</span><span class="p">(</span><span class="n">block</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">GetNumBlocks</span><span class="p">()</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="s">"GroupsetBlockedVector: block out of range."</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">redirect_</span><span class="p">[</span><span class="n">block</span><span class="p">].</span><span class="n">active</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">revision_</span><span class="p">[</span><span class="n">block</span><span class="p">].</span><span class="n">load</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">memory_order_relaxed</span><span class="p">);</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Copy block `block` of `source`, in its current storage, to the current storage of block</span>
+<span class="cm">   * `block`. The block then has the token of the source block.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param source Vector to copy from.</span>
+<span class="cm">   * \param block Block index.</span>
+<span class="cm">   * \throw std::invalid_argument If the block does not have the same size in both vectors.</span>
+<span class="cm">   * \throw std::logic_error If the block has a read-only override.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CopyBlockFrom</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">GroupsetBlockedVector</span><span class="o">&amp;</span><span class="w"> </span><span class="n">source</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">block</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return a token that no block had before.</span>
+<span class="cm">   * \return Nonzero token, unique in the process.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="nf">NewRevision</span><span class="p">();</span>
+
 <span class="w">  </span><span class="c1">/// Current storage of block `block`. Throws std::logic_error under a read-only override.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">Block</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">block</span><span class="p">)</span>
 <span class="w">  </span><span class="p">{</span>
 <span class="w">    </span><span class="n">assert</span><span class="p">(</span><span class="n">block</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">GetNumBlocks</span><span class="p">()</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="s">"GroupsetBlockedVector: block out of range."</span><span class="p">);</span>
+<span class="w">    </span><span class="n">Touch</span><span class="p">(</span><span class="n">block</span><span class="p">);</span>
 <span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="o">&amp;</span><span class="w"> </span><span class="n">redirect</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">redirect_</span><span class="p">[</span><span class="n">block</span><span class="p">];</span>
 <span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">not</span><span class="w"> </span><span class="n">redirect</span><span class="p">.</span><span class="n">active</span><span class="p">)</span>
 <span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="p">{</span><span class="n">data_</span><span class="p">.</span><span class="n">data</span><span class="p">()</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">block_offset_</span><span class="p">[</span><span class="n">block</span><span class="p">],</span><span class="w"> </span><span class="n">GetBlockSize</span><span class="p">(</span><span class="n">block</span><span class="p">)};</span>
@@ -248,6 +291,7 @@
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">OwnedBlock</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">block</span><span class="p">)</span>
 <span class="w">  </span><span class="p">{</span>
 <span class="w">    </span><span class="n">assert</span><span class="p">(</span><span class="n">block</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">GetNumBlocks</span><span class="p">()</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="s">"GroupsetBlockedVector: block out of range."</span><span class="p">);</span>
+<span class="w">    </span><span class="n">Touch</span><span class="p">(</span><span class="n">block</span><span class="p">);</span>
 <span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">{</span><span class="n">data_</span><span class="p">.</span><span class="n">data</span><span class="p">()</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">block_offset_</span><span class="p">[</span><span class="n">block</span><span class="p">],</span><span class="w"> </span><span class="n">GetBlockSize</span><span class="p">(</span><span class="n">block</span><span class="p">)};</span>
 <span class="w">  </span><span class="p">}</span>
 
@@ -277,6 +321,7 @@
 <span class="w">  </span><span class="p">{</span>
 <span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">IsRedirected</span><span class="p">())</span>
 <span class="w">      </span><span class="n">ThrowRedirected</span><span class="p">(</span><span class="s">"Data"</span><span class="p">);</span>
+<span class="w">    </span><span class="n">TouchAll</span><span class="p">();</span>
 <span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="p">{</span><span class="n">data_</span><span class="p">.</span><span class="n">data</span><span class="p">(),</span><span class="w"> </span><span class="n">Size</span><span class="p">()};</span>
 <span class="w">  </span><span class="p">}</span>
 
@@ -354,6 +399,19 @@
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">Redirect</span><span class="o">&gt;</span><span class="w"> </span><span class="n">redirect_</span><span class="p">;</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_redirected_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">generation_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Content token of each block.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">unique_ptr</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">atomic</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;</span><span class="p">[]</span><span class="o">&gt;</span><span class="w"> </span><span class="n">revision_</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Give block `block` a new token.</span>
+<span class="cm">   * \param block Block index.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Touch</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">block</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="n">revision_</span><span class="p">[</span><span class="n">block</span><span class="p">].</span><span class="n">store</span><span class="p">(</span><span class="n">NewRevision</span><span class="p">(),</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">memory_order_relaxed</span><span class="p">);</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="w">  </span><span class="c1">/// Give every block a new token.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">TouchAll</span><span class="p">();</span>
 <span class="p">};</span>
 
 <span class="cm">/**</span>

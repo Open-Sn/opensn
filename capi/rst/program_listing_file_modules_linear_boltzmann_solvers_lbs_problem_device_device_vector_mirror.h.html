@@ -136,14 +136,19 @@
 <span class="w">      </span><span class="n">crb</span><span class="o">::</span><span class="n">copy</span><span class="p">(</span><span class="n">destination</span><span class="p">,</span><span class="w"> </span><span class="n">device_</span><span class="p">.</span><span class="n">get</span><span class="p">()</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">host_</span><span class="p">.</span><span class="n">GetBlockOffset</span><span class="p">(</span><span class="n">block</span><span class="p">));</span>
 <span class="w">  </span><span class="p">}</span>
 
-<span class="w">  </span><span class="c1">/// Set block `block` of the device memory to zero.</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Set block `block` of the device memory to zero on the null stream, without a host wait.</span>
+<span class="cm">   * \param block Block index.</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ZeroBlockOnDevice</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">block</span><span class="p">)</span>
 <span class="w">  </span><span class="p">{</span>
 <span class="w">    </span><span class="n">CheckSize</span><span class="p">();</span>
-<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">host_</span><span class="p">.</span><span class="n">GetBlockSize</span><span class="p">(</span><span class="n">block</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span>
-<span class="w">      </span><span class="n">crb</span><span class="o">::</span><span class="n">impl</span><span class="o">::</span><span class="n">memset_device</span><span class="p">(</span><span class="n">device_</span><span class="p">.</span><span class="n">get</span><span class="p">()</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">host_</span><span class="p">.</span><span class="n">GetBlockOffset</span><span class="p">(</span><span class="n">block</span><span class="p">),</span>
-<span class="w">                               </span><span class="n">host_</span><span class="p">.</span><span class="n">GetBlockSize</span><span class="p">(</span><span class="n">block</span><span class="p">));</span>
+<span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">stream</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">crb</span><span class="o">::</span><span class="n">Stream</span><span class="o">::</span><span class="n">get_null_stream</span><span class="p">();</span>
+<span class="w">    </span><span class="n">crb</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;::</span><span class="n">zero_fill</span><span class="p">(</span><span class="n">GetBlockDevicePtr</span><span class="p">(</span><span class="n">block</span><span class="p">),</span><span class="w"> </span><span class="n">host_</span><span class="p">.</span><span class="n">GetBlockSize</span><span class="p">(</span><span class="n">block</span><span class="p">),</span><span class="w"> </span><span class="n">stream</span><span class="p">);</span>
 <span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="c1">/// Return the allocated device extent in elements.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">GetSize</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">device_</span><span class="p">.</span><span class="n">size</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
 
 <span class="w">  </span><span class="c1">/// Get pointer to device memory.</span>
 <span class="w">  </span><span class="n">T</span><span class="o">*</span><span class="w"> </span><span class="nf">GetDevicePtr</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">device_</span><span class="p">.</span><span class="n">get</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>

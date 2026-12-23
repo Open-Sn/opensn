@@ -117,7 +117,13 @@
 <dl class="cpp class">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn14AAHDSweepChunkE">
 <span class="target" id="classopensn_1_1_a_a_h_d_sweep_chunk"></span><span class="k"><span class="pre">class</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">AAHDSweepChunk</span></span></span><span class="w"> </span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="k"><span class="pre">public</span></span><span class="w"> </span><span class="n"><span class="pre">opensn</span></span><span class="p"><span class="pre">::</span></span><a class="reference internal" href="classopensn_1_1_sweep_chunk.html#_CPPv4N6opensn10SweepChunkE" title="opensn::SweepChunk"><span class="n"><span class="pre">SweepChunk</span></span></a><a class="headerlink" href="#_CPPv4N6opensn14AAHDSweepChunkE" title="Link to this definition"></a><br /></dt>
-<dd><p>Subclassed by <a class="reference internal" href="classopensn_1_1_a_a_h_d_sweep_chunk_t_d.html#classopensn_1_1_a_a_h_d_sweep_chunk_t_d"><span class="std std-ref">opensn::AAHDSweepChunkTD</span></a></p>
+<dd><p>Device AAH sweep chunk for a groupset. </p>
+<p>Subclassed by <a class="reference internal" href="classopensn_1_1_a_a_h_d_sweep_chunk_t_d.html#classopensn_1_1_a_a_h_d_sweep_chunk_t_d"><span class="std std-ref">opensn::AAHDSweepChunkTD</span></a></p>
+<div class="breathe-sectiondef docutils container">
+<p class="breathe-sectiondef-title rubric" id="breathe-section-title-row-kernels">Row kernels</p>
+<p>The row kernels share the geometry of a cell and direction across the groups of a tile.</p>
+<p>The selection rules are those of device CBC (gpu_kernel::SelectRowKernel). </p>
+</div>
 <div class="breathe-sectiondef docutils container">
 <p class="breathe-sectiondef-title rubric" id="breathe-section-title-fused-all-at-once-batch-runs">Fused all-at-once batch runs</p>
 <p>Used only by SweepScheduler::ScheduleAlgoAAOFused.</p>
@@ -176,9 +182,19 @@
 <div class="breathe-sectiondef docutils container">
 <p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-functions">Public Functions</p>
 <dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn14AAHDSweepChunk14AAHDSweepChunkER24DiscreteOrdinatesProblemR11LBSGroupset">
-<span class="target" id="classopensn_1_1_a_a_h_d_sweep_chunk_1a6469bcb3ab6175a4db7aedecd8190b72"></span><span class="sig-name descname"><span class="n"><span class="pre">AAHDSweepChunk</span></span></span><span class="sig-paren">(</span><a class="reference internal" href="classopensn_1_1_discrete_ordinates_problem.html#_CPPv4N6opensn24DiscreteOrdinatesProblemE" title="opensn::DiscreteOrdinatesProblem"><span class="n"><span class="pre">DiscreteOrdinatesProblem</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">problem</span></span>, <a class="reference internal" href="classopensn_1_1_l_b_s_groupset.html#_CPPv4N6opensn11LBSGroupsetE" title="opensn::LBSGroupset"><span class="n"><span class="pre">LBSGroupset</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">groupset</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn14AAHDSweepChunk14AAHDSweepChunkER24DiscreteOrdinatesProblemR11LBSGroupset" title="Link to this definition"></a><br /></dt>
-<dd></dd></dl>
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn14AAHDSweepChunk14AAHDSweepChunkER24DiscreteOrdinatesProblemR11LBSGroupsetb">
+<span class="target" id="classopensn_1_1_a_a_h_d_sweep_chunk_1a50457e76eba382a37a5bfaed2323f8ad"></span><span class="sig-name descname"><span class="n"><span class="pre">AAHDSweepChunk</span></span></span><span class="sig-paren">(</span><a class="reference internal" href="classopensn_1_1_discrete_ordinates_problem.html#_CPPv4N6opensn24DiscreteOrdinatesProblemE" title="opensn::DiscreteOrdinatesProblem"><span class="n"><span class="pre">DiscreteOrdinatesProblem</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">problem</span></span>, <a class="reference internal" href="classopensn_1_1_l_b_s_groupset.html#_CPPv4N6opensn11LBSGroupsetE" title="opensn::LBSGroupset"><span class="n"><span class="pre">LBSGroupset</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">groupset</span></span>, <span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">time_dependent</span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">false</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn14AAHDSweepChunk14AAHDSweepChunkER24DiscreteOrdinatesProblemR11LBSGroupsetb" title="Link to this definition"></a><br /></dt>
+<dd><p>Device AAH chunk for a groupset of a problem. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>problem</strong> – <a class="reference internal" href="classopensn_1_1_problem.html#classopensn_1_1_problem"><span class="std std-ref">Problem</span></a> that owns the groupset. It must outlive the chunk. </p></li>
+<li><p><strong>groupset</strong> – Groupset to sweep. </p></li>
+<li><p><strong>time_dependent</strong> – Whether to select the kernels for a step of the theta scheme. </p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn14AAHDSweepChunk10GetProblemEv">
@@ -204,14 +220,14 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn14AAHDSweepChunk18ZeroDestinationPsiEv">
 <span class="target" id="classopensn_1_1_a_a_h_d_sweep_chunk_1a8c1f78c3d4e292825882bcb0b4a2cce9"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ZeroDestinationPsi</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn14AAHDSweepChunk18ZeroDestinationPsiEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Leaves the angular flux unchanged. </p>
-<p>A sweep launches every level of every angle set, and the kernel saves every node of each (cell, direction, group) it solves when it saves the angular flux, so the sweep overwrites every stored value. Steady-state kernels do not read the stored values, and CopyDestinationPsiToHost then overwrites the host copy. </p>
+<dd><p>Leave the angular flux unchanged. </p>
+<p>A sweep launches every level of every angle set, and the kernel saves every node of each (cell, direction, group) it solves when it saves the angular flux, so the sweep overwrites every stored value. Steady-state kernels do not read the stored values. The sweep marks the host copy stale when it finishes. </p>
 </dd></dl>
 
 <dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn14AAHDSweepChunk24CopyDestinationPsiToHostEv">
-<span class="target" id="classopensn_1_1_a_a_h_d_sweep_chunk_1a60a6e67790a83e9eed161c239bfc5323"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CopyDestinationPsiToHost</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn14AAHDSweepChunk24CopyDestinationPsiToHostEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Copy the groupset’s angular flux from the device to the host. </p>
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn14AAHDSweepChunk25MarkDestinationPsiChangedEv">
+<span class="target" id="classopensn_1_1_a_a_h_d_sweep_chunk_1a4859be12103b24ab622343e3ba56b923"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">MarkDestinationPsiChanged</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn14AAHDSweepChunk25MarkDestinationPsiChangedEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Mark the host copy of the groupset’s angular flux stale after the device sweep writes it. </p>
 </dd></dl>
 
 </div>

@@ -1,0 +1,100 @@
+
+.. _file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_communicators_cbcd_message_size.h:
+
+File cbcd_message_size.h
+========================
+
+|exhale_lsh| :ref:`Parent directory <dir_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_communicators>` (``modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/communicators``)
+
+.. |exhale_lsh| unicode:: U+021B0 .. UPWARDS ARROW WITH TIP LEFTWARDS
+
+
+.. contents:: Contents
+   :local:
+   :backlinks: none
+
+Definition (``modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/communicators/cbcd_message_size.h``)
+--------------------------------------------------------------------------------------------------------------------
+
+
+.. toctree::
+   :maxdepth: 1
+
+   program_listing_file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_communicators_cbcd_message_size.h.rst
+
+
+
+
+
+Includes
+--------
+
+
+- ``algorithm``
+
+- ``cstddef``
+
+- ``cstdint``
+
+- ``framework/utils/error.h`` (:ref:`file_framework_utils_error.h`)
+
+- ``limits``
+
+- ``span``
+
+- ``stdexcept``
+
+- ``string`` (:ref:`file_framework_logging_stringstream_color.h`)
+
+- ``vector`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_acceleration_cmfd_vector_tools.h`)
+
+
+
+Included By
+-----------
+
+
+- :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_communicators_cbcd_async_comm.h`
+
+
+
+
+Namespaces
+----------
+
+
+- :ref:`namespace_opensn`
+
+- :ref:`namespace_opensn__cbcd_message`
+
+
+Classes
+-------
+
+
+- :ref:`exhale_struct_structopensn_1_1cbcd__message_1_1_limits`
+
+- :ref:`exhale_struct_structopensn_1_1cbcd__message_1_1_packet`
+
+
+Functions
+---------
+
+
+- :ref:`exhale_function_namespaceopensn_1_1cbcd__message_1aa27b05d2f8208fa14fad6368530ee5c9`
+
+- :ref:`exhale_function_namespaceopensn_1_1cbcd__message_1a4ae1da502e83c567c1226c5b4ae81f56`
+
+- :ref:`exhale_function_namespaceopensn_1_1cbcd__message_1a5f3e62cc1f5fa8bfe00c032797054b5f`
+
+
+Variables
+---------
+
+
+- :ref:`exhale_variable_namespaceopensn_1_1cbcd__message_1a590536d818d17def63e420b0f6b0388c`
+
+- :ref:`exhale_variable_namespaceopensn_1_1cbcd__message_1a50658513e06549577084a0ebb22cfcaa`
+
+- :ref:`exhale_variable_namespaceopensn_1_1cbcd__message_1ac653bdc9825d8d4f86c726eb3984dc3a`
+

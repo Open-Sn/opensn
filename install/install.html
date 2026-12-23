@@ -381,6 +381,10 @@ destroyed. An input finalizes nothing itself. An input that calls
 then checks that the MPI library supports the backend, and on Cray MPICH it links
 the needed GPU transport library. See <a class="reference internal" href="../userguide/running_problems.html"><span class="doc">Running Problems</span></a> for
 the run-time settings.</p>
+<p>CUDA CBC builds with CUDA 12.1 or newer use the larger kernel parameter
+limit when all targets have compute capability 7.0 or higher. Use a driver
+compatible with the build toolkit and with support for CUDA 12.1 or newer.
+The large-parameter feature requires driver branch R530 or newer.</p>
 </section>
 <section id="module">
 <span id="install-module"></span><h3>Module<a class="headerlink" href="#module" title="Link to this heading"></a></h3>

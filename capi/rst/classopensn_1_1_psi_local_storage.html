@@ -119,7 +119,7 @@
 </ul>
 </p>
 <p>Restart files, angular-flux files, and the Python API use the nodal order of the spatial discretization’s NODAL unknown storage: node &gt; direction &gt; group. GetNodalVector and SetNodalVector convert to and from it.</p>
-<p>Elements are addressed by direction number, so every layout reads and writes the same values. The host copy is authoritative outside a sweep. The bulk operations (Allocate, Zero, CopyFrom, SetNodalVector) write through to a device copy, so it matches the host after any of them. A write through the non-const Get changes only the host copy and marks the groupset as changed on the host. CopyToDeviceIfHostChanged then uploads it. </p>
+<p>Elements are addressed by direction number, so every layout reads and writes the same values. After a device sweep writes the values, the first host access refreshes the host copy if needed. Allocate, Zero, CopyFrom and SetNodalVector keep the host and device copies synchronized. A write through non-const Get changes the host copy. CopyToDeviceIfHostChanged uploads it before device code uses it. </p>
 <p>Subclassed by <a class="reference internal" href="classopensn_1_1_cpu_psi_local_storage.html#classopensn_1_1_cpu_psi_local_storage"><span class="std std-ref">opensn::CpuPsiLocalStorage</span></a>, <a class="reference internal" href="classopensn_1_1_gpu_psi_local_storage.html#classopensn_1_1_gpu_psi_local_storage"><span class="std std-ref">opensn::GpuPsiLocalStorage</span></a></p>
 <div class="breathe-sectiondef docutils container">
 <p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-functions">Public Functions</p>
@@ -210,6 +210,65 @@
 <span class="target" id="classopensn_1_1_psi_local_storage_1abe1f82f33cfe4577f7dade182534ec5d"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CopyFrom</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="#_CPPv4N6opensn15PsiLocalStorageE" title="opensn::PsiLocalStorage"><span class="n"><span class="pre">PsiLocalStorage</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">other</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">groupset_id</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn15PsiLocalStorage8CopyFromERK15PsiLocalStorageNSt6size_tE" title="Link to this definition"></a><br /></dt>
 <dd><p>Copies a groupset’s values from another storage configured with the same groupset layouts and mesh. </p>
 <p>Releases the groupset if <code class="docutils literal notranslate"><span class="pre">other</span></code> does not hold it, allocates it otherwise. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn15PsiLocalStorage9AdoptFromER15PsiLocalStorageNSt6size_tE">
+<span class="target" id="classopensn_1_1_psi_local_storage_1aca5b4c1a00b4432e47993744bc9ad32a"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">AdoptFrom</span></span></span><span class="sig-paren">(</span><a class="reference internal" href="#_CPPv4N6opensn15PsiLocalStorageE" title="opensn::PsiLocalStorage"><span class="n"><span class="pre">PsiLocalStorage</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">scratch</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">groupset_id</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn15PsiLocalStorage9AdoptFromER15PsiLocalStorageNSt6size_tE" title="Link to this definition"></a><br /></dt>
+<dd><p>Publish a scratch groupset’s values. </p>
+<p>The scratch values may change.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>scratch</strong> – Storage with the same groupset layouts and mesh. </p></li>
+<li><p><strong>groupset_id</strong> – Groupset index. </p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn15PsiLocalStorage17HasSameUnknownsAsERK15PsiLocalStorage">
+<span class="target" id="classopensn_1_1_psi_local_storage_1ac388cd0a7baadb825bc053e13da063d8"></span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">HasSameUnknownsAs</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="#_CPPv4N6opensn15PsiLocalStorageE" title="opensn::PsiLocalStorage"><span class="n"><span class="pre">PsiLocalStorage</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">other</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn15PsiLocalStorage17HasSameUnknownsAsERK15PsiLocalStorage" title="Link to this definition"></a><br /></dt>
+<dd><p>Check whether both storages hold the same groupsets, with the same cells, directions and groups. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>other</strong> – Storage to compare with. </p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>True if the unknowns are the same. Their order may differ. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn15PsiLocalStorage21FormBDF2StartingStateER15PsiLocalStorageNSt6size_tEd">
+<span class="target" id="classopensn_1_1_psi_local_storage_1a718e7dd6950116c42e785df0fa922581"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">FormBDF2StartingState</span></span></span><span class="sig-paren">(</span><a class="reference internal" href="#_CPPv4N6opensn15PsiLocalStorageE" title="opensn::PsiLocalStorage"><span class="n"><span class="pre">PsiLocalStorage</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">history</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">groupset_id</span></span>, <span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">weight</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn15PsiLocalStorage21FormBDF2StartingStateER15PsiLocalStorageNSt6size_tEd" title="Link to this definition"></a><br /></dt>
+<dd><p>Form the BDF2 starting state (1 + weight) psi - weight <code class="docutils literal notranslate"><span class="pre">history</span></code> of an allocated groupset in this storage and move its former values to <code class="docutils literal notranslate"><span class="pre">history</span></code>. </p>
+<p>The two storages may order their values differently.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>history</strong> – Storage of the older values, overwritten with the former values of this storage. </p></li>
+<li><p><strong>groupset_id</strong> – Groupset index. </p></li>
+<li><p><strong>weight</strong> – Extrapolation weight. </p></li>
+</ul>
+</dd>
+<dt class="field-even">Throws<span class="colon">:</span></dt>
+<dd class="field-even"><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">invalid_argument</span></span></span> – If <code class="docutils literal notranslate"><span class="pre">history</span></code> is this storage or holds other unknowns. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn15PsiLocalStorage23MarkDeviceValuesChangedENSt6size_tE">
+<span class="target" id="classopensn_1_1_psi_local_storage_1a6c880e68dc8647c90381ed2d771de76b"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">MarkDeviceValuesChanged</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">groupset_id</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn15PsiLocalStorage23MarkDeviceValuesChangedENSt6size_tE" title="Link to this definition"></a><br /></dt>
+<dd><p>Mark the host copy stale after asynchronous device writes have completed. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>groupset_id</strong> – Groupset index. </p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">
@@ -308,9 +367,42 @@
 <dd></dd></dl>
 
 <dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn15PsiLocalStorage20HostDataForOverwriteENSt6size_tE">
+<span class="target" id="classopensn_1_1_psi_local_storage_1a84d0957a2f8c4ace1a104f08f2e6138d"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="p"><span class="pre">*</span></span><span class="sig-name descname"><span class="n"><span class="pre">HostDataForOverwrite</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">groupset_id</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn15PsiLocalStorage20HostDataForOverwriteENSt6size_tE" title="Link to this definition"></a><br /></dt>
+<dd><p>Return host storage for writing every value, followed by HostValuesChanged. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>groupset_id</strong> – Groupset index. </p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Host storage, which may hold stale values. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn15PsiLocalStorage17HostValuesChangedENSt6size_tE">
 <span class="target" id="classopensn_1_1_psi_local_storage_1a5457c9e0bf9a18b1dff42943bc77f29f"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">HostValuesChanged</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">groupset_id</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn15PsiLocalStorage17HostValuesChangedENSt6size_tE" title="Link to this definition"></a><br /></dt>
 <dd><p>Called after the host values of a groupset were written in bulk, to write them through. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn15PsiLocalStorage29FormBDF2StartingStateOnDeviceER15PsiLocalStorageNSt6size_tEd">
+<span class="target" id="classopensn_1_1_psi_local_storage_1a50476292b6869876527e8084339dff5b"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">FormBDF2StartingStateOnDevice</span></span></span><span class="sig-paren">(</span><a class="reference internal" href="#_CPPv4N6opensn15PsiLocalStorageE" title="opensn::PsiLocalStorage"><span class="n"><span class="pre">PsiLocalStorage</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">history</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">groupset_id</span></span>, <span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">weight</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn15PsiLocalStorage29FormBDF2StartingStateOnDeviceER15PsiLocalStorageNSt6size_tEd" title="Link to this definition"></a><br /></dt>
+<dd><p>Form the BDF2 starting state on the device. </p>
+<p>See FormBDF2StartingState.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>history</strong> – Storage of the older values. </p></li>
+<li><p><strong>groupset_id</strong> – Groupset index. </p></li>
+<li><p><strong>weight</strong> – Extrapolation weight. </p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>True if done, false if a store has no device values or the layouts differ. </p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">

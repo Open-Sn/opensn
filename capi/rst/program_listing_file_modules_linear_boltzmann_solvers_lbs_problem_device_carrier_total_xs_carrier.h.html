@@ -90,10 +90,9 @@
 
 <span class="cp">#pragma once</span>
 
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/lbs_problem/device/carrier/carrier.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/lbs_problem/lbs_problem.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"caribou/main.hpp"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;limits&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;map&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;utility&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
@@ -108,11 +107,21 @@
 <span class="cm"> * stored side by side in device memory. The constructor initializes a map from each block ID to</span>
 <span class="cm"> * its position.</span>
 <span class="cm"> */</span>
-<span class="k">class</span><span class="w"> </span><span class="nc">TotalXSCarrier</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="k">public</span><span class="w"> </span><span class="n">Carrier</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">TotalXSCarrier</span>
 <span class="p">{</span>
 <span class="k">public</span><span class="o">:</span>
 <span class="w">  </span><span class="c1">/// Constructor from a fully constructed LBS problem.</span>
 <span class="w">  </span><span class="n">TotalXSCarrier</span><span class="p">(</span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lbs_problem</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Update the device data in place before a sweep if any cross section changed. The device</span>
+<span class="cm">   * addresses held by the mesh stay valid.</span>
+<span class="cm">   * \param lbs_problem Problem that supplies the cross sections.</span>
+<span class="cm">   * \throw std::logic_error If the block map size changed without a rebuild.</span>
+<span class="cm">   * \throw std::runtime_error If a block has fewer groups than the problem or a time-dependent</span>
+<span class="cm">   *        problem lacks an inverse velocity for every group.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Refresh</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lbs_problem</span><span class="p">);</span>
 
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Retrieve the pointer to the data of a block ID on GPU: group g's total cross section is entry</span>
@@ -120,35 +129,29 @@
 <span class="cm">   */</span>
 <span class="w">  </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="nf">GetXSGPUData</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">block_id</span><span class="p">);</span>
 
-<span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Update the device data in place before a sweep if any cross section changed.</span>
-<span class="cm">   * \throw std::logic_error If the block map size changed without a rebuild.</span>
-<span class="cm">   * \throw std::runtime_error If a group count changed or a time-dependent problem lacks an</span>
-<span class="cm">   *        inverse velocity for every group.</span>
-<span class="cm">   */</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Refresh</span><span class="p">(</span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lbs_problem</span><span class="p">);</span>
+<span class="w">  </span><span class="c1">/// Get the number of total cross sections, and of inverse velocities, stored per block.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">GetNumGroups</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">num_groups_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
-<span class="w">  </span><span class="c1">/// Number of groups.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_groups</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">numeric_limits</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;::</span><span class="n">max</span><span class="p">();</span>
-<span class="w">  </span><span class="c1">/// Number of block IDs.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">num_block_ids</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Map from block ID to flatten index.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">map</span><span class="o">&lt;</span><span class="kt">int</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">block_id_to_index</span><span class="p">;</span>
+<span class="k">private</span><span class="o">:</span>
+<span class="w">  </span><span class="c1">/// Host staging copy of device_memory_.</span>
+<span class="w">  </span><span class="n">caribou</span><span class="o">::</span><span class="n">HostVector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">host_memory_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Total cross sections and inverse velocities of each block.</span>
+<span class="w">  </span><span class="n">caribou</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">device_memory_</span><span class="p">;</span>
 
-<span class="k">protected</span><span class="o">:</span>
-<span class="w">  </span><span class="c1">/// Compute the memory size (in bytes) to allocate on the GPU to copy the cross section data over.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">ComputeSize</span><span class="p">(</span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lbs_problem</span><span class="p">);</span>
+<span class="w">  </span><span class="c1">/// Number of energy groups in the problem.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_groups_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Mapping from mesh block ID to device cross-section table index.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">map</span><span class="o">&lt;</span><span class="kt">int</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">block_id_to_index_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Cross-section objects and revisions last copied to the device, in block map order.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">pair</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">MultiGroupXS</span><span class="o">*</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">revisions_</span><span class="p">;</span>
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Gather the total cross sections into a contiguous chunk of memory on the host before copying</span>
 <span class="cm">   * the data to the device.</span>
-<span class="cm">   * \throw std::runtime_error If a group count changed or a time-dependent problem lacks an</span>
-<span class="cm">   *        inverse velocity for every group.</span>
+<span class="cm">   * \param lbs_problem Problem that supplies the cross sections.</span>
+<span class="cm">   * \throw std::runtime_error If a block has fewer groups than the problem or a time-dependent</span>
+<span class="cm">   *        problem lacks an inverse velocity for every group.</span>
 <span class="cm">   */</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Assemble</span><span class="p">(</span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lbs_problem</span><span class="p">);</span>
-
-<span class="k">private</span><span class="o">:</span>
-<span class="w">  </span><span class="c1">/// Cross-section objects and revisions last copied to the device, in block map order.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">pair</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">MultiGroupXS</span><span class="o">*</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">revisions_</span><span class="p">;</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Upload</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lbs_problem</span><span class="p">);</span>
 <span class="p">};</span>
 
 <span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn</span>

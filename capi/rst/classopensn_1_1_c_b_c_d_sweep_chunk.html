@@ -87,6 +87,18 @@
 <ul class="simple">
 <li><p>Defined in <a class="reference internal" href="file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_chunks_cbcd_sweep_chunk.h.html#file-modules-linear-boltzmann-solvers-discrete-ordinates-problem-sweep-chunks-cbcd-sweep-chunk-h"><span class="std std-ref">File cbcd_sweep_chunk.h</span></a></p></li>
 </ul>
+<section id="nested-relationships">
+<h2>Nested Relationships<a class="headerlink" href="#nested-relationships" title="Link to this heading"></a></h2>
+<section id="nested-types">
+<h3>Nested Types<a class="headerlink" href="#nested-types" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p><a class="reference internal" href="structopensn_1_1_c_b_c_d_sweep_chunk_1_1_angle_set_launch.html#exhale-struct-structopensn-1-1-c-b-c-d-sweep-chunk-1-1-angle-set-launch"><span class="std std-ref">Struct CBCDSweepChunk::AngleSetLaunch</span></a></p></li>
+<li><p><a class="reference internal" href="structopensn_1_1_c_b_c_d_sweep_chunk_1_1_fused_lane.html#exhale-struct-structopensn-1-1-c-b-c-d-sweep-chunk-1-1-fused-lane"><span class="std std-ref">Struct CBCDSweepChunk::FusedLane</span></a></p></li>
+<li><p><a class="reference internal" href="structopensn_1_1_c_b_c_d_sweep_chunk_1_1_fused_lane_1_1_destination.html#exhale-struct-structopensn-1-1-c-b-c-d-sweep-chunk-1-1-fused-lane-1-1-destination"><span class="std std-ref">Struct FusedLane::Destination</span></a></p></li>
+<li><p><a class="reference internal" href="structopensn_1_1_c_b_c_d_sweep_chunk_1_1_fused_lane_1_1_outgoing_face.html#exhale-struct-structopensn-1-1-c-b-c-d-sweep-chunk-1-1-fused-lane-1-1-outgoing-face"><span class="std std-ref">Struct FusedLane::OutgoingFace</span></a></p></li>
+</ul>
+</section>
+</section>
 <section id="inheritance-relationships">
 <h2>Inheritance Relationships<a class="headerlink" href="#inheritance-relationships" title="Link to this heading"></a></h2>
 <section id="base-type">
@@ -101,13 +113,116 @@
 <dl class="cpp class">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn14CBCDSweepChunkE">
 <span class="target" id="classopensn_1_1_c_b_c_d_sweep_chunk"></span><span class="k"><span class="pre">class</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CBCDSweepChunk</span></span></span><span class="w"> </span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="k"><span class="pre">public</span></span><span class="w"> </span><span class="n"><span class="pre">opensn</span></span><span class="p"><span class="pre">::</span></span><a class="reference internal" href="classopensn_1_1_sweep_chunk.html#_CPPv4N6opensn10SweepChunkE" title="opensn::SweepChunk"><span class="n"><span class="pre">SweepChunk</span></span></a><a class="headerlink" href="#_CPPv4N6opensn14CBCDSweepChunkE" title="Link to this definition"></a><br /></dt>
-<dd><p>Device CBC sweep chunk. </p>
+<dd><p>Device CBC sweep chunk for a groupset. </p>
+<p>Each worker owns one lane and its stream. Lagged faces in cell cycles use the same kernels as ordinary faces. The problem, groupset, angle aggregation and <a class="reference internal" href="classopensn_1_1_f_l_u_d_s.html#classopensn_1_1_f_l_u_d_s"><span class="std std-ref">FLUDS</span></a> must outlive the chunk and its GPU/MPI work. </p>
+<div class="breathe-sectiondef docutils container">
+<p class="breathe-sectiondef-title rubric" id="breathe-section-title-fused-launches">Fused launches</p>
+<p>Only the lane’s worker may call these methods.</p>
+<p>The worker can prepare slots during a submission. It submits the slots on one stream when the lane is idle. It polls the entire submission at the start of each visit. worker_id must be less than <a class="reference internal" href="#classopensn_1_1_c_b_c_d_sweep_chunk_1a0396da27fa07c9ee2fbb4de888b4f2d9"><span class="std std-ref">NumFusedLanes()</span></a>. Keep device arguments and saved flux allocated through completion. </p>
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn14CBCDSweepChunk8PollLaneENSt6size_tE">
+<span class="target" id="classopensn_1_1_c_b_c_d_sweep_chunk_1aef80f9cb6e978334a54546404a53cd1e"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">PollLane</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">worker_id</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn14CBCDSweepChunk8PollLaneENSt6size_tE" title="Link to this definition"></a><br /></dt>
+<dd><p>Poll the lane and publish outgoing faces if the submission completes. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>worker_id</strong> – Index of the worker that owns the lane. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn14CBCDSweepChunk21IsLaneLaunchCompletedENSt6size_tE">
+<span class="target" id="classopensn_1_1_c_b_c_d_sweep_chunk_1a71782a84902d20ef5c939fe53dde48b9"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">IsLaneLaunchCompleted</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">worker_id</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn14CBCDSweepChunk21IsLaneLaunchCompletedENSt6size_tE" title="Link to this definition"></a><br /></dt>
+<dd><p>Return true during the worker visit in which PollLane observed completion. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>worker_id</strong> – Index of the worker that owns the lane. </p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>True if the last poll found the submission complete. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn14CBCDSweepChunk14IsLaneInFlightENSt6size_tE">
+<span class="target" id="classopensn_1_1_c_b_c_d_sweep_chunk_1af36f66c5e405f4e14f3f353b018960f0"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">IsLaneInFlight</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">worker_id</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn14CBCDSweepChunk14IsLaneInFlightENSt6size_tE" title="Link to this definition"></a><br /></dt>
+<dd><p>Check whether the lane has a submission that no poll has found complete. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>worker_id</strong> – Index of the worker that owns the lane. </p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>True if a submission is in flight. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn14CBCDSweepChunk12AddBatchSlotENSt6size_tENSt6size_tEPKNSt8uint32_tENSt8uint32_tE">
+<span class="target" id="classopensn_1_1_c_b_c_d_sweep_chunk_1a46f722a890dfd12704e951060b23e46b"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">AddBatchSlot</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">worker_id</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">angle_set_id</span></span>, <span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="w"> </span><span class="p"><span class="pre">*</span></span><span class="n sig-param"><span class="pre">local_cell_ids</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">num_ready_cells</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn14CBCDSweepChunk12AddBatchSlotENSt6size_tENSt6size_tEPKNSt8uint32_tENSt8uint32_tE" title="Link to this definition"></a><br /></dt>
+<dd><p>Copy the ready cell IDs and their incoming payload offsets into the next submission. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>worker_id</strong> – Index of the worker submitting the slot. </p></li>
+<li><p><strong>angle_set_id</strong> – Index of the angle set supplying the cells. </p></li>
+<li><p><strong>local_cell_ids</strong> – Ready-cell words in ready-list order (see CBCDReadyCellID). </p></li>
+<li><p><strong>num_ready_cells</strong> – Number of cells available. </p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn14CBCDSweepChunk18AddLaggedBatchSlotENSt6size_tENSt6size_tEPKNSt8uint32_tENSt8uint32_tE">
+<span class="target" id="classopensn_1_1_c_b_c_d_sweep_chunk_1a566c9df8ec8170c28f689becabaae76b"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">AddLaggedBatchSlot</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">worker_id</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">angle_set_id</span></span>, <span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="w"> </span><span class="p"><span class="pre">*</span></span><span class="n sig-param"><span class="pre">local_cell_ids</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">num_ready_cells</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn14CBCDSweepChunk18AddLaggedBatchSlotENSt6size_tENSt6size_tEPKNSt8uint32_tENSt8uint32_tE" title="Link to this definition"></a><br /></dt>
+<dd><p>Queue ready cells for a batch that can access lagged flux. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>worker_id</strong> – Index of the worker submitting the slot. </p></li>
+<li><p><strong>angle_set_id</strong> – Index of the angle set supplying the cells. </p></li>
+<li><p><strong>local_cell_ids</strong> – Ready-cell words in ready-list order (see CBCDReadyCellID). </p></li>
+<li><p><strong>num_ready_cells</strong> – Number of IDs available. </p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn14CBCDSweepChunk17SubmitFusedLaunchENSt6size_tE">
+<span class="target" id="classopensn_1_1_c_b_c_d_sweep_chunk_1af8769527e8dc6afa1a580cdab3083ba3"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">SubmitFusedLaunch</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">worker_id</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn14CBCDSweepChunk17SubmitFusedLaunchENSt6size_tE" title="Link to this definition"></a><br /></dt>
+<dd><p>Submit the queued slots when the lane is idle. </p>
+<p>Slots can span several kernels.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>worker_id</strong> – Index of the worker that owns the lane. </p>
+</dd>
+</dl>
+</dd></dl>
+
+</div>
 <div class="breathe-sectiondef docutils container">
 <p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-functions">Public Functions</p>
 <dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn14CBCDSweepChunk14CBCDSweepChunkER24DiscreteOrdinatesProblemR11LBSGroupset">
-<span class="target" id="classopensn_1_1_c_b_c_d_sweep_chunk_1ad40f630eda03d3d428dfaed21814b024"></span><span class="sig-name descname"><span class="n"><span class="pre">CBCDSweepChunk</span></span></span><span class="sig-paren">(</span><a class="reference internal" href="classopensn_1_1_discrete_ordinates_problem.html#_CPPv4N6opensn24DiscreteOrdinatesProblemE" title="opensn::DiscreteOrdinatesProblem"><span class="n"><span class="pre">DiscreteOrdinatesProblem</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">problem</span></span>, <a class="reference internal" href="classopensn_1_1_l_b_s_groupset.html#_CPPv4N6opensn11LBSGroupsetE" title="opensn::LBSGroupset"><span class="n"><span class="pre">LBSGroupset</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">groupset</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn14CBCDSweepChunk14CBCDSweepChunkER24DiscreteOrdinatesProblemR11LBSGroupset" title="Link to this definition"></a><br /></dt>
-<dd></dd></dl>
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn14CBCDSweepChunk14CBCDSweepChunkER24DiscreteOrdinatesProblemR11LBSGroupsetb">
+<span class="target" id="classopensn_1_1_c_b_c_d_sweep_chunk_1aaa85b18469bedd697f65abc4831a21e5"></span><span class="sig-name descname"><span class="n"><span class="pre">CBCDSweepChunk</span></span></span><span class="sig-paren">(</span><a class="reference internal" href="classopensn_1_1_discrete_ordinates_problem.html#_CPPv4N6opensn24DiscreteOrdinatesProblemE" title="opensn::DiscreteOrdinatesProblem"><span class="n"><span class="pre">DiscreteOrdinatesProblem</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">problem</span></span>, <a class="reference internal" href="classopensn_1_1_l_b_s_groupset.html#_CPPv4N6opensn11LBSGroupsetE" title="opensn::LBSGroupset"><span class="n"><span class="pre">LBSGroupset</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">groupset</span></span>, <span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">time_dependent</span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">false</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn14CBCDSweepChunk14CBCDSweepChunkER24DiscreteOrdinatesProblemR11LBSGroupsetb" title="Link to this definition"></a><br /></dt>
+<dd><p>Device CBC chunk for a groupset, constructed before the sweep workers start. </p>
+<p>Construction is collective.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>problem</strong> – <a class="reference internal" href="classopensn_1_1_problem.html#classopensn_1_1_problem"><span class="std std-ref">Problem</span></a> that owns the groupset. </p></li>
+<li><p><strong>groupset</strong> – Groupset to sweep. </p></li>
+<li><p><strong>time_dependent</strong> – Whether the chunk sweeps a step of the theta scheme. </p></li>
+</ul>
+</dd>
+<dt class="field-even">Throws<span class="colon">:</span></dt>
+<dd class="field-even"><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">runtime_error</span></span></span> – If the device, the driver, or the problem exceeds a kernel limit. </p>
+</dd>
+</dl>
+</dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn14CBCDSweepChunk10GetProblemEv">
@@ -120,58 +235,99 @@
 <dd></dd></dl>
 
 <dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4NK6opensn14CBCDSweepChunk21GetGroupsetGroupIndexEv">
-<span class="target" id="classopensn_1_1_c_b_c_d_sweep_chunk_1a4d4090164ef43aa64cf1d7c0d584d04d"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetGroupsetGroupIndex</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn14CBCDSweepChunk21GetGroupsetGroupIndexEv" title="Link to this definition"></a><br /></dt>
-<dd></dd></dl>
-
-<dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4NK6opensn14CBCDSweepChunk20GetCellTransportViewENSt8uint64_tE">
-<span class="target" id="classopensn_1_1_c_b_c_d_sweep_chunk_1ab1d3eea7bf89b4b616bc08d1d13726fb"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_cell_l_b_s_view.html#_CPPv4N6opensn11CellLBSViewE" title="opensn::CellLBSView"><span class="n"><span class="pre">CellLBSView</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetCellTransportView</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint64_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">cell_local_id</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn14CBCDSweepChunk20GetCellTransportViewENSt8uint64_tE" title="Link to this definition"></a><br /></dt>
-<dd></dd></dl>
-
-<dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn14CBCDSweepChunk12GetAngleSetsEv">
 <span class="target" id="classopensn_1_1_c_b_c_d_sweep_chunk_1a97d2964c6ac44e0babeaabffb8d7fcca"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="classopensn_1_1_c_b_c_d___angle_set.html#_CPPv4N6opensn13CBCD_AngleSetE" title="opensn::CBCD_AngleSet"><span class="n"><span class="pre">CBCD_AngleSet</span></span></a><span class="p"><span class="pre">*</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetAngleSets</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn14CBCDSweepChunk12GetAngleSetsEv" title="Link to this definition"></a><br /></dt>
 <dd></dd></dl>
 
 <dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4NK6opensn14CBCDSweepChunk8GetFLUDSEv">
-<span class="target" id="classopensn_1_1_c_b_c_d_sweep_chunk_1a211b8f2bc0cf6ec9d102a81ce908e0d4"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="classopensn_1_1_c_b_c_d___f_l_u_d_s.html#_CPPv4N6opensn10CBCD_FLUDSE" title="opensn::CBCD_FLUDS"><span class="n"><span class="pre">CBCD_FLUDS</span></span></a><span class="p"><span class="pre">*</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetFLUDS</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn14CBCDSweepChunk8GetFLUDSEv" title="Link to this definition"></a><br /></dt>
-<dd></dd></dl>
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn14CBCDSweepChunk18PrepareDeviceSweepEv">
+<span class="target" id="classopensn_1_1_c_b_c_d_sweep_chunk_1a1a5d8effa29dfd3497f62c49e3896263"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">PrepareDeviceSweep</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn14CBCDSweepChunk18PrepareDeviceSweepEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Upload stale psi^n values and delayed boundary flux, then refresh the kernel arguments. </p>
+</dd></dl>
 
 <dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn14CBCDSweepChunk10GetStreamsEv">
-<span class="target" id="classopensn_1_1_c_b_c_d_sweep_chunk_1a224ade2716744462915d5e8532d5caa9"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">crb</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">Stream</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetStreams</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn14CBCDSweepChunk10GetStreamsEv" title="Link to this definition"></a><br /></dt>
-<dd></dd></dl>
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn14CBCDSweepChunk15IsTimeDependentEv">
+<span class="target" id="classopensn_1_1_c_b_c_d_sweep_chunk_1acf859872b7fa36f05b543379bb1c1b78"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">IsTimeDependent</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4NK6opensn14CBCDSweepChunk15IsTimeDependentEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Returns whether the chunk sweeps a step of the time-dependent theta scheme. </p>
+</dd></dl>
 
 <dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn14CBCDSweepChunk5SweepERKNSt6vectorINSt8uint32_tEEENSt6size_tE">
-<span class="target" id="classopensn_1_1_c_b_c_d_sweep_chunk_1ae83a3d0160e015c85b12588f75a7c737"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">Sweep</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">cell_local_ids</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">angle_set_id</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn14CBCDSweepChunk5SweepERKNSt6vectorINSt8uint32_tEEENSt6size_tE" title="Link to this definition"></a><br /></dt>
-<dd></dd></dl>
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn14CBCDSweepChunk19GetAngularFluxStoreEv">
+<span class="target" id="classopensn_1_1_c_b_c_d_sweep_chunk_1a57cfe4415faa4ba44a7d79ed4ea7b948"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_psi_local_storage.html#_CPPv4N6opensn15PsiLocalStorageE" title="opensn::PsiLocalStorage"><span class="n"><span class="pre">PsiLocalStorage</span></span></a><span class="w"> </span><span class="p"><span class="pre">*</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetAngularFluxStore</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn14CBCDSweepChunk19GetAngularFluxStoreEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Get the storage that the current sweep writes its angular flux to. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Steady-state store or, for a time-dependent chunk, the endpoint store. Null if the sweep writes none. </p>
+</dd>
+</dl>
+</dd></dl>
 
 <dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn14CBCDSweepChunk10BeginSweepEv">
-<span class="target" id="classopensn_1_1_c_b_c_d_sweep_chunk_1a010eda086f075db45a4e5a3c05706d69"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">BeginSweep</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn14CBCDSweepChunk10BeginSweepEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Bind the current mesh, outflow and angular-flux storage for this sweep. </p>
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn14CBCDSweepChunk30SetDestinationsFromAngularFluxERK16AngleAggregation">
+<span class="target" id="classopensn_1_1_c_b_c_d_sweep_chunk_1a841936f9b8df8a6f3ba7689a5a9df133"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">SetDestinationsFromAngularFlux</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_angle_aggregation.html#_CPPv4N6opensn16AngleAggregationE" title="opensn::AngleAggregation"><span class="n"><span class="pre">AngleAggregation</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">angle_agg</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn14CBCDSweepChunk30SetDestinationsFromAngularFluxERK16AngleAggregation" title="Link to this definition"></a><br /></dt>
+<dd><p>Overwrite the flux moments and outflows with fixed-order sums over the stored angular flux. </p>
+<p>A time-dependent chunk uses the endpoint store and publishes it on the final sweep.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>angle_agg</strong> – Angle aggregation of the groupset; its order fixes the summation order. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn14CBCDSweepChunk25HasReflectingBoundaryFluxEv">
+<span class="target" id="classopensn_1_1_c_b_c_d_sweep_chunk_1a238acde1a1b3f15ce46b159dedc332e7"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">HasReflectingBoundaryFlux</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn14CBCDSweepChunk25HasReflectingBoundaryFluxEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Return true if this groupset and rank have a reflecting boundary range. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn14CBCDSweepChunk13NumFusedLanesEv">
+<span class="target" id="classopensn_1_1_c_b_c_d_sweep_chunk_1a0396da27fa07c9ee2fbb4de888b4f2d9"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">NumFusedLanes</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn14CBCDSweepChunk13NumFusedLanesEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Return the number of lanes, one per sweep worker, which is CBCD_NumSweepWorkers of the number of angle sets and <a class="reference internal" href="classopensn_1_1_discrete_ordinates_problem.html#classopensn_1_1_discrete_ordinates_problem_1a710ec74b34b9c19308a4a70047eea499"><span class="std std-ref">DiscreteOrdinatesProblem::GetGPUCBCSweepWorkers</span></a>. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn14CBCDSweepChunk17StartCommunicatorEv">
+<span class="target" id="classopensn_1_1_c_b_c_d_sweep_chunk_1a681b329f7760e34cb506ebbdebe54b47"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">StartCommunicator</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn14CBCDSweepChunk17StartCommunicatorEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Start ordinary peer communication for the current sweep. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn14CBCDSweepChunk16StopCommunicatorEv">
+<span class="target" id="classopensn_1_1_c_b_c_d_sweep_chunk_1a076ad4032fd3dececb4bf78d076d93bd"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">StopCommunicator</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn14CBCDSweepChunk16StopCommunicatorEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Stop ordinary peer communication after the sweep. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn14CBCDSweepChunk22RefreshKernelArgumentsEv">
+<span class="target" id="classopensn_1_1_c_b_c_d_sweep_chunk_1a5e2592a42f565e2356d3277132c88da1"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">RefreshKernelArguments</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn14CBCDSweepChunk22RefreshKernelArgumentsEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Rebuild device sweep arguments on the caller thread, with all sweep workers idle. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn14CBCDSweepChunk17HasLaggedExchangeEv">
+<span class="target" id="classopensn_1_1_c_b_c_d_sweep_chunk_1ad073220a2bce6d611fbfa824d76c911c"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">HasLaggedExchange</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn14CBCDSweepChunk17HasLaggedExchangeEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Return true if this rank exchanges lagged faces with other ranks. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn14CBCDSweepChunk19ExchangeLaggedFacesEv">
+<span class="target" id="classopensn_1_1_c_b_c_d_sweep_chunk_1ab4a9f3e99ca50564217ec2807d7f4345"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ExchangeLaggedFaces</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn14CBCDSweepChunk19ExchangeLaggedFacesEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Exchange lagged faces after all workers and ordinary MPI requests finish. </p>
+<p>Call it only if <a class="reference internal" href="#classopensn_1_1_c_b_c_d_sweep_chunk_1ad073220a2bce6d611fbfa824d76c911c"><span class="std std-ref">HasLaggedExchange()</span></a> is true. Its peers must call it for the same sweep. </p>
 </dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn14CBCDSweepChunk18ZeroDestinationPsiEv">
 <span class="target" id="classopensn_1_1_c_b_c_d_sweep_chunk_1aba7746308f57c9a186a0a437781b770e"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ZeroDestinationPsi</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn14CBCDSweepChunk18ZeroDestinationPsiEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Leaves the angular flux unchanged. </p>
-<p>A sweep runs every task, and the kernel saves every node of each (cell, direction, group) it solves when it saves the angular flux, so the sweep overwrites every stored value. The kernels do not read the stored values, and CopyDestinationPsiToHost then overwrites the host copy. </p>
+<dd><p>Leave the angular flux unchanged. </p>
+<p>A sweep overwrites every entry when it saves angular flux. Time-dependent sweeps need the previous step’s values. </p>
 </dd></dl>
 
 <dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn14CBCDSweepChunk24CopyDestinationPsiToHostEv">
-<span class="target" id="classopensn_1_1_c_b_c_d_sweep_chunk_1a369cb702de0f4be28341b0a55189b3f4"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CopyDestinationPsiToHost</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn14CBCDSweepChunk24CopyDestinationPsiToHostEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Copy the groupset’s angular flux from the device to the host. </p>
-</dd></dl>
-
-<dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn14CBCDSweepChunk5SweepER8AngleSet">
-<span class="target" id="classopensn_1_1_c_b_c_d_sweep_chunk_1a8be4164518a7d3acac8af621f5cb0d94"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">Sweep</span></span></span><span class="sig-paren">(</span><a class="reference internal" href="classopensn_1_1_angle_set.html#_CPPv4N6opensn8AngleSetE" title="opensn::AngleSet"><span class="n"><span class="pre">AngleSet</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">angle_set</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn14CBCDSweepChunk5SweepER8AngleSet" title="Link to this definition"></a><br /></dt>
-<dd><p>Sweep chunks should override this. </p>
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn14CBCDSweepChunk25MarkDestinationPsiChangedEv">
+<span class="target" id="classopensn_1_1_c_b_c_d_sweep_chunk_1ad17dc04ae52acb74c4a44e614356328a"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">MarkDestinationPsiChanged</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn14CBCDSweepChunk25MarkDestinationPsiChangedEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Mark the host copy of the groupset’s angular flux stale after the device sweep writes it. </p>
 </dd></dl>
 
 </div>

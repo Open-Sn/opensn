@@ -1,0 +1,14 @@
+.. _exhale_variable_namespaceopensn_1_1outflow__launch_1a040820f38eae8ab45b32fb54a74d6899:
+
+Variable opensn::outflow_launch::block_threads
+==============================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_outflow_outflow_launch_geometry.h`
+
+
+Variable Documentation
+----------------------
+
+
+.. doxygenvariable:: opensn::outflow_launch::block_threads
+   :project: opensn

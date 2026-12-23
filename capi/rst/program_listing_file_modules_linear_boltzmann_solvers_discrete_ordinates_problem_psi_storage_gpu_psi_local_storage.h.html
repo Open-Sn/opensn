@@ -92,6 +92,9 @@
 
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/psi_storage/psi_local_storage.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"caribou/main.hpp"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;atomic&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;deque&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;mutex&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;utility&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
 
@@ -111,11 +114,10 @@
 <span class="cm"> * the threads of a GPU sweep kernel, which enumerate (k, g) of one angle set, write consecutive</span>
 <span class="cm"> * addresses.</span>
 <span class="cm"> *</span>
-<span class="cm"> * The host copy is authoritative outside a sweep. A sweep that writes the device values copies</span>
-<span class="cm"> * them to the host when it ends (CopyToHost). A write through the non-const Get marks the groupset</span>
-<span class="cm"> * as changed on the host, and CopyToDeviceIfHostChanged uploads it before a sweep reads the device</span>
-<span class="cm"> * values. With integrated memory (LBSProblem::HasIntegratedMemory) there is no separate host copy:</span>
-<span class="cm"> * host access goes through the device pointer and the copy functions do nothing.</span>
+<span class="cm"> * A sweep that writes the device values leaves them on the device until an operation reads them</span>
+<span class="cm"> * on the host. A write through non-const Get marks the device copy stale, and</span>
+<span class="cm"> * CopyToDeviceIfHostChanged uploads those values before a sweep reads them. With integrated</span>
+<span class="cm"> * memory (LBSProblem::HasIntegratedMemory), host access uses the device allocation directly.</span>
 <span class="cm"> */</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">GpuPsiLocalStorage</span><span class="w"> </span><span class="k">final</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="k">public</span><span class="w"> </span><span class="n">PsiLocalStorage</span>
 <span class="p">{</span>
@@ -126,8 +128,10 @@
 <span class="w">              </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">group</span><span class="p">,</span>
 <span class="w">              </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">node</span><span class="p">)</span><span class="w"> </span><span class="k">override</span>
 <span class="w">  </span><span class="p">{</span>
-<span class="w">    </span><span class="n">host_changed_</span><span class="p">[</span><span class="n">groupset_id</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">true</span><span class="p">;</span>
-<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">HostData</span><span class="p">(</span><span class="n">groupset_id</span><span class="p">)[</span><span class="n">Index</span><span class="p">(</span><span class="n">cell_local_id</span><span class="p">,</span><span class="w"> </span><span class="n">angle</span><span class="p">,</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">,</span><span class="w"> </span><span class="n">group</span><span class="p">,</span><span class="w"> </span><span class="n">node</span><span class="p">)];</span>
+<span class="w">    </span><span class="k">auto</span><span class="o">*</span><span class="w"> </span><span class="n">values</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">HostData</span><span class="p">(</span><span class="n">groupset_id</span><span class="p">);</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">not</span><span class="w"> </span><span class="n">data_</span><span class="p">[</span><span class="n">groupset_id</span><span class="p">].</span><span class="n">first</span><span class="p">.</span><span class="n">empty</span><span class="p">())</span>
+<span class="w">      </span><span class="n">state_</span><span class="p">[</span><span class="n">groupset_id</span><span class="p">].</span><span class="n">store</span><span class="p">(</span><span class="n">CopyState</span><span class="o">::</span><span class="n">HOST_MODIFIED</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">memory_order_relaxed</span><span class="p">);</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">values</span><span class="p">[</span><span class="n">Index</span><span class="p">(</span><span class="n">cell_local_id</span><span class="p">,</span><span class="w"> </span><span class="n">angle</span><span class="p">,</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">,</span><span class="w"> </span><span class="n">group</span><span class="p">,</span><span class="w"> </span><span class="n">node</span><span class="p">)];</span>
 <span class="w">  </span><span class="p">}</span>
 
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">&amp;</span><span class="w"> </span><span class="nf">Get</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">cell_local_id</span><span class="p">,</span>
@@ -147,6 +151,8 @@
 <span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">groupset_id</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">allocated_</span><span class="p">.</span><span class="n">size</span><span class="p">()</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="n">allocated_</span><span class="p">[</span><span class="n">groupset_id</span><span class="p">];</span>
 <span class="w">  </span><span class="p">}</span>
 
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">AdoptFrom</span><span class="p">(</span><span class="n">PsiLocalStorage</span><span class="o">&amp;</span><span class="w"> </span><span class="n">scratch</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">)</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">MarkDeviceValuesChanged</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">)</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CopyToHost</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">)</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CopyToDevice</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">)</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CopyToDeviceIfHostChanged</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">)</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
@@ -185,18 +191,47 @@
 
 <span class="w">  </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">HostData</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">)</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="nf">HostData</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
+<span class="w">  </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="nf">HostDataForOverwrite</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">)</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">HostValuesChanged</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">)</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">CopyToDevice</span><span class="p">(</span><span class="n">groupset_id</span><span class="p">);</span><span class="w"> </span><span class="p">}</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">FormBDF2StartingStateOnDevice</span><span class="p">(</span><span class="n">PsiLocalStorage</span><span class="o">&amp;</span><span class="w"> </span><span class="n">history</span><span class="p">,</span>
+<span class="w">                                     </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">,</span>
+<span class="w">                                     </span><span class="kt">double</span><span class="w"> </span><span class="n">weight</span><span class="p">)</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ResizeGroupsets</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_groupsets</span><span class="p">)</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">BuildDerivedMaps</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">HasSameLayoutAs</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">PsiLocalStorage</span><span class="o">&amp;</span><span class="w"> </span><span class="n">other</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 
 <span class="k">private</span><span class="o">:</span>
+<span class="w">  </span><span class="c1">/// Relation between the host and device copies of a groupset.</span>
+<span class="w">  </span><span class="k">enum</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">CopyState</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="n">SYNCHRONIZED</span><span class="p">,</span>
+<span class="w">    </span><span class="n">HOST_MODIFIED</span><span class="p">,</span>
+<span class="w">    </span><span class="n">DEVICE_MODIFIED</span>
+<span class="w">  </span><span class="p">};</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return host-accessible storage, downloading into the mutable cache if needed.</span>
+<span class="cm">   * Several threads may call it at the same time.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param groupset_id Groupset index.</span>
+<span class="cm">   * \return Host copy of the values, or the device allocation with integrated memory.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="nf">CurrentHostData</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Download the current device values with download_mutex_ held.</span>
+<span class="cm">   * \param groupset_id Groupset index.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Download</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
 <span class="w">  </span><span class="c1">/// Host copy (empty with integrated memory) and device values of each groupset.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">pair</span><span class="o">&lt;</span><span class="n">crb</span><span class="o">::</span><span class="n">HostVector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="n">crb</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&gt;&gt;</span><span class="w"> </span><span class="n">data_</span><span class="p">;</span>
+<span class="w">  </span><span class="k">mutable</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">pair</span><span class="o">&lt;</span><span class="n">crb</span><span class="o">::</span><span class="n">HostVector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="n">crb</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&gt;&gt;</span><span class="w"> </span><span class="n">data_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Whether each groupset is allocated. An empty partition holds no values when allocated.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">bool</span><span class="o">&gt;</span><span class="w"> </span><span class="n">allocated_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Whether each groupset's host values were written through Get since the copies last matched.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">bool</span><span class="o">&gt;</span><span class="w"> </span><span class="n">host_changed_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Copy state of each groupset. Const host readers share the first download.</span>
+<span class="w">  </span><span class="k">mutable</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">deque</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">atomic</span><span class="o">&lt;</span><span class="n">CopyState</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">state_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Mutex that serializes downloads by const host readers.</span>
+<span class="w">  </span><span class="k">mutable</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">mutex</span><span class="w"> </span><span class="n">download_mutex_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Per groupset, S * G for each direction number.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">angleset_offsets_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Per groupset, n * G for each direction number.</span>

@@ -1,0 +1,14 @@
+.. _exhale_enum_namespaceopensn_1_1cbcd__rows_1a0f80bab0d63d6274f2274f7a25455411:
+
+Enum FaceKind
+=============
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_fluds_cbcd_face_rows.h`
+
+
+Enum Documentation
+------------------
+
+
+.. doxygenenum:: opensn::cbcd_rows::FaceKind
+   :project: opensn

@@ -94,6 +94,8 @@ Included By
 
 - :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_iterative_methods_nonlinear_keigen_ags_context.h`
 
+- :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_fluds_cbcd_mpi_buffer.h`
+
 - :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_chunks_gpu_kernel_main.h`
 
 - :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_device_carrier_mesh_carrier.h`
@@ -125,6 +127,8 @@ Classes
 - :ref:`exhale_struct_structopensn_1_1_l_b_s_problem_1_1_restart_cellwise_vector`
 
 - :ref:`exhale_class_classopensn_1_1_l_b_s_problem`
+
+- :ref:`exhale_class_classopensn_1_1_l_b_s_problem_1_1_revised_values`
 
 
 Enums

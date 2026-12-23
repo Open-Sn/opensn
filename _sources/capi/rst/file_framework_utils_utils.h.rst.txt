@@ -42,6 +42,8 @@ Includes
 
 - ``fstream``
 
+- ``optional``
+
 - ``string`` (:ref:`file_framework_logging_stringstream_color.h`)
 
 - ``vector`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_acceleration_cmfd_vector_tools.h`)
@@ -76,6 +78,8 @@ Functions
 
 
 - :ref:`exhale_function_namespaceopensn_1a4b34773f7d28fd41bb4f55c0549eca18`
+
+- :ref:`exhale_function_namespaceopensn_1ac50c6453b1e7039f32098b239978c5a3`
 
 - :ref:`exhale_function_namespaceopensn_1ac09d8d3153ccce4e3f8833516ecd9a99`
 

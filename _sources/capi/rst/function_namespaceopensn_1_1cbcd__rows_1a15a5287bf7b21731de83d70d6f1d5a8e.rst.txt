@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1_1cbcd__rows_1a15a5287bf7b21731de83d70d6f1d5a8e:
+
+Function opensn::cbcd_rows::Face
+================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_fluds_cbcd_face_rows.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::cbcd_rows::Face(FaceKind, Word, bool)
+   :project: opensn

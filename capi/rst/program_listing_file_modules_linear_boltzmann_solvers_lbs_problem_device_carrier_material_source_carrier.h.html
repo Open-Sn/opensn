@@ -90,130 +90,393 @@
 
 <span class="cp">#pragma once</span>
 
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/lbs_problem/source_functions/source_flags.h"</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/lbs_problem/groupset_blocked_vector.h"</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">"caribou/main.hpp"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/lbs_problem/device/carrier/material_source_plan.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/source_functions/fixed_source_transfer.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"caribou/event.hpp"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstddef&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;map&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;optional&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;span&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;utility&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
 
-<span class="k">namespace</span><span class="w"> </span><span class="nn">crb</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nn">caribou</span><span class="p">;</span>
-
 <span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span>
 <span class="p">{</span>
 
-<span class="k">class</span><span class="w"> </span><span class="nc">LBSGroupset</span><span class="p">;</span>
-<span class="k">class</span><span class="w"> </span><span class="nc">LBSProblem</span><span class="p">;</span>
-<span class="k">class</span><span class="w"> </span><span class="nc">MultiGroupXS</span><span class="p">;</span>
+<span class="k">namespace</span><span class="w"> </span><span class="nn">gpu_kernel</span>
+<span class="p">{</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">FluxMoments</span><span class="p">;</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">ProductionTables</span><span class="p">;</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">PreviousPrecursorSource</span><span class="p">;</span>
+<span class="p">}</span><span class="w"> </span><span class="c1">// namespace gpu_kernel</span>
 
 <span class="cm">/**</span>
-<span class="cm"> * Device copies of the cross sections and local mesh data that build the scattering and prompt</span>
-<span class="cm"> * fission source moments of a groupset on the GPU.</span>
+<span class="cm"> * Device assembler and buffers for the material source moments of one problem layout.</span>
+<span class="cm"> * Uploads finish before a call returns. Kernels run on the null stream. The sweep streams wait for</span>
+<span class="cm"> * them (see OrderSourceBeforeSweep).</span>
 <span class="cm"> */</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">MaterialSourceCarrier</span>
 <span class="p">{</span>
 <span class="k">public</span><span class="o">:</span>
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Copies the transfer and production matrices of the problem's mode (adjoint or forward) and the</span>
-<span class="cm">   * material of every local node to the device.</span>
-<span class="cm">   *</span>
-<span class="cm">   * \param lbs_problem Problem whose cross sections and local mesh are copied.</span>
-<span class="cm">   * \throw std::overflow_error If the group, moment, material, or node counts exceed 32 bits.</span>
-<span class="cm">   * \throw std::logic_error If the local nodes are not numbered cell by cell.</span>
+<span class="cm">   * Device source assembler for a discrete ordinates problem.</span>
+<span class="cm">   * \param problem Problem that supplies the local mesh, moments, and group layout.</span>
+<span class="cm">   * \throw std::logic_error If the node, moment, or group layout is inconsistent.</span>
 <span class="cm">   */</span>
-<span class="w">  </span><span class="k">explicit</span><span class="w"> </span><span class="n">MaterialSourceCarrier</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lbs_problem</span><span class="p">);</span>
+<span class="w">  </span><span class="k">explicit</span><span class="w"> </span><span class="n">MaterialSourceCarrier</span><span class="p">(</span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">problem</span><span class="p">);</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Set the scalar flux base for device power-iteration fission.</span>
+<span class="cm">   * \param problem Problem that owns the flux and source state.</span>
+<span class="cm">   * \param input Input flux moments in host layout.</span>
+<span class="cm">   * \param scale Fission source multiplier.</span>
+<span class="cm">   * \throw std::logic_error If the input or the source moments do not match the problem layout.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span>
+<span class="w">  </span><span class="nf">SetPIFissionBase</span><span class="p">(</span><span class="n">DiscreteOrdinatesProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">problem</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">input</span><span class="p">,</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">scale</span><span class="p">);</span>
+<span class="w">  </span><span class="c1">/// Clear the active power-iteration fission base.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ClearPIFissionBase</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">pi_base_active_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Whether Apply computes every term of `terms` for `lbs_problem`. Apply computes the within- and</span>
-<span class="cm">   * across-groupset scattering and prompt fission sources of a steady-state problem in the mode the</span>
-<span class="cm">   * carrier was built for, and needs at least one scattering term. Refreshes the cached matrices</span>
-<span class="cm">   * when the cross-section objects or their revisions change. Call before Apply on the same thread.</span>
-<span class="cm">   * \throw std::runtime_error If a material no longer covers all problem groups.</span>
+<span class="cm">   * Get the active power-iteration fission base.</span>
+<span class="cm">   * \return Device address of the base, or null if it is inactive.</span>
 <span class="cm">   */</span>
-<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">Supports</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lbs_problem</span><span class="p">,</span><span class="w"> </span><span class="n">SourceFlags</span><span class="w"> </span><span class="n">terms</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="nf">ActivePIFissionBase</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">pi_base_active_</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">pi_base_</span><span class="p">.</span><span class="n">get</span><span class="p">()</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Sets the groupset's block of `q_device` to its initial values plus the sources of `terms`</span>
-<span class="cm">   * computed from `phi`. Every entry of the block is written. The call returns after the device has</span>
-<span class="cm">   * finished.</span>
-<span class="cm">   *</span>
-<span class="cm">   * \param groupset Groupset whose groups receive the sources.</span>
-<span class="cm">   * \param phi Host flux moments the sources are computed from. Only the blocks that `terms` read</span>
-<span class="cm">   *        through a nonzero pattern of the cross sections are uploaded.</span>
-<span class="cm">   * \param q_device Device copy of the whole source-moment vector, in the problem layout.</span>
-<span class="cm">   * \param terms Source terms; Supports(terms) must be true.</span>
-<span class="cm">   * \param own_block_device Optional device copy of the groupset's own flux block, used instead of</span>
-<span class="cm">   *        uploading that block of `phi`.</span>
-<span class="cm">   * \param initial_block Optional host values the groupset's block starts from, in the layout of</span>
-<span class="cm">   *        that block.</span>
-<span class="cm">   * \param initial_block_device Optional device copy of the values the groupset's block starts</span>
-<span class="cm">   *        from. Without either initial value, the block starts at zero.</span>
-<span class="cm">   * \throw std::invalid_argument If a pointer is null, a block has the wrong size, or both initial</span>
-<span class="cm">   *        values are given.</span>
+<span class="cm">   * Clear the active fission base if the problem's source moments differ from it.</span>
+<span class="cm">   * \param problem Problem that owns the source moments.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CheckPIFissionBase</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">problem</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Check whether the assembler can build the source terms.</span>
+<span class="cm">   * \param problem Problem that owns the time-dependent mode.</span>
+<span class="cm">   * \param terms Source terms of the evaluation.</span>
+<span class="cm">   * \return True for scattering and fission terms, and for previous precursors in a transient.</span>
+<span class="cm">   * False without such a term or with any other term.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">Supports</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">problem</span><span class="p">,</span><span class="w"> </span><span class="n">SourceFlags</span><span class="w"> </span><span class="n">terms</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Assemble one block before sweep preparation, optionally adding to an existing source.</span>
+<span class="cm">   * The result replaces the block in the device copy of the source moments.</span>
+<span class="cm">   * \param groupset Destination groupset.</span>
+<span class="cm">   * \param phi Host flux moments of every groupset.</span>
+<span class="cm">   * \param terms Source terms to assemble.</span>
+<span class="cm">   * \param own_block_device Device copy of the groupset's own flux block, or null.</span>
+<span class="cm">   * \param initial_block Host source to add to, or empty.</span>
+<span class="cm">   * \param initial_block_device Device source to add to, or null.</span>
+<span class="cm">   * \throw std::invalid_argument If the groupset or a block does not match the problem layout.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Apply</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">LBSGroupset</span><span class="o">&amp;</span><span class="w"> </span><span class="n">groupset</span><span class="p">,</span>
 <span class="w">             </span><span class="k">const</span><span class="w"> </span><span class="n">GroupsetBlockedSpan</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">phi</span><span class="p">,</span>
-<span class="w">             </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">q_device</span><span class="p">,</span>
 <span class="w">             </span><span class="n">SourceFlags</span><span class="w"> </span><span class="n">terms</span><span class="p">,</span>
-<span class="w">             </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">own_block_device</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">,</span>
-<span class="w">             </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">initial_block</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{},</span>
-<span class="w">             </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">initial_block_device</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">);</span>
+<span class="w">             </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">own_block_device</span><span class="p">,</span>
+<span class="w">             </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">initial_block</span><span class="p">,</span>
+<span class="w">             </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">initial_block_device</span><span class="p">);</span>
 
-<span class="k">private</span><span class="o">:</span>
-<span class="w">  </span><span class="c1">/// Data that must change together when the cross sections change.</span>
-<span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">MaterialData</span>
+<span class="w">  </span><span class="c1">/// Inputs for one device source assembly.</span>
+<span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">AssemblyRequest</span>
 <span class="w">  </span><span class="p">{</span>
-<span class="w">    </span><span class="c1">/// Whether any material is fissionable.</span>
-<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">any_fissionable</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
-<span class="w">    </span><span class="c1">/// Cross sections of each material and their revision when the carrier copied them.</span>
-<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">pair</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">MultiGroupXS</span><span class="o">*</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">xs_revisions</span><span class="p">;</span>
-<span class="w">    </span><span class="c1">/// Whether a transfer matrix of any material has a nonzero entry from a group of the second</span>
-<span class="w">    </span><span class="c1">/// block to a group of the first, by first block and then second block.</span>
-<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint8_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">scatter_couples_blocks</span><span class="p">;</span>
-
-<span class="w">    </span><span class="c1">/// Start of each (material, moment, group) row in the sparse transfer matrices, plus the end.</span>
-<span class="w">    </span><span class="n">crb</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">scatter_row_offsets</span><span class="p">;</span>
-<span class="w">    </span><span class="c1">/// Source group of each sparse transfer-matrix entry.</span>
-<span class="w">    </span><span class="n">crb</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">scatter_columns</span><span class="p">;</span>
-<span class="w">    </span><span class="c1">/// Value of each sparse transfer-matrix entry.</span>
-<span class="w">    </span><span class="n">crb</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">scatter_values</span><span class="p">;</span>
-<span class="w">    </span><span class="c1">/// Dense production matrix of each fissionable material, by destination and then source group.</span>
-<span class="w">    </span><span class="n">crb</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">production</span><span class="p">;</span>
-<span class="w">    </span><span class="c1">/// Index of each material's matrix in production, or the largest uint32 value for a material</span>
-<span class="w">    </span><span class="c1">/// that is not fissionable.</span>
-<span class="w">    </span><span class="n">crb</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">production_index</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Destination groupset for the source moments.</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">LBSGroupset</span><span class="o">&amp;</span><span class="w"> </span><span class="n">groupset</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Source terms to include in the evaluation.</span>
+<span class="w">    </span><span class="n">SourceFlags</span><span class="w"> </span><span class="n">flags</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Time step times the transient stage weight, if applicable.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">effective_dt</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Host fixed-source values to upload when the request includes a fixed source.</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">FixedSource</span><span class="o">*</span><span class="w"> </span><span class="n">fixed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Device scalar flux base for power-iteration fission.</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">pi_base</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Whether to preserve the host source base in the assembly.</span>
+<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">host_base</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Multiplier for the fission source.</span>
+<span class="w">    </span><span class="kt">double</span><span class="w"> </span><span class="n">fission_scale</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1.0</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Host flux moments to use instead of phi_old, or null.</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">GroupsetBlockedSpan</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;*</span><span class="w"> </span><span class="n">flux</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Device copy of the groupset's own block of `flux`, or null.</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">own_device</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Host source base of the destination block, or empty.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">initial</span><span class="p">{};</span>
+<span class="w">    </span><span class="c1">/// Device source base of the destination block, or null.</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">initial_device</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
 <span class="w">  </span><span class="p">};</span>
 
-<span class="w">  </span><span class="n">MaterialData</span><span class="w"> </span><span class="nf">BuildMaterialData</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lbs_problem</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
-<span class="w">  </span><span class="k">mutable</span><span class="w"> </span><span class="n">MaterialData</span><span class="w"> </span><span class="n">materials_</span><span class="p">;</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Assemble source moments for one groupset on the device.</span>
+<span class="cm">   * \param request Source scopes and inputs.</span>
+<span class="cm">   * \throw std::invalid_argument If the request does not match the problem.</span>
+<span class="cm">   * \throw std::logic_error If the flux or source storage does not match the problem layout.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Assemble</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">AssemblyRequest</span><span class="o">&amp;</span><span class="w"> </span><span class="n">request</span><span class="p">);</span>
 
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_groups_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_moments_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_cells_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
-<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">adjoint_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Offset of each block in the whole flux-moment vector.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">block_offsets_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Number of entries in each block, excluding padding between blocks.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">block_sizes_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Block of each group.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">group_block_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Material index of each local cell.</span>
-<span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">cell_materials_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Local node index of each local cell's first node, plus the node count.</span>
-<span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">cell_node_offsets_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// FluxMomentLayout::MapDOF(0, 0, g) of each group g.</span>
-<span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">group_base_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// FluxMomentLayout::GetMomentStride(g) of each group g.</span>
-<span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">group_stride_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Harmonic degree of each moment group, the first moment of each, and the moments by degree.</span>
-<span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">ell_values_</span><span class="p">;</span>
-<span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">ell_moment_offsets_</span><span class="p">;</span>
-<span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">ell_moments_</span><span class="p">;</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_ells_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Device copy of the flux moments, in the problem layout.</span>
-<span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">phi_</span><span class="p">;</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Clear and get the host buffer for projected fixed-source moments.</span>
+<span class="cm">   * \return Mutable buffer owned by the assembler.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">ProjectedFixedSource</span><span class="p">();</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Copy the swept flux of block `block` from the device flux of the sweep to the device copy of</span>
+<span class="cm">   * phi_old, with the content token of the host phi_new block that the sweep result was just</span>
+<span class="cm">   * downloaded to. A solver that then copies phi_new to phi_old with CopyBlockFrom gives phi_old</span>
+<span class="cm">   * the same token, and the next source evaluation sends nothing. A redirected phi_new block has no</span>
+<span class="cm">   * token, and the device copy is kept.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param problem Problem that owns the flux moments.</span>
+<span class="cm">   * \param block Block index.</span>
+<span class="cm">   * \throw std::logic_error If the device flux does not match the problem layout.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CaptureFlux</span><span class="p">(</span><span class="n">DiscreteOrdinatesProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">problem</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">block</span><span class="p">);</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Order the work on the null stream before the sweep kernels, without a wait of the host.</span>
+<span class="cm">   *</span>
+<span class="cm">   * Record an event after the source kernels and the clears of the sweep results. Each sweep</span>
+<span class="cm">   * stream waits for the event before its first launch of the sweep (WaitBeforeSweep), so one</span>
+<span class="cm">   * record and one wait per sweep stream replace a host wait. The PI fission base runs on the same</span>
+<span class="cm">   * stream before the source kernels, so the event also covers it. Host reads of the source moments</span>
+<span class="cm">   * use copies on the same stream, which run after the source.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">OrderSourceBeforeSweep</span><span class="p">();</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Make the work submitted to `stream` after this call start after the last</span>
+<span class="cm">   * OrderSourceBeforeSweep. Do nothing when `waited` is that call or there is none.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param stream Sweep stream.</span>
+<span class="cm">   * \param waited Number of the last call that the stream waited for. The function updates it.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">WaitBeforeSweep</span><span class="p">(</span><span class="n">caribou</span><span class="o">::</span><span class="n">Stream</span><span class="o">&amp;</span><span class="w"> </span><span class="n">stream</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&amp;</span><span class="w"> </span><span class="n">waited</span><span class="p">);</span>
+
+<span class="k">private</span><span class="o">:</span>
+<span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">PreparedSource</span><span class="p">;</span>
+<span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">KernelSelection</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Prepare the source tables and launch arguments for one evaluation.</span>
+<span class="cm">   * \param request Source assembly request.</span>
+<span class="cm">   * \return Prepared device source data, or an empty value when no kernel is required.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">PreparedSource</span><span class="o">&gt;</span><span class="w"> </span><span class="n">RefreshTables</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">AssemblyRequest</span><span class="o">&amp;</span><span class="w"> </span><span class="n">request</span><span class="p">);</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Choose a source kernel for the prepared transfer tables.</span>
+<span class="cm">   * \param prepared Source arguments and statistics for the current evaluation.</span>
+<span class="cm">   * \return Kernel choice for this evaluation.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">KernelSelection</span><span class="w"> </span><span class="nf">SelectKernel</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">PreparedSource</span><span class="o">&amp;</span><span class="w"> </span><span class="n">prepared</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Launch the selected source kernel on the given stream.</span>
+<span class="cm">   * \param prepared Tables and buffers for this evaluation.</span>
+<span class="cm">   * \param kernel Source kernel selection.</span>
+<span class="cm">   * \param stream Device stream on which to enqueue the work.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span>
+<span class="w">  </span><span class="nf">Launch</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">PreparedSource</span><span class="o">&amp;</span><span class="w"> </span><span class="n">prepared</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">KernelSelection</span><span class="o">&amp;</span><span class="w"> </span><span class="n">kernel</span><span class="p">,</span><span class="w"> </span><span class="n">caribou</span><span class="o">::</span><span class="n">Stream</span><span class="o">&amp;</span><span class="w"> </span><span class="n">stream</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Make the fixed-source moments available on the device.</span>
+<span class="cm">   * \param fixed Host moments and their upload key.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">AcquireFixed</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">FixedSource</span><span class="o">&amp;</span><span class="w"> </span><span class="n">fixed</span><span class="p">);</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Make block `block` of the device copy of phi_old equal to the current storage of the block.</span>
+<span class="cm">   * Send the block only when its content token differs from the token of the device copy or is</span>
+<span class="cm">   * zero. Builds without NDEBUG compare the device copy with the host block when they skip the</span>
+<span class="cm">   * send.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param phi Host flux moments.</span>
+<span class="cm">   * \param block Block index.</span>
+<span class="cm">   * \throw std::logic_error If the comparison finds a difference.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">AcquireFlux</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">GroupsetBlockedVector</span><span class="o">&amp;</span><span class="w"> </span><span class="n">phi</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">block</span><span class="p">);</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Get device views of the fission production tables.</span>
+<span class="cm">   * \return Views valid while the current production tables remain allocated.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">gpu_kernel</span><span class="o">::</span><span class="n">ProductionTables</span><span class="w"> </span><span class="nf">GetProduction</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Upload a changed inventory and return the device view of the previous precursor source.</span>
+<span class="cm">   * \return View of the source, empty without precursor coefficients.</span>
+<span class="cm">   * \throw std::logic_error If the precursor inventory does not match the local nodes.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">gpu_kernel</span><span class="o">::</span><span class="n">PreviousPrecursorSource</span><span class="w"> </span><span class="nf">RefreshPreviousPrecursors</span><span class="p">();</span>
+<span class="w">  </span><span class="c1">/// Tiles of at most `tile_nodes` nodes of one material, built once for each tile size.</span>
+<span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">Tiles</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">/// Number of tiles in this layout.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">count</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Device arrays of node offsets, node counts, and material indices by tile.</span>
+<span class="w">    </span><span class="n">caribou</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">start</span><span class="p">,</span><span class="w"> </span><span class="n">size</span><span class="p">,</span><span class="w"> </span><span class="n">material</span><span class="p">;</span>
+<span class="w">  </span><span class="p">};</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Count the tiles needed to cover local nodes by material.</span>
+<span class="cm">   * \param tile_nodes Maximum number of nodes per tile.</span>
+<span class="cm">   * \return Number of tiles.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">CountTiles</span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">tile_nodes</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Get or construct the source tile layout for a tile size.</span>
+<span class="cm">   * \param tile_nodes Maximum number of nodes per tile.</span>
+<span class="cm">   * \return Layout owned by the assembler.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">Tiles</span><span class="o">&amp;</span><span class="w"> </span><span class="nf">GetTiles</span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">tile_nodes</span><span class="p">);</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Compute the mean number of transfer and production entries that one output of the groupset</span>
+<span class="cm">   * reads: the scattering row entries in the read ranges, weighted by the nodes of each material</span>
+<span class="cm">   * and the order of each moment, and the production entries of the P0 outputs. A production entry</span>
+<span class="cm">   * has no column, so it counts as 8/12 of a transfer entry.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param source Source arguments and statistics for the current evaluation.</span>
+<span class="cm">   * \return Mean number of entries.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="nf">EntriesPerOutput</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">PreparedSource</span><span class="o">&amp;</span><span class="w"> </span><span class="n">source</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Compute the mean number of global accesses of one output besides the flux and transfer reads.</span>
+<span class="cm">   * \param source Source arguments and statistics for the current evaluation.</span>
+<span class="cm">   * \return Mean number of accesses.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="nf">AccessesPerOutput</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">PreparedSource</span><span class="o">&amp;</span><span class="w"> </span><span class="n">source</span><span class="p">);</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Launch the kernel that sums the weighted flux of each node for factored production.</span>
+<span class="cm">   * The sums go to production_sum_.</span>
+<span class="cm">   * \param production Device views of the production tables.</span>
+<span class="cm">   * \param phi Device view of the flux moments.</span>
+<span class="cm">   * \param nodes Number of local nodes.</span>
+<span class="cm">   * \param groups Number of groups in the problem.</span>
+<span class="cm">   * \param first First group of the groupset.</span>
+<span class="cm">   * \param end End of the groups of the groupset, exclusive.</span>
+<span class="cm">   * \param across Whether to include source groups outside the groupset.</span>
+<span class="cm">   * \param within Whether to include source groups in the groupset.</span>
+<span class="cm">   * \param stream Device stream on which to enqueue the work.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">LaunchProductionSums</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">gpu_kernel</span><span class="o">::</span><span class="n">ProductionTables</span><span class="o">&amp;</span><span class="w"> </span><span class="n">production</span><span class="p">,</span>
+<span class="w">                            </span><span class="k">const</span><span class="w"> </span><span class="n">gpu_kernel</span><span class="o">::</span><span class="n">FluxMoments</span><span class="o">&amp;</span><span class="w"> </span><span class="n">phi</span><span class="p">,</span>
+<span class="w">                            </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">nodes</span><span class="p">,</span>
+<span class="w">                            </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">groups</span><span class="p">,</span>
+<span class="w">                            </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">first</span><span class="p">,</span>
+<span class="w">                            </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">end</span><span class="p">,</span>
+<span class="w">                            </span><span class="kt">bool</span><span class="w"> </span><span class="n">across</span><span class="p">,</span>
+<span class="w">                            </span><span class="kt">bool</span><span class="w"> </span><span class="n">within</span><span class="p">,</span>
+<span class="w">                            </span><span class="n">caribou</span><span class="o">::</span><span class="n">Stream</span><span class="o">&amp;</span><span class="w"> </span><span class="n">stream</span><span class="p">);</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Rebuild the production and precursor tables if the cross sections or an argument changed.</span>
+<span class="cm">   * \param groups Number of groups in the problem.</span>
+<span class="cm">   * \param delayed Whether to include delayed production.</span>
+<span class="cm">   * \param adjoint Whether to transpose the production matrices.</span>
+<span class="cm">   * \param effective_dt Time step times the transient stage weight, or empty in steady state.</span>
+<span class="cm">   * \throw std::invalid_argument If the cross sections have too few groups.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">RefreshProduction</span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">groups</span><span class="p">,</span>
+<span class="w">                         </span><span class="kt">bool</span><span class="w"> </span><span class="n">delayed</span><span class="p">,</span>
+<span class="w">                         </span><span class="kt">bool</span><span class="w"> </span><span class="n">adjoint</span><span class="p">,</span>
+<span class="w">                         </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">effective_dt</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{});</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Rebuild the transfer tables if the cross sections, the groupsets, or the mode changed.</span>
+<span class="cm">   * \param problem Problem that supplies the groupsets and cross sections.</span>
+<span class="cm">   * \param groups Number of groups in the problem.</span>
+<span class="cm">   * \param adjoint Whether to transpose the transfer matrices.</span>
+<span class="cm">   * \throw std::runtime_error If the cross sections have too few groups.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">RefreshScattering</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">problem</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">groups</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">adjoint</span><span class="p">);</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Upload the scattering order of each moment if it changed.</span>
+<span class="cm">   * \param map Harmonic indices of each moment.</span>
+<span class="cm">   * \param moments Number of moments in the problem.</span>
+<span class="cm">   * \throw std::logic_error If the map does not match the moments or the scattering orders.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">RefreshHarmonics</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">AngularQuadrature</span><span class="o">::</span><span class="n">HarmonicIndices</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">map</span><span class="p">,</span>
+<span class="w">                        </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">moments</span><span class="p">);</span>
+<span class="w">  </span><span class="c1">/// Local flux-moment unknowns, nodes x moments x groups.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">extent_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Number of scattering orders represented by the transfer rows.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">orders_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Materials referenced by the local cells.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">MultiGroupXS</span><span class="o">*&gt;</span><span class="w"> </span><span class="n">materials_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Entries of a whole flux-moment vector, the unknowns and the pad entries between blocks.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_local_dofs_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Scattering revisions used to build the current transfer tables.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">revisions_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Host buffer for the projected fixed source.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">projected_fixed_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// State of the last fixed-source upload.</span>
+<span class="w">  </span><span class="n">FixedSourceTransfer</span><span class="w"> </span><span class="n">fixed_transfer_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Scattering order for each flux moment.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">moment_orders_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Device material indices, transfer row offsets, and groupset layout.</span>
+<span class="w">  </span><span class="n">caribou</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">material_</span><span class="p">,</span><span class="w"> </span><span class="n">offsets_</span><span class="p">,</span><span class="w"> </span><span class="n">group_base_</span><span class="p">,</span><span class="w"> </span><span class="n">group_stride_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Device source group indices and moment scattering orders.</span>
+<span class="w">  </span><span class="n">caribou</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">columns_</span><span class="p">,</span><span class="w"> </span><span class="n">ell_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Device scattering coefficients, input flux moments, and fixed-source moments.</span>
+<span class="w">  </span><span class="n">caribou</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">scattering_</span><span class="p">,</span><span class="w"> </span><span class="n">phi_</span><span class="p">,</span><span class="w"> </span><span class="n">fixed_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Production revisions used to build the current tables.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">production_revisions_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Device offsets into the material production tables.</span>
+<span class="w">  </span><span class="n">caribou</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">production_offsets_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Device production coefficients and power-iteration fission base.</span>
+<span class="w">  </span><span class="n">caribou</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">production_</span><span class="p">,</span><span class="w"> </span><span class="n">pi_base_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Host scalar-moment input for the power-iteration fission base.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">pi_scalar_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Host snapshot of the previous precursor concentrations.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">precursor_snapshot_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Device previous precursor concentrations and emission coefficients.</span>
+<span class="w">  </span><span class="n">caribou</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">precursor_old_</span><span class="p">,</span><span class="w"> </span><span class="n">precursor_coefficients_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Device offsets into the precursor emission coefficients.</span>
+<span class="w">  </span><span class="n">caribou</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">precursor_offsets_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Effective time step used to construct the current production tables.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">packed_effective_dt_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// First and last group of each groupset in the current transfer tables.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">pair</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">packed_groupsets_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Device bounds of the within- and across-groupset transfer rows.</span>
+<span class="w">  </span><span class="n">caribou</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="n">DeviceSourceRowRanges</span><span class="o">&gt;</span><span class="w"> </span><span class="n">ranges_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Sorted source groupset indices read by each destination groupset.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">scatter_inputs_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Host counts of within- and across-groupset transfer entries.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">row_within_</span><span class="p">,</span><span class="w"> </span><span class="n">row_across_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Host copy of the production representation of each material.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">char</span><span class="o">&gt;</span><span class="w"> </span><span class="n">material_kind_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Device production representation for each material.</span>
+<span class="w">  </span><span class="n">caribou</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">char</span><span class="o">&gt;</span><span class="w"> </span><span class="n">production_kind_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Device factors and sums for separable production.</span>
+<span class="w">  </span><span class="n">caribou</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">production_factors_</span><span class="p">,</span><span class="w"> </span><span class="n">production_sum_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Start of the nodes of each material in tile_order_, followed by the node count.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">material_nodes_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Device order of the nodes used by tiled source assembly.</span>
+<span class="w">  </span><span class="n">caribou</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">tile_order_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Cached device tile layouts keyed by nodes per tile.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">map</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="p">,</span><span class="w"> </span><span class="n">Tiles</span><span class="o">&gt;</span><span class="w"> </span><span class="n">tiles_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Content token of each block of the device copy of phi_old; 0 when unknown.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">flux_tokens_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Event of the last OrderSourceBeforeSweep.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">caribou</span><span class="o">::</span><span class="n">Event</span><span class="o">&gt;</span><span class="w"> </span><span class="n">source_event_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Number of the last OrderSourceBeforeSweep call, or zero before any.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">evaluation_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Shared memory budget for the tiled source kernel in bytes.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">tile_bytes_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Problem that owns the flux moments and the layout.</span>
+<span class="w">  </span><span class="n">LBSProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">owner_</span><span class="p">;</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Compute the block count for a grid-stride loop.</span>
+<span class="cm">   * \param count Number of work items.</span>
+<span class="cm">   * \return Block count, or zero without work.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">Blocks</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">count</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Number of lanes per native warp or wavefront.</span>
+<span class="w">  </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">warp_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Largest block count of one launch.</span>
+<span class="w">  </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">max_grid_blocks_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Adjoint and delayed settings used to construct the cached tables.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="kt">bool</span><span class="o">&gt;</span><span class="w"> </span><span class="n">packed_adjoint_</span><span class="p">,</span><span class="w"> </span><span class="n">packed_delayed_</span><span class="p">,</span><span class="w"> </span><span class="n">packed_production_adjoint_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Whether the device moment orders match the quadrature.</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">harmonics_current_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Whether source assembly uses the power-iteration fission base.</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">pi_base_active_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Whether the production tables contain a factored material.</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">has_factored_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Whether the source kernel can use 32-bit indices.</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">index32_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
 <span class="p">};</span>
 
 <span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn</span>

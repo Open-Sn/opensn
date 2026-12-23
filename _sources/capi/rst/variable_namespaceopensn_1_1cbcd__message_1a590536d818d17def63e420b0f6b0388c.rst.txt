@@ -1,0 +1,14 @@
+.. _exhale_variable_namespaceopensn_1_1cbcd__message_1a590536d818d17def63e420b0f6b0388c:
+
+Variable opensn::cbcd_message::FACE_INDEX_BITS
+==============================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_communicators_cbcd_message_size.h`
+
+
+Variable Documentation
+----------------------
+
+
+.. doxygenvariable:: opensn::cbcd_message::FACE_INDEX_BITS
+   :project: opensn

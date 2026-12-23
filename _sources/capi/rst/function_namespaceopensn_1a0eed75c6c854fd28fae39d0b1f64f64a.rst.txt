@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a0eed75c6c854fd28fae39d0b1f64f64a:
+
+Function opensn::CBCDReadyCellHasRemoteFace
+===========================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_angle_set_cbcd_ready_cell.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::CBCDReadyCellHasRemoteFace(std::uint32_t)
+   :project: opensn

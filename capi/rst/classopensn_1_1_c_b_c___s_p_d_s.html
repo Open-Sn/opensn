@@ -94,6 +94,7 @@
 <ul class="simple">
 <li><p><a class="reference internal" href="structopensn_1_1_c_b_c___s_p_d_s_1_1_cell_edge.html#exhale-struct-structopensn-1-1-c-b-c-s-p-d-s-1-1-cell-edge"><span class="std std-ref">Struct CBC_SPDS::CellEdge</span></a></p></li>
 <li><p><a class="reference internal" href="structopensn_1_1_c_b_c___s_p_d_s_1_1_cyclic_ordering.html#exhale-struct-structopensn-1-1-c-b-c-s-p-d-s-1-1-cyclic-ordering"><span class="std std-ref">Struct CBC_SPDS::CyclicOrdering</span></a></p></li>
+<li><p><a class="reference internal" href="structopensn_1_1_c_b_c___s_p_d_s_1_1_device_task_rows.html#exhale-struct-structopensn-1-1-c-b-c-s-p-d-s-1-1-device-task-rows"><span class="std std-ref">Struct CBC_SPDS::DeviceTaskRows</span></a></p></li>
 <li><p><a class="reference internal" href="structopensn_1_1_c_b_c___s_p_d_s_1_1_host_task_graph.html#exhale-struct-structopensn-1-1-c-b-c-s-p-d-s-1-1-host-task-graph"><span class="std std-ref">Struct CBC_SPDS::HostTaskGraph</span></a></p></li>
 <li><p><a class="reference internal" href="structopensn_1_1_c_b_c___s_p_d_s_1_1_local_face_edge.html#exhale-struct-structopensn-1-1-c-b-c-s-p-d-s-1-1-local-face-edge"><span class="std std-ref">Struct CBC_SPDS::LocalFaceEdge</span></a></p></li>
 <li><p><a class="reference internal" href="structopensn_1_1_c_b_c___s_p_d_s_1_1_pending_cuts.html#exhale-struct-structopensn-1-1-c-b-c-s-p-d-s-1-1-pending-cuts"><span class="std std-ref">Struct CBC_SPDS::PendingCuts</span></a></p></li>
@@ -121,18 +122,18 @@
 <dl class="cpp enum-class">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn8CBC_SPDS11TaskStorageE">
 <span class="target" id="classopensn_1_1_c_b_c___s_p_d_s_1ae1a601c2a56c48533c11d23841b7f093"></span><span class="k"><span class="pre">enum</span></span><span class="w"> </span><span class="k"><span class="pre">class</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">TaskStorage</span></span></span><a class="headerlink" href="#_CPPv4N6opensn8CBC_SPDS11TaskStorageE" title="Link to this definition"></a><br /></dt>
-<dd><p><a class="reference internal" href="structopensn_1_1_task.html#structopensn_1_1_task"><span class="std std-ref">Task</span></a> representation that sweep setup selects. </p>
+<dd><p>Construction and tie order of the local sweep ordering. </p>
 <p><em>Values:</em></p>
 <dl class="cpp enumerator">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn8CBC_SPDS11TaskStorage12DEVICE_TASKSE">
 <span class="target" id="classopensn_1_1_c_b_c___s_p_d_s_1ae1a601c2a56c48533c11d23841b7f093a1390002b66e19a500b578f80673334f2"></span><span class="k"><span class="pre">enumerator</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">DEVICE_TASKS</span></span></span><a class="headerlink" href="#_CPPv4N6opensn8CBC_SPDS11TaskStorage12DEVICE_TASKSE" title="Link to this definition"></a><br /></dt>
-<dd><p>Per-cell task objects for device sweeps and task-list callers. </p>
+<dd><p>Device sweep ordering. </p>
 </dd></dl>
 
 <dl class="cpp enumerator">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn8CBC_SPDS11TaskStorage8HOST_CSRE">
 <span class="target" id="classopensn_1_1_c_b_c___s_p_d_s_1ae1a601c2a56c48533c11d23841b7f093a6d36e11431032f6d49b76c939f297a32"></span><span class="k"><span class="pre">enumerator</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">HOST_CSR</span></span></span><a class="headerlink" href="#_CPPv4N6opensn8CBC_SPDS11TaskStorage8HOST_CSRE" title="Link to this definition"></a><br /></dt>
-<dd><p>Host compressed sparse row task arrays. </p>
+<dd><p>Host sweep ordering. </p>
 </dd></dl>
 
 </dd></dl>
@@ -143,7 +144,7 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn8CBC_SPDS8CBC_SPDSEiRK7Vector3RKNSt10shared_ptrI4MeshEENSt10shared_ptrIK23SPDSFaceNeighborInfoVecEEb11TaskStorage">
 <span class="target" id="classopensn_1_1_c_b_c___s_p_d_s_1a52713f53905e3fa4e87f5a156d1065d8"></span><span class="sig-name descname"><span class="n"><span class="pre">CBC_SPDS</span></span></span><span class="sig-paren">(</span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">id</span></span>, <span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="structopensn_1_1_vector3.html#_CPPv4N6opensn7Vector3E" title="opensn::Vector3"><span class="n"><span class="pre">Vector3</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">omega</span></span>, <span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">shared_ptr</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="classopensn_1_1_mesh.html#_CPPv4N6opensn4MeshE" title="opensn::Mesh"><span class="n"><span class="pre">Mesh</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">grid</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">shared_ptr</span></span><span class="p"><span class="pre">&lt;</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="typedef_namespaceopensn_1a8fd4f4ff9caf68507ee5b5a3e986c155.html#_CPPv4N6opensn23SPDSFaceNeighborInfoVecE" title="opensn::SPDSFaceNeighborInfoVec"><span class="n"><span class="pre">SPDSFaceNeighborInfoVec</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">face_neighbor_info</span></span>, <span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">allow_cycles</span></span>, <a class="reference internal" href="#_CPPv4N6opensn8CBC_SPDS11TaskStorageE" title="opensn::CBC_SPDS::TaskStorage"><span class="n"><span class="pre">TaskStorage</span></span></a><span class="w"> </span><span class="n sig-param"><span class="pre">task_storage</span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><a class="reference internal" href="#_CPPv4N6opensn8CBC_SPDS11TaskStorageE" title="opensn::CBC_SPDS::TaskStorage"><span class="n"><span class="pre">TaskStorage</span></span></a><span class="p"><span class="pre">::</span></span><a class="reference internal" href="#_CPPv4N6opensn8CBC_SPDS11TaskStorage12DEVICE_TASKSE" title="opensn::CBC_SPDS::TaskStorage::DEVICE_TASKS"><span class="n"><span class="pre">DEVICE_TASKS</span></span></a><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn8CBC_SPDS8CBC_SPDSEiRK7Vector3RKNSt10shared_ptrI4MeshEENSt10shared_ptrIK23SPDSFaceNeighborInfoVecEEb11TaskStorage" title="Link to this definition"></a><br /></dt>
-<dd><p>Cell-by-cell sweep ordering for one direction and mesh. </p>
+<dd><p>Cell-by-cell sweep ordering for a representative direction and mesh. </p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -152,7 +153,7 @@
 <li><p><strong>grid</strong> – Reference to the grid. </p></li>
 <li><p><strong>face_neighbor_info</strong> – Cached neighbor information for every local cell face. The <a class="reference internal" href="classopensn_1_1_s_p_d_s.html#classopensn_1_1_s_p_d_s"><span class="std std-ref">SPDS</span></a> keeps a shared reference and uses it again when it rebuilds its tasks. Must not be null. </p></li>
 <li><p><strong>allow_cycles</strong> – True to permit local and nonlocal cycle cuts. </p></li>
-<li><p><strong>task_storage</strong> – <a class="reference internal" href="structopensn_1_1_task.html#structopensn_1_1_task"><span class="std std-ref">Task</span></a> representation. Runtime setup selects it from use_gpus. Direct C++ calls use per-cell tasks by default. </p></li>
+<li><p><strong>task_storage</strong> – Construction and tie order. Runtime setup selects it from use_gpus. </p></li>
 </ul>
 </dd>
 </dl>
@@ -193,27 +194,33 @@
 </dd></dl>
 
 <dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4NK6opensn8CBC_SPDS11GetTaskListEv">
-<span class="target" id="classopensn_1_1_c_b_c___s_p_d_s_1a70e4f912b02a265ff4b52a6486a44e19"></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="structopensn_1_1_task.html#_CPPv4N6opensn4TaskE" title="opensn::Task"><span class="n"><span class="pre">Task</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetTaskList</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn8CBC_SPDS11GetTaskListEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Return the per-cell task list. </p>
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn8CBC_SPDS21PrepareDeviceTaskRowsEb">
+<span class="target" id="classopensn_1_1_c_b_c___s_p_d_s_1a4475c383fe05bc726a11ae0fd097460c"></span><a class="reference internal" href="#_CPPv4N6opensn8CBC_SPDS14DeviceTaskRowsE" title="opensn::CBC_SPDS::DeviceTaskRows"><span class="n"><span class="pre">DeviceTaskRows</span></span></a><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">PrepareDeviceTaskRows</span></span></span><span class="sig-paren">(</span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">local_levels</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn8CBC_SPDS21PrepareDeviceTaskRowsEb" title="Link to this definition"></a><br /></dt>
+<dd><p>Prepare shared task rows during device angle set setup. </p>
+<p>Call after cycle cuts and before sweep workers start.</p>
 <dl class="field-list simple">
-<dt class="field-odd">Throws<span class="colon">:</span></dt>
-<dd class="field-odd"><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">logic_error</span></span></span> – If this <a class="reference internal" href="classopensn_1_1_s_p_d_s.html#classopensn_1_1_s_p_d_s"><span class="std std-ref">SPDS</span></a> uses HOST_CSR storage. </p>
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>local_levels</strong> – True for ready-cell levels. Use them only for an angle set that has no ordinary MPI or reflecting inputs. </p>
 </dd>
-<dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p>Reference to the task list that this <a class="reference internal" href="classopensn_1_1_s_p_d_s.html#classopensn_1_1_s_p_d_s"><span class="std std-ref">SPDS</span></a> owns. A task rebuild replaces the list. </p>
+<dt class="field-even">Throws<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">logic_error</span></span></span> – If local levels omit a cell. </p></li>
+<li><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">length_error</span></span></span> – If the local cell count exceeds the 31-bit cell ID range. </p></li>
+</ul>
+</dd>
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Views of rows owned by this <a class="reference internal" href="classopensn_1_1_s_p_d_s.html#classopensn_1_1_s_p_d_s"><span class="std std-ref">SPDS</span></a>, valid until its tasks rebuild. </p>
 </dd>
 </dl>
 </dd></dl>
 
 <dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4NK6opensn8CBC_SPDS20PrepareHostTaskGraphEv">
-<span class="target" id="classopensn_1_1_c_b_c___s_p_d_s_1ab9d9084314384d45c7f8e55f85590ee3"></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="#_CPPv4N6opensn8CBC_SPDS13HostTaskGraphE" title="opensn::CBC_SPDS::HostTaskGraph"><span class="n"><span class="pre">HostTaskGraph</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">PrepareHostTaskGraph</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn8CBC_SPDS20PrepareHostTaskGraphEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Prepare the host CSR graph during angle set construction. </p>
-<p>A device-task <a class="reference internal" href="classopensn_1_1_s_p_d_s.html#classopensn_1_1_s_p_d_s"><span class="std std-ref">SPDS</span></a> caches a CSR graph for host callers. Call only during setup. Keep task rebuilds and sweeps separate from this call.</p>
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn8CBC_SPDS26GetDeviceInitialReadyTasksEv">
+<span class="target" id="classopensn_1_1_c_b_c___s_p_d_s_1a58becc4d0b39aabcc3f1e5c7325c711a"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">span</span></span><span class="p"><span class="pre">&lt;</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetDeviceInitialReadyTasks</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn8CBC_SPDS26GetDeviceInitialReadyTasksEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Get the initially ready device tasks. </p>
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p>Read-only reference valid until the next task rebuild or <a class="reference internal" href="classopensn_1_1_s_p_d_s.html#classopensn_1_1_s_p_d_s"><span class="std std-ref">SPDS</span></a> destruction. </p>
+<dd class="field-odd"><p>Local cell IDs with their remote-face bits. Empty until PrepareDeviceTaskRows prepares the successor rows. </p>
 </dd>
 </dl>
 </dd></dl>
@@ -222,7 +229,7 @@
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn8CBC_SPDS16GetHostTaskGraphEv">
 <span class="target" id="classopensn_1_1_c_b_c___s_p_d_s_1abbe1f1852c23bc04dabdafd5454d2489"></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="#_CPPv4N6opensn8CBC_SPDS13HostTaskGraphE" title="opensn::CBC_SPDS::HostTaskGraph"><span class="n"><span class="pre">HostTaskGraph</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetHostTaskGraph</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn8CBC_SPDS16GetHostTaskGraphEv" title="Link to this definition"></a><br /></dt>
 <dd><p>Return the host task graph. </p>
-<p>Reset angle sets before a task rebuild. For DEVICE_TASKS, call PrepareHostTaskGraph first.</p>
+<p>Reset angle sets before a task rebuild.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Throws<span class="colon">:</span></dt>
 <dd class="field-odd"><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">logic_error</span></span></span> – If the host graph is unavailable. </p>
@@ -447,19 +454,37 @@
 <dl class="cpp var">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn8CBC_SPDS13task_storage_E">
 <span class="target" id="classopensn_1_1_c_b_c___s_p_d_s_1abc3d967dd9237fe53f35b444034d7698"></span><a class="reference internal" href="#_CPPv4N6opensn8CBC_SPDS11TaskStorageE" title="opensn::CBC_SPDS::TaskStorage"><span class="n"><span class="pre">TaskStorage</span></span></a><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">task_storage_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn8CBC_SPDS13task_storage_E" title="Link to this definition"></a><br /></dt>
-<dd><p><a class="reference internal" href="structopensn_1_1_task.html#structopensn_1_1_task"><span class="std std-ref">Task</span></a> representation for the lifetime of this <a class="reference internal" href="classopensn_1_1_s_p_d_s.html#classopensn_1_1_s_p_d_s"><span class="std std-ref">SPDS</span></a>. </p>
+<dd><p><a class="reference internal" href="structopensn_1_1_task.html#structopensn_1_1_task"><span class="std std-ref">Task</span></a> ordering strategy for the lifetime of this <a class="reference internal" href="classopensn_1_1_s_p_d_s.html#classopensn_1_1_s_p_d_s"><span class="std std-ref">SPDS</span></a>. </p>
 </dd></dl>
 
 <dl class="cpp var">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn8CBC_SPDS10task_list_E">
-<span class="target" id="classopensn_1_1_c_b_c___s_p_d_s_1aeb8889e1a838a43aaa414ee12065fe99"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="structopensn_1_1_task.html#_CPPv4N6opensn4TaskE" title="opensn::Task"><span class="n"><span class="pre">Task</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">task_list_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn8CBC_SPDS10task_list_E" title="Link to this definition"></a><br /></dt>
-<dd><p>Per-cell tasks. Host CSR uses no per-cell task list. </p>
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn8CBC_SPDS18device_successors_E">
+<span class="target" id="classopensn_1_1_c_b_c___s_p_d_s_1a284daef312d86414b8d065e8ecdc94df"></span><span class="k"><span class="pre">mutable</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">device_successors_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn8CBC_SPDS18device_successors_E" title="Link to this definition"></a><br /></dt>
+<dd><p>Successors of the host task graph with remote-face bits, built on first use. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn8CBC_SPDS27device_initial_ready_tasks_E">
+<span class="target" id="classopensn_1_1_c_b_c___s_p_d_s_1ac04888dea2ba973cfe74d842f774d1a9"></span><span class="k"><span class="pre">mutable</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">device_initial_ready_tasks_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn8CBC_SPDS27device_initial_ready_tasks_E" title="Link to this definition"></a><br /></dt>
+<dd><p>Initially ready cells with remote-face bits, built with the successors. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn8CBC_SPDS21device_level_offsets_E">
+<span class="target" id="classopensn_1_1_c_b_c___s_p_d_s_1a7079b6011e8bf22378caa7baaa6d1e8d"></span><span class="k"><span class="pre">mutable</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">device_level_offsets_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn8CBC_SPDS21device_level_offsets_E" title="Link to this definition"></a><br /></dt>
+<dd><p>Start of each local sweep level in device_level_cells_ and the end offset, built on first use. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn8CBC_SPDS19device_level_cells_E">
+<span class="target" id="classopensn_1_1_c_b_c___s_p_d_s_1a4b5046f4044e806feab63b5a7c382f3d"></span><span class="k"><span class="pre">mutable</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">device_level_cells_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn8CBC_SPDS19device_level_cells_E" title="Link to this definition"></a><br /></dt>
+<dd><p>Local cell IDs with remote-face bits, ordered by local sweep level. </p>
 </dd></dl>
 
 <dl class="cpp var">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn8CBC_SPDS16host_task_graph_E">
-<span class="target" id="classopensn_1_1_c_b_c___s_p_d_s_1ae017fc80b5ae0d3a0fb07bf7dc5d1507"></span><span class="k"><span class="pre">mutable</span></span><span class="w"> </span><a class="reference internal" href="#_CPPv4N6opensn8CBC_SPDS13HostTaskGraphE" title="opensn::CBC_SPDS::HostTaskGraph"><span class="n"><span class="pre">HostTaskGraph</span></span></a><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">host_task_graph_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn8CBC_SPDS16host_task_graph_E" title="Link to this definition"></a><br /></dt>
-<dd><p>Host CSR arrays. A device ordering creates them only for host callers. </p>
+<span class="target" id="classopensn_1_1_c_b_c___s_p_d_s_1ae017fc80b5ae0d3a0fb07bf7dc5d1507"></span><a class="reference internal" href="#_CPPv4N6opensn8CBC_SPDS13HostTaskGraphE" title="opensn::CBC_SPDS::HostTaskGraph"><span class="n"><span class="pre">HostTaskGraph</span></span></a><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">host_task_graph_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn8CBC_SPDS16host_task_graph_E" title="Link to this definition"></a><br /></dt>
+<dd><p>CSR arrays used by host and device sweeps. </p>
 </dd></dl>
 
 <dl class="cpp var">
@@ -509,6 +534,27 @@
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn8CBC_SPDS13HostTaskGraph10successorsE">
 <span class="target" id="structopensn_1_1_c_b_c___s_p_d_s_1_1_host_task_graph_1a334bc8cb15c3b84c8fb9143e5775572e"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">successors</span></span></span><a class="headerlink" href="#_CPPv4N6opensn8CBC_SPDS13HostTaskGraph10successorsE" title="Link to this definition"></a><br /></dt>
 <dd><p>Downwind cell IDs. Each ordinary local outgoing face contributes one entry. </p>
+</dd></dl>
+
+</div>
+</dd></dl>
+
+<dl class="cpp struct">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn8CBC_SPDS14DeviceTaskRowsE">
+<span class="target" id="structopensn_1_1_c_b_c___s_p_d_s_1_1_device_task_rows"></span><span class="k"><span class="pre">struct</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">DeviceTaskRows</span></span></span><a class="headerlink" href="#_CPPv4N6opensn8CBC_SPDS14DeviceTaskRowsE" title="Link to this definition"></a><br /></dt>
+<dd><p>Local successor rows or ready-cell levels for device CBC. </p>
+<div class="breathe-sectiondef docutils container">
+<p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-members">Public Members</p>
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn8CBC_SPDS14DeviceTaskRows7offsetsE">
+<span class="target" id="structopensn_1_1_c_b_c___s_p_d_s_1_1_device_task_rows_1ab473ec620c7f7c6839095028431bb4b0"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">span</span></span><span class="p"><span class="pre">&lt;</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">offsets</span></span></span><a class="headerlink" href="#_CPPv4N6opensn8CBC_SPDS14DeviceTaskRows7offsetsE" title="Link to this definition"></a><br /></dt>
+<dd><p>Offset of each row and the final end offset. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn8CBC_SPDS14DeviceTaskRows5cellsE">
+<span class="target" id="structopensn_1_1_c_b_c___s_p_d_s_1_1_device_task_rows_1aa755608228c3b9ae386360c7f4d7c5b4"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">span</span></span><span class="p"><span class="pre">&lt;</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">cells</span></span></span><a class="headerlink" href="#_CPPv4N6opensn8CBC_SPDS14DeviceTaskRows5cellsE" title="Link to this definition"></a><br /></dt>
+<dd><p>Local cell IDs and remote-face bits in sweep order. </p>
 </dd></dl>
 
 </div>

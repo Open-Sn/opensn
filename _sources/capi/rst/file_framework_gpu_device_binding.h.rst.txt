@@ -60,6 +60,8 @@ Functions
 
 - :ref:`exhale_function_namespaceopensn_1a556977d415bfd9ce00414f43ab64d02e`
 
+- :ref:`exhale_function_namespaceopensn_1a1c31e9562965ee7ba1b623b32a76380e`
+
 - :ref:`exhale_function_namespaceopensn_1ae6f531b0240aed535d650ee67aa00930`
 
 - :ref:`exhale_function_namespaceopensn_1a62a8ccc3ecab51c36820560c6b38a58d`

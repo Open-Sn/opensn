@@ -92,12 +92,16 @@
 
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/sweep_chunk.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/aahd_batch_slot.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/aahd_row_launch.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/row_tile_width.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/lbs_problem/groupset/lbs_groupset.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/math/spatial_discretization/spatial_discretization.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"caribou/main.hpp"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;array&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;atomic&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cmath&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;map&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
 
 <span class="k">namespace</span><span class="w"> </span><span class="nn">crb</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nn">caribou</span><span class="p">;</span>
@@ -108,10 +112,20 @@
 <span class="k">class</span><span class="w"> </span><span class="nc">DiscreteOrdinatesProblem</span><span class="p">;</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">AAHD_AngleSet</span><span class="p">;</span>
 
+<span class="c1">/// Device AAH sweep chunk for a groupset.</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">AAHDSweepChunk</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="k">public</span><span class="w"> </span><span class="n">SweepChunk</span>
 <span class="p">{</span>
 <span class="k">public</span><span class="o">:</span>
-<span class="w">  </span><span class="n">AAHDSweepChunk</span><span class="p">(</span><span class="n">DiscreteOrdinatesProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">problem</span><span class="p">,</span><span class="w"> </span><span class="n">LBSGroupset</span><span class="o">&amp;</span><span class="w"> </span><span class="n">groupset</span><span class="p">);</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Device AAH chunk for a groupset of a problem.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param problem Problem that owns the groupset. It must outlive the chunk.</span>
+<span class="cm">   * \param groupset Groupset to sweep.</span>
+<span class="cm">   * \param time_dependent Whether to select the kernels for a step of the theta scheme.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">AAHDSweepChunk</span><span class="p">(</span><span class="n">DiscreteOrdinatesProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">problem</span><span class="p">,</span>
+<span class="w">                 </span><span class="n">LBSGroupset</span><span class="o">&amp;</span><span class="w"> </span><span class="n">groupset</span><span class="p">,</span>
+<span class="w">                 </span><span class="kt">bool</span><span class="w"> </span><span class="n">time_dependent</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">);</span>
 
 <span class="w">  </span><span class="n">DiscreteOrdinatesProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="nf">GetProblem</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">problem_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 <span class="w">  </span><span class="n">Mesh</span><span class="o">&amp;</span><span class="w"> </span><span class="nf">GetGrid</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="o">*</span><span class="n">grid_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
@@ -120,15 +134,15 @@
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Sweep</span><span class="p">(</span><span class="n">AngleSet</span><span class="o">&amp;</span><span class="w"> </span><span class="n">angle_set</span><span class="p">)</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Leaves the angular flux unchanged. A sweep launches every level of every angle set, and the</span>
+<span class="cm">   * Leave the angular flux unchanged. A sweep launches every level of every angle set, and the</span>
 <span class="cm">   * kernel saves every node of each (cell, direction, group) it solves when it saves the angular</span>
 <span class="cm">   * flux, so the sweep overwrites every stored value. Steady-state kernels do not read the stored</span>
-<span class="cm">   * values, and CopyDestinationPsiToHost then overwrites the host copy.</span>
+<span class="cm">   * values. The sweep marks the host copy stale when it finishes.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ZeroDestinationPsi</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{}</span>
 
-<span class="w">  </span><span class="c1">/// Copy the groupset's angular flux from the device to the host.</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CopyDestinationPsiToHost</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Mark the host copy of the groupset's angular flux stale after the device sweep writes it.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">MarkDestinationPsiChanged</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * \name Fused all-at-once batch runs</span>
@@ -203,25 +217,76 @@
 <span class="w">    </span><span class="n">crb</span><span class="o">::</span><span class="n">HostVector</span><span class="o">&lt;</span><span class="n">gpu_kernel</span><span class="o">::</span><span class="n">AAHD_BatchSlot</span><span class="o">&gt;</span><span class="w"> </span><span class="n">host_slots</span><span class="p">;</span>
 <span class="w">    </span><span class="c1">/// Device copy of the run's batch slots.</span>
 <span class="w">    </span><span class="n">crb</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="n">gpu_kernel</span><span class="o">::</span><span class="n">AAHD_BatchSlot</span><span class="o">&gt;</span><span class="w"> </span><span class="n">device_slots</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Device source evaluation that the lane's stream waited for last.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">source_wait</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
 <span class="w">  </span><span class="p">};</span>
 <span class="w">  </span><span class="c1">/// Lanes for concurrent fused runs.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">FusedLane</span><span class="o">&gt;</span><span class="w"> </span><span class="n">lanes_</span><span class="p">;</span>
 <span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Device source evaluation that the stream of each angle set waited for last, by angle set ID.</span>
+<span class="cm">   * Concurrent sweeps update distinct entries without changing the map structure.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">map</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">source_waits_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Warp or wavefront size used to round the fixed-kernel launch stride.</span>
+<span class="w">  </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">warp_size_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Fused-kernel launch parameters.</span>
 <span class="cm">   * They are derived once from the device's warp (wavefront) size and compute-unit count, so the</span>
-<span class="cm">   * heuristics scale with the hardware. The defaults are the values for a 32-lane warp.</span>
+<span class="cm">   * heuristics scale with the hardware.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">FusedLaunchParameters</span>
 <span class="w">  </span><span class="p">{</span>
 <span class="w">    </span><span class="c1">/// Threads per block for the linear (cell, angle-group) mapping: two warps.</span>
-<span class="w">    </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">linear_block_size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">64</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">linear_block_size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
 <span class="w">    </span><span class="c1">/// Fewest angle-groups per cell for the small-level 2D mapping: a quarter of a warp.</span>
-<span class="w">    </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">min_small_level_stride</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">8</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">min_small_level_stride</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
 <span class="w">    </span><span class="c1">/// Fewest threads in a level for the linear mapping: four warps per compute unit.</span>
 <span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">linear_mapping_min_threads</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
 <span class="w">  </span><span class="p">};</span>
 <span class="w">  </span><span class="c1">/// Launch parameters of the fused kernel on this device.</span>
 <span class="w">  </span><span class="n">FusedLaunchParameters</span><span class="w"> </span><span class="n">fused_launch_</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * \name Row kernels</span>
+<span class="cm">   * The row kernels share the geometry of a cell and direction across the groups of a tile. The</span>
+<span class="cm">   * selection rules are those of device CBC (gpu_kernel::SelectRowKernel).</span>
+<span class="cm">   * \{</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Get whether a launch that fits the row grid uses the row kernel: true if the groupset has a</span>
+<span class="cm">   * row kernel. The choice does not depend on the launch width, so it does not depend on the order</span>
+<span class="cm">   * of the ready angle sets. The first row launch writes the kernel to the log.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \return True if the launch uses the row kernel.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">UseRows</span><span class="p">();</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Get whether the row grid of a launch fits the launch and 32-bit tile index limits. A launch</span>
+<span class="cm">   * that does not fit uses the fixed-DOF kernel.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param cells Cells of the launch (of the largest slot in a fused launch).</span>
+<span class="cm">   * \param angles Directions of each cell (of the largest angle set in a fused launch).</span>
+<span class="cm">   * \return True if the launch can use the row kernel.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">RowLaunchFits</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">cells</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">angles</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Launch functions of the row kernel.</span>
+<span class="cm">   * They are null if the groupset uses no row kernel.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">gpu_kernel</span><span class="o">::</span><span class="n">AAHD_RowLaunches</span><span class="w"> </span><span class="n">row_launches_</span><span class="p">;</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Row tile widths for each launch to choose from, widest first.</span>
+<span class="cm">   * Empty if the groupset uses no row kernel.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">gpu_kernel</span><span class="o">::</span><span class="n">RowTileWidth</span><span class="o">&gt;</span><span class="w"> </span><span class="n">row_tile_widths_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Largest row grid, in blocks, of one launch (of one slot in a fused launch).</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">row_grid_limit_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Description of the row kernel for the log.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">char</span><span class="o">*</span><span class="w"> </span><span class="n">row_kernel_name_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Flag set when the log reports the first row launch.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">atomic_flag</span><span class="w"> </span><span class="n">logged_row_selection_</span><span class="p">{};</span>
+<span class="w">  </span><span class="cm">/** \} */</span>
 <span class="p">};</span>
 
 <span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn</span>

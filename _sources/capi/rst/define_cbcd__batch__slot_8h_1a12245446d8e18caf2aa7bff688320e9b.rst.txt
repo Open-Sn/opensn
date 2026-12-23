@@ -1,0 +1,14 @@
+.. _exhale_define_cbcd__batch__slot_8h_1a12245446d8e18caf2aa7bff688320e9b:
+
+Define CBCD_HOST_DEVICE
+=======================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_chunks_gpu_kernel_cbcd_batch_slot.h`
+
+
+Define Documentation
+--------------------
+
+
+.. doxygendefine:: CBCD_HOST_DEVICE
+   :project: opensn

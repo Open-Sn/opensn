@@ -97,18 +97,18 @@
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn14AAHDSweepChunk21FusedLaunchParametersE">
 <span class="target" id="structopensn_1_1_a_a_h_d_sweep_chunk_1_1_fused_launch_parameters"></span><span class="k"><span class="pre">struct</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">FusedLaunchParameters</span></span></span><a class="headerlink" href="#_CPPv4N6opensn14AAHDSweepChunk21FusedLaunchParametersE" title="Link to this definition"></a><br /></dt>
 <dd><p>Fused-kernel launch parameters. </p>
-<p>They are derived once from the device’s warp (wavefront) size and compute-unit count, so the heuristics scale with the hardware. The defaults are the values for a 32-lane warp. </p>
+<p>They are derived once from the device’s warp (wavefront) size and compute-unit count, so the heuristics scale with the hardware. </p>
 <div class="breathe-sectiondef docutils container">
 <p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-members">Public Members</p>
 <dl class="cpp var">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn14AAHDSweepChunk21FusedLaunchParameters17linear_block_sizeE">
-<span class="target" id="structopensn_1_1_a_a_h_d_sweep_chunk_1_1_fused_launch_parameters_1aa3f98e4334c8cc68cb929affa49befa4"></span><span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">linear_block_size</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">64</span></span><a class="headerlink" href="#_CPPv4N6opensn14AAHDSweepChunk21FusedLaunchParameters17linear_block_sizeE" title="Link to this definition"></a><br /></dt>
+<span class="target" id="structopensn_1_1_a_a_h_d_sweep_chunk_1_1_fused_launch_parameters_1aa3f98e4334c8cc68cb929affa49befa4"></span><span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">linear_block_size</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">0</span></span><a class="headerlink" href="#_CPPv4N6opensn14AAHDSweepChunk21FusedLaunchParameters17linear_block_sizeE" title="Link to this definition"></a><br /></dt>
 <dd><p>Threads per block for the linear (cell, angle-group) mapping: two warps. </p>
 </dd></dl>
 
 <dl class="cpp var">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn14AAHDSweepChunk21FusedLaunchParameters22min_small_level_strideE">
-<span class="target" id="structopensn_1_1_a_a_h_d_sweep_chunk_1_1_fused_launch_parameters_1aefbc54d904708ef90bb7f910ef110479"></span><span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">min_small_level_stride</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">8</span></span><a class="headerlink" href="#_CPPv4N6opensn14AAHDSweepChunk21FusedLaunchParameters22min_small_level_strideE" title="Link to this definition"></a><br /></dt>
+<span class="target" id="structopensn_1_1_a_a_h_d_sweep_chunk_1_1_fused_launch_parameters_1aefbc54d904708ef90bb7f910ef110479"></span><span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">min_small_level_stride</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">0</span></span><a class="headerlink" href="#_CPPv4N6opensn14AAHDSweepChunk21FusedLaunchParameters22min_small_level_strideE" title="Link to this definition"></a><br /></dt>
 <dd><p>Fewest angle-groups per cell for the small-level 2D mapping: a quarter of a warp. </p>
 </dd></dl>
 

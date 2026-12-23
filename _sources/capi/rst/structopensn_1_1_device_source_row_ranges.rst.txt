@@ -1,0 +1,17 @@
+.. _exhale_struct_structopensn_1_1_device_source_row_ranges:
+
+Struct DeviceSourceRowRanges
+============================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_device_carrier_material_source_plan.h`
+
+
+Struct Documentation
+--------------------
+
+
+.. doxygenstruct:: opensn::DeviceSourceRowRanges
+   :project: opensn
+   :members:
+   :protected-members:
+   :undoc-members:

@@ -1,0 +1,14 @@
+.. _exhale_enum_namespaceopensn_1a8a274b6beb8e2bc4cc77004d76288cb3:
+
+Enum FluxVersion
+================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_angle_aggregation_flux_version.h`
+
+
+Enum Documentation
+------------------
+
+
+.. doxygenenum:: opensn::FluxVersion
+   :project: opensn

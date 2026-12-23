@@ -77,7 +77,11 @@ Functions
 
 - :ref:`exhale_function_namespaceopensn_1a79c81e22f0f8b796dab11a6c6d294513`
 
+- :ref:`exhale_function_namespaceopensn_1ae45009c58afe64b6535c8d6fde15b634`
+
 - :ref:`exhale_function_namespaceopensn_1aca8cc66b0529cb334eb5f553b8213b97`
+
+- :ref:`exhale_function_namespaceopensn_1aaa765aa4058a3ec698842be9ceb6578e`
 
 - :ref:`exhale_function_namespaceopensn_1a93051440804d36b2ed903b464fbc72a0`
 

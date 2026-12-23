@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1_1cbcd__rows_1ac284bb96bc3956baf2029b5ab0cc9a4c:
+
+Template Function opensn::cbcd_rows::MatchesDirection
+=====================================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_fluds_cbcd_face_rows.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::cbcd_rows::MatchesDirection(Word)
+   :project: opensn

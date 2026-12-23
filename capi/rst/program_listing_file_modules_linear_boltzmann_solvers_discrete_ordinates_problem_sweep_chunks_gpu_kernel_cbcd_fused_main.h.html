@@ -1,0 +1,683 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Program Listing for File cbcd_fused_main.h &mdash; OpenSn 1.0.1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=6a604523" />
+      <link rel="stylesheet" type="text/css" href="../../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
+      <link rel="stylesheet" type="text/css" href="../../_static/pyopensn.css?v=59501074" />
+
+  
+      <script src="../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../_static/documentation_options.js?v=292eb321"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../_static/design-tabs.js?v=fcb327ea"></script>
+      <script src="../../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
+      <script src="../../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
+      <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script src="../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../index.html" class="icon icon-home">
+            OpenSn
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul>
+<li class="toctree-l1"><a class="reference internal" href="../../install/index.html">Quick Install Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../userguide/index.html">OpenSn User Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../theory/index.html">Theory Manual</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../tutorials/index.html">Tutorials</a></li>
+<li class="toctree-l1"><a class="reference internal" href="index.html">C++ API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../pyapi/index.html">Python API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../devguide/index.html">Developer’s Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../appendices/index.html">Appendices</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../gallery/index.html">Gallery</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">OpenSn</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Program Listing for File cbcd_fused_main.h</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="program-listing-for-file-cbcd-fused-main-h">
+<span id="program-listing-file-modules-linear-boltzmann-solvers-discrete-ordinates-problem-sweep-chunks-gpu-kernel-cbcd-fused-main-h"></span><h1>Program Listing for File cbcd_fused_main.h<a class="headerlink" href="#program-listing-for-file-cbcd-fused-main-h" title="Link to this heading"></a></h1>
+<p>↰ <a class="reference internal" href="file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_chunks_gpu_kernel_cbcd_fused_main.h.html#file-modules-linear-boltzmann-solvers-discrete-ordinates-problem-sweep-chunks-gpu-kernel-cbcd-fused-main-h"><span class="std std-ref">Return to documentation for file</span></a> (<code class="docutils literal notranslate"><span class="pre">modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/cbcd_fused_main.h</span></code>)</p>
+<div class="highlight-cpp notranslate"><div class="highlight"><pre><span></span><span class="c1">// SPDX-FileCopyrightText: 2026 The OpenSn Authors &lt;https://open-sn.github.io/opensn/&gt;</span>
+<span class="c1">// SPDX-License-Identifier: MIT</span>
+
+<span class="cp">#pragma once</span>
+
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/arguments.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/cbcd_row_launch.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/main.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/round_up.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/row_tile.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/sweep_rows.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"caribou/index.hpp"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"caribou/main.hpp"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;algorithm&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cassert&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;tuple&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;type_traits&gt;</span>
+
+<span class="k">namespace</span><span class="w"> </span><span class="nn">crb</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nn">caribou</span><span class="p">;</span>
+
+<span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span><span class="o">::</span><span class="nn">gpu_kernel</span>
+<span class="p">{</span>
+
+<span class="cp">#if defined(SYCL_LANGUAGE_VERSION) &amp;&amp; defined(__INTEL_LLVM_COMPILER)</span>
+<span class="cm">/**</span>
+<span class="cm"> * Visit each logical block assigned to a work-group, including a partial last stride.</span>
+<span class="cm"> * Only available when `SYCL_LANGUAGE_VERSION` and `__INTEL_LLVM_COMPILER` are defined.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \param index Work-group and thread indices.</span>
+<span class="cm"> * \param num_blocks Number of logical blocks in the launch.</span>
+<span class="cm"> * \param function Callable object that takes a logical block index and a thread index in the block.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">Function</span><span class="o">&gt;</span>
+<span class="kr">inline</span><span class="w"> </span><span class="kt">void</span>
+<span class="n">CBCDGridStride</span><span class="p">(</span><span class="n">caribou</span><span class="o">::</span><span class="n">Index</span><span class="w"> </span><span class="n">index</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">num_blocks</span><span class="p">,</span><span class="w"> </span><span class="n">Function</span><span class="w"> </span><span class="n">function</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">stride</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">index</span><span class="p">.</span><span class="n">get_group_range</span><span class="o">&lt;</span><span class="mi">0</span><span class="o">&gt;</span><span class="p">();</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="kr">thread</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">index</span><span class="p">.</span><span class="n">get_local_id</span><span class="o">&lt;</span><span class="mi">0</span><span class="o">&gt;</span><span class="p">();</span>
+<span class="w">  </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">block</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">index</span><span class="p">.</span><span class="n">get_group</span><span class="o">&lt;</span><span class="mi">0</span><span class="o">&gt;</span><span class="p">();</span><span class="w"> </span><span class="n">block</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">num_blocks</span><span class="p">;</span><span class="w"> </span><span class="n">block</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">stride</span><span class="p">)</span>
+<span class="w">    </span><span class="n">function</span><span class="p">(</span><span class="n">block</span><span class="p">,</span><span class="w"> </span><span class="kr">thread</span><span class="p">);</span>
+<span class="p">}</span>
+<span class="cp">#endif</span>
+
+<span class="c1">/// Sentinel selecting runtime dispatch over a range of cell DOF counts.</span>
+<span class="kr">inline</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">CBCD_ALL_CELL_DOFS</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Minimum number of resident waves per execution unit for run-time dispatch.</span>
+<span class="cm"> * The kernel compiles every cell size up to its cap. Without this request the compiler sizes its</span>
+<span class="cm"> * registers for the largest cell, and the occupancy of every cell size falls.</span>
+<span class="cm"> * On MI300A, that size leaves room for one wave per unit. Four waves allow 128 of the 512 vector</span>
+<span class="cm"> * registers for each, which the kernel meets with a small spill to scratch memory. Eight waves</span>
+<span class="cm"> * would halve the registers again and spill more.</span>
+<span class="cm"> */</span>
+<span class="kr">inline</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">CBCD_ALL_COUNTS_MIN_WAVES_PER_EU</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4</span><span class="p">;</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Minimum resident waves per execution unit. A value of one keeps the compiler default</span>
+<span class="cm"> * for kernels that handle a single cell size.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \tparam fixed_ndofs Fixed cell node count, or CBCD_ALL_CELL_DOFS for variable node counts.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">fixed_ndofs</span><span class="o">&gt;</span>
+<span class="kr">inline</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">CBCD_MIN_WAVES_PER_EU</span><span class="w"> </span><span class="o">=</span>
+<span class="w">  </span><span class="n">fixed_ndofs</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">CBCD_ALL_CELL_DOFS</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">CBCD_ALL_COUNTS_MIN_WAVES_PER_EU</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+
+<span class="c1">/// Dynamic shared memory requested by the fused sweep in bytes.</span>
+<span class="kr">inline</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">CBCD_DYNAMIC_SHARED_BYTES</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Check the offsets and size allowance for by-value kernel arguments.</span>
+<span class="cm"> * - If `__NVCC__` or `__HIPCC__` is defined, the launch metadata follows the execution index.</span>
+<span class="cm"> * - Otherwise, the launch metadata pointer comes first.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \tparam Launch Launch metadata type.</span>
+<span class="cm"> * \return True if the argument layout satisfies the backend contract.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">Launch</span><span class="o">&gt;</span>
+<span class="k">constexpr</span><span class="w"> </span><span class="kt">bool</span>
+<span class="n">IsCBCDExplicitArgumentLayoutValid</span><span class="p">()</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">using</span><span class="w"> </span><span class="n">Explicit</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">CBCD_ExplicitArguments</span><span class="o">&lt;</span><span class="n">Launch</span><span class="o">&gt;</span><span class="p">;</span>
+<span class="cp">#if defined(__NVCC__) || defined(__HIPCC__)</span>
+<span class="w">  </span><span class="k">constexpr</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">launch_offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">alignof</span><span class="p">(</span><span class="n">Launch</span><span class="p">);</span>
+<span class="cp">#else</span>
+<span class="w">  </span><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">launch_offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="cp">#endif</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">is_standard_layout_v</span><span class="o">&lt;</span><span class="n">Explicit</span><span class="o">&gt;</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">is_trivially_copyable_v</span><span class="o">&lt;</span><span class="n">Explicit</span><span class="o">&gt;</span><span class="w"> </span><span class="k">and</span>
+<span class="w">         </span><span class="n">offsetof</span><span class="p">(</span><span class="n">Explicit</span><span class="p">,</span><span class="w"> </span><span class="n">launch</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">launch_offset</span><span class="w"> </span><span class="k">and</span>
+<span class="w">         </span><span class="n">offsetof</span><span class="p">(</span><span class="n">Explicit</span><span class="p">,</span><span class="w"> </span><span class="n">arguments</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">launch_offset</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">Explicit</span><span class="o">::</span><span class="n">launch</span><span class="p">)</span><span class="w"> </span><span class="k">and</span>
+<span class="w">         </span><span class="k">sizeof</span><span class="p">(</span><span class="n">Explicit</span><span class="p">)</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="k">sizeof</span><span class="p">(</span><span class="n">Explicit</span><span class="o">::</span><span class="n">launch</span><span class="p">)</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">CBCD_OTHER_PARAMETER_ALLOWANCE</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="k">static_assert</span><span class="p">(</span><span class="n">IsCBCDExplicitArgumentLayoutValid</span><span class="o">&lt;</span><span class="n">CBCD_LaunchClass</span><span class="o">&lt;</span><span class="mi">0</span><span class="o">&gt;&gt;</span><span class="p">()</span><span class="w"> </span><span class="k">and</span>
+<span class="w">                </span><span class="n">IsCBCDExplicitArgumentLayoutValid</span><span class="o">&lt;</span><span class="n">CBCD_LaunchClass</span><span class="o">&lt;</span><span class="mi">1</span><span class="o">&gt;&gt;</span><span class="p">(),</span>
+<span class="w">              </span><span class="s">"Device CBC's explicit kernel arguments do not match their allowance."</span><span class="p">);</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Borrow launch metadata for this kernel invocation.</span>
+<span class="cm"> * The metadata can follow the execution index in the kernel arguments.</span>
+<span class="cm"> * - If `__HIP_DEVICE_COMPILE__` and `__AMDGCN__` are defined, the result points to the kernel</span>
+<span class="cm"> *   argument segment.</span>
+<span class="cm"> * - Otherwise, the result is the given pointer.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \tparam Launch Launch metadata type.</span>
+<span class="cm"> * \param launch Address of the launch parameter of the kernel.</span>
+<span class="cm"> * \return Launch metadata, valid during the kernel invocation.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">Launch</span><span class="o">&gt;</span>
+<span class="n">__CRB_DEVICE_FUNC__</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">Launch</span><span class="o">*</span>
+<span class="n">GetKernelLaunch</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Launch</span><span class="o">*</span><span class="w"> </span><span class="n">launch</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">static_assert</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">is_trivially_copyable_v</span><span class="o">&lt;</span><span class="n">Launch</span><span class="o">&gt;</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">is_standard_layout_v</span><span class="o">&lt;</span><span class="n">Launch</span><span class="o">&gt;</span><span class="p">);</span>
+<span class="cp">#if defined(__HIP_DEVICE_COMPILE__) &amp;&amp; defined(__AMDGCN__)</span>
+<span class="w">  </span><span class="c1">// Read the kernel arguments in place, without a copy per thread.</span>
+<span class="w">  </span><span class="k">constexpr</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">offsetof</span><span class="p">(</span><span class="n">CBCD_ExplicitArguments</span><span class="o">&lt;</span><span class="n">Launch</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="n">launch</span><span class="p">);</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="k">reinterpret_cast</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">Launch</span><span class="o">*&gt;</span><span class="p">(</span>
+<span class="w">    </span><span class="k">reinterpret_cast</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">char</span><span class="o">*&gt;</span><span class="p">(</span><span class="n">__builtin_amdgcn_kernarg_segment_ptr</span><span class="p">())</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">offset</span><span class="p">);</span>
+<span class="cp">#else</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">launch</span><span class="p">;</span>
+<span class="cp">#endif</span>
+<span class="p">}</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Sweep the work assigned to one block of the fused batch.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \tparam Launch Launch metadata type.</span>
+<span class="cm"> * \tparam fixed_ndofs Fixed cell node count, or CBCD_ALL_CELL_DOFS for variable node counts.</span>
+<span class="cm"> * \tparam row_shape Cell shape of the row sweep, or GHOST for no row sweep.</span>
+<span class="cm"> * \tparam packed_rows See SweepRows.</span>
+<span class="cm"> * \tparam max_ndofs Maximum cell node count for the kernel.</span>
+<span class="cm"> * \tparam time_dependent Whether to solve a theta stage of a time step.</span>
+<span class="cm"> * \param index Backend-provided launch index.</span>
+<span class="cm"> * \param launch Read-only metadata for the fused launch.</span>
+<span class="cm"> * \param arguments Device arguments indexed by angle set.</span>
+<span class="cm"> * \param block_idx Block index of the work to sweep.</span>
+<span class="cm"> * \param thread_idx Thread index within that block.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">Launch</span><span class="p">,</span>
+<span class="w">          </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">fixed_ndofs</span><span class="p">,</span>
+<span class="w">          </span><span class="n">CellType</span><span class="w"> </span><span class="n">row_shape</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">CellType</span><span class="o">::</span><span class="n">GHOST</span><span class="p">,</span>
+<span class="w">          </span><span class="kt">bool</span><span class="w"> </span><span class="n">packed_rows</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">,</span>
+<span class="w">          </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">max_ndofs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">LBSProblem</span><span class="o">::</span><span class="n">max_dofs_gpu</span><span class="p">,</span>
+<span class="w">          </span><span class="kt">bool</span><span class="w"> </span><span class="n">time_dependent</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="o">&gt;</span>
+<span class="n">__CRB_DEVICE_FUNC__</span><span class="w"> </span><span class="kt">void</span>
+<span class="n">CBCDSweepBlock</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">crb</span><span class="o">::</span><span class="n">Index</span><span class="o">&amp;</span><span class="w"> </span><span class="n">index</span><span class="p">,</span>
+<span class="w">               </span><span class="k">const</span><span class="w"> </span><span class="n">Launch</span><span class="o">&amp;</span><span class="w"> </span><span class="n">launch</span><span class="p">,</span>
+<span class="w">               </span><span class="k">const</span><span class="w"> </span><span class="n">Arguments</span><span class="o">&lt;</span><span class="n">SweepKind</span><span class="o">::</span><span class="n">CBC</span><span class="o">&gt;*</span><span class="w"> </span><span class="n">__restrict__</span><span class="w"> </span><span class="n">arguments</span><span class="p">,</span>
+<span class="w">               </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">block_idx</span><span class="p">,</span>
+<span class="w">               </span><span class="k">const</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">thread_idx</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">constexpr</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">row_streamed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">row_shape</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">CellType</span><span class="o">::</span><span class="n">GHOST</span><span class="p">;</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="p">[</span><span class="n">slot_idx</span><span class="p">,</span><span class="w"> </span><span class="n">block</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">GetCBCDSlotBlock</span><span class="p">(</span><span class="n">launch</span><span class="p">,</span><span class="w"> </span><span class="n">block_idx</span><span class="p">);</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">slot</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">launch</span><span class="p">.</span><span class="n">GetSlot</span><span class="p">(</span><span class="n">slot_idx</span><span class="p">);</span>
+<span class="w">  </span><span class="k">auto</span><span class="w"> </span><span class="n">args</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">arguments</span><span class="p">[</span><span class="n">slot</span><span class="p">.</span><span class="n">angle_set_id</span><span class="p">];</span>
+<span class="w">  </span><span class="c1">// A row tile holds groups of one direction. The other kernels treat all directions and groups of</span>
+<span class="w">  </span><span class="c1">// a cell as one range.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">stride</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;</span><span class="p">(</span><span class="n">args</span><span class="p">.</span><span class="n">flud_data</span><span class="p">.</span><span class="n">stride_size</span><span class="p">);</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">tile_range</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">row_streamed</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">args</span><span class="p">.</span><span class="n">groupset_size</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">stride</span><span class="p">;</span>
+<span class="w">  </span><span class="n">RowTileLane</span><span class="w"> </span><span class="n">lane</span><span class="w"> </span><span class="o">=</span>
+<span class="w">    </span><span class="n">GetRowTileLane</span><span class="p">(</span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;</span><span class="p">(</span><span class="n">block</span><span class="p">),</span>
+<span class="w">                   </span><span class="n">thread_idx</span><span class="p">,</span>
+<span class="w">                   </span><span class="n">row_streamed</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="k">not</span><span class="w"> </span><span class="n">packed_rows</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">ROW_WAVE_SIZE</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">slot</span><span class="p">.</span><span class="n">tile_width</span><span class="p">,</span>
+<span class="w">                   </span><span class="n">tile_range</span><span class="p">,</span>
+<span class="w">                   </span><span class="n">row_streamed</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">stride</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">args</span><span class="p">.</span><span class="n">groupset_size</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">not</span><span class="w"> </span><span class="n">lane</span><span class="p">.</span><span class="n">SelectCell</span><span class="p">(</span><span class="n">slot</span><span class="p">.</span><span class="n">num_cells</span><span class="p">,</span><span class="w"> </span><span class="n">tile_range</span><span class="p">,</span><span class="w"> </span><span class="n">packed_rows</span><span class="p">))</span>
+<span class="w">    </span><span class="k">return</span><span class="p">;</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="p">(</span><span class="k">not</span><span class="w"> </span><span class="n">row_streamed</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">lane</span><span class="p">.</span><span class="n">group</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="n">stride</span><span class="p">)</span>
+<span class="w">      </span><span class="k">return</span><span class="p">;</span>
+<span class="w">    </span><span class="n">lane</span><span class="p">.</span><span class="n">angle</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">lane</span><span class="p">.</span><span class="n">group</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">args</span><span class="p">.</span><span class="n">groupset_size</span><span class="p">;</span>
+<span class="w">    </span><span class="n">lane</span><span class="p">.</span><span class="n">group</span><span class="w"> </span><span class="o">-=</span><span class="w"> </span><span class="n">lane</span><span class="p">.</span><span class="n">angle</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">args</span><span class="p">.</span><span class="n">groupset_size</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">cell_idx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">lane</span><span class="p">.</span><span class="n">cell</span><span class="p">;</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">angle_group_idx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">lane</span><span class="p">.</span><span class="n">angle</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">args</span><span class="p">.</span><span class="n">groupset_size</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">lane</span><span class="p">.</span><span class="n">group</span><span class="p">;</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">has_remote_faces</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">slot</span><span class="p">.</span><span class="n">num_incoming_faces</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">CBCD_LOCAL_ONLY</span><span class="p">;</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="o">*</span><span class="w"> </span><span class="n">entries</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">&amp;</span><span class="n">launch</span><span class="p">.</span><span class="n">words</span><span class="p">[</span><span class="n">slot</span><span class="p">.</span><span class="n">first_entry</span><span class="p">];</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">cell_data</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">entries</span><span class="p">[</span><span class="n">has_remote_faces</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">cell_idx</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">cell_idx</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">2</span><span class="p">];</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">cell_local_idx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">DecodeCBCDCellID</span><span class="p">(</span><span class="n">cell_data</span><span class="p">,</span><span class="w"> </span><span class="n">cell_idx</span><span class="p">,</span><span class="w"> </span><span class="n">has_remote_faces</span><span class="p">);</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">offsets</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">GetCBCDCellOffsets</span><span class="p">(</span><span class="n">entries</span><span class="p">,</span><span class="w"> </span><span class="n">slot</span><span class="p">,</span><span class="w"> </span><span class="n">cell_data</span><span class="p">);</span>
+<span class="w">  </span><span class="n">args</span><span class="p">.</span><span class="n">flud_data</span><span class="p">.</span><span class="n">incoming_payload_offsets</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">offsets</span><span class="p">.</span><span class="n">incoming</span><span class="p">;</span>
+<span class="w">  </span><span class="n">args</span><span class="p">.</span><span class="n">flud_data</span><span class="p">.</span><span class="n">outgoing_payload_offsets</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">offsets</span><span class="p">.</span><span class="n">outgoing</span><span class="p">;</span>
+<span class="w">  </span><span class="n">CellView</span><span class="w"> </span><span class="n">cell</span><span class="p">;</span>
+<span class="w">  </span><span class="n">MeshView</span><span class="w"> </span><span class="nf">mesh</span><span class="p">(</span><span class="n">args</span><span class="p">.</span><span class="n">mesh_data</span><span class="p">);</span>
+<span class="w">  </span><span class="n">mesh</span><span class="p">.</span><span class="n">GetCellView</span><span class="p">(</span><span class="n">cell</span><span class="p">,</span><span class="w"> </span><span class="n">cell_local_idx</span><span class="p">);</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="p">(</span><span class="n">fixed_ndofs</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">CBCD_ALL_CELL_DOFS</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">cell</span><span class="p">.</span><span class="n">num_nodes</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span>
+<span class="w">      </span><span class="k">return</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="w">  </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">cell</span><span class="p">.</span><span class="n">num_nodes</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">fixed_ndofs</span><span class="p">)</span>
+<span class="w">    </span><span class="k">return</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">// Row kernels require a uniform shape. Fixed DOF counts alone do not imply equal face counts.</span>
+<span class="w">  </span><span class="k">auto</span><span class="o">&amp;</span><span class="w"> </span><span class="n">fluds</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">args</span><span class="p">.</span><span class="n">flud_data</span><span class="p">;</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">first_face</span><span class="p">;</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="p">(</span><span class="n">row_streamed</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">static_assert</span><span class="p">(</span><span class="n">fixed_ndofs</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">GetRowShapeTraits</span><span class="o">&lt;</span><span class="n">row_shape</span><span class="o">&gt;</span><span class="p">().</span><span class="n">nodes</span><span class="p">);</span>
+<span class="w">    </span><span class="k">constexpr</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">faces</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">GetRowShapeTraits</span><span class="o">&lt;</span><span class="n">row_shape</span><span class="o">&gt;</span><span class="p">().</span><span class="n">faces</span><span class="p">;</span>
+<span class="w">    </span><span class="n">first_face</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">cell_local_idx</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">faces</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="w">  </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">fluds</span><span class="p">.</span><span class="n">faces_per_cell</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span>
+<span class="w">    </span><span class="n">first_face</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">cell_local_idx</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">fluds</span><span class="p">.</span><span class="n">faces_per_cell</span><span class="p">;</span>
+<span class="w">  </span><span class="k">else</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="n">first_face</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">fluds</span><span class="p">.</span><span class="n">permutations</span><span class="p">[</span><span class="n">cell_local_idx</span><span class="p">]);</span>
+<span class="w">    </span><span class="n">fluds</span><span class="p">.</span><span class="n">permutations</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">mesh</span><span class="p">.</span><span class="n">num_cells</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="w">  </span><span class="n">fluds</span><span class="p">.</span><span class="n">permutations</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">first_face</span><span class="p">;</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="o">*</span><span class="w"> </span><span class="n">cell_edge_data</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">args</span><span class="p">.</span><span class="n">flud_index</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">first_face</span><span class="p">;</span>
+<span class="w">  </span><span class="n">QuadratureView</span><span class="w"> </span><span class="nf">quadrature</span><span class="p">(</span><span class="n">args</span><span class="p">.</span><span class="n">quad_data</span><span class="p">);</span>
+<span class="w">  </span><span class="k">auto</span><span class="w"> </span><span class="n">num_moments</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">quadrature</span><span class="p">.</span><span class="n">num_moments</span><span class="p">;</span>
+<span class="w">  </span><span class="n">DirectionView</span><span class="w"> </span><span class="n">direction</span><span class="p">;</span>
+<span class="w">  </span><span class="n">quadrature</span><span class="p">.</span><span class="n">GetDirectionView</span><span class="p">(</span><span class="n">direction</span><span class="p">,</span><span class="w"> </span><span class="n">args</span><span class="p">.</span><span class="n">directions</span><span class="p">[</span><span class="n">lane</span><span class="p">.</span><span class="n">angle</span><span class="p">]);</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="p">(</span><span class="n">fixed_ndofs</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">CBCD_ALL_CELL_DOFS</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="n">SweepDispatch</span><span class="o">&lt;</span><span class="n">SweepKind</span><span class="o">::</span><span class="n">CBC</span><span class="p">,</span><span class="w"> </span><span class="n">max_ndofs</span><span class="p">,</span><span class="w"> </span><span class="n">time_dependent</span><span class="o">&gt;</span><span class="p">(</span><span class="n">cell</span><span class="p">.</span><span class="n">num_nodes</span><span class="p">,</span>
+<span class="w">                                                             </span><span class="n">args</span><span class="p">,</span>
+<span class="w">                                                             </span><span class="n">cell</span><span class="p">,</span>
+<span class="w">                                                             </span><span class="n">direction</span><span class="p">,</span>
+<span class="w">                                                             </span><span class="n">cell_edge_data</span><span class="p">,</span>
+<span class="w">                                                             </span><span class="n">angle_group_idx</span><span class="p">,</span>
+<span class="w">                                                             </span><span class="n">lane</span><span class="p">.</span><span class="n">group</span><span class="p">,</span>
+<span class="w">                                                             </span><span class="n">num_moments</span><span class="p">);</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="w">  </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="p">(</span><span class="n">row_streamed</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="n">SweepRows</span><span class="o">&lt;</span><span class="n">row_shape</span><span class="p">,</span><span class="w"> </span><span class="n">SweepKind</span><span class="o">::</span><span class="n">CBC</span><span class="p">,</span><span class="w"> </span><span class="n">packed_rows</span><span class="p">,</span><span class="w"> </span><span class="n">time_dependent</span><span class="o">&gt;</span><span class="p">(</span><span class="n">index</span><span class="p">,</span>
+<span class="w">                                                                      </span><span class="n">args</span><span class="p">,</span>
+<span class="w">                                                                      </span><span class="n">cell</span><span class="p">,</span>
+<span class="w">                                                                      </span><span class="n">direction</span><span class="p">,</span>
+<span class="w">                                                                      </span><span class="n">cell_edge_data</span><span class="p">,</span>
+<span class="w">                                                                      </span><span class="n">angle_group_idx</span><span class="p">,</span>
+<span class="w">                                                                      </span><span class="n">lane</span><span class="p">.</span><span class="n">group</span><span class="p">,</span>
+<span class="w">                                                                      </span><span class="n">num_moments</span><span class="p">,</span>
+<span class="w">                                                                      </span><span class="n">slot</span><span class="p">.</span><span class="n">tile_width</span><span class="p">);</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="w">  </span><span class="k">else</span>
+<span class="w">    </span><span class="n">Sweep</span><span class="o">&lt;</span><span class="n">fixed_ndofs</span><span class="p">,</span><span class="w"> </span><span class="n">SweepKind</span><span class="o">::</span><span class="n">CBC</span><span class="p">,</span><span class="w"> </span><span class="n">time_dependent</span><span class="p">,</span><span class="w"> </span><span class="nb">true</span><span class="o">&gt;</span><span class="p">(</span>
+<span class="w">      </span><span class="n">args</span><span class="p">,</span><span class="w"> </span><span class="n">cell</span><span class="p">,</span><span class="w"> </span><span class="n">direction</span><span class="p">,</span><span class="w"> </span><span class="n">cell_edge_data</span><span class="p">,</span><span class="w"> </span><span class="n">angle_group_idx</span><span class="p">,</span><span class="w"> </span><span class="n">lane</span><span class="p">.</span><span class="n">group</span><span class="p">,</span><span class="w"> </span><span class="n">num_moments</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="cp">#if defined(__NVCC__) || defined(__HIPCC__)</span>
+<span class="cm">/**</span>
+<span class="cm"> * Sweep ready cells.</span>
+<span class="cm"> * Each logical block belongs to one slot and covers cells and a tile of angle/group pairs.</span>
+<span class="cm"> * Only available when `__NVCC__` or `__HIPCC__` is defined. A work-group handles one logical block.</span>
+<span class="cm"> *</span>
+<span class="cm"> * The argument table holds the groupset angular-flux pointer for each angle set.</span>
+<span class="cm"> * fixed_ndofs selects a register-resident system for that cell size. Zero dispatches per cell</span>
+<span class="cm"> * through max_ndofs with the occupancy request CBCD_ALL_COUNTS_MIN_WAVES_PER_EU.</span>
+<span class="cm"> * The selected kernel must cover all cells on the rank.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \tparam Launch Launch metadata type.</span>
+<span class="cm"> * \tparam fixed_ndofs Fixed cell node count, or CBCD_ALL_CELL_DOFS for variable node counts.</span>
+<span class="cm"> * \tparam row_shape Cell shape of the row sweep, or GHOST for no row sweep.</span>
+<span class="cm"> * \tparam packed_rows See SweepRows.</span>
+<span class="cm"> * \tparam max_ndofs Maximum cell node count for the kernel.</span>
+<span class="cm"> * \tparam time_dependent Whether to solve a theta stage of a time step.</span>
+<span class="cm"> * \param index Work-group and thread indices.</span>
+<span class="cm"> * \param launch_parameter Launch metadata passed by value.</span>
+<span class="cm"> * \param arguments Rank-local sweep arguments in device memory.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">Launch</span><span class="p">,</span>
+<span class="w">          </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">fixed_ndofs</span><span class="p">,</span>
+<span class="w">          </span><span class="n">CellType</span><span class="w"> </span><span class="n">row_shape</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">CellType</span><span class="o">::</span><span class="n">GHOST</span><span class="p">,</span>
+<span class="w">          </span><span class="kt">bool</span><span class="w"> </span><span class="n">packed_rows</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">,</span>
+<span class="w">          </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">max_ndofs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">LBSProblem</span><span class="o">::</span><span class="n">max_dofs_gpu</span><span class="p">,</span>
+<span class="w">          </span><span class="kt">bool</span><span class="w"> </span><span class="n">time_dependent</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="o">&gt;</span>
+<span class="n">__CRB_GLOBAL_FUNC__</span><span class="w"> </span><span class="kt">void</span>
+<span class="n">CRB_MIN_WAVES_PER_EU</span><span class="p">(</span><span class="n">CBCD_MIN_WAVES_PER_EU</span><span class="o">&lt;</span><span class="n">fixed_ndofs</span><span class="o">&gt;</span><span class="p">)</span><span class="w"> </span><span class="n">CRB_LAUNCH_BOUNDS</span><span class="p">(</span><span class="n">threshold</span><span class="p">)</span>
+<span class="w">  </span><span class="n">CBCDFusedSweepKernel</span><span class="p">(</span><span class="n">crb</span><span class="o">::</span><span class="n">Index</span><span class="w"> </span><span class="n">index</span><span class="p">,</span>
+<span class="w">                       </span><span class="k">const</span><span class="w"> </span><span class="n">CRB_GRID_CONSTANT</span><span class="w"> </span><span class="n">Launch</span><span class="w"> </span><span class="n">launch_parameter</span><span class="p">,</span>
+<span class="w">                       </span><span class="k">const</span><span class="w"> </span><span class="n">Arguments</span><span class="o">&lt;</span><span class="n">SweepKind</span><span class="o">::</span><span class="n">CBC</span><span class="o">&gt;*</span><span class="w"> </span><span class="n">__restrict__</span><span class="w"> </span><span class="n">arguments</span><span class="p">,</span>
+<span class="w">                       </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="cm">/*num_blocks*/</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">Launch</span><span class="o">&amp;</span><span class="w"> </span><span class="n">launch</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="o">*</span><span class="n">GetKernelLaunch</span><span class="p">(</span><span class="o">&amp;</span><span class="n">launch_parameter</span><span class="p">);</span>
+<span class="w">  </span><span class="n">CBCDSweepBlock</span><span class="o">&lt;</span><span class="n">Launch</span><span class="p">,</span><span class="w"> </span><span class="n">fixed_ndofs</span><span class="p">,</span><span class="w"> </span><span class="n">row_shape</span><span class="p">,</span><span class="w"> </span><span class="n">packed_rows</span><span class="p">,</span><span class="w"> </span><span class="n">max_ndofs</span><span class="p">,</span><span class="w"> </span><span class="n">time_dependent</span><span class="o">&gt;</span><span class="p">(</span>
+<span class="w">    </span><span class="n">index</span><span class="p">,</span><span class="w"> </span><span class="n">launch</span><span class="p">,</span><span class="w"> </span><span class="n">arguments</span><span class="p">,</span><span class="w"> </span><span class="n">index</span><span class="p">.</span><span class="n">get_group</span><span class="o">&lt;</span><span class="mi">0</span><span class="o">&gt;</span><span class="p">(),</span><span class="w"> </span><span class="n">index</span><span class="p">.</span><span class="n">get_local_id</span><span class="o">&lt;</span><span class="mi">0</span><span class="o">&gt;</span><span class="p">());</span>
+<span class="p">}</span>
+<span class="cp">#else</span>
+<span class="cm">/**</span>
+<span class="cm"> * Sweep ready cells.</span>
+<span class="cm"> * Each logical block belongs to one slot and covers cells and a tile of angle/group pairs.</span>
+<span class="cm"> * Only available when neither `__NVCC__` nor `__HIPCC__` is defined. A work-group strides over</span>
+<span class="cm"> * logical blocks and reads the launch metadata from device memory.</span>
+<span class="cm"> *</span>
+<span class="cm"> * The argument table holds the groupset angular-flux pointer for each angle set.</span>
+<span class="cm"> * fixed_ndofs selects a register-resident system for that cell size. Zero dispatches per cell</span>
+<span class="cm"> * through max_ndofs.</span>
+<span class="cm"> * The selected kernel must cover all cells on the rank.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \tparam Launch Launch metadata type.</span>
+<span class="cm"> * \tparam fixed_ndofs Fixed cell node count, or CBCD_ALL_CELL_DOFS for variable node counts.</span>
+<span class="cm"> * \tparam row_shape Cell shape of the row sweep, or GHOST for no row sweep.</span>
+<span class="cm"> * \tparam packed_rows See SweepRows.</span>
+<span class="cm"> * \tparam max_ndofs Maximum cell node count for the kernel.</span>
+<span class="cm"> * \tparam time_dependent Whether to solve a theta stage of a time step.</span>
+<span class="cm"> * \param index Work-group and thread indices.</span>
+<span class="cm"> * \param launch Launch metadata in device memory.</span>
+<span class="cm"> * \param arguments Rank-local sweep arguments in device memory.</span>
+<span class="cm"> * \param num_blocks Number of logical blocks in the launch.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">Launch</span><span class="p">,</span>
+<span class="w">          </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">fixed_ndofs</span><span class="p">,</span>
+<span class="w">          </span><span class="n">CellType</span><span class="w"> </span><span class="n">row_shape</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">CellType</span><span class="o">::</span><span class="n">GHOST</span><span class="p">,</span>
+<span class="w">          </span><span class="kt">bool</span><span class="w"> </span><span class="n">packed_rows</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">,</span>
+<span class="w">          </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">max_ndofs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">LBSProblem</span><span class="o">::</span><span class="n">max_dofs_gpu</span><span class="p">,</span>
+<span class="w">          </span><span class="kt">bool</span><span class="w"> </span><span class="n">time_dependent</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="o">&gt;</span>
+<span class="n">__CRB_GLOBAL_FUNC__</span><span class="w"> </span><span class="kt">void</span>
+<span class="n">CBCDFusedSweepKernel</span><span class="p">(</span><span class="n">crb</span><span class="o">::</span><span class="n">Index</span><span class="w"> </span><span class="n">index</span><span class="p">,</span>
+<span class="w">                     </span><span class="k">const</span><span class="w"> </span><span class="n">Launch</span><span class="o">*</span><span class="w"> </span><span class="n">launch</span><span class="p">,</span>
+<span class="w">                     </span><span class="k">const</span><span class="w"> </span><span class="n">Arguments</span><span class="o">&lt;</span><span class="n">SweepKind</span><span class="o">::</span><span class="n">CBC</span><span class="o">&gt;*</span><span class="w"> </span><span class="n">arguments</span><span class="p">,</span>
+<span class="w">                     </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">num_blocks</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="n">CBCDGridStride</span><span class="p">(</span>
+<span class="w">    </span><span class="n">index</span><span class="p">,</span>
+<span class="w">    </span><span class="n">num_blocks</span><span class="p">,</span>
+<span class="w">    </span><span class="p">[</span><span class="o">=</span><span class="p">](</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">block_idx</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">thread_idx</span><span class="p">)</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="n">CBCDSweepBlock</span><span class="o">&lt;</span><span class="n">Launch</span><span class="p">,</span><span class="w"> </span><span class="n">fixed_ndofs</span><span class="p">,</span><span class="w"> </span><span class="n">row_shape</span><span class="p">,</span><span class="w"> </span><span class="n">packed_rows</span><span class="p">,</span><span class="w"> </span><span class="n">max_ndofs</span><span class="p">,</span><span class="w"> </span><span class="n">time_dependent</span><span class="o">&gt;</span><span class="p">(</span>
+<span class="w">        </span><span class="n">index</span><span class="p">,</span><span class="w"> </span><span class="o">*</span><span class="n">launch</span><span class="p">,</span><span class="w"> </span><span class="n">arguments</span><span class="p">,</span><span class="w"> </span><span class="n">block_idx</span><span class="p">,</span><span class="w"> </span><span class="n">thread_idx</span><span class="p">);</span>
+<span class="w">      </span><span class="k">if</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="p">(</span><span class="n">row_shape</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">CellType</span><span class="o">::</span><span class="n">GHOST</span><span class="p">)</span>
+<span class="w">        </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">num_blocks</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">block_idx</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">index</span><span class="p">.</span><span class="n">get_group_range</span><span class="o">&lt;</span><span class="mi">0</span><span class="o">&gt;</span><span class="p">())</span>
+<span class="w">          </span><span class="n">index</span><span class="p">.</span><span class="n">sync_sub_group</span><span class="p">();</span>
+<span class="w">    </span><span class="p">});</span>
+<span class="p">}</span>
+<span class="cp">#endif</span>
+
+<span class="cp">#if defined(__NVCC__) || defined(__HIPCC__)</span>
+<span class="cm">/**</span>
+<span class="cm"> * Parameter types of a kernel, after the compiler drops top-level qualifiers.</span>
+<span class="cm"> * Only available when `__NVCC__` or `__HIPCC__` is defined.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \tparam Kernel Kernel function pointer type.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">Kernel</span><span class="o">&gt;</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">CBCDKernelParameters</span><span class="p">;</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Parameter types of a kernel function pointer.</span>
+<span class="cm"> * Only available when `__NVCC__` or `__HIPCC__` is defined.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \tparam Parameters Kernel parameter types.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="p">...</span><span class="w"> </span><span class="n">Parameters</span><span class="o">&gt;</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">CBCDKernelParameters</span><span class="o">&lt;</span><span class="kt">void</span><span class="w"> </span><span class="p">(</span><span class="o">*</span><span class="p">)(</span><span class="n">Parameters</span><span class="p">...)</span><span class="o">&gt;</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">using</span><span class="w"> </span><span class="n">Type</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">tuple</span><span class="o">&lt;</span><span class="n">Parameters</span><span class="p">...</span><span class="o">&gt;</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Check that CBCD_ExplicitArguments mirrors the kernel parameters.</span>
+<span class="cm"> * The mirror must list the real kernel parameters in order.</span>
+<span class="cm"> * The layout checks above and the kernarg read of GetKernelLaunch depend on it.</span>
+<span class="cm"> * Only available when `__NVCC__` or `__HIPCC__` is defined.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \tparam Launch Launch metadata type.</span>
+<span class="cm"> * \return True if the kernel parameters have the expected types and order.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">Launch</span><span class="o">&gt;</span>
+<span class="k">constexpr</span><span class="w"> </span><span class="kt">bool</span>
+<span class="n">IsCBCDKernelSignatureMirrored</span><span class="p">()</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">using</span><span class="w"> </span><span class="n">Actual</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">CBCDKernelParameters</span><span class="o">&lt;</span><span class="k">decltype</span><span class="p">(</span><span class="o">&amp;</span><span class="n">CBCDFusedSweepKernel</span><span class="o">&lt;</span><span class="n">Launch</span><span class="p">,</span><span class="w"> </span><span class="mi">0</span><span class="o">&gt;</span><span class="p">)</span><span class="o">&gt;::</span><span class="n">Type</span><span class="p">;</span>
+<span class="w">  </span><span class="k">using</span><span class="w"> </span><span class="n">Mirror</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">tuple</span><span class="o">&lt;</span><span class="n">crb</span><span class="o">::</span><span class="n">Index</span><span class="p">,</span><span class="w"> </span><span class="n">Launch</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">Arguments</span><span class="o">&lt;</span><span class="n">SweepKind</span><span class="o">::</span><span class="n">CBC</span><span class="o">&gt;*</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;</span><span class="p">;</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">is_same_v</span><span class="o">&lt;</span><span class="n">Actual</span><span class="p">,</span><span class="w"> </span><span class="n">Mirror</span><span class="o">&gt;</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="k">static_assert</span><span class="p">(</span><span class="n">IsCBCDKernelSignatureMirrored</span><span class="o">&lt;</span><span class="n">CBCD_LaunchClass</span><span class="o">&lt;</span><span class="mi">0</span><span class="o">&gt;&gt;</span><span class="p">()</span><span class="w"> </span><span class="k">and</span>
+<span class="w">                </span><span class="n">IsCBCDKernelSignatureMirrored</span><span class="o">&lt;</span><span class="n">CBCD_LaunchClass</span><span class="o">&lt;</span><span class="mi">1</span><span class="o">&gt;&gt;</span><span class="p">(),</span>
+<span class="w">              </span><span class="s">"Update CBCD_ExplicitArguments when the device CBC kernel parameters change."</span><span class="p">);</span>
+<span class="cp">#endif</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Query the occupancy of a by-value CBCD sweep kernel.</span>
+<span class="cm"> * - If `__NVCC__` or `__HIPCC__` is defined, query the compiled kernel.</span>
+<span class="cm"> * - Otherwise, return zero.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \tparam launch_class Launch metadata class index.</span>
+<span class="cm"> * \tparam fixed_ndofs Fixed cell node count, or CBCD_ALL_CELL_DOFS for variable node counts.</span>
+<span class="cm"> * \tparam max_ndofs Maximum cell node count for the kernel.</span>
+<span class="cm"> * \tparam time_dependent Whether to solve a theta stage of a time step.</span>
+<span class="cm"> * \tparam row_shape Cell shape of the packed row sweep, or GHOST for no row sweep.</span>
+<span class="cm"> * \param shared_bytes Dynamic shared memory of one block, in bytes.</span>
+<span class="cm"> * \return Resident blocks per compute unit. Zero for an unused launch class, and on SYCL, which</span>
+<span class="cm"> *         has no query for them.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">launch_class</span><span class="p">,</span>
+<span class="w">          </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">fixed_ndofs</span><span class="p">,</span>
+<span class="w">          </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">max_ndofs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">LBSProblem</span><span class="o">::</span><span class="n">max_dofs_gpu</span><span class="p">,</span>
+<span class="w">          </span><span class="kt">bool</span><span class="w"> </span><span class="n">time_dependent</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">,</span>
+<span class="w">          </span><span class="n">CellType</span><span class="w"> </span><span class="n">row_shape</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">CellType</span><span class="o">::</span><span class="n">GHOST</span><span class="o">&gt;</span>
+<span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span>
+<span class="n">GetCBCDResidentBlocksAs</span><span class="p">([[</span><span class="na">maybe_unused</span><span class="p">]]</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">shared_bytes</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="cp">#if defined(__NVCC__) || defined(__HIPCC__)</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="p">(</span><span class="n">IsCBCDLaunchClassUsed</span><span class="p">(</span><span class="n">launch_class</span><span class="p">))</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">crb</span><span class="o">::</span><span class="n">get_resident_blocks</span><span class="o">&lt;&amp;</span><span class="n">CBCDFusedSweepKernel</span><span class="o">&lt;</span><span class="n">CBCD_LaunchClass</span><span class="o">&lt;</span><span class="n">launch_class</span><span class="o">&gt;</span><span class="p">,</span>
+<span class="w">                                                          </span><span class="n">fixed_ndofs</span><span class="p">,</span>
+<span class="w">                                                          </span><span class="n">row_shape</span><span class="p">,</span>
+<span class="w">                                                          </span><span class="n">row_shape</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">CellType</span><span class="o">::</span><span class="n">GHOST</span><span class="p">,</span>
+<span class="w">                                                          </span><span class="n">max_ndofs</span><span class="p">,</span>
+<span class="w">                                                          </span><span class="n">time_dependent</span><span class="o">&gt;&gt;</span><span class="p">(</span><span class="n">threshold</span><span class="p">,</span><span class="w"> </span><span class="n">shared_bytes</span><span class="p">);</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="cp">#endif</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Submit a fused CBCD sweep kernel on the stream of the owning worker.</span>
+<span class="cm"> * Launch metadata passed by value is copied on submission. For a device pointer, the lane</span>
+<span class="cm"> * retains the metadata until completion. Keep the argument and pointer tables and the buffers</span>
+<span class="cm"> * they reference alive until the stream finishes in either case.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \tparam Launch Launch metadata type.</span>
+<span class="cm"> * \tparam fixed_ndofs Fixed cell node count, or CBCD_ALL_CELL_DOFS for variable node counts.</span>
+<span class="cm"> * \tparam row_shape Cell shape of the row sweep, or GHOST for no row sweep.</span>
+<span class="cm"> * \tparam packed_rows See SweepRows.</span>
+<span class="cm"> * \tparam max_ndofs Maximum cell node count for the kernel.</span>
+<span class="cm"> * \tparam time_dependent Whether to solve a theta stage of a time step.</span>
+<span class="cm"> * \param launch Batch metadata for the kernel.</span>
+<span class="cm"> * \param arguments Device arguments indexed by angle set.</span>
+<span class="cm"> * \param stream Lane stream and launch configuration.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">Launch</span><span class="p">,</span>
+<span class="w">          </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">fixed_ndofs</span><span class="p">,</span>
+<span class="w">          </span><span class="n">CellType</span><span class="w"> </span><span class="n">row_shape</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">CellType</span><span class="o">::</span><span class="n">GHOST</span><span class="p">,</span>
+<span class="w">          </span><span class="kt">bool</span><span class="w"> </span><span class="n">packed_rows</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">,</span>
+<span class="w">          </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">max_ndofs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">LBSProblem</span><span class="o">::</span><span class="n">max_dofs_gpu</span><span class="p">,</span>
+<span class="w">          </span><span class="kt">bool</span><span class="w"> </span><span class="n">time_dependent</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="o">&gt;</span>
+<span class="kt">void</span>
+<span class="n">LaunchCBCDFusedSweep</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Launch</span><span class="o">&amp;</span><span class="w"> </span><span class="n">launch</span><span class="p">,</span>
+<span class="w">                     </span><span class="k">const</span><span class="w"> </span><span class="n">Arguments</span><span class="o">&lt;</span><span class="n">SweepKind</span><span class="o">::</span><span class="n">CBC</span><span class="o">&gt;*</span><span class="w"> </span><span class="n">arguments</span><span class="p">,</span>
+<span class="w">                     </span><span class="n">CBCD_LaunchStream</span><span class="o">&amp;</span><span class="w"> </span><span class="n">stream</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="n">assert</span><span class="p">(</span><span class="n">launch</span><span class="p">.</span><span class="n">num_slots</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">num_blocks</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">launch</span><span class="p">.</span><span class="n">GetSlotBlockEnd</span><span class="p">(</span><span class="n">launch</span><span class="p">.</span><span class="n">num_slots</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">);</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">crb</span><span class="o">::</span><span class="n">Dim3</span><span class="w"> </span><span class="nf">block_size</span><span class="p">(</span><span class="n">threshold</span><span class="p">);</span>
+<span class="cp">#if defined(__NVCC__) || defined(__HIPCC__)</span>
+<span class="w">  </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">shared_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">CBCD_DYNAMIC_SHARED_BYTES</span><span class="p">;</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="p">(</span><span class="n">packed_rows</span><span class="p">)</span>
+<span class="w">    </span><span class="n">shared_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">GetRowSharedBytes</span><span class="o">&lt;</span><span class="n">row_shape</span><span class="p">,</span><span class="w"> </span><span class="n">packed_rows</span><span class="o">&gt;</span><span class="p">(</span><span class="n">launch</span><span class="p">.</span><span class="n">GetSlot</span><span class="p">(</span><span class="mi">0</span><span class="p">).</span><span class="n">tile_width</span><span class="p">);</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">crb</span><span class="o">::</span><span class="n">Dim3</span><span class="w"> </span><span class="nf">grid_size</span><span class="p">(</span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;</span><span class="p">(</span><span class="n">num_blocks</span><span class="p">));</span>
+<span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">KernelLauncher</span><span class="o">&lt;</span>
+<span class="w">    </span><span class="n">CBCDFusedSweepKernel</span><span class="o">&lt;</span><span class="n">Launch</span><span class="p">,</span><span class="w"> </span><span class="n">fixed_ndofs</span><span class="p">,</span><span class="w"> </span><span class="n">row_shape</span><span class="p">,</span><span class="w"> </span><span class="n">packed_rows</span><span class="p">,</span><span class="w"> </span><span class="n">max_ndofs</span><span class="p">,</span><span class="w"> </span><span class="n">time_dependent</span><span class="o">&gt;&gt;</span><span class="p">(</span>
+<span class="w">    </span><span class="n">grid_size</span><span class="p">,</span><span class="w"> </span><span class="n">block_size</span><span class="p">,</span><span class="w"> </span><span class="n">shared_bytes</span><span class="p">,</span><span class="w"> </span><span class="n">stream</span><span class="p">)</span>
+<span class="w">    </span><span class="p">.</span><span class="n">launch_checked</span><span class="p">(</span><span class="n">launch</span><span class="p">,</span><span class="w"> </span><span class="n">arguments</span><span class="p">,</span><span class="w"> </span><span class="n">num_blocks</span><span class="p">);</span>
+<span class="cp">#else</span>
+<span class="w">  </span><span class="k">static_assert</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">is_same_v</span><span class="o">&lt;</span><span class="n">Launch</span><span class="p">,</span><span class="w"> </span><span class="n">CBCD_Launch</span><span class="o">&gt;</span><span class="p">);</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">crb</span><span class="o">::</span><span class="n">Dim3</span><span class="w"> </span><span class="nf">grid_size</span><span class="p">(</span>
+<span class="w">    </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">min</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">num_blocks</span><span class="p">,</span><span class="w"> </span><span class="n">stream</span><span class="p">.</span><span class="n">grid_blocks</span><span class="p">)));</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">shared_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">CBCD_DYNAMIC_SHARED_BYTES</span><span class="p">;</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="p">(</span><span class="n">row_shape</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">CellType</span><span class="o">::</span><span class="n">GHOST</span><span class="p">)</span>
+<span class="w">    </span><span class="n">shared_bytes</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">GetRowSharedBytes</span><span class="o">&lt;</span><span class="n">row_shape</span><span class="p">,</span><span class="w"> </span><span class="n">packed_rows</span><span class="o">&gt;</span><span class="p">(</span>
+<span class="w">      </span><span class="n">packed_rows</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">launch</span><span class="p">.</span><span class="n">GetSlot</span><span class="p">(</span><span class="mi">0</span><span class="p">).</span><span class="n">tile_width</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">ROW_WAVE_SIZE</span><span class="p">);</span>
+<span class="w">  </span><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">sub_group_size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">row_shape</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">CellType</span><span class="o">::</span><span class="n">GHOST</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">ROW_WAVE_SIZE</span><span class="p">;</span>
+<span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">KernelLauncher</span><span class="o">&lt;</span>
+<span class="w">    </span><span class="n">CBCDFusedSweepKernel</span><span class="o">&lt;</span><span class="n">Launch</span><span class="p">,</span><span class="w"> </span><span class="n">fixed_ndofs</span><span class="p">,</span><span class="w"> </span><span class="n">row_shape</span><span class="p">,</span><span class="w"> </span><span class="n">packed_rows</span><span class="p">,</span><span class="w"> </span><span class="n">max_ndofs</span><span class="p">,</span><span class="w"> </span><span class="n">time_dependent</span><span class="o">&gt;</span><span class="p">,</span>
+<span class="w">    </span><span class="n">sub_group_size</span><span class="o">&gt;</span><span class="p">(</span><span class="n">grid_size</span><span class="p">,</span><span class="w"> </span><span class="n">block_size</span><span class="p">,</span><span class="w"> </span><span class="n">shared_bytes</span><span class="p">,</span><span class="w"> </span><span class="n">stream</span><span class="p">.</span><span class="n">queue</span><span class="p">)(</span>
+<span class="w">    </span><span class="n">stream</span><span class="p">.</span><span class="n">metadata</span><span class="p">,</span><span class="w"> </span><span class="n">arguments</span><span class="p">,</span><span class="w"> </span><span class="n">num_blocks</span><span class="p">);</span>
+<span class="cp">#endif</span>
+<span class="p">}</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Launch using a size class that fits the metadata.</span>
+<span class="cm"> * Keep each all-counts kernel in its own translation unit so sweep dispatch can inline its</span>
+<span class="cm"> * arguments. Compile fixed-DOF kernels separately to isolate register allocation from the</span>
+<span class="cm"> * all-counts kernels.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \tparam launch_class Launch metadata class index.</span>
+<span class="cm"> * \tparam fixed_ndofs Fixed cell node count, or CBCD_ALL_CELL_DOFS for variable node counts.</span>
+<span class="cm"> * \tparam row_shape Cell shape of the row sweep, or GHOST for no row sweep.</span>
+<span class="cm"> * \tparam packed_rows See SweepRows.</span>
+<span class="cm"> * \tparam max_ndofs Maximum cell node count for the kernel.</span>
+<span class="cm"> * \tparam time_dependent Whether to solve a theta stage of a time step.</span>
+<span class="cm"> * \param launch Batch metadata for the kernel.</span>
+<span class="cm"> * \param arguments Device arguments indexed by angle set.</span>
+<span class="cm"> * \param stream Lane stream and launch configuration.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">launch_class</span><span class="p">,</span>
+<span class="w">          </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">fixed_ndofs</span><span class="p">,</span>
+<span class="w">          </span><span class="n">CellType</span><span class="w"> </span><span class="n">row_shape</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">CellType</span><span class="o">::</span><span class="n">GHOST</span><span class="p">,</span>
+<span class="w">          </span><span class="kt">bool</span><span class="w"> </span><span class="n">packed_rows</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">,</span>
+<span class="w">          </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">max_ndofs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">LBSProblem</span><span class="o">::</span><span class="n">max_dofs_gpu</span><span class="p">,</span>
+<span class="w">          </span><span class="kt">bool</span><span class="w"> </span><span class="n">time_dependent</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="o">&gt;</span>
+<span class="kt">void</span>
+<span class="n">LaunchCBCDFusedSweepAs</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">CBCD_Launch</span><span class="o">&amp;</span><span class="w"> </span><span class="n">launch</span><span class="p">,</span>
+<span class="w">                       </span><span class="k">const</span><span class="w"> </span><span class="n">Arguments</span><span class="o">&lt;</span><span class="n">SweepKind</span><span class="o">::</span><span class="n">CBC</span><span class="o">&gt;*</span><span class="w"> </span><span class="n">arguments</span><span class="p">,</span>
+<span class="w">                       </span><span class="n">CBCD_LaunchStream</span><span class="o">&amp;</span><span class="w"> </span><span class="n">stream</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">Submit</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="o">&amp;</span><span class="p">](</span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="o">&amp;</span><span class="w"> </span><span class="n">batch</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="n">LaunchCBCDFusedSweep</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">remove_cvref_t</span><span class="o">&lt;</span><span class="k">decltype</span><span class="p">(</span><span class="n">batch</span><span class="p">)</span><span class="o">&gt;</span><span class="p">,</span>
+<span class="w">                         </span><span class="n">fixed_ndofs</span><span class="p">,</span>
+<span class="w">                         </span><span class="n">row_shape</span><span class="p">,</span>
+<span class="w">                         </span><span class="n">packed_rows</span><span class="p">,</span>
+<span class="w">                         </span><span class="n">max_ndofs</span><span class="p">,</span>
+<span class="w">                         </span><span class="n">time_dependent</span><span class="o">&gt;</span><span class="p">(</span><span class="n">batch</span><span class="p">,</span><span class="w"> </span><span class="n">arguments</span><span class="p">,</span><span class="w"> </span><span class="n">stream</span><span class="p">);</span>
+<span class="w">  </span><span class="p">};</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="p">(</span><span class="n">launch_class</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">CBCD_NUM_LAUNCH_CLASSES</span><span class="p">)</span>
+<span class="w">    </span><span class="n">Submit</span><span class="p">(</span><span class="n">launch</span><span class="p">);</span>
+<span class="w">  </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="p">(</span><span class="n">IsCBCDLaunchClassUsed</span><span class="p">(</span><span class="n">launch_class</span><span class="p">))</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="n">CBCD_LaunchClass</span><span class="o">&lt;</span><span class="n">launch_class</span><span class="o">&gt;</span><span class="w"> </span><span class="n">sized</span><span class="p">;</span>
+<span class="w">    </span><span class="n">sized</span><span class="p">.</span><span class="n">CopyUsed</span><span class="p">(</span><span class="n">launch</span><span class="p">);</span>
+<span class="w">    </span><span class="n">Submit</span><span class="p">(</span><span class="n">sized</span><span class="p">);</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+
+<span class="c1">/// Host entry points for the selected runtime DOF range and metadata size.</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">CBCDRangeKernel</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="c1">/// Launch function of the kernel.</span>
+<span class="w">  </span><span class="n">CBCD_LaunchFunction</span><span class="w"> </span><span class="n">launch</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Query for the resident blocks per compute unit (see GetCBCDResidentBlocksAs).</span>
+<span class="w">  </span><span class="kt">unsigned</span><span class="w"> </span><span class="nf">int</span><span class="w"> </span><span class="p">(</span><span class="o">*</span><span class="n">resident_blocks</span><span class="p">)(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">shared_bytes</span><span class="p">);</span>
+<span class="p">};</span>
+
+<span class="c1">/// DOF count of a tetrahedron, the smallest supported 3D cell.</span>
+<span class="kr">inline</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">CBCD_MIN_3D_DOFS</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">4</span><span class="p">;</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Choose the fused kernel for the local cell node count range.</span>
+<span class="cm"> * Start at four DOFs, the smallest 3D cell count.</span>
+<span class="cm"> * Double each cap up to the supported limit. This keeps the number of compiled ranges logarithmic</span>
+<span class="cm"> * in the maximum supported DOF count.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \tparam launch_class Launch metadata class index.</span>
+<span class="cm"> * \tparam time_dependent Whether to solve a theta stage of a time step.</span>
+<span class="cm"> * \tparam cap Largest DOF count of the first range to try.</span>
+<span class="cm"> * \param max_cell_dofs Largest cell node count in the local mesh.</span>
+<span class="cm"> * \return Kernel functions for the selected range.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">launch_class</span><span class="p">,</span>
+<span class="w">          </span><span class="kt">bool</span><span class="w"> </span><span class="n">time_dependent</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">,</span>
+<span class="w">          </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">cap</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">min</span><span class="p">(</span><span class="n">CBCD_MIN_3D_DOFS</span><span class="p">,</span><span class="w"> </span><span class="n">LBSProblem</span><span class="o">::</span><span class="n">max_dofs_gpu</span><span class="p">)</span><span class="o">&gt;</span>
+<span class="n">CBCDRangeKernel</span>
+<span class="n">SelectCBCDRangeKernel</span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">max_cell_dofs</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="p">(</span><span class="n">cap</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">LBSProblem</span><span class="o">::</span><span class="n">max_dofs_gpu</span><span class="p">)</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">max_cell_dofs</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">cap</span><span class="p">)</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="k">constexpr</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">next_cap</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">cap</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">min</span><span class="p">(</span><span class="n">cap</span><span class="p">,</span><span class="w"> </span><span class="n">LBSProblem</span><span class="o">::</span><span class="n">max_dofs_gpu</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">cap</span><span class="p">);</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">SelectCBCDRangeKernel</span><span class="o">&lt;</span><span class="n">launch_class</span><span class="p">,</span><span class="w"> </span><span class="n">time_dependent</span><span class="p">,</span><span class="w"> </span><span class="n">next_cap</span><span class="o">&gt;</span><span class="p">(</span><span class="n">max_cell_dofs</span><span class="p">);</span>
+<span class="w">    </span><span class="p">}</span>
+
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="p">{</span><span class="o">&amp;</span><span class="n">LaunchCBCDFusedSweepAs</span><span class="o">&lt;</span><span class="n">launch_class</span><span class="p">,</span>
+<span class="w">                                  </span><span class="n">CBCD_ALL_CELL_DOFS</span><span class="p">,</span>
+<span class="w">                                  </span><span class="n">CellType</span><span class="o">::</span><span class="n">GHOST</span><span class="p">,</span>
+<span class="w">                                  </span><span class="nb">false</span><span class="p">,</span>
+<span class="w">                                  </span><span class="n">cap</span><span class="p">,</span>
+<span class="w">                                  </span><span class="n">time_dependent</span><span class="o">&gt;</span><span class="p">,</span>
+<span class="w">          </span><span class="o">&amp;</span><span class="n">GetCBCDResidentBlocksAs</span><span class="o">&lt;</span><span class="n">launch_class</span><span class="p">,</span><span class="w"> </span><span class="n">CBCD_ALL_CELL_DOFS</span><span class="p">,</span><span class="w"> </span><span class="n">cap</span><span class="p">,</span><span class="w"> </span><span class="n">time_dependent</span><span class="o">&gt;</span><span class="p">};</span>
+<span class="p">}</span>
+
+<span class="k">extern</span><span class="w"> </span><span class="k">template</span><span class="w"> </span><span class="n">CBCDRangeKernel</span><span class="w"> </span><span class="n">SelectCBCDRangeKernel</span><span class="o">&lt;</span><span class="mi">0</span><span class="o">&gt;</span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="p">);</span>
+<span class="k">extern</span><span class="w"> </span><span class="k">template</span><span class="w"> </span><span class="n">CBCDRangeKernel</span><span class="w"> </span><span class="n">SelectCBCDRangeKernel</span><span class="o">&lt;</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="nb">true</span><span class="o">&gt;</span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="p">);</span>
+
+<span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn::gpu_kernel</span>
+</pre></div>
+</div>
+</section>
+
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023-present, OpenSn team.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

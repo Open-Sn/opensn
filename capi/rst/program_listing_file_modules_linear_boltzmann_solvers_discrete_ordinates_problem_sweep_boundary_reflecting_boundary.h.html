@@ -150,6 +150,15 @@
 
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ZeroOpposingDelayedAngularFluxOld</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">)</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return the local value count of one angular flux field after boundary setup.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param groupset_id Groupset index.</span>
+<span class="cm">   * \return Number of values in one version of the angular flux on this rank.</span>
+<span class="cm">   * \throw std::out_of_range If the boundary has no storage for the groupset.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">GetAngularFluxFieldSize</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
 <span class="w">  </span><span class="kt">size_t</span><span class="w"> </span><span class="nf">CountDelayedAngularDOFsNew</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 
 <span class="w">  </span><span class="kt">size_t</span><span class="w"> </span><span class="nf">CountDelayedAngularDOFsOld</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>

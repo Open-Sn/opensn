@@ -9,11 +9,10 @@ Class NodeIndex
 Inheritance Relationships
 -------------------------
 
-Derived Types
-*************
+Derived Type
+************
 
 - ``public opensn::AAHD_NodeIndex`` (:ref:`exhale_class_classopensn_1_1_a_a_h_d___node_index`)
-- ``public opensn::CBCD_NodeIndex`` (:ref:`exhale_class_classopensn_1_1_c_b_c_d___node_index`)
 
 
 Class Documentation

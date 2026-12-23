@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1_1outflow__launch_1a69c6a6d8f89f7bf99c3ec51df1ec986b:
+
+Function opensn::outflow_launch::Blocks
+=======================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_outflow_outflow_launch_geometry.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::outflow_launch::Blocks(std::size_t, unsigned int)
+   :project: opensn

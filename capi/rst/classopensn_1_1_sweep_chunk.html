@@ -92,6 +92,7 @@
 <section id="nested-types">
 <h3>Nested Types<a class="headerlink" href="#nested-types" title="Link to this heading"></a></h3>
 <ul class="simple">
+<li><p><a class="reference internal" href="classopensn_1_1_sweep_chunk_1_1_device_transient_angular_flux.html#exhale-class-classopensn-1-1-sweep-chunk-1-1-device-transient-angular-flux"><span class="std std-ref">Class SweepChunk::DeviceTransientAngularFlux</span></a></p></li>
 <li><p><a class="reference internal" href="structopensn_1_1_sweep_chunk_1_1_groupset_moments.html#exhale-struct-structopensn-1-1-sweep-chunk-1-1-groupset-moments"><span class="std std-ref">Struct SweepChunk::GroupsetMoments</span></a></p></li>
 </ul>
 </section>
@@ -196,10 +197,21 @@
 </dd></dl>
 
 <dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn10SweepChunk24CopyDestinationPsiToHostEv">
-<span class="target" id="classopensn_1_1_sweep_chunk_1abb8624122d82710a48112e5b214965c3"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CopyDestinationPsiToHost</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn10SweepChunk24CopyDestinationPsiToHostEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Copies the groupset’s angular flux from the device to the host. </p>
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn10SweepChunk25MarkDestinationPsiChangedEv">
+<span class="target" id="classopensn_1_1_sweep_chunk_1afc0d92f8c3ae013438cdf86716c9e727"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">MarkDestinationPsiChanged</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn10SweepChunk25MarkDestinationPsiChangedEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Mark the host angular-flux copy stale after a device sweep writes the groupset. </p>
 <p>The sweep scheduler calls this after EndSweep, when every stream of the sweep has completed. Device sweep chunks override it; host chunks write the host values directly. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn10SweepChunk16OmitAngularStoreEb">
+<span class="target" id="classopensn_1_1_sweep_chunk_1a7d5c5632f8d0b06c78a8a508b4c911e7"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">OmitAngularStore</span></span></span><span class="sig-paren">(</span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">omit</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn10SweepChunk16OmitAngularStoreEb" title="Link to this definition"></a><br /></dt>
+<dd><p>Omit the steady angular store for an intermediate sweep followed by reconstruction. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>omit</strong> – True to omit the store, false to restore it. </p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">
@@ -231,6 +243,12 @@
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn10SweepChunk15IsTimeDependentEv">
 <span class="target" id="classopensn_1_1_sweep_chunk_1a2bdd7cb3e41298c48c8ce19e6946a28b"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">IsTimeDependent</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn10SweepChunk15IsTimeDependentEv" title="Link to this definition"></a><br /></dt>
 <dd><p>Returns whether the chunk sweeps a step of the time-dependent theta scheme. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn10SweepChunk18PrepareDeviceSweepEv">
+<span class="target" id="classopensn_1_1_sweep_chunk_1a1ef4d06f8c14ddb4ba88381ab9f86710"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">PrepareDeviceSweep</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn10SweepChunk18PrepareDeviceSweepEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Prepare chunk-specific device inputs after the problem’s device preparation. </p>
 </dd></dl>
 
 <dl class="cpp function">
@@ -522,6 +540,62 @@
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn10SweepChunk15GroupsetMoments12group_offsetE">
 <span class="target" id="structopensn_1_1_sweep_chunk_1_1_groupset_moments_1ac08d2b3977a5584d8692b564bd68912f"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">group_offset</span></span></span><a class="headerlink" href="#_CPPv4N6opensn10SweepChunk15GroupsetMoments12group_offsetE" title="Link to this definition"></a><br /></dt>
 <dd></dd></dl>
+
+</div>
+</dd></dl>
+
+<dl class="cpp class">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn10SweepChunk26DeviceTransientAngularFluxE">
+<span class="target" id="classopensn_1_1_sweep_chunk_1_1_device_transient_angular_flux"></span><span class="k"><span class="pre">class</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">DeviceTransientAngularFlux</span></span></span><a class="headerlink" href="#_CPPv4N6opensn10SweepChunk26DeviceTransientAngularFluxE" title="Link to this definition"></a><br /></dt>
+<dd><p>Endpoint scratch and publication for a time-dependent device sweep chunk. </p>
+<div class="breathe-sectiondef docutils container">
+<p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-functions">Public Functions</p>
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn10SweepChunk26DeviceTransientAngularFlux10InitializeERK24DiscreteOrdinatesProblemNSt6size_tE">
+<span class="target" id="classopensn_1_1_sweep_chunk_1_1_device_transient_angular_flux_1aea412a4e6f8f532e8b413bdcbb06a000"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">Initialize</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_discrete_ordinates_problem.html#_CPPv4N6opensn24DiscreteOrdinatesProblemE" title="opensn::DiscreteOrdinatesProblem"><span class="n"><span class="pre">DiscreteOrdinatesProblem</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">problem</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">groupset_id</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn10SweepChunk26DeviceTransientAngularFlux10InitializeERK24DiscreteOrdinatesProblemNSt6size_tE" title="Link to this definition"></a><br /></dt>
+<dd><p>Allocate scratch for the groupset if the problem uses deterministic sweeps. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>problem</strong> – <a class="reference internal" href="classopensn_1_1_problem.html#classopensn_1_1_problem"><span class="std std-ref">Problem</span></a> that defines the angular-flux layout. </p></li>
+<li><p><strong>groupset_id</strong> – Groupset whose endpoint flux the scratch holds. </p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn10SweepChunk26DeviceTransientAngularFlux8GetStoreER10SweepChunk">
+<span class="target" id="classopensn_1_1_sweep_chunk_1_1_device_transient_angular_flux_1a8a44867f6a54e16ab051ef234ebd47cd"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_psi_local_storage.html#_CPPv4N6opensn15PsiLocalStorageE" title="opensn::PsiLocalStorage"><span class="n"><span class="pre">PsiLocalStorage</span></span></a><span class="w"> </span><span class="p"><span class="pre">*</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetStore</span></span></span><span class="sig-paren">(</span><a class="reference internal" href="#_CPPv4N6opensn10SweepChunkE" title="opensn::SweepChunk"><span class="n"><span class="pre">SweepChunk</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">chunk</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn10SweepChunk26DeviceTransientAngularFlux8GetStoreER10SweepChunk" title="Link to this definition"></a><br /></dt>
+<dd><p>Select the endpoint destination for the current sweep. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>chunk</strong> – Chunk that owns this helper and borrows the stored angular flux. </p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Scratch for a deterministic sweep, the stored flux for any other final sweep, or nullptr if the sweep does not store an endpoint. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn10SweepChunk26DeviceTransientAngularFlux19RebuildDestinationsER10SweepChunkRK16AngleAggregationd">
+<span class="target" id="classopensn_1_1_sweep_chunk_1_1_device_transient_angular_flux_1aee0c1deac1ac12147b77f6194ce1faa1"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">RebuildDestinations</span></span></span><span class="sig-paren">(</span><a class="reference internal" href="#_CPPv4N6opensn10SweepChunkE" title="opensn::SweepChunk"><span class="n"><span class="pre">SweepChunk</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">chunk</span></span>, <span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_angle_aggregation.html#_CPPv4N6opensn16AngleAggregationE" title="opensn::AngleAggregation"><span class="n"><span class="pre">AngleAggregation</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">angle_agg</span></span>, <span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">theta</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn10SweepChunk26DeviceTransientAngularFlux19RebuildDestinationsER10SweepChunkRK16AngleAggregationd" title="Link to this definition"></a><br /></dt>
+<dd><p>Rebuild stage moments and outflows, then publish the endpoint on the final sweep. </p>
+<p>The scheduler must complete the sweep and copy its endpoint to the host first.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>chunk</strong> – Chunk whose moments, outflows and stored angular flux are updated. </p></li>
+<li><p><strong>angle_agg</strong> – Angle aggregation that specifies the order of summation. </p></li>
+<li><p><strong>theta</strong> – Time-integration parameter of the theta scheme. </p></li>
+</ul>
+</dd>
+<dt class="field-even">Throws<span class="colon">:</span></dt>
+<dd class="field-even"><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">logic_error</span></span></span> – If the chunk has no deterministic scratch. </p>
+</dd>
+</dl>
+</dd></dl>
 
 </div>
 </dd></dl>

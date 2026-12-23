@@ -30,7 +30,13 @@ Namespaces
 ----------
 
 
+- :ref:`namespace_opensn__cbcd_message`
+
+- :ref:`namespace_opensn__cbcd_rows`
+
 - :ref:`namespace_opensn__EmpiricalHarmonicRules`
+
+- :ref:`namespace_opensn__outflow_launch`
 
 
 Classes
@@ -83,13 +89,19 @@ Classes
 
 - :ref:`exhale_struct_structopensn_1_1_b_d_f2_step_coefficients`
 
+- :ref:`exhale_struct_structopensn_1_1_boundary_carrier_1_1_c_b_c_d_transfers`
+
+- :ref:`exhale_struct_structopensn_1_1_boundary_carrier_1_1_flux_range`
+
+- :ref:`exhale_struct_structopensn_1_1_boundary_carrier_1_1_lagged_transfer`
+
+- :ref:`exhale_struct_structopensn_1_1_boundary_carrier_1_1_unlagged_range`
+
 - :ref:`exhale_struct_structopensn_1_1_boundary_common_data`
 
 - :ref:`exhale_struct_structopensn_1_1_boundary_condition`
 
 - :ref:`exhale_struct_structopensn_1_1_boundary_definition`
-
-- :ref:`exhale_struct_structopensn_1_1_boundary_node_info`
 
 - :ref:`exhale_struct_structopensn_1_1_b_v_h_segment_tracer_1_1_node`
 
@@ -113,6 +125,8 @@ Classes
 
 - :ref:`exhale_struct_structopensn_1_1_c_b_c___s_p_d_s_1_1_cyclic_ordering`
 
+- :ref:`exhale_struct_structopensn_1_1_c_b_c___s_p_d_s_1_1_device_task_rows`
+
 - :ref:`exhale_struct_structopensn_1_1_c_b_c___s_p_d_s_1_1_host_task_graph`
 
 - :ref:`exhale_struct_structopensn_1_1_c_b_c___s_p_d_s_1_1_local_face_edge`
@@ -123,13 +137,47 @@ Classes
 
 - :ref:`exhale_struct_structopensn_1_1_c_b_c_cell_context`
 
-- :ref:`exhale_struct_structopensn_1_1_c_b_c_d___asynchronous_communicator_1_1_buffer_item`
+- :ref:`exhale_struct_structopensn_1_1_c_b_c_d___asynchronous_communicator_1_1_destination_peer`
 
-- :ref:`exhale_struct_structopensn_1_1_c_b_c_d___asynchronous_communicator_1_1_message_key`
+- :ref:`exhale_struct_structopensn_1_1_c_b_c_d___asynchronous_communicator_1_1_incoming_census`
 
-- :ref:`exhale_struct_structopensn_1_1_c_b_c_d___asynchronous_communicator_1_1_message_key_hash`
+- :ref:`exhale_struct_structopensn_1_1_c_b_c_d___asynchronous_communicator_1_1_message_pair_send`
+
+- :ref:`exhale_struct_structopensn_1_1_c_b_c_d___asynchronous_communicator_1_1_outgoing_census`
+
+- :ref:`exhale_struct_structopensn_1_1_c_b_c_d___asynchronous_communicator_1_1_payload_receive`
+
+- :ref:`exhale_struct_structopensn_1_1_c_b_c_d___asynchronous_communicator_1_1_source_peer`
+
+- :ref:`exhale_struct_structopensn_1_1_c_b_c_d___boundary_face`
+
+- :ref:`exhale_struct_structopensn_1_1_c_b_c_d___boundary_face_address`
+
+- :ref:`exhale_struct_structopensn_1_1_c_b_c_d___face_node_layout`
+
+- :ref:`exhale_struct_structopensn_1_1_c_b_c_d___f_l_u_d_s_common_data_1_1_layout`
+
+- :ref:`exhale_struct_structopensn_1_1_c_b_c_d___f_l_u_d_s_common_data_1_1_local_face_slots`
 
 - :ref:`exhale_struct_structopensn_1_1_c_b_c_d___f_l_u_d_s_pointer_set`
+
+- :ref:`exhale_struct_structopensn_1_1_c_b_c_d___incoming_nonlocal_face`
+
+- :ref:`exhale_struct_structopensn_1_1_c_b_c_d___lagged_remote_bank`
+
+- :ref:`exhale_struct_structopensn_1_1_c_b_c_d___lagged_remote_bank_1_1_range`
+
+- :ref:`exhale_struct_structopensn_1_1_c_b_c_d___outgoing_face_record`
+
+- :ref:`exhale_struct_structopensn_1_1_c_b_c_d___outgoing_nonlocal_face`
+
+- :ref:`exhale_struct_structopensn_1_1_c_b_c_d_sweep_chunk_1_1_angle_set_launch`
+
+- :ref:`exhale_struct_structopensn_1_1_c_b_c_d_sweep_chunk_1_1_fused_lane`
+
+- :ref:`exhale_struct_structopensn_1_1_c_b_c_d_sweep_chunk_1_1_fused_lane_1_1_destination`
+
+- :ref:`exhale_struct_structopensn_1_1_c_b_c_d_sweep_chunk_1_1_fused_lane_1_1_outgoing_face`
 
 - :ref:`exhale_struct_structopensn_1_1_c_b_c_incoming_face`
 
@@ -181,6 +229,10 @@ Classes
 
 - :ref:`exhale_struct_structopensn_1_1_cylindrical_spatial_weight_function`
 
+- :ref:`exhale_struct_structopensn_1_1_device_source_row_ranges`
+
+- :ref:`exhale_struct_structopensn_1_1_device_source_transfer_rows`
+
 - :ref:`exhale_struct_structopensn_1_1_diffusion_m_i_p_solver_1_1_closure_face_data`
 
 - :ref:`exhale_struct_structopensn_1_1_diffusion_solver_1_1_options`
@@ -215,9 +267,13 @@ Classes
 
 - :ref:`exhale_struct_structopensn_1_1_extrusion_layer`
 
+- :ref:`exhale_struct_structopensn_1_1_face_header`
+
 - :ref:`exhale_struct_structopensn_1_1_face_nodal_mapping`
 
 - :ref:`exhale_struct_structopensn_1_1_face_view`
+
+- :ref:`exhale_struct_structopensn_1_1_fixed_source`
 
 - :ref:`exhale_struct_structopensn_1_1_f_l_u_d_s_pointer_set`
 
@@ -269,7 +325,9 @@ Classes
 
 - :ref:`exhale_struct_structopensn_1_1_log_stream_1_1_header`
 
-- :ref:`exhale_struct_structopensn_1_1_material_source_carrier_1_1_material_data`
+- :ref:`exhale_struct_structopensn_1_1_material_source_carrier_1_1_assembly_request`
+
+- :ref:`exhale_struct_structopensn_1_1_material_source_carrier_1_1_tiles`
 
 - :ref:`exhale_struct_structopensn_1_1_matrix3x3`
 
@@ -300,8 +358,6 @@ Classes
 - :ref:`exhale_struct_structopensn_1_1_n_l_k_eigen_diff_context`
 
 - :ref:`exhale_struct_structopensn_1_1_non_linear_solver_context`
-
-- :ref:`exhale_struct_structopensn_1_1_nonlocal_node_info`
 
 - :ref:`exhale_struct_structopensn_1_1_numeric_format`
 
@@ -414,6 +470,10 @@ Classes
 - :ref:`exhale_struct_structopensn_1_1_sweep_runtime`
 
 - :ref:`exhale_struct_structopensn_1_1_sweep_w_g_s_context`
+
+- :ref:`exhale_struct_structopensn_1_1_sweep_w_g_s_context_1_1_source_assembly`
+
+- :ref:`exhale_struct_structopensn_1_1_sweep_w_g_s_context_1_1_sweep_request`
 
 - :ref:`exhale_struct_structopensn_1_1_sweep_w_g_s_context_1_1_sweep_stats`
 
@@ -541,6 +601,8 @@ Classes
 
 - :ref:`exhale_class_classopensn_1_1_angle_aggregation`
 
+- :ref:`exhale_class_classopensn_1_1_angle_aggregation_1_1_device_delayed_flux`
+
 - :ref:`exhale_class_classopensn_1_1_angle_set`
 
 - :ref:`exhale_class_classopensn_1_1_angular_flux_function`
@@ -589,11 +651,15 @@ Classes
 
 - :ref:`exhale_class_classopensn_1_1_c_b_c_d___asynchronous_communicator`
 
+- :ref:`exhale_class_classopensn_1_1_c_b_c_d___delayed_flux`
+
 - :ref:`exhale_class_classopensn_1_1_c_b_c_d___f_l_u_d_s`
 
 - :ref:`exhale_class_classopensn_1_1_c_b_c_d___f_l_u_d_s_common_data`
 
-- :ref:`exhale_class_classopensn_1_1_c_b_c_d___node_index`
+- :ref:`exhale_class_classopensn_1_1_c_b_c_d___lagged_exchange`
+
+- :ref:`exhale_class_classopensn_1_1_c_b_c_d___non_local_bank`
 
 - :ref:`exhale_class_classopensn_1_1_c_b_c_d_sweep_chunk`
 
@@ -677,6 +743,8 @@ Classes
 
 - :ref:`exhale_class_classopensn_1_1_finite_element_base`
 
+- :ref:`exhale_class_classopensn_1_1_fixed_source_transfer`
+
 - :ref:`exhale_class_classopensn_1_1_f_l_u_d_s`
 
 - :ref:`exhale_class_classopensn_1_1_f_l_u_d_s_common_data`
@@ -745,6 +813,8 @@ Classes
 
 - :ref:`exhale_class_classopensn_1_1_l_b_s_problem`
 
+- :ref:`exhale_class_classopensn_1_1_l_b_s_problem_1_1_revised_values`
+
 - :ref:`exhale_class_classopensn_1_1_l_b_s_solver_i_o`
 
 - :ref:`exhale_class_classopensn_1_1_l_b_s_vec_ops`
@@ -764,6 +834,8 @@ Classes
 - :ref:`exhale_class_classopensn_1_1_linear_system_solver`
 
 - :ref:`exhale_class_classopensn_1_1_line_quadrature`
+
+- :ref:`exhale_class_classopensn_1_1_lock_free_s_p_s_c_queue`
 
 - :ref:`exhale_class_classopensn_1_1_logger`
 
@@ -939,6 +1011,8 @@ Classes
 
 - :ref:`exhale_class_classopensn_1_1_sweep_chunk`
 
+- :ref:`exhale_class_classopensn_1_1_sweep_chunk_1_1_device_transient_angular_flux`
+
 - :ref:`exhale_class_classopensn_1_1_sweep_communicator`
 
 - :ref:`exhale_class_classopensn_1_1_sweep_scheduler`
@@ -1028,6 +1102,8 @@ Enums
 
 - :ref:`exhale_enum_namespaceopensn_1ae619abc2491074c99ce1498a6497e676`
 
+- :ref:`exhale_enum_namespaceopensn_1ace762e42e6bca4bcd812e2666451221f`
+
 - :ref:`exhale_enum_namespaceopensn_1a7f7469d315aed7045d14e59ab4443ead`
 
 - :ref:`exhale_enum_namespaceopensn_1a7fb60c5a0aa3e3652e44907021fa19ea`
@@ -1037,6 +1113,8 @@ Enums
 - :ref:`exhale_enum_namespaceopensn_1aba1a0522f5ba1fa6e03e601c3212372b`
 
 - :ref:`exhale_enum_namespaceopensn_1a2c974de5b37673a9c78c348e5890c87c`
+
+- :ref:`exhale_enum_namespaceopensn_1a8a274b6beb8e2bc4cc77004d76288cb3`
 
 - :ref:`exhale_enum_namespaceopensn_1adf77e264dc7d04180451c1c977ce8121`
 
@@ -1053,6 +1131,8 @@ Enums
 - :ref:`exhale_enum_namespaceopensn_1a2e43bc59338ad8a7fc2d1ab317653e71`
 
 - :ref:`exhale_enum_namespaceopensn_1af374fa8b10c3bc4ed30bc997c1ee2327`
+
+- :ref:`exhale_enum_namespaceopensn_1ab4a6e5ea91725f887a6305b9931b5721`
 
 - :ref:`exhale_enum_namespaceopensn_1a05f2bd4e18caaed618352dd6b880f07f`
 
@@ -1188,6 +1268,14 @@ Functions
 - :ref:`exhale_function_namespaceopensn_1aa9ca386f03b5ddb2b24b371a1aa1d655`
 
 - :ref:`exhale_function_namespaceopensn_1a43f4b1a9f4b90c04d2af338f4f363c34`
+
+- :ref:`exhale_function_namespaceopensn_1a13cc2cb3a15d43c7f21ed7c41cc26d40`
+
+- :ref:`exhale_function_namespaceopensn_1aec8b187226afb89451003abf02d63874`
+
+- :ref:`exhale_function_namespaceopensn_1a0eed75c6c854fd28fae39d0b1f64f64a`
+
+- :ref:`exhale_function_namespaceopensn_1a81e9f2b09660a7ffdffea789b6899be4`
 
 - :ref:`exhale_function_namespaceopensn_1a710a6656bcc3d8df1f70994d9cede737`
 
@@ -1343,13 +1431,17 @@ Functions
 
 - :ref:`exhale_function_namespaceopensn_1a42728ba3cf18aa0e98f4997376672d65`
 
+- :ref:`exhale_function_namespaceopensn_1a4da03ec8357fd3fc0b0878bcb44dca89`
+
 - :ref:`exhale_function_namespaceopensn_1a26c6799e3eb4de70e747fed3ce12b4e5`
 
 - :ref:`exhale_function_namespaceopensn_1a6fba4337d1fd96234b6edbe19504b575`
 
+- :ref:`exhale_function_namespaceopensn_1a7ceed89aee4a14a696ee2ffe7a165221`
+
 - :ref:`exhale_function_namespaceopensn_1a83267a6e1df77a97b0010a4d12450360`
 
-- :ref:`exhale_function_namespaceopensn_1a7ceed89aee4a14a696ee2ffe7a165221`
+- :ref:`exhale_function_namespaceopensn_1ae45009c58afe64b6535c8d6fde15b634`
 
 - :ref:`exhale_function_namespaceopensn_1acfe964f705282490bf6b39df3b6e7368`
 
@@ -1368,6 +1460,8 @@ Functions
 - :ref:`exhale_function_namespaceopensn_1aad83e3a56c4af06126da68f613d4ff9a`
 
 - :ref:`exhale_function_namespaceopensn_1acecf4c13cc907b04d398ef2b1b4ade38`
+
+- :ref:`exhale_function_namespaceopensn_1aacce4864cf39f0b02758e84f3c4bab19`
 
 - :ref:`exhale_function_namespaceopensn_1a0fb0f6840b04038a08db15f956fd891d`
 
@@ -1429,13 +1523,17 @@ Functions
 
 - :ref:`exhale_function_namespaceopensn_1a689545ba1e4b5ee77aff4d480844a91c`
 
-- :ref:`exhale_function_namespaceopensn_1a35be80e0f351b4919de232fe6036adf5`
+- :ref:`exhale_function_namespaceopensn_1a1c31e9562965ee7ba1b623b32a76380e`
 
 - :ref:`exhale_function_namespaceopensn_1adc267f16ed49c2b7d1495c7e10aa6d2a`
+
+- :ref:`exhale_function_namespaceopensn_1a35be80e0f351b4919de232fe6036adf5`
 
 - :ref:`exhale_function_namespaceopensn_1ad42868d85ee5c6ee1a0d2de5618c7c57`
 
 - :ref:`exhale_function_namespaceopensn_1ab8ba9e293b4a2b9c750312dbbee03f89`
+
+- :ref:`exhale_function_namespaceopensn_1ac50c6453b1e7039f32098b239978c5a3`
 
 - :ref:`exhale_function_namespaceopensn_1a9d28cd595e0c05839a7693746351375a`
 
@@ -1499,11 +1597,11 @@ Functions
 
 - :ref:`exhale_function_namespaceopensn_1a5efdf4aa01cdf63eb062b4dcbdd97f5b`
 
+- :ref:`exhale_function_namespaceopensn_1a2e9ad6fb0de915647541c4e0a38da944`
+
 - :ref:`exhale_function_namespaceopensn_1a1db21edbe652b9056919775b1a2814ca`
 
 - :ref:`exhale_function_namespaceopensn_1acbda8c7555f75f9befa814a1188e7350`
-
-- :ref:`exhale_function_namespaceopensn_1a2e9ad6fb0de915647541c4e0a38da944`
 
 - :ref:`exhale_function_namespaceopensn_1a2603b50ede73cc62a97d092346a976af`
 
@@ -1589,13 +1687,13 @@ Functions
 
 - :ref:`exhale_function_namespaceopensn_1a172e62c208313f9c13a0db472c3e189a`
 
+- :ref:`exhale_function_namespaceopensn_1a6f9e8940eed9b16b67d28537ab0a97da`
+
 - :ref:`exhale_function_namespaceopensn_1a970db0121bb18a47a1400ae6630e8b89`
 
 - :ref:`exhale_function_namespaceopensn_1abd3fa1f9d91fc4c479aa1e5bb9cf00b7`
 
 - :ref:`exhale_function_namespaceopensn_1aab3c67d40e6e55826ed11805f566756f`
-
-- :ref:`exhale_function_namespaceopensn_1a6f9e8940eed9b16b67d28537ab0a97da`
 
 - :ref:`exhale_function_namespaceopensn_1a61330cf0e5ef3a0de870119d7770a19b`
 
@@ -1615,17 +1713,17 @@ Functions
 
 - :ref:`exhale_function_namespaceopensn_1af0816584bd9b03fe6f0e916b2596fedd`
 
-- :ref:`exhale_function_namespaceopensn_1a8bb8f334777c882e76f015a2ad58d724`
-
 - :ref:`exhale_function_namespaceopensn_1acf4b378e3097666d393186de01d8ca8a`
 
-- :ref:`exhale_function_namespaceopensn_1a247b90c3d1b82fb25cb4b619bee575e7`
+- :ref:`exhale_function_namespaceopensn_1a8bb8f334777c882e76f015a2ad58d724`
 
 - :ref:`exhale_function_namespaceopensn_1a6bd2666bac9065dd9be419de32751538`
 
-- :ref:`exhale_function_namespaceopensn_1a6b00057bd80fc6c712a5109f2a4d60c0`
+- :ref:`exhale_function_namespaceopensn_1a247b90c3d1b82fb25cb4b619bee575e7`
 
 - :ref:`exhale_function_namespaceopensn_1a82d9ea81b6e836be4901504d07e88ee0`
+
+- :ref:`exhale_function_namespaceopensn_1a6b00057bd80fc6c712a5109f2a4d60c0`
 
 - :ref:`exhale_function_namespaceopensn_1a448e15b32bb0aa765c436a901a52ac8c`
 
@@ -1638,6 +1736,10 @@ Functions
 - :ref:`exhale_function_namespaceopensn_1a9c06eab1eaeb4f37a44d6a2165710292`
 
 - :ref:`exhale_function_namespaceopensn_1ae7b499513b903d1588322ea3e6fbfcca`
+
+- :ref:`exhale_function_namespaceopensn_1a6871b640a49a14a155cadf1e184abb27`
+
+- :ref:`exhale_function_namespaceopensn_1a69187f363ad36b687ba69070c1a2439a`
 
 - :ref:`exhale_function_namespaceopensn_1aa7b2c65e8ab48d341e4d92ad48559d30`
 
@@ -1669,6 +1771,8 @@ Functions
 
 - :ref:`exhale_function_namespaceopensn_1a891316856b0d433bce824b76e18cd208`
 
+- :ref:`exhale_function_namespaceopensn_1a0558c70a5625913062f75d9d9d3fe646`
+
 - :ref:`exhale_function_namespaceopensn_1af5a739f60f3141a7ec2b03b8cf495d99`
 
 - :ref:`exhale_function_namespaceopensn_1a5867617dd749d582d1b0a7ae36773e6b`
@@ -1699,9 +1803,9 @@ Functions
 
 - :ref:`exhale_function_namespaceopensn_1aea72142b190ab466352b392df242bcde`
 
-- :ref:`exhale_function_namespaceopensn_1aaf78d2f2764a5e7e5ea187aa45f776b6`
-
 - :ref:`exhale_function_namespaceopensn_1a1bea552a3cd9dec00e2872622a33d676`
+
+- :ref:`exhale_function_namespaceopensn_1aaf78d2f2764a5e7e5ea187aa45f776b6`
 
 - :ref:`exhale_function_namespaceopensn_1af19640fd7bf1b121d528bd8ff125963b`
 
@@ -1759,6 +1863,8 @@ Functions
 
 - :ref:`exhale_function_namespaceopensn_1a1c4ba3e9e83c916abb606d0d44847813`
 
+- :ref:`exhale_function_namespaceopensn_1aaa765aa4058a3ec698842be9ceb6578e`
+
 - :ref:`exhale_function_namespaceopensn_1ac5f3cd9b97b1a18969688c279fa229e3`
 
 - :ref:`exhale_function_namespaceopensn_1aa5eb68297708c20afae05e1d799572c4`
@@ -1771,9 +1877,9 @@ Functions
 
 - :ref:`exhale_function_namespaceopensn_1af5d0740a6b08cd24f6f67db3c5eeb06c`
 
-- :ref:`exhale_function_namespaceopensn_1a7b4142ead4ff28d43f260fb0b0766837`
-
 - :ref:`exhale_function_namespaceopensn_1a77bc5fc58922a59f226a9636395bf610`
+
+- :ref:`exhale_function_namespaceopensn_1a7b4142ead4ff28d43f260fb0b0766837`
 
 - :ref:`exhale_function_namespaceopensn_1ae62f4dc1681fb76a73f286898a82c55b`
 
@@ -1798,6 +1904,8 @@ Functions
 - :ref:`exhale_function_namespaceopensn_1a93051440804d36b2ed903b464fbc72a0`
 
 - :ref:`exhale_function_namespaceopensn_1aa0feef8671a002616010003ff0264b51`
+
+- :ref:`exhale_function_namespaceopensn_1a662a574b4ade3b64a21061f113aae571`
 
 - :ref:`exhale_function_namespaceopensn_1ae6c13df7c25e90f9bc22f343fc3dacae`
 
@@ -1840,6 +1948,8 @@ Typedefs
 
 - :ref:`exhale_typedef_namespaceopensn_1aeb154be38822e4985fc82f625f079c27`
 
+- :ref:`exhale_typedef_namespaceopensn_1a1235a28f0bffab7f5a4bfcc6d46bd475`
+
 - :ref:`exhale_typedef_namespaceopensn_1a533f9e99061d7d6a43e7ccf5cd4fefb1`
 
 - :ref:`exhale_typedef_namespaceopensn_1a003837ff9e3681f8435682c359f65651`
@@ -1880,6 +1990,10 @@ Variables
 - :ref:`exhale_variable_namespaceopensn_1a93c8c67e4b87eaeee3918094537103c1`
 
 - :ref:`exhale_variable_namespaceopensn_1a99745646867c77a0acbcdb81b78612b9`
+
+- :ref:`exhale_variable_namespaceopensn_1a136ce4535b4281e43b7ce46dd5775af2`
+
+- :ref:`exhale_variable_namespaceopensn_1a9817a7b333c936fb8f97094084be0691`
 
 - :ref:`exhale_variable_namespaceopensn_1a28897c91ce2dd295779a1ba9402fbbcc`
 

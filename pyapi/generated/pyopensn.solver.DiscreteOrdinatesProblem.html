@@ -879,6 +879,9 @@ that callback.</p>
 </dd>
 </dl>
 <p class="rubric">Notes</p>
+<p>A GPU angle set may reflect onto itself when each direction maps to itself.
+Each such direction must satisfy <span class="math notranslate nohighlight">\(|\Omega \cdot n| \le 10^{-12}\)</span> for every face of the
+reflecting boundary.</p>
 <p>Mode transitions via <a class="reference internal" href="pyopensn.solver.LBSProblem.html#pyopensn.solver.LBSProblem.SetAdjoint" title="pyopensn.solver.LBSProblem.SetAdjoint"><code class="xref py py-meth docutils literal notranslate"><span class="pre">LBSProblem.SetAdjoint()</span></code></a> clear isotropic and arbitrary boundaries,
 which become vacuum, and keep vacuum and reflecting boundaries. Apply the boundary sources of
 the new mode with this method before solving.</p>
@@ -935,8 +938,8 @@ internals (sweep chunk mode and source-function) while preserving user boundary
 conditions and fixed sources.</p>
 <p>Requires <code class="docutils literal notranslate"><span class="pre">options.save_angular_flux=True</span></code> at problem creation and <code class="docutils literal notranslate"><span class="pre">VELOCITY</span></code> or
 <code class="docutils literal notranslate"><span class="pre">INV_VELOCITY</span></code> data in every cross section. Not supported for adjoint, curvilinear,
-or uncollided-flux problems, or for GPU problems with <code class="docutils literal notranslate"><span class="pre">sweep_type=&quot;CBC&quot;</span></code>. An
-unsupported request raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> before any state changes.</p>
+or uncollided-flux problems. An unsupported request raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> before any
+state changes.</p>
 <p>This is a collective operation and must be called on all ranks.</p>
 </dd></dl>
 
@@ -1208,8 +1211,8 @@ its diffusion system only approximately.</p>
 </dl>
 </li>
 <li><dl class="simple">
-<dt>allow_cycles: bool, default=True</dt><dd><p>Whether cyclic dependencies are allowed in sweeps. AAH and host CBC break them.
-GPU CBC requires an acyclic cell graph with either setting.
+<dt>allow_cycles: bool, default=True</dt><dd><p>Whether cyclic dependencies are allowed in sweeps. AAH and CBC break them on
+CPUs and GPUs. With False, CBC rejects a cell cycle during setup.
 Groupsets that share a quadrature object must use the same value.</p>
 </dd>
 </dl>
@@ -1446,8 +1449,8 @@ that callback.</p>
 <dt>max_mpi_message_size: int, default=4194304</dt><dd><p>Maximum size in bytes of one sweep MPI message. Larger angular-flux transfers
 are split into messages of at most this size.
 The minimum is 1024 bytes, including the OpenSn message header where present.
-Applies to CPU and GPU AAH sweeps and CPU CBC sweeps.
-All ranks must use the same limit.</p>
+All ranks must use the same limit. GPU CBC applies it separately to each
+control message and each payload chunk.</p>
 </dd>
 </dl>
 </li>
@@ -1605,9 +1608,24 @@ sets on its own GPU stream) that may be in flight at once on each rank. Must be 
 least 1. Ignored unless <code class="docutils literal notranslate"><span class="pre">fused_aao_sweep=True</span></code>.</p></li>
 <li><dl class="simple">
 <dt>sweep_setup_threads: int, default=0</dt><dd><p>Maximum host threads per rank for sweep ordering and FLUDS setup, including
-rebuilds. Independent work limits the thread count. GPU CBC FLUDS setup is serial.
+rebuilds. Independent work limits the thread count.
 Zero uses the OpenSn thread count (OPENSN_NUM_THREADS, default one).
 Positive values are capped at that count.</p>
+</dd>
+</dl>
+</li>
+<li><dl class="simple">
+<dt>gpu_cbc_sweep_workers: int, default=8</dt><dd><p>Number of sweep worker threads on each MPI rank for each groupset of a GPU <code class="docutils literal notranslate"><span class="pre">CBC</span></code>
+sweep. The number of angle sets of the groupset limits it. Each worker uses its own
+GPU stream. <code class="docutils literal notranslate"><span class="pre">OPENSN_NUM_THREADS</span></code> does not change it. GPU CBC requires MPI
+initialized with <code class="docutils literal notranslate"><span class="pre">MPI_THREAD_MULTIPLE</span></code>. Each groupset has its own worker pool on
+each rank. A groupset with ordinary sends or receives also uses one MPI progress
+thread on that rank. The calling thread exchanges lagged data after ordinary traffic
+finishes. The workers and the progress thread poll while they have no work. Set the
+number of workers below the number of cores bound to each rank, so that each of these
+threads has its own core. On Linux, OpenSn prints a warning if rank 0 has fewer cores
+than threads. Must be at least 1. OpenSn ignores it unless <code class="docutils literal notranslate"><span class="pre">sweep_type=&quot;CBC&quot;</span></code> and
+<code class="docutils literal notranslate"><span class="pre">use_gpus=True</span></code>.</p>
 </dd>
 </dl>
 </li>
@@ -1621,8 +1639,7 @@ Both sweep types support time-dependent (transient) mode.</p></li>
 <li><p><strong>time_dependent</strong> (<em>bool</em><em>, </em><em>default=False</em>) – If true, the problem starts in time-dependent mode. Otherwise it starts in
 steady-state mode. Requires <code class="docutils literal notranslate"><span class="pre">options.save_angular_flux=True</span></code> and
 <code class="docutils literal notranslate"><span class="pre">VELOCITY</span></code> or <code class="docutils literal notranslate"><span class="pre">INV_VELOCITY</span></code> data in every cross section.
-Both <code class="docutils literal notranslate"><span class="pre">AAH</span></code> and <code class="docutils literal notranslate"><span class="pre">CBC</span></code> sweep types support time-dependent mode. With
-<code class="docutils literal notranslate"><span class="pre">use_gpus=True</span></code>, time-dependent mode requires <code class="docutils literal notranslate"><span class="pre">sweep_type=&quot;AAH&quot;</span></code>.</p></li>
+Both <code class="docutils literal notranslate"><span class="pre">AAH</span></code> and <code class="docutils literal notranslate"><span class="pre">CBC</span></code> sweep types support time-dependent mode on CPUs and GPUs.</p></li>
 <li><p><strong>uncollided_flux</strong> (<em>str</em><em>, </em><em>default=&quot;&quot;</em>) – HDF5 file generated by <a class="reference internal" href="pyopensn.solver.UncollidedSolver.html#pyopensn.solver.UncollidedSolver" title="pyopensn.solver.UncollidedSolver"><code class="xref py py-class docutils literal notranslate"><span class="pre">UncollidedSolver</span></code></a>. For steady-state
 fixed-source calculations, OpenSn uses its moments to construct the
 first-collision scattering and fission source, solves for the collided
@@ -1643,11 +1660,12 @@ replaces the fixed sources, so the problem must not also have volumetric
 or point sources or incoming-flux (isotropic or arbitrary) boundaries,
 and its cross sections cannot be replaced.</p></li>
 <li><p><strong>use_gpus</strong> (<em>bool</em><em>, </em><em>default=False</em>) – A flag specifying whether GPU acceleration is used for the sweep. Both
-<code class="docutils literal notranslate"><span class="pre">AAH</span></code> and <code class="docutils literal notranslate"><span class="pre">CBC</span></code> sweep types support GPU acceleration. Time-dependent
-mode on GPUs requires <code class="docutils literal notranslate"><span class="pre">sweep_type=&quot;AAH&quot;</span></code>. With <code class="docutils literal notranslate"><span class="pre">sweep_type=&quot;AAH&quot;</span></code> and
+<code class="docutils literal notranslate"><span class="pre">AAH</span></code> and <code class="docutils literal notranslate"><span class="pre">CBC</span></code> sweep types support GPU acceleration. With <code class="docutils literal notranslate"><span class="pre">sweep_type=&quot;AAH&quot;</span></code> and
 <code class="docutils literal notranslate"><span class="pre">fused_aao_sweep=False</span></code>, each rank launches angle sets on a pool of host
 threads. <code class="docutils literal notranslate"><span class="pre">OPENSN_NUM_THREADS</span></code>, if set, caps its size. Otherwise the pool
-has one thread per angle set.
+has one thread per angle set. With <code class="docutils literal notranslate"><span class="pre">sweep_type=&quot;CBC&quot;</span></code>, construction raises
+<code class="docutils literal notranslate"><span class="pre">RuntimeError</span></code> on every rank if the GPU of any rank lacks double-precision atomic
+addition or does not permit the block size or kernel-argument size of this build.
 With GPU sweeps, construction raises <code class="docutils literal notranslate"><span class="pre">RuntimeError</span></code> on a rank that owns a cell
 with more than 10 spatial degrees of freedom.</p></li>
 </ul>
@@ -1656,6 +1674,8 @@ with more than 10 spatial degrees of freedom.</p></li>
 <p class="rubric">Notes</p>
 <p>Construction validates and builds the runtime problem. It is collective. Use equivalent input
 on every MPI rank.</p>
+<p>OpenSn automatically assembles source moments on the device for eligible sweeps.
+Source and moment callbacks use host assembly when the sweep needs them.</p>
 </dd></dl>
 
 </dd></dl>

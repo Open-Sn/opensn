@@ -14,6 +14,7 @@ Nested Types
 ************
 
 - :ref:`exhale_struct_structopensn_1_1_l_b_s_problem_1_1_restart_cellwise_vector`
+- :ref:`exhale_class_classopensn_1_1_l_b_s_problem_1_1_revised_values`
 
 
 Inheritance Relationships

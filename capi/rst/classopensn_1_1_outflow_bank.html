@@ -102,6 +102,16 @@
 <dd></dd></dl>
 
 <dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn11OutflowBank11OutflowBankERR11OutflowBank">
+<span class="target" id="classopensn_1_1_outflow_bank_1ac665e59344f12da2f721b8f3fefb81ec"></span><span class="sig-name descname"><span class="n"><span class="pre">OutflowBank</span></span></span><span class="sig-paren">(</span><a class="reference internal" href="#_CPPv4N6opensn11OutflowBank11OutflowBankERR11OutflowBank" title="opensn::OutflowBank::OutflowBank"><span class="n"><span class="pre">OutflowBank</span></span></a><span class="p"><span class="pre">&amp;</span></span><span class="p"><span class="pre">&amp;</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">noexcept</span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">default</span></span><a class="headerlink" href="#_CPPv4N6opensn11OutflowBank11OutflowBankERR11OutflowBank" title="Link to this definition"></a><br /></dt>
+<dd></dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn11OutflowBankaSERR11OutflowBank">
+<span class="target" id="classopensn_1_1_outflow_bank_1ad0809b4f4111b9b91f69488ef7d2d605"></span><a class="reference internal" href="#_CPPv4N6opensn11OutflowBankE" title="opensn::OutflowBank"><span class="n"><span class="pre">OutflowBank</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="k"><span class="pre">operator</span></span><span class="o"><span class="pre">=</span></span></span><span class="sig-paren">(</span><a class="reference internal" href="#_CPPv4N6opensn11OutflowBankE" title="opensn::OutflowBank"><span class="n"><span class="pre">OutflowBank</span></span></a><span class="p"><span class="pre">&amp;</span></span><span class="p"><span class="pre">&amp;</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">noexcept</span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">default</span></span><a class="headerlink" href="#_CPPv4N6opensn11OutflowBankaSERR11OutflowBank" title="Link to this definition"></a><br /></dt>
+<dd></dd></dl>
+
+<dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn11OutflowBank11OutflowBankERK4Meshjb">
 <span class="target" id="classopensn_1_1_outflow_bank_1ac3616a562be9ec0de2069b2808cd61b3"></span><span class="sig-name descname"><span class="n"><span class="pre">OutflowBank</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_mesh.html#_CPPv4N6opensn4MeshE" title="opensn::Mesh"><span class="n"><span class="pre">Mesh</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">grid</span></span>, <span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">num_groups</span></span>, <span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">include_internal_faces</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn11OutflowBank11OutflowBankERK4Meshjb" title="Link to this definition"></a><br /></dt>
 <dd><p>Construct outflow storage and cell-local views for a mesh. </p>
@@ -134,7 +144,49 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn11OutflowBank14GetOutflowDataEv">
 <span class="target" id="classopensn_1_1_outflow_bank_1a87be4794dbfa567ac5e4e903db199775"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetOutflowData</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn11OutflowBank14GetOutflowDataEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Return read/write access to the contiguous outflow values. </p>
+<dd><p>Return a writable borrow of the fixed-size storage, valid until the next solver operation. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Current outflow values. The host copy becomes authoritative. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn11OutflowBank15ReadOutflowDataEv">
+<span class="target" id="classopensn_1_1_outflow_bank_1a1875a97cf2b35b0fb50de5d3e4c6504d"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">ReadOutflowData</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn11OutflowBank15ReadOutflowDataEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Return a read-only borrow of the published data until the next solver operation. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Current outflow values. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn11OutflowBank7PublishEv">
+<span class="target" id="classopensn_1_1_outflow_bank_1aebe00c9f4dea2b9497038de1fdcaa160"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">Publish</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn11OutflowBank7PublishEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Publish pending values for a host reader without marking the host copy writable. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn11OutflowBank20OverwriteOutflowDataENSt4spanIKdEE">
+<span class="target" id="classopensn_1_1_outflow_bank_1a29f79fe2cdc38547b0903711a55d1dda"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">OverwriteOutflowData</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">span</span></span><span class="p"><span class="pre">&lt;</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">values</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn11OutflowBank20OverwriteOutflowDataENSt4spanIKdEE" title="Link to this definition"></a><br /></dt>
+<dd><p>Replace all values from a snapshot of the same size, discarding pending device values. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>values</strong> – New outflow values in the layout of the bank. </p>
+</dd>
+<dt class="field-even">Throws<span class="colon">:</span></dt>
+<dd class="field-even"><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">invalid_argument</span></span></span> – If the snapshot and the bank differ in size. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn11OutflowBank21GetHostAccessCallbackEv">
+<span class="target" id="classopensn_1_1_outflow_bank_1ac97272e890b96e3564fb1d05a3c3071f"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">shared_ptr</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="typedef_namespaceopensn_1a1235a28f0bffab7f5a4bfcc6d46bd475.html#_CPPv4N6opensn19OutflowHostObserverE" title="opensn::OutflowHostObserver"><span class="n"><span class="pre">OutflowHostObserver</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetHostAccessCallback</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn11OutflowBank21GetHostAccessCallbackEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Get the hook shared with a device carrier. Moving the bank preserves view hook addresses. </p>
 </dd></dl>
 
 <dl class="cpp function">

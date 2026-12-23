@@ -120,10 +120,10 @@
 <span class="cm"> * SetNodalVector convert to and from it.</span>
 <span class="cm"> *</span>
 <span class="cm"> * Elements are addressed by direction number, so every layout reads and writes the same values.</span>
-<span class="cm"> * The host copy is authoritative outside a sweep. The bulk operations (Allocate, Zero, CopyFrom,</span>
-<span class="cm"> * SetNodalVector) write through to a device copy, so it matches the host after any of them. A write</span>
-<span class="cm"> * through the non-const Get changes only the host copy and marks the groupset as changed on the</span>
-<span class="cm"> * host. CopyToDeviceIfHostChanged then uploads it.</span>
+<span class="cm"> * After a device sweep writes the values, the first host access refreshes the host copy if needed.</span>
+<span class="cm"> * Allocate, Zero, CopyFrom and SetNodalVector keep the host and device copies synchronized.</span>
+<span class="cm"> * A write through non-const Get changes the host copy. CopyToDeviceIfHostChanged uploads it</span>
+<span class="cm"> * before device code uses it.</span>
 <span class="cm"> */</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">PsiLocalStorage</span>
 <span class="p">{</span>
@@ -204,6 +204,44 @@
 <span class="cm">   */</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CopyFrom</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">PsiLocalStorage</span><span class="o">&amp;</span><span class="w"> </span><span class="n">other</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">);</span>
 
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Publish a scratch groupset's values. The scratch values may change.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param scratch Storage with the same groupset layouts and mesh.</span>
+<span class="cm">   * \param groupset_id Groupset index.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">AdoptFrom</span><span class="p">(</span><span class="n">PsiLocalStorage</span><span class="o">&amp;</span><span class="w"> </span><span class="n">scratch</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="n">CopyFrom</span><span class="p">(</span><span class="n">scratch</span><span class="p">,</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">);</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Check whether both storages hold the same groupsets, with the same cells, directions and</span>
+<span class="cm">   * groups.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param other Storage to compare with.</span>
+<span class="cm">   * \return True if the unknowns are the same. Their order may differ.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">HasSameUnknownsAs</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">PsiLocalStorage</span><span class="o">&amp;</span><span class="w"> </span><span class="n">other</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Form the BDF2 starting state (1 + weight) psi - weight `history` of an allocated groupset in</span>
+<span class="cm">   * this storage and move its former values to `history`. The two storages may order their values</span>
+<span class="cm">   * differently.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param history Storage of the older values, overwritten with the former values of this storage.</span>
+<span class="cm">   * \param groupset_id Groupset index.</span>
+<span class="cm">   * \param weight Extrapolation weight.</span>
+<span class="cm">   * \throw std::invalid_argument If `history` is this storage or holds other unknowns.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">FormBDF2StartingState</span><span class="p">(</span><span class="n">PsiLocalStorage</span><span class="o">&amp;</span><span class="w"> </span><span class="n">history</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">,</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">weight</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Mark the host copy stale after asynchronous device writes have completed.</span>
+<span class="cm">   * \param groupset_id Groupset index.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">MarkDeviceValuesChanged</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">)</span><span class="w"> </span><span class="p">{}</span>
+
 <span class="w">  </span><span class="c1">/// Number of values of a groupset when allocated: local nodes times directions times groups.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">Size</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">)</span><span class="w"> </span><span class="k">const</span>
 <span class="w">  </span><span class="p">{</span>
@@ -282,8 +320,30 @@
 <span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="nf">HostData</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
 <span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="nf">HostData</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
 
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return host storage for writing every value, followed by HostValuesChanged.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param groupset_id Groupset index.</span>
+<span class="cm">   * \return Host storage, which may hold stale values.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="nf">HostDataForOverwrite</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">HostData</span><span class="p">(</span><span class="n">groupset_id</span><span class="p">);</span><span class="w"> </span><span class="p">}</span>
+
 <span class="w">  </span><span class="c1">/// Called after the host values of a groupset were written in bulk, to write them through.</span>
 <span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">HostValuesChanged</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">)</span><span class="w"> </span><span class="p">{}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Form the BDF2 starting state on the device. See FormBDF2StartingState.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param history Storage of the older values.</span>
+<span class="cm">   * \param groupset_id Groupset index.</span>
+<span class="cm">   * \param weight Extrapolation weight.</span>
+<span class="cm">   * \return True if done, false if a store has no device values or the layouts differ.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="kt">bool</span>
+<span class="w">  </span><span class="nf">FormBDF2StartingStateOnDevice</span><span class="p">(</span><span class="n">PsiLocalStorage</span><span class="o">&amp;</span><span class="w"> </span><span class="n">history</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">,</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">weight</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
 
 <span class="w">  </span><span class="c1">/// Resizes the per-groupset containers. Groupsets beyond the new count are released first.</span>
 <span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">ResizeGroupsets</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_groupsets</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>

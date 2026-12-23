@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1_1cbcd__message_1aa27b05d2f8208fa14fad6368530ee5c9:
+
+Function opensn::cbcd_message::CheckPayloadCount
+================================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_communicators_cbcd_message_size.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::cbcd_message::CheckPayloadCount(int, std::size_t)
+   :project: opensn

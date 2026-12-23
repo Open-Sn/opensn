@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1_1cbcd__rows_1a23e79ceb48bf7ddd5e2277e9aa2331e8:
+
+Function opensn::cbcd_rows::PackFacePermutation
+===============================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_fluds_cbcd_face_rows.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::cbcd_rows::PackFacePermutation(std::size_t, bool, std::span<const short>, std::uint64_t, std::size_t)
+   :project: opensn

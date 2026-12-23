@@ -101,9 +101,11 @@
 <span class="p">{</span>
 
 <span class="cm">/**</span>
-<span class="cm"> * Whether the within-group Krylov vectors of a problem live in device memory. They do in every GPU</span>
-<span class="cm"> * problem when OpenSn is built with GPU support and PETSc 3.19 or later with CUDA. Otherwise they</span>
-<span class="cm"> * live in host memory.</span>
+<span class="cm"> * Select device vectors when PETSc and OpenSn use the same CUDA or HIP device</span>
+<span class="cm"> * on every rank. CPU problems and incompatible backends use host vectors. Collective.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \param use_gpus Whether the problem uses GPUs.</span>
+<span class="cm"> * \return True if the Krylov vectors of the problem live in device memory.</span>
 <span class="cm"> */</span>
 <span class="kt">bool</span><span class="w"> </span><span class="nf">UseDeviceKrylovVectors</span><span class="p">(</span><span class="kt">bool</span><span class="w"> </span><span class="n">use_gpus</span><span class="p">);</span>
 
@@ -112,6 +114,12 @@
 <span class="cm"> * in every GPU problem.</span>
 <span class="cm"> */</span>
 <span class="kt">bool</span><span class="w"> </span><span class="nf">UseDeviceSourceMoments</span><span class="p">(</span><span class="kt">bool</span><span class="w"> </span><span class="n">use_gpus</span><span class="p">);</span>
+
+<span class="c1">/// Complete pending PETSc writes before OpenSn streams use borrowed vector storage.</span>
+<span class="kt">void</span><span class="w"> </span><span class="nf">SynchronizeDeviceKrylov</span><span class="p">();</span>
+
+<span class="c1">/// Drain the source stream if a sweep fails before its streams wait for the source.</span>
+<span class="kt">void</span><span class="w"> </span><span class="nf">DrainDeviceSource</span><span class="p">()</span><span class="w"> </span><span class="k">noexcept</span><span class="p">;</span>
 
 <span class="c1">/// Creates a vector of the given sizes whose storage is in device memory.</span>
 <span class="n">Vec</span><span class="w"> </span><span class="nf">CreateDeviceVector</span><span class="p">(</span><span class="n">PetscInt</span><span class="w"> </span><span class="n">local_size</span><span class="p">,</span><span class="w"> </span><span class="n">PetscInt</span><span class="w"> </span><span class="n">global_size</span><span class="p">);</span>
@@ -148,8 +156,8 @@
 
 <span class="cm">/**</span>
 <span class="cm"> * Checks out the local array of a device vector in device memory (VecGetArrayReadAndMemType when</span>
-<span class="cm"> * `read_only`, VecGetArrayAndMemType otherwise) and restores it on destruction, including during</span>
-<span class="cm"> * stack unwinding, unless Restore() already returned it.</span>
+<span class="cm"> * `read_only`, VecGetArrayWriteAndMemType for full overwrite) and restores it on destruction,</span>
+<span class="cm"> * including during stack unwinding, unless Restore() already returned it.</span>
 <span class="cm"> *</span>
 <span class="cm"> * \throw std::logic_error If PETSc returns the array in host memory.</span>
 <span class="cm"> */</span>
@@ -165,7 +173,7 @@
 <span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="p">(</span><span class="n">read_only</span><span class="p">)</span>
 <span class="w">      </span><span class="n">OpenSnPETScCall</span><span class="p">(</span><span class="n">VecGetArrayReadAndMemType</span><span class="p">(</span><span class="n">vec_</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">array_</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">mtype</span><span class="p">));</span>
 <span class="w">    </span><span class="k">else</span>
-<span class="w">      </span><span class="n">OpenSnPETScCall</span><span class="p">(</span><span class="n">VecGetArrayAndMemType</span><span class="p">(</span><span class="n">vec_</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">array_</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">mtype</span><span class="p">));</span>
+<span class="w">      </span><span class="n">OpenSnPETScCall</span><span class="p">(</span><span class="n">VecGetArrayWriteAndMemType</span><span class="p">(</span><span class="n">vec_</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">array_</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">mtype</span><span class="p">));</span>
 <span class="w">    </span><span class="n">checked_out_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">true</span><span class="p">;</span>
 <span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">not</span><span class="w"> </span><span class="n">PetscMemTypeDevice</span><span class="p">(</span><span class="n">mtype</span><span class="p">))</span>
 <span class="w">    </span><span class="p">{</span>
@@ -202,7 +210,7 @@
 <span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="p">(</span><span class="n">read_only</span><span class="p">)</span>
 <span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">VecRestoreArrayReadAndMemType</span><span class="p">(</span><span class="n">vec_</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">array_</span><span class="p">);</span>
 <span class="w">    </span><span class="k">else</span>
-<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">VecRestoreArrayAndMemType</span><span class="p">(</span><span class="n">vec_</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">array_</span><span class="p">);</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">VecRestoreArrayWriteAndMemType</span><span class="p">(</span><span class="n">vec_</span><span class="p">,</span><span class="w"> </span><span class="o">&amp;</span><span class="n">array_</span><span class="p">);</span>
 <span class="w">  </span><span class="p">}</span>
 
 <span class="w">  </span><span class="n">Vec</span><span class="w"> </span><span class="n">vec_</span><span class="p">;</span>

@@ -1,0 +1,14 @@
+.. _exhale_typedef_namespaceopensn_1a1235a28f0bffab7f5a4bfcc6d46bd475:
+
+Typedef opensn::OutflowHostObserver
+===================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_outflow_cell_outflow_view.h`
+
+
+Typedef Documentation
+---------------------
+
+
+.. doxygentypedef:: opensn::OutflowHostObserver
+   :project: opensn

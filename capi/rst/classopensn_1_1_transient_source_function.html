@@ -119,6 +119,27 @@
 </dd></dl>
 
 </div>
+<div class="breathe-sectiondef docutils container">
+<p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-static-functions">Public Static Functions</p>
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn23TransientSourceFunction19EmissionCoefficientERKN12MultiGroupXS9PrecursorEjd">
+<span class="target" id="classopensn_1_1_transient_source_function_1a5d9ef93f9ea117fd4dccec5e5c462fe0"></span><span class="k"><span class="pre">static</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">EmissionCoefficient</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_multi_group_x_s.html#_CPPv4N6opensn12MultiGroupXSE" title="opensn::MultiGroupXS"><span class="n"><span class="pre">MultiGroupXS</span></span></a><span class="p"><span class="pre">::</span></span><a class="reference internal" href="classopensn_1_1_multi_group_x_s.html#_CPPv4N6opensn12MultiGroupXS9PrecursorE" title="opensn::MultiGroupXS::Precursor"><span class="n"><span class="pre">Precursor</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">precursor</span></span>, <span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">group</span></span>, <span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">effective_dt</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn23TransientSourceFunction19EmissionCoefficientERKN12MultiGroupXS9PrecursorEjd" title="Link to this definition"></a><br /></dt>
+<dd><p>Return the stage emission coefficient for one precursor family and group. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>precursor</strong> – Precursor family. </p></li>
+<li><p><strong>group</strong> – Emission group. </p></li>
+<li><p><strong>effective_dt</strong> – Product of theta and the time step. </p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Spectrum times decay constant divided by 1 + effective_dt times decay constant. </p>
+</dd>
+</dl>
+</dd></dl>
+
+</div>
 </dd></dl>
 
 </section>

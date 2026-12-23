@@ -160,8 +160,34 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn10WGSContext21DeviceTransportActionE3Vec3Vec">
 <span class="target" id="structopensn_1_1_w_g_s_context_1a5dec4b4089d3bb128e55018243440484"></span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">DeviceTransportAction</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">Vec</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">action_vector</span></span>, <span class="n"><span class="pre">Vec</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">action</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn10WGSContext21DeviceTransportActionE3Vec3Vec" title="Link to this definition"></a><br /></dt>
-<dd><p>Computes the transport part of the operator action, DL^-1 M S v, entirely on the GPU when the Krylov vectors live in device memory and the GPU builds the built-in source. </p>
-<p>The flux part of <code class="docutils literal notranslate"><span class="pre">v</span></code> feeds the source kernel directly, the sweep keeps its flux on the device, and only the delayed angular unknowns pass through the host. Returns false, changing nothing, when that path does not apply. </p>
+<dd><p>Compute the transport part of the operator action, DL^-1 M S v, entirely on the GPU when the Krylov vectors live in device memory and the GPU builds the built-in source. </p>
+<p>The flux part of <code class="docutils literal notranslate"><span class="pre">v</span></code> feeds the source kernel directly, the sweep keeps its flux on the device, and supported delayed banks exchange their entries directly with the vector tail.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>action_vector</strong> – Krylov vector <code class="docutils literal notranslate"><span class="pre">v</span></code>. </p></li>
+<li><p><strong>action</strong> – Destination for the transport part of the action. </p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>True if computed. False, changing nothing, when that path does not apply. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn10WGSContext16SweepToDeviceVecE11SourceFlags3Vec">
+<span class="target" id="structopensn_1_1_w_g_s_context_1ae56f80c4a7c4beea366918d93c5a83b6"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">SweepToDeviceVec</span></span></span><span class="sig-paren">(</span><a class="reference internal" href="structopensn_1_1_source_flags.html#_CPPv4N6opensn11SourceFlagsE" title="opensn::SourceFlags"><span class="n"><span class="pre">SourceFlags</span></span></a><span class="w"> </span><span class="n sig-param"><span class="pre">scope</span></span>, <span class="n"><span class="pre">Vec</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">out</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn10WGSContext16SweepToDeviceVecE11SourceFlags3Vec" title="Link to this definition"></a><br /></dt>
+<dd><p>Sweep into the moment block of out. </p>
+<p>Stage unsupported delayed angular entries.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>scope</strong> – Source terms of the sweep, whose source moments are already assembled. </p></li>
+<li><p><strong>out</strong> – Device vector for the flux block and the new delayed angular unknowns. </p></li>
+</ul>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">
@@ -169,19 +195,6 @@
 <span class="target" id="structopensn_1_1_w_g_s_context_1af30a03bd94fe2d4ac267429f9456c585"></span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">KeepsSweepFluxOnDevice</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn10WGSContext22KeepsSweepFluxOnDeviceEv" title="Link to this definition"></a><br /></dt>
 <dd><p>Whether a sweep may keep its destination flux on the device. </p>
 <p>With deterministic sweeps the host rebuilds the flux from the angular flux after each sweep, so the device flux, which is summed in arrival order, is not the result. </p>
-</dd></dl>
-
-<dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn10WGSContext37ApplyInverseTransportOperatorOnDeviceE11SourceFlags">
-<span class="target" id="structopensn_1_1_w_g_s_context_1a2597a137a72d052b2a9d91fe4b5357ec"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ApplyInverseTransportOperatorOnDevice</span></span></span><span class="sig-paren">(</span><a class="reference internal" href="structopensn_1_1_source_flags.html#_CPPv4N6opensn11SourceFlagsE" title="opensn::SourceFlags"><span class="n"><span class="pre">SourceFlags</span></span></a><span class="w"> </span><span class="n sig-param"><span class="pre">scope</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn10WGSContext37ApplyInverseTransportOperatorOnDeviceE11SourceFlags" title="Link to this definition"></a><br /></dt>
-<dd><p>Sweeps with the sources of <code class="docutils literal notranslate"><span class="pre">scope</span></code>, keeping the groupset’s destination flux on the device at <a class="reference internal" href="classopensn_1_1_discrete_ordinates_problem.html#classopensn_1_1_discrete_ordinates_problem_1a8f662cf4854f5edf8a871116cf8a6b66"><span class="std std-ref">DiscreteOrdinatesProblem::GetPhiBlockDevicePtr</span></a>. </p>
-<p>The host block of phi_new is left stale. Needs <a class="reference internal" href="#structopensn_1_1_w_g_s_context_1af30a03bd94fe2d4ac267429f9456c585"><span class="std std-ref">KeepsSweepFluxOnDevice()</span></a>. </p>
-</dd></dl>
-
-<dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn10WGSContext26CopySweepResultToDeviceVecE3Vec">
-<span class="target" id="structopensn_1_1_w_g_s_context_1a808c5aec6a2805ed8bfd762a71f9cfba"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CopySweepResultToDeviceVec</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">Vec</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">out</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn10WGSContext26CopySweepResultToDeviceVecE3Vec" title="Link to this definition"></a><br /></dt>
-<dd><p>Copies the device flux of the last ApplyInverseTransportOperatorOnDevice into the first local entries of the device vector <code class="docutils literal notranslate"><span class="pre">out</span></code>, followed by the new delayed angular unknowns, which pass through delayed_staging. </p>
 </dd></dl>
 
 <dl class="cpp function">
@@ -193,6 +206,24 @@
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn10WGSContext29ApplyInverseTransportOperatorE11SourceFlags">
 <span class="target" id="structopensn_1_1_w_g_s_context_1ae7d33af843901e66c67ee109262c9811"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ApplyInverseTransportOperator</span></span></span><span class="sig-paren">(</span><a class="reference internal" href="structopensn_1_1_source_flags.html#_CPPv4N6opensn11SourceFlagsE" title="opensn::SourceFlags"><span class="n"><span class="pre">SourceFlags</span></span></a><span class="w"> </span><span class="n sig-param"><span class="pre">scope</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">0</span></span><a class="headerlink" href="#_CPPv4N6opensn10WGSContext29ApplyInverseTransportOperatorE11SourceFlags" title="Link to this definition"></a><br /></dt>
 <dd><p>This operation applies the inverse of the transform operator in the form Ay = x where the the vector x’s underlying implementing is always LBS’s q_moments_local vextor. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn10WGSContext16AssembleAndSweepE11SourceFlagsbNSt8optionalIbEEbNSt8optionalIdEE">
+<span class="target" id="structopensn_1_1_w_g_s_context_1aebb0249a698e1ca43e7102df01be7c96"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">AssembleAndSweep</span></span></span><span class="sig-paren">(</span><a class="reference internal" href="structopensn_1_1_source_flags.html#_CPPv4N6opensn11SourceFlagsE" title="opensn::SourceFlags"><span class="n"><span class="pre">SourceFlags</span></span></a><span class="w"> </span><span class="n sig-param"><span class="pre">scope</span></span>, <span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">require_host_moments</span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">false</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">optional</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">bool</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">rhs_time_term</span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">nullopt</span></span>, <span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">zero_base</span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">false</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">optional</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">fission_scale</span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">nullopt</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">0</span></span><a class="headerlink" href="#_CPPv4N6opensn10WGSContext16AssembleAndSweepE11SourceFlagsbNSt8optionalIbEEbNSt8optionalIdEE" title="Link to this definition"></a><br /></dt>
+<dd><p>Assemble the source and apply the transport sweep. </p>
+<p>Collective.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>scope</strong> – Source terms to assemble. </p></li>
+<li><p><strong>require_host_moments</strong> – Whether to make the resulting source moments current on the host. </p></li>
+<li><p><strong>rhs_time_term</strong> – Whether to include the right-hand-side time term, or empty to keep the current setting. </p></li>
+<li><p><strong>zero_base</strong> – Whether to start with a zero source base. </p></li>
+<li><p><strong>fission_scale</strong> – Optional multiplier for fission production. </p></li>
+</ul>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">
@@ -296,6 +327,12 @@
 <span class="target" id="structopensn_1_1_w_g_s_context_1a61492d4028f916bb611a94a3f0238e7c"></span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">device_krylov</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">false</span></span><a class="headerlink" href="#_CPPv4N6opensn10WGSContext13device_krylovE" title="Link to this definition"></a><br /></dt>
 <dd><p>Whether the solver’s Krylov vectors live in device memory. </p>
 <p>The delayed angular unknowns, which are host data of the angle aggregation, then pass through delayed_staging, which the solver sizes to their local count. An operator applied on the host stages the whole input vector and action through krylov_in and krylov_out, which MatrixAction allocates on first use. The DSA preconditioner stages its vector through krylov_in in the same way. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn10WGSContext19device_delayed_fluxE">
+<span class="target" id="structopensn_1_1_w_g_s_context_1a8ddb1f3ff66394e70f37fb100dc21d0e"></span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">device_delayed_flux</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">false</span></span><a class="headerlink" href="#_CPPv4N6opensn10WGSContext19device_delayed_fluxE" title="Link to this definition"></a><br /></dt>
+<dd><p>Whether the delayed flux stays on the device: no rank has host-managed reflecting flux. </p>
 </dd></dl>
 
 <dl class="cpp var">

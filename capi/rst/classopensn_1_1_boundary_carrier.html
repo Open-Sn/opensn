@@ -87,13 +87,25 @@
 <ul class="simple">
 <li><p>Defined in <a class="reference internal" href="file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_boundary_boundary_carrier.h.html#file-modules-linear-boltzmann-solvers-discrete-ordinates-problem-sweep-boundary-boundary-carrier-h"><span class="std std-ref">File boundary_carrier.h</span></a></p></li>
 </ul>
+<section id="nested-relationships">
+<h2>Nested Relationships<a class="headerlink" href="#nested-relationships" title="Link to this heading"></a></h2>
+<section id="nested-types">
+<h3>Nested Types<a class="headerlink" href="#nested-types" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p><a class="reference internal" href="structopensn_1_1_boundary_carrier_1_1_c_b_c_d_transfers.html#exhale-struct-structopensn-1-1-boundary-carrier-1-1-c-b-c-d-transfers"><span class="std std-ref">Struct BoundaryCarrier::CBCDTransfers</span></a></p></li>
+<li><p><a class="reference internal" href="structopensn_1_1_boundary_carrier_1_1_flux_range.html#exhale-struct-structopensn-1-1-boundary-carrier-1-1-flux-range"><span class="std std-ref">Struct BoundaryCarrier::FluxRange</span></a></p></li>
+<li><p><a class="reference internal" href="structopensn_1_1_boundary_carrier_1_1_lagged_transfer.html#exhale-struct-structopensn-1-1-boundary-carrier-1-1-lagged-transfer"><span class="std std-ref">Struct BoundaryCarrier::LaggedTransfer</span></a></p></li>
+<li><p><a class="reference internal" href="structopensn_1_1_boundary_carrier_1_1_unlagged_range.html#exhale-struct-structopensn-1-1-boundary-carrier-1-1-unlagged-range"><span class="std std-ref">Struct BoundaryCarrier::UnlaggedRange</span></a></p></li>
+</ul>
+</section>
+</section>
 <section id="class-documentation">
 <h2>Class Documentation<a class="headerlink" href="#class-documentation" title="Link to this heading"></a></h2>
 <dl class="cpp class">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn15BoundaryCarrierE">
 <span class="target" id="classopensn_1_1_boundary_carrier"></span><span class="k"><span class="pre">class</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">BoundaryCarrier</span></span></span><a class="headerlink" href="#_CPPv4N6opensn15BoundaryCarrierE" title="Link to this definition"></a><br /></dt>
 <dd><p>Object managing boundary flux data on GPU. </p>
-<p>This class pins the host static boundary flux banks owned by <a class="reference internal" href="classopensn_1_1_sweep_boundary.html#classopensn_1_1_sweep_boundary"><span class="std std-ref">SweepBoundary</span></a> and allocates matching device memory for each groupset. </p>
+<p>The carrier allocates device storage that matches the host bank for each groupset. </p>
 <div class="breathe-sectiondef docutils container">
 <p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-functions">Public Functions</p>
 <dl class="cpp function">
@@ -105,13 +117,121 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn15BoundaryCarrier14UploadToDeviceEi">
 <span class="target" id="classopensn_1_1_boundary_carrier_1afaf3ba3dc09e6668f6ecf0f1b532eea0"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">UploadToDevice</span></span></span><span class="sig-paren">(</span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">groupset_id</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn15BoundaryCarrier14UploadToDeviceEi" title="Link to this definition"></a><br /></dt>
-<dd><p>Copy the boundary flux data for the specified groupset from host to device. </p>
+<dd><p>Upload the bank. </p>
+<p>If the host copy of a CBC reflecting range is stale, upload only sources and lagged OLD.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>groupset_id</strong> – Groupset index. </p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn15BoundaryCarrier14DownloadToHostEi">
 <span class="target" id="classopensn_1_1_boundary_carrier_1a59d08f9afed24cae558c39b7715e4b86"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">DownloadToHost</span></span></span><span class="sig-paren">(</span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">groupset_id</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn15BoundaryCarrier14DownloadToHostEi" title="Link to this definition"></a><br /></dt>
-<dd><p>Copy the boundary flux data for the specified groupset from device to host. </p>
+<dd><p>Copy boundary flux from device to host. </p>
+<p>With CBC transfer ranges, copy only stale unlagged reflecting flux. The host owns source and lagged fields. Without CBC transfer ranges, copy the full bank.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>groupset_id</strong> – Groupset index. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn15BoundaryCarrier18SetUpCBCDTransfersERKNSt3mapINSt8uint64_tENSt10shared_ptrI13SweepBoundaryEEEERKNSt6vectorI11LBSGroupsetEEb">
+<span class="target" id="classopensn_1_1_boundary_carrier_1ae3d69863fcb5438cc13707b081761cb6"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">SetUpCBCDTransfers</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">map</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint64_t</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">shared_ptr</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="classopensn_1_1_sweep_boundary.html#_CPPv4N6opensn13SweepBoundaryE" title="opensn::SweepBoundary"><span class="n"><span class="pre">SweepBoundary</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">boundaries</span></span>, <span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="classopensn_1_1_l_b_s_groupset.html#_CPPv4N6opensn11LBSGroupsetE" title="opensn::LBSGroupset"><span class="n"><span class="pre">LBSGroupset</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">groupsets</span></span>, <span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">track_sources</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn15BoundaryCarrier18SetUpCBCDTransfersERKNSt3mapINSt8uint64_tENSt10shared_ptrI13SweepBoundaryEEEERKNSt6vectorI11LBSGroupsetEEb" title="Link to this definition"></a><br /></dt>
+<dd><p>Record the CBC transfer ranges for all groupsets on this rank. </p>
+<p>Call once after the host bank is complete and before any sweep. The recorded offsets remain valid for the lifetime of this carrier.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>boundaries</strong> – Boundary objects on this rank. </p></li>
+<li><p><strong>groupsets</strong> – <a class="reference internal" href="classopensn_1_1_problem.html#classopensn_1_1_problem"><span class="std std-ref">Problem</span></a> groupsets. </p></li>
+<li><p><strong>track_sources</strong> – True if the host can evaluate source rows again. </p></li>
+</ul>
+</dd>
+<dt class="field-even">Throws<span class="colon">:</span></dt>
+<dd class="field-even"><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">logic_error</span></span></span> – If a non-reflecting boundary has storage outside the source prefix. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn15BoundaryCarrier18HasCBCDDelayedFluxEi">
+<span class="target" id="classopensn_1_1_boundary_carrier_1ad113e4966c9b484c2aed3438ce2b0266"></span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">HasCBCDDelayedFlux</span></span></span><span class="sig-paren">(</span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">groupset_id</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn15BoundaryCarrier18HasCBCDDelayedFluxEi" title="Link to this definition"></a><br /></dt>
+<dd><p>Check whether this rank has lagged CBC reflecting flux. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>groupset_id</strong> – Groupset index. </p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>True if the groupset has a lagged reflecting range. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn15BoundaryCarrier21HasCBCDReflectingFluxEi">
+<span class="target" id="classopensn_1_1_boundary_carrier_1a18fa13ca39580b9ce5997abc18863a2c"></span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">HasCBCDReflectingFlux</span></span></span><span class="sig-paren">(</span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">groupset_id</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn15BoundaryCarrier21HasCBCDReflectingFluxEi" title="Link to this definition"></a><br /></dt>
+<dd><p>Check whether this rank has CBC reflecting flux. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>groupset_id</strong> – Groupset index. </p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>True if the groupset has a lagged or unlagged reflecting range. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn15BoundaryCarrier21UploadCBCDDelayedFluxEi">
+<span class="target" id="classopensn_1_1_boundary_carrier_1a0952952dbe0d29a50d81a3e16bb106fb"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">UploadCBCDDelayedFlux</span></span></span><span class="sig-paren">(</span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">groupset_id</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn15BoundaryCarrier21UploadCBCDDelayedFluxEi" title="Link to this definition"></a><br /></dt>
+<dd><p>Copy lagged reflecting OLD to the device before the sweep. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>groupset_id</strong> – Groupset index. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn15BoundaryCarrier25CompleteCBCDBoundarySweepEi">
+<span class="target" id="classopensn_1_1_boundary_carrier_1a94d19203998f3d97763be88028407583"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CompleteCBCDBoundarySweep</span></span></span><span class="sig-paren">(</span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">groupset_id</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn15BoundaryCarrier25CompleteCBCDBoundarySweepEi" title="Link to this definition"></a><br /></dt>
+<dd><p>Mark unlagged reflecting flux as stale on the host and download lagged NEW after a sweep. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>groupset_id</strong> – Groupset index. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn15BoundaryCarrier25UploadCBCDBoundarySourcesEi">
+<span class="target" id="classopensn_1_1_boundary_carrier_1aae73ce2ea2ed052517c62576bf088c31"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">UploadCBCDBoundarySources</span></span></span><span class="sig-paren">(</span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">groupset_id</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn15BoundaryCarrier25UploadCBCDBoundarySourcesEi" title="Link to this definition"></a><br /></dt>
+<dd><p>Copy the groupset’s source prefix to the device after the host evaluates the boundary sources. </p>
+<p>Call after SetUpCBCDTransfers with no sweep in progress.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>groupset_id</strong> – Groupset index. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn15BoundaryCarrier26DownloadCBCDReflectingFluxEiNSt8uint64_tE">
+<span class="target" id="classopensn_1_1_boundary_carrier_1a82ab1b3ce92b0ff5172eb2b414990c61"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">DownloadCBCDReflectingFlux</span></span></span><span class="sig-paren">(</span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">groupset_id</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint64_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">boundary_id</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn15BoundaryCarrier26DownloadCBCDReflectingFluxEiNSt8uint64_tE" title="Link to this definition"></a><br /></dt>
+<dd><p>Copy one unlagged reflecting boundary to the host if its values are stale. </p>
+<p>Call after SetUpCBCDTransfers. The function does nothing if this rank has no such range.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>groupset_id</strong> – Groupset index. </p></li>
+<li><p><strong>boundary_id</strong> – Boundary ID. </p></li>
+</ul>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">

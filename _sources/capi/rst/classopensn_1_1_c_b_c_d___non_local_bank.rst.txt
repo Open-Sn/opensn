@@ -1,0 +1,17 @@
+.. _exhale_class_classopensn_1_1_c_b_c_d___non_local_bank:
+
+Class CBCD_NonLocalBank
+=======================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_fluds_cbcd_fluds.h`
+
+
+Class Documentation
+-------------------
+
+
+.. doxygenclass:: opensn::CBCD_NonLocalBank
+   :project: opensn
+   :members:
+   :protected-members:
+   :undoc-members:

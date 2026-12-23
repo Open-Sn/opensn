@@ -32,6 +32,8 @@ Includes
 
 - ``map`` (:ref:`file_framework_math_spatial_discretization_cell_mappings_cell_mapping.h`)
 
+- ``memory`` (:ref:`file_framework_utils_memory.h`)
+
 - ``modules/linear_boltzmann_solvers/lbs_problem/outflow/cell_outflow_view.h`` (:ref:`file_modules_linear_boltzmann_solvers_lbs_problem_outflow_cell_outflow_view.h`)
 
 - ``utility``
@@ -43,6 +45,8 @@ Included By
 
 
 - :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_lbs_problem.h`
+
+- :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_outflow_outflow_carrier.h`
 
 
 

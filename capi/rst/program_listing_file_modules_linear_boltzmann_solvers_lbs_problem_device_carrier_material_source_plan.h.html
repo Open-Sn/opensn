@@ -1,0 +1,306 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Program Listing for File material_source_plan.h &mdash; OpenSn 1.0.1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=6a604523" />
+      <link rel="stylesheet" type="text/css" href="../../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
+      <link rel="stylesheet" type="text/css" href="../../_static/pyopensn.css?v=59501074" />
+
+  
+      <script src="../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../_static/documentation_options.js?v=292eb321"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../_static/design-tabs.js?v=fcb327ea"></script>
+      <script src="../../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
+      <script src="../../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
+      <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script src="../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../index.html" class="icon icon-home">
+            OpenSn
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul>
+<li class="toctree-l1"><a class="reference internal" href="../../install/index.html">Quick Install Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../userguide/index.html">OpenSn User Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../theory/index.html">Theory Manual</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../tutorials/index.html">Tutorials</a></li>
+<li class="toctree-l1"><a class="reference internal" href="index.html">C++ API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../pyapi/index.html">Python API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../devguide/index.html">Developer’s Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../appendices/index.html">Appendices</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../gallery/index.html">Gallery</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">OpenSn</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Program Listing for File material_source_plan.h</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="program-listing-for-file-material-source-plan-h">
+<span id="program-listing-file-modules-linear-boltzmann-solvers-lbs-problem-device-carrier-material-source-plan-h"></span><h1>Program Listing for File material_source_plan.h<a class="headerlink" href="#program-listing-for-file-material-source-plan-h" title="Link to this heading"></a></h1>
+<p>↰ <a class="reference internal" href="file_modules_linear_boltzmann_solvers_lbs_problem_device_carrier_material_source_plan.h.html#file-modules-linear-boltzmann-solvers-lbs-problem-device-carrier-material-source-plan-h"><span class="std std-ref">Return to documentation for file</span></a> (<code class="docutils literal notranslate"><span class="pre">modules/linear_boltzmann_solvers/lbs_problem/device/carrier/material_source_plan.h</span></code>)</p>
+<div class="highlight-cpp notranslate"><div class="highlight"><pre><span></span><span class="c1">// SPDX-FileCopyrightText: 2026 The OpenSn Authors &lt;https://open-sn.github.io/opensn/&gt;</span>
+<span class="c1">// SPDX-License-Identifier: MIT</span>
+
+<span class="cp">#pragma once</span>
+
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstddef&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;span&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;utility&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
+
+<span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span>
+<span class="p">{</span>
+
+<span class="k">class</span><span class="w"> </span><span class="nc">MultiGroupXS</span><span class="p">;</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Entry ranges of one packed transfer row S_ell(material)[g, :].</span>
+<span class="cm"> * The ranges are relative to the first entry of the row. The columns of a packed row are in</span>
+<span class="cm"> * increasing order, so the entries with a column in the groupset of g are [within_begin,</span>
+<span class="cm"> * within_end), the entries with column g are [diagonal_begin, diagonal_end), and the other entries</span>
+<span class="cm"> * are [0, within_begin) and [within_end, row size). The device source reads each range in one loop</span>
+<span class="cm"> * with no test per entry.</span>
+<span class="cm"> */</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">DeviceSourceRowRanges</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="c1">/// First entry in the within-groupset column range.</span>
+<span class="w">  </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">within_begin</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// First entry for the destination group.</span>
+<span class="w">  </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">diagonal_begin</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// End of the entries for the destination group.</span>
+<span class="w">  </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">diagonal_end</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// End of the within-groupset column range.</span>
+<span class="w">  </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">within_end</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="c1">/// Transfer rows of all materials packed for the device source, by material, ell, then g.</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">DeviceSourceTransferRows</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="c1">/// Start of each row in `columns` and `values`, followed by the total entry count.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">offsets</span><span class="p">{</span><span class="mi">0</span><span class="p">};</span>
+<span class="w">  </span><span class="c1">/// Column gp of each entry, in increasing order within a row.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">columns</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// S_ell(material)[g, gp] of each entry.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">values</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Ranges of each row.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">DeviceSourceRowRanges</span><span class="o">&gt;</span><span class="w"> </span><span class="n">ranges</span><span class="p">;</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Entry counts of the rows of each groupset: index (material * orders + ell) * groupsets + k</span>
+<span class="cm">   * holds the sum over the groups g of groupset k of the within-groupset (or across-groupset)</span>
+<span class="cm">   * entry count of row g.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">within_entries</span><span class="p">,</span><span class="w"> </span><span class="n">across_entries</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Sorted source groupset indices read by each destination groupset, across all materials and</span>
+<span class="w">  </span><span class="c1">/// orders.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">scatter_inputs</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Pack the transfer rows of `materials` for orders 0 to `orders` - 1 and groups 0 to `groups` - 1.</span>
+<span class="cm"> * `groupsets` holds the first and last group of each groupset; the groupsets must partition the</span>
+<span class="cm"> * groups in order. Entries with a column at or above `groups` are not packed. The columns of each</span>
+<span class="cm"> * row are sorted in increasing order, so a row sum is in a different order than in the host source</span>
+<span class="cm"> * and the results can differ by round-off.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \param materials Cross sections of each material.</span>
+<span class="cm"> * \param orders Number of scattering orders.</span>
+<span class="cm"> * \param groups Number of groups.</span>
+<span class="cm"> * \param groupsets First and last group of each groupset.</span>
+<span class="cm"> * \param adjoint Whether to pack the transposed transfer matrices.</span>
+<span class="cm"> * \return Packed rows, their ranges, and their entry counts.</span>
+<span class="cm"> * \throw std::logic_error If the input is inconsistent.</span>
+<span class="cm"> */</span>
+<span class="n">DeviceSourceTransferRows</span>
+<span class="nf">PackDeviceSourceTransferRows</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">MultiGroupXS</span><span class="o">*&gt;&amp;</span><span class="w"> </span><span class="n">materials</span><span class="p">,</span>
+<span class="w">                             </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">orders</span><span class="p">,</span>
+<span class="w">                             </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">groups</span><span class="p">,</span>
+<span class="w">                             </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">pair</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="p">,</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;&gt;&amp;</span><span class="w"> </span><span class="n">groupsets</span><span class="p">,</span>
+<span class="w">                             </span><span class="kt">bool</span><span class="w"> </span><span class="n">adjoint</span><span class="p">);</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Pack the represented production matrix by output row, transposed for an adjoint solve.</span>
+<span class="cm"> * An empty delayed spectrum includes only prompt production. Otherwise the spectrum</span>
+<span class="cm"> * includes the precursor yields and, for a transient, the time integration weights.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \param xs Cross sections of the material.</span>
+<span class="cm"> * \param groups Number of groups.</span>
+<span class="cm"> * \param adjoint Whether to transpose the matrix.</span>
+<span class="cm"> * \param delayed_spectrum Delayed emission by group, or empty.</span>
+<span class="cm"> * \param matrix Receives groups * groups entries by output row.</span>
+<span class="cm"> * \throw std::invalid_argument If the cross sections or the spectrum have too few groups.</span>
+<span class="cm"> * \throw std::logic_error If the matrix is too large.</span>
+<span class="cm"> */</span>
+<span class="kt">void</span><span class="w"> </span><span class="nf">PackDeviceProductionMatrix</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">MultiGroupXS</span><span class="o">&amp;</span><span class="w"> </span><span class="n">xs</span><span class="p">,</span>
+<span class="w">                                </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">groups</span><span class="p">,</span>
+<span class="w">                                </span><span class="kt">bool</span><span class="w"> </span><span class="n">adjoint</span><span class="p">,</span>
+<span class="w">                                </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">delayed_spectrum</span><span class="p">,</span>
+<span class="w">                                </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">matrix</span><span class="p">);</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Get the relative tolerance with which FactorProductionMatrix accepts a rank-one factor.</span>
+<span class="cm"> *</span>
+<span class="cm"> * Cross-section data gives F[g][gp] = chi[g] nu_sigma_f[gp] with at most k = 3 roundings per entry</span>
+<span class="cm"> * (the product, a scale such as a density or 1/k, and the sum of the prompt and delayed parts), so</span>
+<span class="cm"> * F[g][gp] = c[g] d[gp] (1 + t) with |t| &lt;= gamma_k = k u / (1 - k u) and u = 2^-53. The factor is</span>
+<span class="cm"> * read from the pivot row q and column p: a[g] = F[g][p], b[gp] = F[q][gp] / F[q][p], with two more</span>
+<span class="cm"> * roundings in a[g] b[gp]. With normal-range arithmetic, the first-order reconstruction error</span>
+<span class="cm"> * is (4 gamma_k + 2 u) |F[g][gp]|, or 14 u for k = 3. The test uses 16 u, the next power of two.</span>
+<span class="cm"> * If the computed factors cannot reconstruct the entries, for example because a ratio underflows,</span>
+<span class="cm"> * the factor test can reject even a rank-one matrix. This tolerance bounds the reconstructed</span>
+<span class="cm"> * coefficients. Evaluation also rounds the factored dot product and subsequent scaling.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \return Relative tolerance of 16 u.</span>
+<span class="cm"> */</span>
+<span class="kt">double</span><span class="w"> </span><span class="nf">ProductionFactorTolerance</span><span class="p">();</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Find a[g] and b[gp] with matrix[g * groups + gp] = a[g] b[gp] for all g and gp, within</span>
+<span class="cm"> * ProductionFactorTolerance relative to each entry, and with a[g] b[gp] = 0 exactly where the entry</span>
+<span class="cm"> * is zero. The function rejects a matrix with a nonfinite or subnormal entry. Subnormal entries can</span>
+<span class="cm"> * hide relative reconstruction error when the product rounds. A zero matrix has zero</span>
+<span class="cm"> * factors.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \param matrix Production matrix with groups * groups entries by output row.</span>
+<span class="cm"> * \param groups Number of groups.</span>
+<span class="cm"> * \param spectrum Receives a, with `groups` entries.</span>
+<span class="cm"> * \param weights Receives b, with `groups` entries.</span>
+<span class="cm"> * \return Whether the factor exists. If not, `spectrum` and `weights` are unspecified.</span>
+<span class="cm"> * \throw std::logic_error If the size of a span does not match `groups`.</span>
+<span class="cm"> */</span>
+<span class="kt">bool</span><span class="w"> </span><span class="nf">FactorProductionMatrix</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">matrix</span><span class="p">,</span>
+<span class="w">                            </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">groups</span><span class="p">,</span>
+<span class="w">                            </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">spectrum</span><span class="p">,</span>
+<span class="w">                            </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">weights</span><span class="p">);</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Compute the number of nodes in one tile of the tiled device source kernel.</span>
+<span class="cm"> *</span>
+<span class="cm"> * A work-group of `block` threads holds the scalar flux of a tile of nodes at one moment in shared</span>
+<span class="cm"> * memory, `node_doubles` doubles per node. The tile uses at most `shared_bytes` bytes. A tile with</span>
+<span class="cm"> * at least one warp of nodes has a multiple of `warp` nodes, so every warp holds whole rows of</span>
+<span class="cm"> * nodes. A smaller tile has a power of two nodes, so a warp holds whole tiles.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \param shared_bytes Shared memory available to a tile in bytes.</span>
+<span class="cm"> * \param node_doubles Number of doubles stored for each node.</span>
+<span class="cm"> * \param warp Number of lanes per warp.</span>
+<span class="cm"> * \param block Number of threads per block.</span>
+<span class="cm"> * \return Number of nodes, or zero when fewer than two nodes fit, because a tile of one node</span>
+<span class="cm"> * shares no transfer row.</span>
+<span class="cm"> * \throw std::logic_error If `node_doubles`, `warp`, or `block` is zero.</span>
+<span class="cm"> */</span>
+<span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">DeviceSourceTileNodes</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">shared_bytes</span><span class="p">,</span>
+<span class="w">                                   </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">node_doubles</span><span class="p">,</span>
+<span class="w">                                   </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">warp</span><span class="p">,</span>
+<span class="w">                                   </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">block</span><span class="p">);</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Decide whether the tiled device source kernel moves less memory than the row kernel.</span>
+<span class="cm"> *</span>
+<span class="cm"> * The row kernel gives each thread one output (node, moment, g), with consecutive threads on</span>
+<span class="cm"> * consecutive g. Each thread reads its own transfer row: `entries_per_output` entries of 12 bytes</span>
+<span class="cm"> * (a value and a column), which threads of one warp do not share. The tiled kernel gives</span>
+<span class="cm"> * consecutive threads consecutive nodes of one material at one moment, so `lanes_per_row` threads</span>
+<span class="cm"> * of a warp read the same transfer row at the same time and share each transaction. Its other</span>
+<span class="cm"> * global accesses per output (`accesses_per_output`: the source write, and reads of a host base,</span>
+<span class="cm"> * fixed source, or fission base) are not contiguous and take one 32-byte sector each, against 8</span>
+<span class="cm"> * bytes, a quarter sector, in the row kernel. The tiled kernel moves fewer sectors when</span>
+<span class="cm"> *</span>
+<span class="cm"> *   entries_per_output * (12 / 32) * (1 - 1 / lanes_per_row) &gt; accesses_per_output * (1 - 8 / 32),</span>
+<span class="cm"> *</span>
+<span class="cm"> * that is, entries_per_output * (1 - 1 / lanes_per_row) &gt; 2 accesses_per_output. Both kernels read</span>
+<span class="cm"> * the same scalar flux: the tile loads it once per node and moment with contiguous reads, and the</span>
+<span class="cm"> * row kernel reads it through the cache.</span>
+<span class="cm"> *</span>
+<span class="cm"> * The 32-byte sector is an estimate of the cache transfer unit. The choice affects only the speed:</span>
+<span class="cm"> * both kernels build the same sources.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \param entries_per_output Mean number of transfer entries read for each output.</span>
+<span class="cm"> * \param accesses_per_output Mean number of other global accesses for each output.</span>
+<span class="cm"> * \param lanes_per_row Number of threads of a warp that read the same transfer row.</span>
+<span class="cm"> * \return Whether to use the tiled kernel.</span>
+<span class="cm"> */</span>
+<span class="kt">bool</span>
+<span class="nf">UseDeviceSourceTiles</span><span class="p">(</span><span class="kt">double</span><span class="w"> </span><span class="n">entries_per_output</span><span class="p">,</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">accesses_per_output</span><span class="p">,</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">lanes_per_row</span><span class="p">);</span>
+
+<span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn</span>
+</pre></div>
+</div>
+</section>
+
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023-present, OpenSn team.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

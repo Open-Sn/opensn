@@ -112,15 +112,51 @@
 </dd></dl>
 
 <dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn14OutflowCarrier12CopyToDeviceEv">
-<span class="target" id="classopensn_1_1_outflow_carrier_1aeb5fb15f991beaf6281b0db818cfe9de"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CopyToDevice</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn14OutflowCarrier12CopyToDeviceEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Copy host outflow values to device storage. </p>
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn14OutflowCarrierD0Ev">
+<span class="target" id="classopensn_1_1_outflow_carrier_1a5f3b9ff066ba7d9caccc7337814882b4"></span><span class="sig-name descname"><span class="n"><span class="pre">~OutflowCarrier</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn14OutflowCarrierD0Ev" title="Link to this definition"></a><br /></dt>
+<dd></dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn14OutflowCarrier14OutflowCarrierERK14OutflowCarrier">
+<span class="target" id="classopensn_1_1_outflow_carrier_1a31bb1014c8faaf4108e498d2dea8e5e1"></span><span class="sig-name descname"><span class="n"><span class="pre">OutflowCarrier</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="#_CPPv4N6opensn14OutflowCarrier14OutflowCarrierERK14OutflowCarrier" title="opensn::OutflowCarrier::OutflowCarrier"><span class="n"><span class="pre">OutflowCarrier</span></span></a><span class="p"><span class="pre">&amp;</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">delete</span></span><a class="headerlink" href="#_CPPv4N6opensn14OutflowCarrier14OutflowCarrierERK14OutflowCarrier" title="Link to this definition"></a><br /></dt>
+<dd></dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn14OutflowCarrieraSERK14OutflowCarrier">
+<span class="target" id="classopensn_1_1_outflow_carrier_1a5efaae420eb66d0070feed2ae969c884"></span><a class="reference internal" href="#_CPPv4N6opensn14OutflowCarrierE" title="opensn::OutflowCarrier"><span class="n"><span class="pre">OutflowCarrier</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="k"><span class="pre">operator</span></span><span class="o"><span class="pre">=</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="#_CPPv4N6opensn14OutflowCarrierE" title="opensn::OutflowCarrier"><span class="n"><span class="pre">OutflowCarrier</span></span></a><span class="p"><span class="pre">&amp;</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">delete</span></span><a class="headerlink" href="#_CPPv4N6opensn14OutflowCarrieraSERK14OutflowCarrier" title="Link to this definition"></a><br /></dt>
+<dd></dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn14OutflowCarrier10BeginSweepEjjj">
+<span class="target" id="classopensn_1_1_outflow_carrier_1a78e4057c617f4363ea2bf54d98cda924"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">BeginSweep</span></span></span><span class="sig-paren">(</span><span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">first_group</span></span>, <span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">last_group</span></span>, <span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">num_groups</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn14OutflowCarrier10BeginSweepEjjj" title="Link to this definition"></a><br /></dt>
+<dd><p>Make inactive groups current on the device, mark the active groups incomplete, and clear them. </p>
+<p>The clear runs on the null stream without a wait of the host. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>first_group</strong> – First active group. </p></li>
+<li><p><strong>last_group</strong> – Last active group, inclusive. </p></li>
+<li><p><strong>num_groups</strong> – Number of groups stored for each face. </p></li>
+</ul>
+</dd>
+<dt class="field-even">Throws<span class="colon">:</span></dt>
+<dd class="field-even"><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">invalid_argument</span></span></span> – If the groups do not match the bank. </p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn14OutflowCarrier14CopyFromDeviceEv">
-<span class="target" id="classopensn_1_1_outflow_carrier_1a64d941d72bafb002a89cf057a27c13e2"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CopyFromDevice</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn14OutflowCarrier14CopyFromDeviceEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Copy device outflow values to host storage. </p>
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn14OutflowCarrier13CompleteSweepEjj">
+<span class="target" id="classopensn_1_1_outflow_carrier_1aa08055d0afda8c16c4adfcb0a9c0a81e"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CompleteSweep</span></span></span><span class="sig-paren">(</span><span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">first_group</span></span>, <span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">last_group</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn14OutflowCarrier13CompleteSweepEjj" title="Link to this definition"></a><br /></dt>
+<dd><p>Mark the active groups valid after all device writes for their sweep have completed. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>first_group</strong> – First active group. </p></li>
+<li><p><strong>last_group</strong> – Last active group, inclusive. </p></li>
+</ul>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">

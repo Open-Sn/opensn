@@ -337,6 +337,12 @@
 <span class="w">  </span><span class="n">TotalXSCarrier</span><span class="o">*</span><span class="w"> </span><span class="nf">GetTotalXSCarrier</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">total_xs_carrier_</span><span class="p">.</span><span class="n">get</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">TotalXSCarrier</span><span class="o">*</span><span class="w"> </span><span class="nf">GetTotalXSCarrier</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">total_xs_carrier_</span><span class="p">.</span><span class="n">get</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
 
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return whether sweep kernels accumulate into the device outflow bank.</span>
+<span class="cm">   * \return True unless a derived problem tallies the outflow on the host.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="nf">TalliesOutflowOnDevice</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">true</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
 <span class="w">  </span><span class="n">OutflowCarrier</span><span class="o">*</span><span class="w"> </span><span class="nf">GetOutflowCarrier</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">outflow_carrier_</span><span class="p">.</span><span class="n">get</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">OutflowCarrier</span><span class="o">*</span><span class="w"> </span><span class="nf">GetOutflowCarrier</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">outflow_carrier_</span><span class="p">.</span><span class="n">get</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
 
@@ -587,6 +593,9 @@
 <span class="cm">   * This flag enables fast non-copy path for AAH sweep. Data are transferred between MPI ranks</span>
 <span class="cm">   * without copied back from the host. This acceleration significantly reduces sweep time for</span>
 <span class="cm">   * intra-node GPU data transfers.</span>
+<span class="cm">   * Device CBC uses the progress thread for ordinary MPI traffic. The caller thread exchanges</span>
+<span class="cm">   * lagged values after ordinary traffic finishes. Both modes use the same device buffers.</span>
+<span class="cm">   * Without GPU-aware MPI, both exchanges copy data through pinned host buffers.</span>
 <span class="cm">   * \note Memory error will be thrown when MPI library is not compiled with GPU support.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">use_gpu_aware_mpi</span><span class="w"> </span><span class="o">=</span>
@@ -793,8 +802,36 @@
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">global_node_count_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
 
 <span class="w">  </span><span class="n">GroupsetBlockedVector</span><span class="w"> </span><span class="n">q_moments_local_</span><span class="p">;</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Values with a content token. Get gives read access. Mutable gives write access and first gives</span>
+<span class="cm">   * the values a new token from the counter of GroupsetBlockedVector::NewRevision, so a device copy</span>
+<span class="cm">   * with the old token is not used again. Code must not keep the reference from Mutable for writes</span>
+<span class="cm">   * after a later token read.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">class</span><span class="w"> </span><span class="nc">RevisedValues</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">  </span><span class="k">public</span><span class="o">:</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">Get</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">values_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="w">    </span><span class="cm">/**</span>
+<span class="cm">     * Get write access and give the values a new token.</span>
+<span class="cm">     * \return Values in host layout.</span>
+<span class="cm">     */</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">Mutable</span><span class="p">()</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="n">revision_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">GroupsetBlockedVector</span><span class="o">::</span><span class="n">NewRevision</span><span class="p">();</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">values_</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">GetRevision</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">revision_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="k">private</span><span class="o">:</span>
+<span class="w">    </span><span class="c1">/// Source moment values in host layout.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">values_</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Revision that changes when the source moment values change.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">revision_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">GroupsetBlockedVector</span><span class="o">::</span><span class="n">NewRevision</span><span class="p">();</span>
+<span class="w">  </span><span class="p">};</span>
+
 <span class="w">  </span><span class="c1">/// External source moments in the flux-moment layout; never redirected, so a plain vector.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">ext_src_moments_local_</span><span class="p">;</span>
+<span class="w">  </span><span class="n">RevisedValues</span><span class="w"> </span><span class="n">ext_src_moments_local_</span><span class="p">;</span>
 <span class="w">  </span><span class="n">GroupsetBlockedVector</span><span class="w"> </span><span class="n">phi_new_local_</span><span class="p">,</span><span class="w"> </span><span class="n">phi_old_local_</span><span class="p">;</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">precursor_new_local_</span><span class="p">,</span><span class="w"> </span><span class="n">precursor_old_local_</span><span class="p">;</span>
 
@@ -805,7 +842,7 @@
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">OutflowCarrier</span><span class="o">&gt;</span><span class="w"> </span><span class="n">outflow_carrier_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">MeshCarrier</span><span class="o">&gt;</span><span class="w"> </span><span class="n">mesh_carrier_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">MaterialSourceCarrier</span><span class="o">&gt;</span><span class="w"> </span><span class="n">material_source_carrier_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Source-moment block whose device copy BuildSourceMomentsOnDevice wrote, if any.</span>
+<span class="w">  </span><span class="c1">/// Source-moment block whose current values a device assembly wrote, if any.</span>
 <span class="w">  </span><span class="k">mutable</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">source_block_on_device_</span><span class="p">;</span>
 
 <span class="w">  </span><span class="c1">/// Memory pinners for source moments and destination phi.</span>

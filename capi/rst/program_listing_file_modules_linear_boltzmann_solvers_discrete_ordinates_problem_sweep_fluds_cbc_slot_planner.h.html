@@ -90,7 +90,6 @@
 
 <span class="cp">#pragma once</span>
 
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstddef&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;limits&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;span&gt;</span>
@@ -141,6 +140,25 @@
 <span class="cm"> */</span>
 <span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">BuildCBCFaceSlotPredecessors</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">num_tasks</span><span class="p">,</span>
 <span class="w">                                                        </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">CBCOrdinaryFace</span><span class="o">&gt;</span><span class="w"> </span><span class="n">faces</span><span class="p">);</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Link ordinary faces for device CBC with mixed face widths. A received face cannot hold a wider</span>
+<span class="cm"> * face. Each width has its own plan, from the widest to the narrowest, so the local faces in a</span>
+<span class="cm"> * chain have one width. A plan can also use the wider received faces that the earlier plans left.</span>
+<span class="cm"> * Dependency paths go through local faces of all widths.</span>
+<span class="cm"> *</span>
+<span class="cm"> * The slot count is the exact minimum for host CBC and for device CBC with one face width, but</span>
+<span class="cm"> * device CBC with mixed face widths can use more private slots than the minimum.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \param num_tasks Number of local tasks in topological order.</span>
+<span class="cm"> * \param faces Ordinary faces in the order required by BuildCBCFaceSlotPredecessors.</span>
+<span class="cm"> * \return Previous face in the chain by face ID, or CBC_NO_FACE for the first face.</span>
+<span class="cm"> * \throw std::invalid_argument If a face has invalid endpoints, node count or order.</span>
+<span class="cm"> * \throw std::length_error If the flow network exceeds its 32-bit index range.</span>
+<span class="cm"> */</span>
+<span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span>
+<span class="n">BuildCBCFaceSlotPredecessorsByWidth</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">num_tasks</span><span class="p">,</span>
+<span class="w">                                    </span><span class="n">std</span><span class="o">::</span><span class="n">span</span><span class="o">&lt;</span><span class="k">const</span><span class="w"> </span><span class="n">CBCOrdinaryFace</span><span class="o">&gt;</span><span class="w"> </span><span class="n">faces</span><span class="p">);</span>
 
 <span class="cm">/**</span>
 <span class="cm"> * Place the face chains in one bank of slots.</span>

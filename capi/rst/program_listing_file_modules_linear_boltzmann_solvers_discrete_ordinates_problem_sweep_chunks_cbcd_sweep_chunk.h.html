@@ -91,65 +91,371 @@
 <span class="cp">#pragma once</span>
 
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_set/cbcd_angle_set.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/communicators/cbcd_async_comm.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/communicators/cbcd_lagged_exchange.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbcd_fluds.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/sweep_chunk.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/arguments.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/cbcd_batch_slot.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/cbcd_row_launch.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/round_up.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/row_tile_width.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"caribou/main.hpp"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;algorithm&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;array&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
 
 <span class="k">namespace</span><span class="w"> </span><span class="nn">crb</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nn">caribou</span><span class="p">;</span>
 
 <span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span>
 <span class="p">{</span>
 
-<span class="c1">/// Device CBC sweep chunk.</span>
+<span class="cm">/**</span>
+<span class="cm"> * Device CBC sweep chunk for a groupset.</span>
+<span class="cm"> * Each worker owns one lane and its stream. Lagged faces in cell cycles use the same kernels as</span>
+<span class="cm"> * ordinary faces. The problem, groupset, angle aggregation and FLUDS must outlive the chunk and its</span>
+<span class="cm"> * GPU/MPI work.</span>
+<span class="cm"> */</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">CBCDSweepChunk</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="k">public</span><span class="w"> </span><span class="n">SweepChunk</span>
 <span class="p">{</span>
 <span class="k">public</span><span class="o">:</span>
-<span class="w">  </span><span class="n">CBCDSweepChunk</span><span class="p">(</span><span class="n">DiscreteOrdinatesProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">problem</span><span class="p">,</span><span class="w"> </span><span class="n">LBSGroupset</span><span class="o">&amp;</span><span class="w"> </span><span class="n">groupset</span><span class="p">);</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Device CBC chunk for a groupset, constructed before the sweep workers start.</span>
+<span class="cm">   * Construction is collective.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param problem Problem that owns the groupset.</span>
+<span class="cm">   * \param groupset Groupset to sweep.</span>
+<span class="cm">   * \param time_dependent Whether the chunk sweeps a step of the theta scheme.</span>
+<span class="cm">   * \throw std::runtime_error If the device, the driver, or the problem exceeds a kernel limit.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">CBCDSweepChunk</span><span class="p">(</span><span class="n">DiscreteOrdinatesProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">problem</span><span class="p">,</span>
+<span class="w">                 </span><span class="n">LBSGroupset</span><span class="o">&amp;</span><span class="w"> </span><span class="n">groupset</span><span class="p">,</span>
+<span class="w">                 </span><span class="kt">bool</span><span class="w"> </span><span class="n">time_dependent</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">);</span>
 
 <span class="w">  </span><span class="n">DiscreteOrdinatesProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="nf">GetProblem</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">problem_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">LBSGroupset</span><span class="o">&amp;</span><span class="w"> </span><span class="nf">GetGroupset</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">groupset_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
-<span class="w">  </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">GetGroupsetGroupIndex</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">groupset_</span><span class="p">.</span><span class="n">first_group</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
-
-<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">CellLBSView</span><span class="o">&amp;</span><span class="w"> </span><span class="nf">GetCellTransportView</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">cell_local_id</span><span class="p">)</span><span class="w"> </span><span class="k">const</span>
-<span class="w">  </span><span class="p">{</span>
-<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">cell_transport_views_</span><span class="p">[</span><span class="n">cell_local_id</span><span class="p">];</span>
-<span class="w">  </span><span class="p">}</span>
-
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">CBCD_AngleSet</span><span class="o">*&gt;&amp;</span><span class="w"> </span><span class="n">GetAngleSets</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">angle_sets_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
-<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">CBCD_FLUDS</span><span class="o">*&gt;&amp;</span><span class="w"> </span><span class="n">GetFLUDS</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">fluds_list_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="w">  </span><span class="c1">/// Upload stale psi^n values and delayed boundary flux, then refresh the kernel arguments.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">PrepareDeviceSweep</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">crb</span><span class="o">::</span><span class="n">Stream</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">GetStreams</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">streams_list_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
-
-<span class="w">  </span><span class="k">using</span><span class="w"> </span><span class="n">SweepChunk</span><span class="o">::</span><span class="n">Sweep</span><span class="p">;</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Sweep</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">cell_local_ids</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">angle_set_id</span><span class="p">);</span>
-
-<span class="w">  </span><span class="c1">/// Bind the current mesh, outflow and angular-flux storage for this sweep.</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">BeginSweep</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">IsTimeDependent</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">time_dependent_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Leaves the angular flux unchanged. A sweep runs every task, and the kernel saves every node of</span>
-<span class="cm">   * each (cell, direction, group) it solves when it saves the angular flux, so the sweep overwrites</span>
-<span class="cm">   * every stored value. The kernels do not read the stored values, and CopyDestinationPsiToHost</span>
-<span class="cm">   * then overwrites the host copy.</span>
+<span class="cm">   * Get the storage that the current sweep writes its angular flux to.</span>
+<span class="cm">   * \return Steady-state store or, for a time-dependent chunk, the endpoint store. Null if the</span>
+<span class="cm">   *         sweep writes none.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">PsiLocalStorage</span><span class="o">*</span><span class="w"> </span><span class="nf">GetAngularFluxStore</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Overwrite the flux moments and outflows with fixed-order sums over the stored angular flux.</span>
+<span class="cm">   * A time-dependent chunk uses the endpoint store and publishes it on the final sweep.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param angle_agg Angle aggregation of the groupset; its order fixes the summation order.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">SetDestinationsFromAngularFlux</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">AngleAggregation</span><span class="o">&amp;</span><span class="w"> </span><span class="n">angle_agg</span><span class="p">)</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
+
+<span class="w">  </span><span class="c1">/// Return true if this groupset and rank have a reflecting boundary range.</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">HasReflectingBoundaryFlux</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">has_reflecting_boundary_flux_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return the number of lanes, one per sweep worker, which is CBCD_NumSweepWorkers of the</span>
+<span class="cm">   * number of angle sets and DiscreteOrdinatesProblem::GetGPUCBCSweepWorkers.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">NumFusedLanes</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">lanes_</span><span class="p">.</span><span class="n">size</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="c1">/// Start ordinary peer communication for the current sweep.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">StartCommunicator</span><span class="p">();</span>
+
+<span class="w">  </span><span class="c1">/// Stop ordinary peer communication after the sweep.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">StopCommunicator</span><span class="p">();</span>
+
+<span class="w">  </span><span class="c1">/// Rebuild device sweep arguments on the caller thread, with all sweep workers idle.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">RefreshKernelArguments</span><span class="p">();</span>
+
+<span class="w">  </span><span class="c1">/// Return true if this rank exchanges lagged faces with other ranks.</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">HasLaggedExchange</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">lagged_exchange_</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Exchange lagged faces after all workers and ordinary MPI requests finish.</span>
+<span class="cm">   * Call it only if HasLaggedExchange() is true. Its peers must call it for the same sweep.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ExchangeLaggedFaces</span><span class="p">();</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * \name Fused launches</span>
+<span class="cm">   * Only the lane's worker may call these methods. The worker can prepare slots during a</span>
+<span class="cm">   * submission. It submits the slots on one stream when the lane is idle. It polls the entire</span>
+<span class="cm">   * submission at the start of each visit. worker_id must be less than NumFusedLanes().</span>
+<span class="cm">   * Keep device arguments and saved flux allocated through completion.</span>
+<span class="cm">   * \{</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Poll the lane and publish outgoing faces if the submission completes.</span>
+<span class="cm">   * \param worker_id Index of the worker that owns the lane.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">PollLane</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">worker_id</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return true during the worker visit in which PollLane observed completion.</span>
+<span class="cm">   * \param worker_id Index of the worker that owns the lane.</span>
+<span class="cm">   * \return True if the last poll found the submission complete.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">IsLaneLaunchCompleted</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">worker_id</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">lanes_</span><span class="p">[</span><span class="n">worker_id</span><span class="p">]</span><span class="o">-&gt;</span><span class="n">completed</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Check whether the lane has a submission that no poll has found complete.</span>
+<span class="cm">   * \param worker_id Index of the worker that owns the lane.</span>
+<span class="cm">   * \return True if a submission is in flight.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">IsLaneInFlight</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">worker_id</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">lanes_</span><span class="p">[</span><span class="n">worker_id</span><span class="p">]</span><span class="o">-&gt;</span><span class="n">in_flight</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Copy the ready cell IDs and their incoming payload offsets into the next submission.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param worker_id Index of the worker submitting the slot.</span>
+<span class="cm">   * \param angle_set_id Index of the angle set supplying the cells.</span>
+<span class="cm">   * \param local_cell_ids Ready-cell words in ready-list order (see CBCDReadyCellID).</span>
+<span class="cm">   * \param num_ready_cells Number of cells available.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">AddBatchSlot</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">worker_id</span><span class="p">,</span>
+<span class="w">                    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">angle_set_id</span><span class="p">,</span>
+<span class="w">                    </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">*</span><span class="w"> </span><span class="n">local_cell_ids</span><span class="p">,</span>
+<span class="w">                    </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">num_ready_cells</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Queue ready cells for a batch that can access lagged flux.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param worker_id Index of the worker submitting the slot.</span>
+<span class="cm">   * \param angle_set_id Index of the angle set supplying the cells.</span>
+<span class="cm">   * \param local_cell_ids Ready-cell words in ready-list order (see CBCDReadyCellID).</span>
+<span class="cm">   * \param num_ready_cells Number of IDs available.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">AddLaggedBatchSlot</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">worker_id</span><span class="p">,</span>
+<span class="w">                          </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">angle_set_id</span><span class="p">,</span>
+<span class="w">                          </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">*</span><span class="w"> </span><span class="n">local_cell_ids</span><span class="p">,</span>
+<span class="w">                          </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">num_ready_cells</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Submit the queued slots when the lane is idle.</span>
+<span class="cm">   * Slots can span several kernels.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param worker_id Index of the worker that owns the lane.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">SubmitFusedLaunch</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">worker_id</span><span class="p">);</span>
+<span class="w">  </span><span class="cm">/** \} */</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Leave the angular flux unchanged. A sweep overwrites every entry when it saves angular</span>
+<span class="cm">   * flux. Time-dependent sweeps need the previous step's values.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ZeroDestinationPsi</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{}</span>
 
-<span class="w">  </span><span class="c1">/// Copy the groupset's angular flux from the device to the host.</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CopyDestinationPsiToHost</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Mark the host copy of the groupset's angular flux stale after the device sweep writes it.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">MarkDestinationPsiChanged</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 
 <span class="k">private</span><span class="o">:</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Pack ready cells into fused batch slots.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \tparam lagged Whether the slot can access lagged flux.</span>
+<span class="cm">   * \param worker_id Index of the worker submitting the slot.</span>
+<span class="cm">   * \param angle_set_id Index of the angle set supplying the cells.</span>
+<span class="cm">   * \param local_cell_ids Ready-cell words in ready-list order (see CBCDReadyCellID).</span>
+<span class="cm">   * \param num_ready_cells Number of IDs available.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="kt">bool</span><span class="w"> </span><span class="n">lagged</span><span class="o">&gt;</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="n">AddBatchSlotImpl</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">worker_id</span><span class="p">,</span>
+<span class="w">                        </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">angle_set_id</span><span class="p">,</span>
+<span class="w">                        </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">*</span><span class="w"> </span><span class="n">local_cell_ids</span><span class="p">,</span>
+<span class="w">                        </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">num_ready_cells</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Worker-owned stream and launch storage.</span>
+<span class="cm">   * Destroy only after the stream completes.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">FusedLane</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="n">FusedLane</span><span class="p">()</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">default</span><span class="p">;</span>
+<span class="w">    </span><span class="n">FusedLane</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">FusedLane</span><span class="o">&amp;</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">delete</span><span class="p">;</span>
+<span class="w">    </span><span class="n">FusedLane</span><span class="o">&amp;</span><span class="w"> </span><span class="k">operator</span><span class="o">=</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">FusedLane</span><span class="o">&amp;</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">delete</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">// Wait for the stream. Report a stream error in the log and do not throw.</span>
+<span class="w">    </span><span class="o">~</span><span class="n">FusedLane</span><span class="p">();</span>
+
+<span class="w">    </span><span class="c1">/// Device stream of the lane.</span>
+<span class="w">    </span><span class="n">crb</span><span class="o">::</span><span class="n">Stream</span><span class="w"> </span><span class="n">stream</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Completion event of the last submission, reused only after that submission completes.</span>
+<span class="w">    </span><span class="n">crb</span><span class="o">::</span><span class="n">Event</span><span class="w"> </span><span class="n">completion_event</span><span class="p">;</span>
+<span class="cp">#if defined(SYCL_LANGUAGE_VERSION) &amp;&amp; defined(__INTEL_LLVM_COMPILER)</span>
+<span class="w">    </span><span class="cm">/**</span>
+<span class="cm">     * Queue-derived physical grid; logical blocks are traversed with a grid-stride loop.</span>
+<span class="cm">     * Only available when `SYCL_LANGUAGE_VERSION` and `__INTEL_LLVM_COMPILER` are defined.</span>
+<span class="cm">     */</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">grid_blocks</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">min</span><span class="p">(</span><span class="n">crb</span><span class="o">::</span><span class="n">get_num_compute_units</span><span class="p">(</span><span class="n">stream</span><span class="p">.</span><span class="n">get_device</span><span class="p">()),</span>
+<span class="w">                                         </span><span class="n">crb</span><span class="o">::</span><span class="n">get_max_launch_blocks</span><span class="p">(</span><span class="n">gpu_kernel</span><span class="o">::</span><span class="n">threshold</span><span class="p">));</span>
+<span class="w">    </span><span class="cm">/**</span>
+<span class="cm">     * Device storage that the in-order queue uses for each launch.</span>
+<span class="cm">     * The lane allocates it when the setup thread constructs the lane. Workers do not allocate it,</span>
+<span class="cm">     * so allocations of several workers cannot run at the same time.</span>
+<span class="cm">     * Only available when `SYCL_LANGUAGE_VERSION` and `__INTEL_LLVM_COMPILER` are defined.</span>
+<span class="cm">     */</span>
+<span class="w">    </span><span class="n">crb</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="n">gpu_kernel</span><span class="o">::</span><span class="n">CBCD_Launch</span><span class="o">&gt;</span><span class="w"> </span><span class="n">device_launch</span><span class="p">{</span><span class="mi">1</span><span class="p">};</span>
+<span class="w">    </span><span class="cm">/**</span>
+<span class="cm">     * Source of asynchronous copies, unchanged until the queue reports completion.</span>
+<span class="cm">     * Only available when `SYCL_LANGUAGE_VERSION` and `__INTEL_LLVM_COMPILER` are defined.</span>
+<span class="cm">     */</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">gpu_kernel</span><span class="o">::</span><span class="n">CBCD_Launch</span><span class="o">&gt;</span><span class="w"> </span><span class="n">upload_launches</span><span class="p">;</span>
+<span class="cp">#endif</span>
+<span class="w">    </span><span class="cm">/**</span>
+<span class="cm">     * By-value launches of the next submission.</span>
+<span class="cm">     * The next submission uses the first num_launches entries.</span>
+<span class="cm">     */</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">gpu_kernel</span><span class="o">::</span><span class="n">CBCD_Launch</span><span class="o">&gt;</span><span class="w"> </span><span class="n">launches</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Number of launches in the next submission.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_launches</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Outgoing face values and records for one destination peer.</span>
+<span class="w">    </span><span class="k">struct</span><span class="w"> </span><span class="nc">Destination</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="c1">/// Number of values queued for the peer, replaced by their bank offset during submission.</span>
+<span class="w">      </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">values</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">      </span><span class="c1">/// Next free record in the range reserved for the submission.</span>
+<span class="w">      </span><span class="n">CBCD_OutgoingFaceRecord</span><span class="o">*</span><span class="w"> </span><span class="n">next_face</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
+<span class="w">      </span><span class="c1">/// End of the reserved record range.</span>
+<span class="w">      </span><span class="k">const</span><span class="w"> </span><span class="n">CBCD_OutgoingFaceRecord</span><span class="o">*</span><span class="w"> </span><span class="n">end</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
+<span class="w">    </span><span class="p">};</span>
+<span class="w">    </span><span class="c1">/// Outgoing face data by destination peer.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">Destination</span><span class="o">&gt;</span><span class="w"> </span><span class="n">destinations</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Peers that receive faces of the next submission.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">destination_peers</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Outgoing face of the next submission.</span>
+<span class="w">    </span><span class="k">struct</span><span class="w"> </span><span class="nc">OutgoingFace</span><span class="w"> </span><span class="c1">// NOLINT(cppcoreguidelines-pro-type-member-init)</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="c1">/// Index of the launch containing the payload offset.</span>
+<span class="w">      </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">launch</span><span class="p">;</span>
+<span class="w">      </span><span class="c1">/// Index of the uint64 payload-offset entry within that launch.</span>
+<span class="w">      </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">data_entry</span><span class="p">;</span>
+<span class="w">      </span><span class="c1">/// Outgoing-bank range index, also indexing the communicator's destination peers.</span>
+<span class="w">      </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">destination_peer</span><span class="p">;</span>
+<span class="w">      </span><span class="cm">/**</span>
+<span class="cm">       * Face record for the communicator.</span>
+<span class="cm">       * Submission assigns the payload offset.</span>
+<span class="cm">       */</span>
+<span class="w">      </span><span class="n">CBCD_OutgoingFaceRecord</span><span class="w"> </span><span class="n">record</span><span class="p">;</span>
+<span class="w">    </span><span class="p">};</span>
+<span class="w">    </span><span class="c1">/// Outgoing faces of the next submission.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">OutgoingFace</span><span class="o">&gt;</span><span class="w"> </span><span class="n">outgoing_faces</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Peers whose faces PollLane publishes when the current submission completes.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">submitted_destination_peers</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Whether a submission is in flight.</span>
+<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">in_flight</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Whether the last poll found the submission complete.</span>
+<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">completed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Device source evaluation that the lane's stream waited for last.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">source_wait</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+
+<span class="w">    </span><span class="c1">/// Check the completion event and update the in-flight and completed flags.</span>
+<span class="w">    </span><span class="kt">void</span><span class="w"> </span><span class="nf">Poll</span><span class="p">()</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="n">completed</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">in_flight</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="n">completion_event</span><span class="p">.</span><span class="n">is_completed</span><span class="p">();</span>
+<span class="w">      </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">completed</span><span class="p">)</span>
+<span class="w">      </span><span class="p">{</span>
+<span class="cp">#if defined(SYCL_LANGUAGE_VERSION) &amp;&amp; defined(__INTEL_LLVM_COMPILER)</span>
+<span class="w">        </span><span class="c1">// Wait for host visibility before passing buffers to MPI, even in shared memory.</span>
+<span class="w">        </span><span class="n">completion_event</span><span class="p">.</span><span class="n">synchronize</span><span class="p">();</span>
+<span class="cp">#endif</span>
+<span class="w">        </span><span class="n">in_flight</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">      </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">};</span>
+
+<span class="w">  </span><span class="c1">/// Launch settings for an angle set.</span>
+<span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">AngleSetLaunch</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">/// Borrowed FLUDS, held by the angle set through a shared pointer.</span>
+<span class="w">    </span><span class="n">CBCD_FLUDS</span><span class="o">*</span><span class="w"> </span><span class="n">fluds</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Whether the angle set has faces that exchange flux with other ranks.</span>
+<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">has_remote_faces</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Ranges per cell that the kernel divides into tiles: directions for row kernels, else one.</span>
+<span class="w">    </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">num_ranges</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Length of one range: groups for row kernels, else directions times groups.</span>
+<span class="w">    </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">range_size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Tiles per cell for the widest tile.</span>
+<span class="w">    </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">tiles_per_cell</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="p">};</span>
+
 <span class="w">  </span><span class="n">DiscreteOrdinatesProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">problem_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Whether this sweep chunk advances a transient solve.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">time_dependent_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Destination of the endpoint flux psi^{n+1}, with scratch for deterministic sweeps.</span>
+<span class="w">  </span><span class="n">DeviceTransientAngularFlux</span><span class="w"> </span><span class="n">transient_angular_flux_</span><span class="p">;</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Device grid limit in logical launch blocks.</span>
+<span class="cm">   * A launch without a grid stride uses one grid block per logical block.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">max_launch_blocks_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Launch functions of the selected kernel by metadata size class.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">array</span><span class="o">&lt;</span><span class="n">gpu_kernel</span><span class="o">::</span><span class="n">CBCD_LaunchFunction</span><span class="p">,</span><span class="w"> </span><span class="n">gpu_kernel</span><span class="o">::</span><span class="n">CBCD_NUM_LAUNCH_CLASSES</span><span class="o">&gt;</span>
+<span class="w">    </span><span class="n">launch_functions_</span><span class="p">{};</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Tile widths for each launch to choose from by size class, widest first.</span>
+<span class="cm">   * The widest tile spans ROW_WAVE_SIZE lanes. The batch limits use it, because no narrower tile</span>
+<span class="cm">   * needs more blocks.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">array</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">gpu_kernel</span><span class="o">::</span><span class="n">RowTileWidth</span><span class="o">&gt;</span><span class="p">,</span><span class="w"> </span><span class="n">gpu_kernel</span><span class="o">::</span><span class="n">CBCD_NUM_LAUNCH_CLASSES</span><span class="o">&gt;</span>
+<span class="w">    </span><span class="n">tile_widths_</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Check the GPU requirements for a CBCD sweep.</span>
+<span class="cm">   * \throw std::runtime_error If the device or driver cannot run the selected build.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">CheckDeviceLimits</span><span class="p">();</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Build the launch data for the groupset's angle sets.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param groupset Groupset that owns the angle sets.</span>
+<span class="cm">   * \return Face flux storage pointers in angle set order.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">CBCD_FLUDS</span><span class="o">*&gt;</span><span class="w"> </span><span class="n">BuildAngleSetLaunches</span><span class="p">(</span><span class="n">LBSGroupset</span><span class="o">&amp;</span><span class="w"> </span><span class="n">groupset</span><span class="p">);</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Choose the sweep kernel and launch settings for a groupset.</span>
+<span class="cm">   * \param groupset Groupset whose cells and direction counts determine the selection.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">SelectKernels</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">LBSGroupset</span><span class="o">&amp;</span><span class="w"> </span><span class="n">groupset</span><span class="p">);</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Allocate the fused execution lanes and their worker data.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param groupset Groupset whose angle sets use the lanes.</span>
+<span class="cm">   * \param fluds_by_angle_set Face flux storage pointers in angle set order.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">BuildLanes</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">LBSGroupset</span><span class="o">&amp;</span><span class="w"> </span><span class="n">groupset</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">CBCD_FLUDS</span><span class="o">*&gt;&amp;</span><span class="w"> </span><span class="n">fluds_by_angle_set</span><span class="p">);</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Choose the tile width of a batch and set its slots to that width.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param launch Launch metadata updated with the tile width and the block ranges.</span>
+<span class="cm">   * \param launch_class Index of the size class used by the launch.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">SetTileWidth</span><span class="p">(</span><span class="n">gpu_kernel</span><span class="o">::</span><span class="n">CBCD_Launch</span><span class="o">&amp;</span><span class="w"> </span><span class="n">launch</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">launch_class</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// True when a boundary has lagged angular fluxes for this groupset.</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">has_delayed_boundary_flux_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// True if any local boundary reflects flux for this groupset.</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">has_reflecting_boundary_flux_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Ordinary nonlocal face flux exchange.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">unique_ptr</span><span class="o">&lt;</span><span class="n">CBCD_AsynchronousCommunicator</span><span class="o">&gt;</span><span class="w"> </span><span class="n">async_comm_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Borrowed angle sets, owned by the groupset's angle aggregation.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">CBCD_AngleSet</span><span class="o">*&gt;</span><span class="w"> </span><span class="n">angle_sets_</span><span class="p">;</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">CBCD_FLUDS</span><span class="o">*&gt;</span><span class="w"> </span><span class="n">fluds_list_</span><span class="p">;</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">crb</span><span class="o">::</span><span class="n">Stream</span><span class="o">&gt;</span><span class="w"> </span><span class="n">streams_list_</span><span class="p">;</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">gpu_kernel</span><span class="o">::</span><span class="n">Arguments</span><span class="o">&lt;</span><span class="n">SweepKind</span><span class="o">::</span><span class="n">CBC</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">kernel_args_list_</span><span class="p">;</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">crb</span><span class="o">::</span><span class="n">Dim3</span><span class="o">&gt;</span><span class="w"> </span><span class="n">block_sizes_</span><span class="p">;</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">grid_size_x_list_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Kernel launch data indexed by angle set.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">AngleSetLaunch</span><span class="o">&gt;</span><span class="w"> </span><span class="n">angle_set_launches_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Host copy of the sweep arguments indexed by angle set.</span>
+<span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">HostVector</span><span class="o">&lt;</span><span class="n">gpu_kernel</span><span class="o">::</span><span class="n">Arguments</span><span class="o">&lt;</span><span class="n">SweepKind</span><span class="o">::</span><span class="n">CBC</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">host_arguments_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Device copy of the sweep arguments indexed by angle set.</span>
+<span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="n">gpu_kernel</span><span class="o">::</span><span class="n">Arguments</span><span class="o">&lt;</span><span class="n">SweepKind</span><span class="o">::</span><span class="n">CBC</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">device_arguments_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Fused execution lanes used by the sweep workers.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">unique_ptr</span><span class="o">&lt;</span><span class="n">FusedLane</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">lanes_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Nonlocal lagged flux exchange.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">unique_ptr</span><span class="o">&lt;</span><span class="n">CBCD_LaggedExchange</span><span class="o">&gt;</span><span class="w"> </span><span class="n">lagged_exchange_</span><span class="p">;</span>
 <span class="p">};</span>
 
 <span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn</span>

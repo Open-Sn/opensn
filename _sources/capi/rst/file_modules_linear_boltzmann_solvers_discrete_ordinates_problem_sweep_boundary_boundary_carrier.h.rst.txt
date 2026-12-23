@@ -32,6 +32,16 @@ Includes
 
 - ``caribou/main.hpp``
 
+- ``cstdint``
+
+- ``map`` (:ref:`file_framework_math_spatial_discretization_cell_mappings_cell_mapping.h`)
+
+- ``memory`` (:ref:`file_framework_utils_memory.h`)
+
+- ``modules/linear_boltzmann_solvers/discrete_ordinates_problem/source_functions/fixed_source_transfer.h`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_source_functions_fixed_source_transfer.h`)
+
+- ``optional``
+
 - ``vector`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_acceleration_cmfd_vector_tools.h`)
 
 
@@ -55,6 +65,14 @@ Namespaces
 Classes
 -------
 
+
+- :ref:`exhale_struct_structopensn_1_1_boundary_carrier_1_1_c_b_c_d_transfers`
+
+- :ref:`exhale_struct_structopensn_1_1_boundary_carrier_1_1_flux_range`
+
+- :ref:`exhale_struct_structopensn_1_1_boundary_carrier_1_1_lagged_transfer`
+
+- :ref:`exhale_struct_structopensn_1_1_boundary_carrier_1_1_unlagged_range`
 
 - :ref:`exhale_class_classopensn_1_1_boundary_carrier`
 

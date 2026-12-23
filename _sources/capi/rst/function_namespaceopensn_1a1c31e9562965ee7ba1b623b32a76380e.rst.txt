@@ -1,0 +1,14 @@
+.. _exhale_function_namespaceopensn_1a1c31e9562965ee7ba1b623b32a76380e:
+
+Function opensn::GetBoundDevice
+===============================
+
+- Defined in :ref:`file_framework_gpu_device_binding.h`
+
+
+Function Documentation
+----------------------
+
+
+.. doxygenfunction:: opensn::GetBoundDevice()
+   :project: opensn

@@ -26,9 +26,11 @@ Program Listing for File device_krylov.h
    {
    
    /**
-    * Whether the within-group Krylov vectors of a problem live in device memory. They do in every GPU
-    * problem when OpenSn is built with GPU support and PETSc 3.19 or later with CUDA. Otherwise they
-    * live in host memory.
+    * Select device vectors when PETSc and OpenSn use the same CUDA or HIP device
+    * on every rank. CPU problems and incompatible backends use host vectors. Collective.
+    *
+    * \param use_gpus Whether the problem uses GPUs.
+    * \return True if the Krylov vectors of the problem live in device memory.
     */
    bool UseDeviceKrylovVectors(bool use_gpus);
    
@@ -37,6 +39,12 @@ Program Listing for File device_krylov.h
     * in every GPU problem.
     */
    bool UseDeviceSourceMoments(bool use_gpus);
+   
+   /// Complete pending PETSc writes before OpenSn streams use borrowed vector storage.
+   void SynchronizeDeviceKrylov();
+   
+   /// Drain the source stream if a sweep fails before its streams wait for the source.
+   void DrainDeviceSource() noexcept;
    
    /// Creates a vector of the given sizes whose storage is in device memory.
    Vec CreateDeviceVector(PetscInt local_size, PetscInt global_size);
@@ -73,8 +81,8 @@ Program Listing for File device_krylov.h
    
    /**
     * Checks out the local array of a device vector in device memory (VecGetArrayReadAndMemType when
-    * `read_only`, VecGetArrayAndMemType otherwise) and restores it on destruction, including during
-    * stack unwinding, unless Restore() already returned it.
+    * `read_only`, VecGetArrayWriteAndMemType for full overwrite) and restores it on destruction,
+    * including during stack unwinding, unless Restore() already returned it.
     *
     * \throw std::logic_error If PETSc returns the array in host memory.
     */
@@ -90,7 +98,7 @@ Program Listing for File device_krylov.h
        if constexpr (read_only)
          OpenSnPETScCall(VecGetArrayReadAndMemType(vec_, &array_, &mtype));
        else
-         OpenSnPETScCall(VecGetArrayAndMemType(vec_, &array_, &mtype));
+         OpenSnPETScCall(VecGetArrayWriteAndMemType(vec_, &array_, &mtype));
        checked_out_ = true;
        if (not PetscMemTypeDevice(mtype))
        {
@@ -127,7 +135,7 @@ Program Listing for File device_krylov.h
        if constexpr (read_only)
          return VecRestoreArrayReadAndMemType(vec_, &array_);
        else
-         return VecRestoreArrayAndMemType(vec_, &array_);
+         return VecRestoreArrayWriteAndMemType(vec_, &array_);
      }
    
      Vec vec_;

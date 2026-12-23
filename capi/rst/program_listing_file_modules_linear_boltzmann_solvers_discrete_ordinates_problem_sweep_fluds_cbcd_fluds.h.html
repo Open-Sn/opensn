@@ -90,15 +90,17 @@
 
 <span class="cp">#pragma once</span>
 
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_aggregation/flux_version.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbcd_structs.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbcd_fluds_common_data.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/fluds.h"</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/mesh/mesh/cell.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbcd_mpi_buffer.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"caribou/main.hpp"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;atomic&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstddef&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;map&gt;</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;unordered_map&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;memory&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;stdexcept&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;vector&gt;</span>
 
 <span class="k">namespace</span><span class="w"> </span><span class="nn">crb</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nn">caribou</span><span class="p">;</span>
@@ -106,132 +108,321 @@
 <span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span>
 <span class="p">{</span>
 
+<span class="k">class</span><span class="w"> </span><span class="nc">AngleSet</span><span class="p">;</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">CBCD_AngleSet</span><span class="p">;</span>
-<span class="k">class</span><span class="w"> </span><span class="nc">UnknownManager</span><span class="p">;</span>
-<span class="k">class</span><span class="w"> </span><span class="nc">SpatialDiscretization</span><span class="p">;</span>
-<span class="k">class</span><span class="w"> </span><span class="nc">Cell</span><span class="p">;</span>
-<span class="k">class</span><span class="w"> </span><span class="nc">CBCDSweepChunk</span><span class="p">;</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">DiscreteOrdinatesProblem</span><span class="p">;</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">LBSGroupset</span><span class="p">;</span>
 
-<span class="c1">/// Device CBC FLUDS.</span>
+<span class="cm">/**</span>
+<span class="cm"> * Nonlocal angular-flux storage shared by a groupset's device CBC FLUDS.</span>
+<span class="cm"> * Each range holds a fixed number of doubles per sweep. Kernels use the device bank.</span>
+<span class="cm"> */</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">CBCD_NonLocalBank</span>
+<span class="p">{</span>
+<span class="k">public</span><span class="o">:</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Bank with fixed ranges and an optional tail for lagged flux.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param range_sizes Capacity of each range in doubles.</span>
+<span class="cm">   * \param tail_size Number of doubles after the ranges.</span>
+<span class="cm">   * \throw std::length_error If the bank exceeds the allocation limit.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">explicit</span><span class="w"> </span><span class="n">CBCD_NonLocalBank</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">range_sizes</span><span class="p">,</span>
+<span class="w">                             </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">tail_size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">);</span>
+
+<span class="w">  </span><span class="n">CBCD_NonLocalBank</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">CBCD_NonLocalBank</span><span class="o">&amp;</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">delete</span><span class="p">;</span>
+<span class="w">  </span><span class="n">CBCD_NonLocalBank</span><span class="o">&amp;</span><span class="w"> </span><span class="k">operator</span><span class="o">=</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">CBCD_NonLocalBank</span><span class="o">&amp;</span><span class="p">)</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">delete</span><span class="p">;</span>
+
+<span class="w">  </span><span class="c1">/// Get the device address of the bank, or null for an empty bank.</span>
+<span class="w">  </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="nf">GetData</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">device_storage_</span><span class="p">.</span><span class="n">get</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="c1">/// Get the MPI access to the bank.</span>
+<span class="w">  </span><span class="n">detail</span><span class="o">::</span><span class="n">CBCD_MPIBuffer</span><span class="o">&amp;</span><span class="w"> </span><span class="nf">MPIBuffer</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">mpi_buffer_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Get the address for MPI access to the lagged tail.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param offset Offset from GetData() in doubles. It must lie in the tail.</span>
+<span class="cm">   * \return Device address with GPU-aware MPI, and host address otherwise.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="nf">GetMPITail</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">offset</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">mpi_buffer_</span><span class="p">.</span><span class="n">TailData</span><span class="p">(</span><span class="n">GetData</span><span class="p">(),</span><span class="w"> </span><span class="n">offset</span><span class="p">);</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="c1">/// Get the number of ranges before the tail.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">GetNumRanges</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">range_begin_</span><span class="p">.</span><span class="n">size</span><span class="p">()</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Reserve a unique contiguous span in the range.</span>
+<span class="cm">   * Any worker may reserve space. Reservation does not publish payload writes.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param range Range index.</span>
+<span class="cm">   * \param num_values Number of doubles to reserve.</span>
+<span class="cm">   * \return Offset of the span from GetData() in doubles.</span>
+<span class="cm">   * \throw std::out_of_range If the range index is invalid.</span>
+<span class="cm">   * \throw std::length_error If the range has too little space left.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">Reserve</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">range</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_values</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">range</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="n">GetNumRanges</span><span class="p">())</span>
+<span class="w">      </span><span class="k">throw</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">out_of_range</span><span class="p">(</span><span class="s">"CBCD nonlocal bank: the range index is invalid."</span><span class="p">);</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">begin</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">range_begin_</span><span class="p">[</span><span class="n">range</span><span class="p">];</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">capacity</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">range_begin_</span><span class="p">[</span><span class="n">range</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">begin</span><span class="p">;</span>
+<span class="w">    </span><span class="k">auto</span><span class="o">&amp;</span><span class="w"> </span><span class="n">reserved</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">reserved_</span><span class="p">[</span><span class="n">range</span><span class="p">];</span>
+<span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">used</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">reserved</span><span class="p">.</span><span class="n">load</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">memory_order_relaxed</span><span class="p">);</span>
+<span class="w">    </span><span class="k">while</span><span class="w"> </span><span class="p">(</span><span class="nb">true</span><span class="p">)</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">num_values</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="n">capacity</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">used</span><span class="p">)</span>
+<span class="w">        </span><span class="k">throw</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">length_error</span><span class="p">(</span>
+<span class="w">          </span><span class="s">"CBCD nonlocal bank: a sweep reserves more values than a range holds"</span><span class="p">);</span>
+<span class="w">      </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">reserved</span><span class="p">.</span><span class="n">compare_exchange_weak</span><span class="p">(</span><span class="n">used</span><span class="p">,</span><span class="w"> </span><span class="n">used</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">num_values</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">memory_order_relaxed</span><span class="p">))</span>
+<span class="w">        </span><span class="k">return</span><span class="w"> </span><span class="n">begin</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">used</span><span class="p">;</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="c1">/// Release reservations between sweeps with all workers, GPU streams and MPI requests idle.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Reset</span><span class="p">();</span>
+
+<span class="k">private</span><span class="o">:</span>
+<span class="w">  </span><span class="c1">/// Device face flux storage.</span>
+<span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">device_storage_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// MPI access to the device storage, with host buffers unless MPI is GPU-aware.</span>
+<span class="w">  </span><span class="p">[[</span><span class="na">no_unique_address</span><span class="p">]]</span><span class="w"> </span><span class="n">detail</span><span class="o">::</span><span class="n">CBCD_MPIBuffer</span><span class="w"> </span><span class="n">mpi_buffer_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Offsets of the ranges in the bank, with the total at the end.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">range_begin_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Number of doubles reserved in each range during the current sweep.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">unique_ptr</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">atomic</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="p">[]</span><span class="o">&gt;</span><span class="w"> </span><span class="n">reserved_</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Remote ranges for the lagged exchange.</span>
+<span class="cm"> * The outgoing tail holds sends. The incoming tail holds OLD and NEW.</span>
+<span class="cm"> */</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">CBCD_LaggedRemoteBank</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="c1">/// A range of face flux values in the nonlocal bank.</span>
+<span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">Range</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">/// Partition ID of the peer.</span>
+<span class="w">    </span><span class="kt">int</span><span class="w"> </span><span class="n">peer</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Start in doubles, from the start of a version for a receive and of the bank for a send.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">begin</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Number of doubles.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">size</span><span class="p">;</span>
+<span class="w">  </span><span class="p">};</span>
+
+<span class="w">  </span><span class="c1">/// Ranges received from each peer, relative to the start of one version.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">Range</span><span class="o">&gt;</span><span class="w"> </span><span class="n">receives</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Ranges sent to each peer, relative to the start of the outgoing bank.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">Range</span><span class="o">&gt;</span><span class="w"> </span><span class="n">sends</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Incoming nonlocal bank whose tail holds OLD and then NEW.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">CBCD_NonLocalBank</span><span class="o">&gt;</span><span class="w"> </span><span class="n">incoming</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Outgoing nonlocal bank whose tail holds the sends.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">CBCD_NonLocalBank</span><span class="o">&gt;</span><span class="w"> </span><span class="n">outgoing</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Offset of OLD in the incoming bank in doubles.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">incoming_begin</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Number of doubles in one receive version.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">incoming_size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Get the device base address of one lagged receive version.</span>
+<span class="cm">   * \param version Version of the incoming lagged flux.</span>
+<span class="cm">   * \return Device address, or null when there are no incoming values.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="nf">GetReceiveValues</span><span class="p">(</span><span class="n">FluxVersion</span><span class="w"> </span><span class="n">version</span><span class="p">)</span><span class="w"> </span><span class="k">const</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">incoming_size</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="nb">nullptr</span>
+<span class="w">                              </span><span class="o">:</span><span class="w"> </span><span class="n">incoming</span><span class="o">-&gt;</span><span class="n">GetData</span><span class="p">()</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">incoming_begin</span><span class="w"> </span><span class="o">+</span>
+<span class="w">                                  </span><span class="p">(</span><span class="n">version</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">FluxVersion</span><span class="o">::</span><span class="n">OLD</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">incoming_size</span><span class="p">);</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">};</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Device CBC angular-flux storage for one angle set.</span>
+<span class="cm"> * Local slots use contiguous angle/group values. The common data must outlive this object and all</span>
+<span class="cm"> * GPU work using it.</span>
+<span class="cm"> */</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">CBCD_FLUDS</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="k">public</span><span class="w"> </span><span class="n">FLUDS</span>
 <span class="p">{</span>
 <span class="k">public</span><span class="o">:</span>
+<span class="w">  </span><span class="c1">/// \name Construction and common data</span>
+<span class="w">  </span><span class="c1">/// \{</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Angular-flux storage with the layout of the common data. The lagged local flux starts at zero.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param num_groups Number of groups in the groupset.</span>
+<span class="cm">   * \param num_angles Number of angles in the angle set.</span>
+<span class="cm">   * \param common_data Immutable metadata borrowed for the lifetime of this object.</span>
+<span class="cm">   * \throw std::length_error If the local bank exceeds the allocation limit.</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="n">CBCD_FLUDS</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_groups</span><span class="p">,</span>
 <span class="w">             </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_angles</span><span class="p">,</span>
-<span class="w">             </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_local_cells</span><span class="p">,</span>
-<span class="w">             </span><span class="k">const</span><span class="w"> </span><span class="n">CBCD_FLUDSCommonData</span><span class="o">&amp;</span><span class="w"> </span><span class="n">common_data</span><span class="p">,</span>
-<span class="w">             </span><span class="k">const</span><span class="w"> </span><span class="n">UnknownManager</span><span class="o">&amp;</span><span class="w"> </span><span class="n">psi_uk_man</span><span class="p">,</span>
-<span class="w">             </span><span class="k">const</span><span class="w"> </span><span class="n">SpatialDiscretization</span><span class="o">&amp;</span><span class="w"> </span><span class="n">sdm</span><span class="p">);</span>
-
-<span class="w">  </span><span class="o">~</span><span class="n">CBCD_FLUDS</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
+<span class="w">             </span><span class="k">const</span><span class="w"> </span><span class="n">CBCD_FLUDSCommonData</span><span class="o">&amp;</span><span class="w"> </span><span class="n">common_data</span><span class="p">);</span>
 
 <span class="w">  </span><span class="c1">/// Get reference to the common data.</span>
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">CBCD_FLUDSCommonData</span><span class="o">&amp;</span><span class="w"> </span><span class="nf">GetCommonData</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">common_data_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+<span class="w">  </span><span class="c1">/// \}</span>
 
-<span class="w">  </span><span class="c1">/// Get reference to the associated device stream.</span>
-<span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">Stream</span><span class="o">&amp;</span><span class="w"> </span><span class="nf">GetStream</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">stream_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
-
-<span class="w">  </span><span class="c1">/// Allocate local angular-flux buffers.</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">AllocateLocalAndSavedPsi</span><span class="p">();</span>
-
-<span class="w">  </span><span class="c1">/// Get the face-node angular-flux stride.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">GetStrideSize</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">num_groups_and_angles_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
-
-<span class="w">  </span><span class="c1">/// Get the local cells ready for device sweep.</span>
-<span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">MappedHostVector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">GetLocalCellIDs</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">local_cell_ids_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
-
-<span class="w">  </span><span class="c1">/// Get pointer set to device angular flux data.</span>
-<span class="w">  </span><span class="n">CBCD_FLUDSPointerSet</span><span class="o">&amp;</span><span class="w"> </span><span class="nf">GetDevicePointerSet</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">pointer_set_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
-
-<span class="w">  </span><span class="c1">/// Copy incoming boundary psi from host to device.</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CopyIncomingBoundaryPsiToDevice</span><span class="p">(</span><span class="n">CBCDSweepChunk</span><span class="o">&amp;</span><span class="w"> </span><span class="n">sweep_chunk</span><span class="p">,</span><span class="w"> </span><span class="n">CBCD_AngleSet</span><span class="o">*</span><span class="w"> </span><span class="n">angle_set</span><span class="p">);</span>
-
-<span class="w">  </span><span class="c1">/// Copy incoming nonlocal psi from host to device.</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CopyIncomingNonlocalPsiToDevice</span><span class="p">(</span><span class="n">CBCD_AngleSet</span><span class="o">*</span><span class="w"> </span><span class="n">angle_set</span><span class="p">,</span>
-<span class="w">                                       </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">cell_local_ids</span><span class="p">);</span>
-
-<span class="w">  </span><span class="c1">/// Copy outgoing device psi from device to host.</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CopyOutgoingPsiBackToHost</span><span class="p">(</span><span class="n">CBCDSweepChunk</span><span class="o">&amp;</span><span class="w"> </span><span class="n">sweep_chunk</span><span class="p">,</span>
-<span class="w">                                 </span><span class="n">CBCD_AngleSet</span><span class="o">*</span><span class="w"> </span><span class="n">angle_set</span><span class="p">,</span>
-<span class="w">                                 </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">cell_local_ids</span><span class="p">);</span>
-
+<span class="w">  </span><span class="c1">/// \name Shared nonlocal banks</span>
+<span class="w">  </span><span class="c1">/// \{</span>
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Return received nonlocal upwind face psi for a mapped face node.</span>
+<span class="cm">   * Share banks across every angle set's FLUDS.</span>
+<span class="cm">   * The outgoing bank has one range per destination in partition order and the incoming bank has</span>
+<span class="cm">   * one range. Rebuild banks when the FLUDS are rebuilt.</span>
 <span class="cm">   *</span>
-<span class="cm">   * \param cell_global_id Upwind cell global ID.</span>
-<span class="cm">   * \param face_id Upwind face ID.</span>
-<span class="cm">   * \param face_node_mapped Mapped upwind face node.</span>
-<span class="cm">   * \param as_ss_idx Angle-set subset index.</span>
-<span class="cm">   * \return Received face psi, or nullptr if the upstream face has not been received.</span>
+<span class="cm">   * \param fluds FLUDS of the groupset in angle set order.</span>
+<span class="cm">   * \throw std::length_error If a bank exceeds the allocation limit.</span>
 <span class="cm">   */</span>
-<span class="w">  </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="nf">NLUpwindPsi</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">cell_global_id</span><span class="p">,</span>
-<span class="w">                      </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_id</span><span class="p">,</span>
-<span class="w">                      </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">face_node_mapped</span><span class="p">,</span>
-<span class="w">                      </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">as_ss_idx</span><span class="p">);</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">BuildNonLocalBanks</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">CBCD_FLUDS</span><span class="o">*&gt;&amp;</span><span class="w"> </span><span class="n">fluds</span><span class="p">);</span>
 
-<span class="w">  </span><span class="c1">/// Return received nonlocal face-psi storage by upstream face.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">unordered_map</span><span class="o">&lt;</span><span class="n">CellFaceKey</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&gt;&amp;</span><span class="w"> </span><span class="n">GetDeplocsOutgoingMessages</span><span class="p">()</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">CBCD_NonLocalBank</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">GetNonLocalIncomingPsiBank</span><span class="p">()</span><span class="w"> </span><span class="k">const</span>
 <span class="w">  </span><span class="p">{</span>
-<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">deplocs_outgoing_messages_</span><span class="p">;</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">nonlocal_incoming_psi_bank_</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">CBCD_NonLocalBank</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">GetNonLocalOutgoingPsiBank</span><span class="p">()</span><span class="w"> </span><span class="k">const</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">nonlocal_outgoing_psi_bank_</span><span class="p">;</span>
 <span class="w">  </span><span class="p">}</span>
 
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Return writable nonlocal outgoing face psi for a face node.</span>
+<span class="cm">   * Map a CBCD_FLUDSCommonData destination index to a shared outgoing-bank range.</span>
 <span class="cm">   *</span>
-<span class="cm">   * \param psi_nonlocal_outgoing Nonlocal outgoing face storage.</span>
-<span class="cm">   * \param face_node Face node.</span>
-<span class="cm">   * \param as_ss_idx Angle-set subset index.</span>
-<span class="cm">   * \return Writable face psi for the specified face node and angle subset.</span>
+<span class="cm">   * \param destination_index Index in the destination partitions of the common data.</span>
+<span class="cm">   * \return Range index in the outgoing bank.</span>
 <span class="cm">   */</span>
-<span class="w">  </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">NLOutgoingPsi</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;*</span><span class="w"> </span><span class="n">psi_nonlocal_outgoing</span><span class="p">,</span>
-<span class="w">                        </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">face_node</span><span class="p">,</span>
-<span class="w">                        </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">as_ss_idx</span><span class="p">);</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">GetOutgoingBankRange</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">destination_index</span><span class="p">)</span><span class="w"> </span><span class="k">const</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">outgoing_bank_ranges_</span><span class="p">[</span><span class="n">destination_index</span><span class="p">];</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="w">  </span><span class="c1">/// \}</span>
 
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ClearLocalAndReceivePsi</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">deplocs_outgoing_messages_</span><span class="p">.</span><span class="n">clear</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ClearSendPsi</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{}</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">AllocateInternalLocalPsi</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{}</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">AllocateOutgoingPsi</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{}</span>
+<span class="w">  </span><span class="c1">/// \name Per-angle-set storage setup</span>
+<span class="w">  </span><span class="c1">/// \{</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Build the boundary maps after boundary setup, with no sweep in progress.</span>
+<span class="cm">   * Angle sets with equal static incoming maps share one device allocation.</span>
+<span class="cm">   * \param angle_sets Angle sets of one groupset.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">BuildGroupsetBoundaryMaps</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">CBCD_AngleSet</span><span class="o">*&gt;&amp;</span><span class="w"> </span><span class="n">angle_sets</span><span class="p">);</span>
+<span class="w">  </span><span class="c1">/// \}</span>
 
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">AllocateDelayedLocalPsi</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{}</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">AllocatePrelocIOutgoingPsi</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{}</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">AllocateDelayedPrelocIOutgoingPsi</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="w"> </span><span class="p">{}</span>
+<span class="w">  </span><span class="c1">/// \name Sweep views</span>
+<span class="w">  </span><span class="c1">/// \{</span>
+<span class="w">  </span><span class="c1">/// Get the face-node angular-flux stride.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">GetStrideSize</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">num_groups_and_angles_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Get host offsets in the incoming bank in CBCD_FLUDSCommonData face order.</span>
+<span class="cm">   * The communicator writes each offset before publishing the corresponding downwind cell. The</span>
+<span class="cm">   * sweep worker copies offsets for ready cells into launch metadata.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \return Host array with one offset in doubles for each ordinary incoming nonlocal face.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">*</span><span class="w"> </span><span class="nf">GetIncomingPayloadOffsets</span><span class="p">()</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">incoming_payload_offsets_</span><span class="p">.</span><span class="n">data</span><span class="p">();</span><span class="w"> </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Get a non-owning device view. The fused kernel supplies per-cell nonlocal offsets.</span>
+<span class="cm">   *</span>
+<span class="cm">   * Retain the FLUDS and its bank allocations through kernel completion.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \return Device addresses of the banks, boundary maps, and mesh table.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">CBCD_FLUDSPointerSet</span><span class="w"> </span><span class="nf">GetDevicePointerSet</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Borrow this angle set's 64-bit address entries at the end of the local flux allocation.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \return Device address, or null if the ordering has no received chain.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="nf">GetDeviceChainAddresses</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Get the device base address of the local lagged flux.</span>
+<span class="cm">   * \param old Whether to address the old version.</span>
+<span class="cm">   * \return Device address of the selected version.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="nf">GetLaggedLocalFlux</span><span class="p">(</span><span class="kt">bool</span><span class="w"> </span><span class="n">old</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Count the local lagged values of this angle set.</span>
+<span class="cm">   * \return Number of doubles in one version.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="nf">GetLaggedLocalValueCount</span><span class="p">()</span><span class="w"> </span><span class="k">const</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">common_data_</span><span class="p">.</span><span class="n">GetLaggedLayout</span><span class="p">().</span><span class="n">local_nodes</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">GetStrideSize</span><span class="p">();</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Get the device address of lagged flux received from a peer.</span>
+<span class="cm">   * \param version Version of the incoming lagged flux.</span>
+<span class="cm">   * \param peer Index in the angle set's receive layout.</span>
+<span class="cm">   * \return Address of the first value for the selected peer and version.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="nf">GetLaggedRemoteReceiveValues</span><span class="p">(</span><span class="n">FluxVersion</span><span class="w"> </span><span class="n">version</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">peer</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Get the layout identifier for delayed flux stored by this FLUDS.</span>
+<span class="cm">   * \return Identifier used when validating a delayed flux layout, or zero without lagged faces.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="nf">GetDelayedPsiLayoutIdentifier</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
+
+<span class="w">  </span><span class="c1">/// Get the offsets of the incoming lagged faces, in doubles from the start of a version.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">GetLaggedIncomingOffsets</span><span class="p">()</span><span class="w"> </span><span class="k">const</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">lagged_incoming_offsets_</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="c1">/// Get the offsets of the outgoing lagged faces, in doubles from the start of the outgoing bank.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">GetLaggedOutgoingOffsets</span><span class="p">()</span><span class="w"> </span><span class="k">const</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">lagged_outgoing_offsets_</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+
+<span class="w">  </span><span class="c1">/// Get the remote lagged ranges of the groupset, or null without remote lagged faces.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">CBCD_LaggedRemoteBank</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">GetLaggedRemoteBank</span><span class="p">()</span><span class="w"> </span><span class="k">const</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">lagged_remote_bank_</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="w">  </span><span class="c1">/// \}</span>
 
 <span class="k">private</span><span class="o">:</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Assign remote lagged flux bank ranges to angle sets.</span>
+<span class="cm">   * \param fluds Face flux storage in angle set order.</span>
+<span class="cm">   * \param direction Send or receive direction.</span>
+<span class="cm">   * \param begin Starting value offset in the bank.</span>
+<span class="cm">   * \param bank Bank whose peer ranges are populated.</span>
+<span class="cm">   * \return Number of values in the resulting layout.</span>
+<span class="cm">   * \throw std::length_error If the bank exceeds the allocation limit.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">BuildLaggedRemoteLayout</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">CBCD_FLUDS</span><span class="o">*&gt;&amp;</span><span class="w"> </span><span class="n">fluds</span><span class="p">,</span>
+<span class="w">                                             </span><span class="n">FaceDirection</span><span class="w"> </span><span class="n">direction</span><span class="p">,</span>
+<span class="w">                                             </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">begin</span><span class="p">,</span>
+<span class="w">                                             </span><span class="n">CBCD_LaggedRemoteBank</span><span class="o">&amp;</span><span class="w"> </span><span class="n">bank</span><span class="p">);</span>
+
+<span class="w">  </span><span class="c1">/// Borrowed metadata of the sweep ordering.</span>
 <span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">CBCD_FLUDSCommonData</span><span class="o">&amp;</span><span class="w"> </span><span class="n">common_data_</span><span class="p">;</span>
-<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">UnknownManager</span><span class="o">&amp;</span><span class="w"> </span><span class="n">psi_uk_man_</span><span class="p">;</span>
-<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">SpatialDiscretization</span><span class="o">&amp;</span><span class="w"> </span><span class="n">sdm_</span><span class="p">;</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_angles_in_gs_quadrature_</span><span class="p">;</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_quadrature_local_dofs_</span><span class="p">;</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_local_spatial_dofs_</span><span class="p">;</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">local_psi_data_size_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Map from incoming boundary face node to indexing metadata.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">BoundaryNodeInfo</span><span class="o">&gt;</span><span class="w"> </span><span class="n">incoming_boundary_node_map_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Map from cell to outgoing boundary node indexing metadata.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">map</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">BoundaryNodeInfo</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">cell_to_outgoing_boundary_nodes_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Map from cell to incoming nonlocal nodes indexing metadata.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">map</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">NonlocalNodeInfo</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">cell_to_incoming_nonlocal_nodes_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Map from cell to outgoing nonlocal node indexing metadata.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">map</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">NonlocalNodeInfo</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">cell_to_outgoing_nonlocal_nodes_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Mapped host vectors for boundary and non-local angular fluxes.</span>
-<span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">MappedHostVector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">incoming_boundary_psi_</span><span class="p">;</span>
-<span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">MappedHostVector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">outgoing_boundary_psi_</span><span class="p">;</span>
-<span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">MappedHostVector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">incoming_nonlocal_psi_</span><span class="p">;</span>
-<span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">MappedHostVector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">outgoing_nonlocal_psi_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Associated angleset's stream.</span>
-<span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">Stream</span><span class="w"> </span><span class="n">stream_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">crb</span><span class="o">::</span><span class="n">Stream</span><span class="o">::</span><span class="n">get_null_stream</span><span class="p">();</span>
-<span class="w">  </span><span class="c1">/// Local cell IDs scheduled for device sweep.</span>
-<span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">MappedHostVector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">local_cell_ids_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Device storage for local psi.</span>
 <span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">local_psi_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Pointer set to device angular flux data.</span>
-<span class="w">  </span><span class="n">CBCD_FLUDSPointerSet</span><span class="w"> </span><span class="n">pointer_set_</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Received nonlocal face psi by upstream face.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">unordered_map</span><span class="o">&lt;</span><span class="n">CellFaceKey</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">deplocs_outgoing_messages_</span><span class="p">;</span>
-
-<span class="w">  </span><span class="c1">/// Creates device pointer set to the local, boundary, and non-local angular flux buffers.</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CreatePointerSet</span><span class="p">();</span>
-
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&gt;</span><span class="w"> </span><span class="n">boundaryI_incoming_psi_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Bank of ordinary incoming nonlocal angular flux.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">CBCD_NonLocalBank</span><span class="o">&gt;</span><span class="w"> </span><span class="n">nonlocal_incoming_psi_bank_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Bank of ordinary outgoing nonlocal angular flux.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">CBCD_NonLocalBank</span><span class="o">&gt;</span><span class="w"> </span><span class="n">nonlocal_outgoing_psi_bank_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Outgoing bank range indices for this angle set.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">outgoing_bank_ranges_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Offset of each ordinary incoming face in the incoming bank in doubles.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">incoming_payload_offsets_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Device mapping from incoming boundary faces to flux storage, shared by equal maps.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">CBCD_BoundaryFaceAddress</span><span class="o">&gt;</span><span class="w"> </span><span class="n">incoming_boundary_map_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Device mapping from outgoing boundary faces to flux storage.</span>
+<span class="w">  </span><span class="n">crb</span><span class="o">::</span><span class="n">DeviceMemory</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">outgoing_boundary_map_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Bank of incoming and outgoing lagged remote angular flux.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">CBCD_LaggedRemoteBank</span><span class="o">&gt;</span><span class="w"> </span><span class="n">lagged_remote_bank_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Start of each source's lagged values in one receive version in doubles.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">lagged_receive_peer_offsets_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Offset of each incoming lagged face from the start of a receive version in doubles.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">lagged_incoming_offsets_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Offset of each outgoing lagged face from the start of the outgoing bank in doubles.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="o">&gt;</span><span class="w"> </span><span class="n">lagged_outgoing_offsets_</span><span class="p">;</span>
 <span class="p">};</span>
 
 <span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn</span>

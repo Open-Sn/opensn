@@ -170,6 +170,18 @@
 <span class="w">  </span><span class="c1">/// Applies a first-in-first-out sweep scheduling on device.</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ScheduleAlgoAsyncFIFO</span><span class="p">(</span><span class="n">SweepChunk</span><span class="o">&amp;</span><span class="w"> </span><span class="n">sweep_chunk</span><span class="p">);</span>
 
+<span class="w">  </span><span class="c1">/// Size the worker pool to the device CBC sweep chunk lanes and select the lagged variant.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">InitializeAlgoAsyncFIFO</span><span class="p">();</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Sweep every device CBC angle set to completion on the worker pool.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \tparam lagged Whether the sweep exchanges lagged flux.</span>
+<span class="cm">   * \param sweep_chunk Device CBC sweep chunk.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="kt">bool</span><span class="w"> </span><span class="n">lagged</span><span class="o">&gt;</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="n">ScheduleAlgoAsyncFIFOImpl</span><span class="p">(</span><span class="n">SweepChunk</span><span class="o">&amp;</span><span class="w"> </span><span class="n">sweep_chunk</span><span class="p">);</span>
+
 <span class="w">  </span><span class="c1">/// Initializes the depth-of-graph algorithm.</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">InitializeAlgoDOG</span><span class="p">();</span>
 
@@ -184,6 +196,8 @@
 
 <span class="k">private</span><span class="o">:</span>
 <span class="w">  </span><span class="n">SchedulingAlgorithm</span><span class="w"> </span><span class="n">scheduler_type_</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Whether the asynchronous sweep exchanges lagged flux.</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">async_fifo_lagged_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
 <span class="w">  </span><span class="n">AngleAggregation</span><span class="o">&amp;</span><span class="w"> </span><span class="n">angle_agg_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// FIFO angle sets that have been admitted but have yet to finish.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">AngleSet</span><span class="o">*&gt;</span><span class="w"> </span><span class="n">fifo_active_angle_sets_</span><span class="p">;</span>

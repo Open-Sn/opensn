@@ -1,0 +1,55 @@
+
+.. _file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_source_functions_gpu_kernel_device_source_kernels.h:
+
+File device_source_kernels.h
+============================
+
+|exhale_lsh| :ref:`Parent directory <dir_modules_linear_boltzmann_solvers_discrete_ordinates_problem_source_functions_gpu_kernel>` (``modules/linear_boltzmann_solvers/discrete_ordinates_problem/source_functions/gpu_kernel``)
+
+.. |exhale_lsh| unicode:: U+021B0 .. UPWARDS ARROW WITH TIP LEFTWARDS
+
+
+.. contents:: Contents
+   :local:
+   :backlinks: none
+
+Definition (``modules/linear_boltzmann_solvers/discrete_ordinates_problem/source_functions/gpu_kernel/device_source_kernels.h``)
+--------------------------------------------------------------------------------------------------------------------------------
+
+
+.. toctree::
+   :maxdepth: 1
+
+   program_listing_file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_source_functions_gpu_kernel_device_source_kernels.h.rst
+
+
+
+
+
+Includes
+--------
+
+
+- ``caribou/kernel.hpp``
+
+- ``cmath``
+
+- ``cstddef``
+
+- ``cstdint``
+
+- ``limits``
+
+- ``modules/linear_boltzmann_solvers/lbs_problem/device/carrier/material_source_plan.h`` (:ref:`file_modules_linear_boltzmann_solvers_lbs_problem_device_carrier_material_source_plan.h`)
+
+
+
+
+
+
+Namespaces
+----------
+
+
+- :ref:`namespace_opensn`
+

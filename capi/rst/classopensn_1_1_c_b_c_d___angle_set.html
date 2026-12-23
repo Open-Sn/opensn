@@ -102,21 +102,43 @@
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn13CBCD_AngleSetE">
 <span class="target" id="classopensn_1_1_c_b_c_d___angle_set"></span><span class="k"><span class="pre">class</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CBCD_AngleSet</span></span></span><span class="w"> </span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="k"><span class="pre">public</span></span><span class="w"> </span><span class="n"><span class="pre">opensn</span></span><span class="p"><span class="pre">::</span></span><a class="reference internal" href="classopensn_1_1_angle_set.html#_CPPv4N6opensn8AngleSetE" title="opensn::AngleSet"><span class="n"><span class="pre">AngleSet</span></span></a><a class="headerlink" href="#_CPPv4N6opensn13CBCD_AngleSetE" title="Link to this definition"></a><br /></dt>
 <dd><p>Device CBC angle set. </p>
+<p>Only the owning worker advances its sweep state. The borrowed sweep ordering, boundary map, and sweep communicator must outlive the angle set. </p>
 <div class="breathe-sectiondef docutils container">
 <p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-functions">Public Functions</p>
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn13CBCD_AngleSet13CBCD_AngleSetENSt6size_tERK11LBSGroupsetRK4SPDSRNSt10shared_ptrI5FLUDSEERKNSt6vectorINSt6size_tEEERNSt3mapINSt8uint64_tENSt10shared_ptrI13SweepBoundaryEEEERK17SweepCommunicator">
 <span class="target" id="classopensn_1_1_c_b_c_d___angle_set_1a26ea5bb59d6e72e654b7c18537d9b885"></span><span class="sig-name descname"><span class="n"><span class="pre">CBCD_AngleSet</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">id</span></span>, <span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_l_b_s_groupset.html#_CPPv4N6opensn11LBSGroupsetE" title="opensn::LBSGroupset"><span class="n"><span class="pre">LBSGroupset</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">groupset</span></span>, <span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_s_p_d_s.html#_CPPv4N6opensn4SPDSE" title="opensn::SPDS"><span class="n"><span class="pre">SPDS</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">spds</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">shared_ptr</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="classopensn_1_1_f_l_u_d_s.html#_CPPv4N6opensn5FLUDSE" title="opensn::FLUDS"><span class="n"><span class="pre">FLUDS</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">fluds</span></span>, <span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">angle_indices</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">map</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint64_t</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">shared_ptr</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="classopensn_1_1_sweep_boundary.html#_CPPv4N6opensn13SweepBoundaryE" title="opensn::SweepBoundary"><span class="n"><span class="pre">SweepBoundary</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">boundaries</span></span>, <span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_sweep_communicator.html#_CPPv4N6opensn17SweepCommunicatorE" title="opensn::SweepCommunicator"><span class="n"><span class="pre">SweepCommunicator</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">sweep_communicator</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn13CBCD_AngleSet13CBCD_AngleSetENSt6size_tERK11LBSGroupsetRK4SPDSRNSt10shared_ptrI5FLUDSEERKNSt6vectorINSt6size_tEEERNSt3mapINSt8uint64_tENSt10shared_ptrI13SweepBoundaryEEEERK17SweepCommunicator" title="Link to this definition"></a><br /></dt>
-<dd></dd></dl>
+<dd><p>Device CBC angle set for the given directions. </p>
+<p>Construct it during collective groupset setup before workers start. The base angle set shares ownership of the <a class="reference internal" href="classopensn_1_1_f_l_u_d_s.html#classopensn_1_1_f_l_u_d_s"><span class="std std-ref">FLUDS</span></a> and copies the direction indices.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>id</strong> – Angle-set index in the groupset. </p></li>
+<li><p><strong>groupset</strong> – Groupset that owns the angle set. </p></li>
+<li><p><strong>spds</strong> – Sweep ordering borrowed for the lifetime of the angle set. </p></li>
+<li><p><strong>fluds</strong> – Flux data shared with the angle set. </p></li>
+<li><p><strong>angle_indices</strong> – Direction indices in the groupset quadrature. </p></li>
+<li><p><strong>boundaries</strong> – Boundary map borrowed for the lifetime of the angle set. </p></li>
+<li><p><strong>sweep_communicator</strong> – Communicator borrowed for the lifetime of the angle set. </p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
 
 <dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn13CBCD_AngleSetD0Ev">
-<span class="target" id="classopensn_1_1_c_b_c_d___angle_set_1a1a2df7f3fce4fa927039062f92025d0e"></span><span class="sig-name descname"><span class="n"><span class="pre">~CBCD_AngleSet</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn13CBCD_AngleSetD0Ev" title="Link to this definition"></a><br /></dt>
-<dd></dd></dl>
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn13CBCD_AngleSet15SetCommunicatorER29CBCD_AsynchronousCommunicator">
+<span class="target" id="classopensn_1_1_c_b_c_d___angle_set_1a33d432f2dbbaf3cf45a67ad891762d11"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">SetCommunicator</span></span></span><span class="sig-paren">(</span><a class="reference internal" href="classopensn_1_1_c_b_c_d___asynchronous_communicator.html#_CPPv4N6opensn29CBCD_AsynchronousCommunicatorE" title="opensn::CBCD_AsynchronousCommunicator"><span class="n"><span class="pre">CBCD_AsynchronousCommunicator</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">async_comm</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn13CBCD_AngleSet15SetCommunicatorER29CBCD_AsynchronousCommunicator" title="Link to this definition"></a><br /></dt>
+<dd><p>Set the borrowed sweep-chunk communicator before advancing the angle set. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>async_comm</strong> – Communicator that must outlive the angle set’s use of it. </p>
+</dd>
+</dl>
+</dd></dl>
 
 <dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn13CBCD_AngleSet15GetCommunicatorEv">
-<span class="target" id="classopensn_1_1_c_b_c_d___angle_set_1a2ae318a1ea7d64c367b3009429a2abd1"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_asynchronous_communicator.html#_CPPv4N6opensn24AsynchronousCommunicatorE" title="opensn::AsynchronousCommunicator"><span class="n"><span class="pre">AsynchronousCommunicator</span></span></a><span class="w"> </span><span class="p"><span class="pre">*</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetCommunicator</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn13CBCD_AngleSet15GetCommunicatorEv" title="Link to this definition"></a><br /></dt>
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn13CBCD_AngleSet20GetSweepCommunicatorEv">
+<span class="target" id="classopensn_1_1_c_b_c_d___angle_set_1ad135d4444daaef212c69e5c8a6b525ef"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_sweep_communicator.html#_CPPv4N6opensn17SweepCommunicatorE" title="opensn::SweepCommunicator"><span class="n"><span class="pre">SweepCommunicator</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetSweepCommunicator</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn13CBCD_AngleSet20GetSweepCommunicatorEv" title="Link to this definition"></a><br /></dt>
 <dd></dd></dl>
 
 <dl class="cpp function">
@@ -134,14 +156,62 @@
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn13CBCD_AngleSet20SetMaxBufferMessagesEi">
-<span class="target" id="classopensn_1_1_c_b_c_d___angle_set_1a6e9c26229b79bd9e4f6ca73d94a7ab99"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">SetMaxBufferMessages</span></span></span><span class="sig-paren">(</span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">new_max</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn13CBCD_AngleSet20SetMaxBufferMessagesEi" title="Link to this definition"></a><br /></dt>
+<span class="target" id="classopensn_1_1_c_b_c_d___angle_set_1a3566b1965643aee463367621789ea239"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">SetMaxBufferMessages</span></span></span><span class="sig-paren">(</span><span class="kt"><span class="pre">int</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn13CBCD_AngleSet20SetMaxBufferMessagesEi" title="Link to this definition"></a><br /></dt>
 <dd><p>Sets the maximum buffer size for the sweepbuffer. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn13CBCD_AngleSet17TryAdvanceOneStepER14CBCDSweepChunkNSt6size_tE">
+<span class="target" id="classopensn_1_1_c_b_c_d___angle_set_1ae9edcbc3b907b6a020a8c9d351ba0845"></span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">TryAdvanceOneStep</span></span></span><span class="sig-paren">(</span><a class="reference internal" href="classopensn_1_1_c_b_c_d_sweep_chunk.html#_CPPv4N6opensn14CBCDSweepChunkE" title="opensn::CBCDSweepChunk"><span class="n"><span class="pre">CBCDSweepChunk</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">sweep_chunk</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">worker_id</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn13CBCD_AngleSet17TryAdvanceOneStepER14CBCDSweepChunkNSt6size_tE" title="Link to this definition"></a><br /></dt>
+<dd><p>Advance once per visit on the owning sweep worker. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>sweep_chunk</strong> – Sweep chunk that submits ready work. </p></li>
+<li><p><strong>worker_id</strong> – Index of the owning worker. </p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>True if the step performed work. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn13CBCD_AngleSet20TryAdvanceLaggedStepER14CBCDSweepChunkNSt6size_tE">
+<span class="target" id="classopensn_1_1_c_b_c_d___angle_set_1acd6f49bae425dd2681facd936110f456"></span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">TryAdvanceLaggedStep</span></span></span><span class="sig-paren">(</span><a class="reference internal" href="classopensn_1_1_c_b_c_d_sweep_chunk.html#_CPPv4N6opensn14CBCDSweepChunkE" title="opensn::CBCDSweepChunk"><span class="n"><span class="pre">CBCDSweepChunk</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">sweep_chunk</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">worker_id</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn13CBCD_AngleSet20TryAdvanceLaggedStepER14CBCDSweepChunkNSt6size_tE" title="Link to this definition"></a><br /></dt>
+<dd><p>Advance with remote lagged face offsets using direct or host-staged MPI transfers. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>sweep_chunk</strong> – Sweep chunk that submits ready work. </p></li>
+<li><p><strong>worker_id</strong> – Index of the owning worker. </p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>True if the step performed work. </p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn13CBCD_AngleSet15AngleSetAdvanceER10SweepChunk14AngleSetStatus">
 <span class="target" id="classopensn_1_1_c_b_c_d___angle_set_1ad83e3954e295904f5ee516717bc5e364"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><a class="reference internal" href="enum_namespaceopensn_1aad16c090feaa233aa0d4e1acc73e01c4.html#_CPPv4N6opensn14AngleSetStatusE" title="opensn::AngleSetStatus"><span class="n"><span class="pre">AngleSetStatus</span></span></a><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">AngleSetAdvance</span></span></span><span class="sig-paren">(</span><a class="reference internal" href="classopensn_1_1_sweep_chunk.html#_CPPv4N6opensn10SweepChunkE" title="opensn::SweepChunk"><span class="n"><span class="pre">SweepChunk</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">sweep_chunk</span></span>, <a class="reference internal" href="enum_namespaceopensn_1aad16c090feaa233aa0d4e1acc73e01c4.html#_CPPv4N6opensn14AngleSetStatusE" title="opensn::AngleSetStatus"><span class="n"><span class="pre">AngleSetStatus</span></span></a><span class="w"> </span><span class="n sig-param"><span class="pre">permission</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn13CBCD_AngleSet15AngleSetAdvanceER10SweepChunk14AngleSetStatus" title="Link to this definition"></a><br /></dt>
-<dd><p>This function advances the work stages of an angleset. </p>
+<dd><p>Reject a call from a scheduler other than ASYNC_FIFO. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>sweep_chunk</strong> – Unused sweep chunk. </p></li>
+<li><p><strong>permission</strong> – Unused execution permission. </p></li>
+</ul>
+</dd>
+<dt class="field-even">Throws<span class="colon">:</span></dt>
+<dd class="field-even"><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">logic_error</span></span></span> – If called. </p>
+</dd>
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>No value, because the function always throws. </p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">
@@ -152,7 +222,8 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn13CBCD_AngleSet17ResetSweepBuffersEv">
 <span class="target" id="classopensn_1_1_c_b_c_d___angle_set_1a2af1fb7cbcdc90f77bfa5f8f04e409e9"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ResetSweepBuffers</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn13CBCD_AngleSet17ResetSweepBuffersEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Resets the sweep buffer. </p>
+<dd><p>Reset per-sweep state and reflecting queues before each sweep. </p>
+<p>All sweep workers must be idle. </p>
 </dd></dl>
 
 <dl class="cpp function">
@@ -168,54 +239,65 @@
 </dd></dl>
 
 <dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn13CBCD_AngleSet9GetStreamEv">
-<span class="target" id="classopensn_1_1_c_b_c_d___angle_set_1ac121c0971d95fc908d65cc87fc9ebb9d"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="n"><span class="pre">crb</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">Stream</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetStream</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn13CBCD_AngleSet9GetStreamEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Return the associated device stream. </p>
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn13CBCD_AngleSet21GetDeviceAngleIndicesEv">
+<span class="target" id="classopensn_1_1_c_b_c_d___angle_set_1a71d2c9d4662c4aad4cb71ab6cd61bb28"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="w"> </span><span class="p"><span class="pre">*</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetDeviceAngleIndices</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn13CBCD_AngleSet21GetDeviceAngleIndicesEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Get the device list of direction indices for this angle set. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Pointer into the shared device direction storage, or null before allocation. </p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn13CBCD_AngleSet21GetDeviceAngleIndicesEv">
-<span class="target" id="classopensn_1_1_c_b_c_d___angle_set_1a71d2c9d4662c4aad4cb71ab6cd61bb28"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="w"> </span><span class="p"><span class="pre">*</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetDeviceAngleIndices</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn13CBCD_AngleSet21GetDeviceAngleIndicesEv" title="Link to this definition"></a><br /></dt>
-<dd></dd></dl>
-
-<dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn13CBCD_AngleSet18GetCurrentTaskListEv">
-<span class="target" id="classopensn_1_1_c_b_c_d___angle_set_1a7f10a493eaa48723432e07f5c6eaa423"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="structopensn_1_1_task.html#_CPPv4N6opensn4TaskE" title="opensn::Task"><span class="n"><span class="pre">Task</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetCurrentTaskList</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn13CBCD_AngleSet18GetCurrentTaskListEv" title="Link to this definition"></a><br /></dt>
-<dd></dd></dl>
-
-<dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn13CBCD_AngleSet24UpdateDependencyCountersEv">
-<span class="target" id="classopensn_1_1_c_b_c_d___angle_set_1acfd1c755d2030e9811bee39635e5567d"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">UpdateDependencyCounters</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn13CBCD_AngleSet24UpdateDependencyCountersEv" title="Link to this definition"></a><br /></dt>
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn13CBCD_AngleSet15IsSweepCompleteEv">
+<span class="target" id="classopensn_1_1_c_b_c_d___angle_set_1a8fb002c4a270fa28eae83c96e81ac78c"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">IsSweepComplete</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn13CBCD_AngleSet15IsSweepCompleteEv" title="Link to this definition"></a><br /></dt>
 <dd></dd></dl>
 
 </div>
 <div class="breathe-sectiondef docutils container">
-<p class="breathe-sectiondef-title rubric" id="breathe-section-title-protected-attributes">Protected Attributes</p>
-<dl class="cpp var">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn13CBCD_AngleSet9cbc_spds_E">
-<span class="target" id="classopensn_1_1_c_b_c_d___angle_set_1ab308b85c4450a35c9ba1f2638af5b350"></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_c_b_c___s_p_d_s.html#_CPPv4N6opensn8CBC_SPDSE" title="opensn::CBC_SPDS"><span class="n"><span class="pre">CBC_SPDS</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">cbc_spds_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn13CBCD_AngleSet9cbc_spds_E" title="Link to this definition"></a><br /></dt>
-<dd></dd></dl>
-
-<dl class="cpp var">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn13CBCD_AngleSet18current_task_list_E">
-<span class="target" id="classopensn_1_1_c_b_c_d___angle_set_1aab04b88b678aa5e35ea9c17c62c75bd8"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="structopensn_1_1_task.html#_CPPv4N6opensn4TaskE" title="opensn::Task"><span class="n"><span class="pre">Task</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">current_task_list_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn13CBCD_AngleSet18current_task_list_E" title="Link to this definition"></a><br /></dt>
-<dd></dd></dl>
-
-<dl class="cpp var">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn13CBCD_AngleSet11async_comm_E">
-<span class="target" id="classopensn_1_1_c_b_c_d___angle_set_1a9964556105a22f3b4dd32df335f8db24"></span><a class="reference internal" href="classopensn_1_1_c_b_c_d___asynchronous_communicator.html#_CPPv4N6opensn29CBCD_AsynchronousCommunicatorE" title="opensn::CBCD_AsynchronousCommunicator"><span class="n"><span class="pre">CBCD_AsynchronousCommunicator</span></span></a><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">async_comm_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn13CBCD_AngleSet11async_comm_E" title="Link to this definition"></a><br /></dt>
-<dd></dd></dl>
-
-<dl class="cpp var">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn13CBCD_AngleSet7stream_E">
-<span class="target" id="classopensn_1_1_c_b_c_d___angle_set_1a62af336c897b765e35da6478178013d7"></span><span class="n"><span class="pre">crb</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">Stream</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">stream_</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="n"><span class="pre">crb</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">Stream</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">get_null_stream</span></span><span class="p"><span class="pre">(</span></span><span class="p"><span class="pre">)</span></span><a class="headerlink" href="#_CPPv4N6opensn13CBCD_AngleSet7stream_E" title="Link to this definition"></a><br /></dt>
-<dd><p>Associated crb::Stream. </p>
+<p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-static-functions">Public Static Functions</p>
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn13CBCD_AngleSet27BuildReflectingDependenciesERKNSt6vectorIP13CBCD_AngleSetEERK16AngleAggregation">
+<span class="target" id="classopensn_1_1_c_b_c_d___angle_set_1a7eb3e0eda3b7ebc61ab83e45cdd768c1"></span><span class="k"><span class="pre">static</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">BuildReflectingDependencies</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="#_CPPv4N6opensn13CBCD_AngleSetE" title="opensn::CBCD_AngleSet"><span class="n"><span class="pre">CBCD_AngleSet</span></span></a><span class="p"><span class="pre">*</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">angle_sets</span></span>, <span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_angle_aggregation.html#_CPPv4N6opensn16AngleAggregationE" title="opensn::AngleAggregation"><span class="n"><span class="pre">AngleAggregation</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">angle_agg</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn13CBCD_AngleSet27BuildReflectingDependenciesERKNSt6vectorIP13CBCD_AngleSetEERK16AngleAggregation" title="Link to this definition"></a><br /></dt>
+<dd><p>Make a cell that reads reflected flux wait for the leader angle set to sweep that cell. </p>
+<p>Call after <a class="reference internal" href="classopensn_1_1_angle_aggregation.html#classopensn_1_1_angle_aggregation_1a9646bd76aca1e1e2530fdad8e81f7a13"><span class="std std-ref">AngleAggregation::SetupAngleSetDependencies</span></a> with all workers idle.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>angle_sets</strong> – Angle sets of the groupset. </p></li>
+<li><p><strong>angle_agg</strong> – Aggregation that owns the reflected angle-set dependencies. </p></li>
+</ul>
+</dd>
+</dl>
 </dd></dl>
 
-<dl class="cpp var">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn13CBCD_AngleSet21device_angle_indices_E">
-<span class="target" id="classopensn_1_1_c_b_c_d___angle_set_1a8f20abe16ee0148eee811a28ae7d2ef9"></span><span class="n"><span class="pre">crb</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">DeviceMemory</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">device_angle_indices_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn13CBCD_AngleSet21device_angle_indices_E" title="Link to this definition"></a><br /></dt>
-<dd><p>Angle indices on GPU. </p>
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn13CBCD_AngleSet23BuildDeviceAngleIndicesERKNSt6vectorIP13CBCD_AngleSetEE">
+<span class="target" id="classopensn_1_1_c_b_c_d___angle_set_1aa5d0d52cdef90615712d999f9c66b87e"></span><span class="k"><span class="pre">static</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">BuildDeviceAngleIndices</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="#_CPPv4N6opensn13CBCD_AngleSetE" title="opensn::CBCD_AngleSet"><span class="n"><span class="pre">CBCD_AngleSet</span></span></a><span class="p"><span class="pre">*</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">angle_sets</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn13CBCD_AngleSet23BuildDeviceAngleIndicesERKNSt6vectorIP13CBCD_AngleSetEE" title="Link to this definition"></a><br /></dt>
+<dd><p>Upload the final direction order of all angle sets after boundary setup. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>angle_sets</strong> – Angle sets of the groupset in index order. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn13CBCD_AngleSet19CellDependenciesFitENSt4spanIKjEENSt4spanIKNSt8uint32_tEEE">
+<span class="target" id="classopensn_1_1_c_b_c_d___angle_set_1a442e8209efc4a25577a0b9b7d9354408"></span><span class="k"><span class="pre">static</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CellDependenciesFit</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">span</span></span><span class="p"><span class="pre">&lt;</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">initial</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">span</span></span><span class="p"><span class="pre">&lt;</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">sorted_leaders</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn13CBCD_AngleSet19CellDependenciesFitENSt4spanIKjEENSt4spanIKNSt8uint32_tEEE" title="Link to this definition"></a><br /></dt>
+<dd><p>Check that every cell’s initial count plus its reflecting leader entries fits a byte. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>initial</strong> – Number of incoming ordinary dependencies of each local cell. </p></li>
+<li><p><strong>sorted_leaders</strong> – Local cell IDs in ascending order, one entry for each leader of a cell. </p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>True if each total is at most 255 and each entry is a local cell ID. </p>
+</dd>
+</dl>
 </dd></dl>
 
 </div>

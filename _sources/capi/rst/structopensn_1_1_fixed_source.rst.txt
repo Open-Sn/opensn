@@ -1,0 +1,17 @@
+.. _exhale_struct_structopensn_1_1_fixed_source:
+
+Struct FixedSource
+==================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_source_functions_fixed_source_transfer.h`
+
+
+Struct Documentation
+--------------------
+
+
+.. doxygenstruct:: opensn::FixedSource
+   :project: opensn
+   :members:
+   :protected-members:
+   :undoc-members:

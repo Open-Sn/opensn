@@ -1,0 +1,17 @@
+.. _exhale_struct_structopensn_1_1cbcd__rows_1_1_resolved_face:
+
+Struct ResolvedFace
+===================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_fluds_cbcd_face_rows.h`
+
+
+Struct Documentation
+--------------------
+
+
+.. doxygenstruct:: opensn::cbcd_rows::ResolvedFace
+   :project: opensn
+   :members:
+   :protected-members:
+   :undoc-members:

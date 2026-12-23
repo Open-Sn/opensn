@@ -195,6 +195,8 @@ available for specifying boundary conditions and sources:</p>
 <li><p><a class="reference internal" href="../pyapi/generated/pyopensn.source.PointSource.html#pyopensn.source.PointSource" title="pyopensn.source.PointSource"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.source.PointSource</span></code></a></p></li>
 <li><p><a class="reference internal" href="../pyapi/generated/pyopensn.source.VolumetricSource.html#pyopensn.source.VolumetricSource" title="pyopensn.source.VolumetricSource"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.source.VolumetricSource</span></code></a></p></li>
 </ul>
+<p>Unfused AAH, fused AAH, and CBC assemble supported sources on the GPU.
+See <a class="reference internal" href="../devguide/device_source.html"><span class="doc">Device assembly of sweep sources</span></a> for inputs and host fallback.</p>
 <p>In most inputs, the workflow is simple:</p>
 <ol class="arabic simple">
 <li><p>pass <code class="docutils literal notranslate"><span class="pre">boundary_conditions</span></code>, <code class="docutils literal notranslate"><span class="pre">point_sources</span></code>, and
@@ -285,7 +287,11 @@ transport problems.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"xmin"</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"reflecting"</span><span class="p">}</span>
 </pre></div>
 </div>
-<p>Use reflecting boundaries for symmetry planes or to model an infinite medium.</p>
+<p>Use reflecting boundaries for symmetry planes or to model an infinite medium.
+A quadrature direction tangent to a planar mirror carries zero normal current.
+A GPU angle set may reflect onto itself when each direction maps to itself.
+Each such direction must satisfy <span class="math notranslate nohighlight">\(|\Omega \cdot n| \le 10^{-12}\)</span> for every face of the
+reflecting boundary.</p>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
 <p>Reflecting boundaries are a modeling statement, not just a numerical trick.

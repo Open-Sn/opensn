@@ -92,7 +92,9 @@
 
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/arguments.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/buffer.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/round_up.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/solver.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/gpu_kernel/sweep_rows.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/lbs_problem/lbs_problem.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"caribou/main.hpp"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;utility&gt;</span>
@@ -103,6 +105,39 @@
 <span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span><span class="o">::</span><span class="nn">gpu_kernel</span>
 <span class="p">{</span>
 
+<span class="cm">/**</span>
+<span class="cm"> * Select a compiled fixed-count specialization or return an empty result.</span>
+<span class="cm"> * The counts are those of the standard linear cells: slab (2), triangle (3), quadrilateral and</span>
+<span class="cm"> * tetrahedron (4), pyramid (5), wedge (6), and hexahedron (8). Cells with any other count use the</span>
+<span class="cm"> * kernels for a range of counts.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \param ndofs Cell DOF count.</span>
+<span class="cm"> * \param select Callable object with a DOF count template parameter.</span>
+<span class="cm"> * \return Result of select, or a value-initialized result if the count has no specialization.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">Select</span><span class="o">&gt;</span>
+<span class="k">auto</span>
+<span class="n">DispatchFixedDOFs</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">ndofs</span><span class="p">,</span><span class="w"> </span><span class="n">Select</span><span class="w"> </span><span class="n">select</span><span class="p">)</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="k">decltype</span><span class="p">(</span><span class="n">select</span><span class="p">.</span><span class="k">template</span><span class="w"> </span><span class="k">operator</span><span class="p">()</span><span class="o">&lt;</span><span class="mi">2</span><span class="o">&gt;</span><span class="p">())</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">switch</span><span class="w"> </span><span class="p">(</span><span class="n">ndofs</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">case</span><span class="w"> </span><span class="mi">2</span><span class="p">:</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">select</span><span class="p">.</span><span class="k">template</span><span class="w"> </span><span class="k">operator</span><span class="p">()</span><span class="o">&lt;</span><span class="mi">2</span><span class="o">&gt;</span><span class="p">();</span>
+<span class="w">    </span><span class="k">case</span><span class="w"> </span><span class="mi">3</span><span class="p">:</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">select</span><span class="p">.</span><span class="k">template</span><span class="w"> </span><span class="k">operator</span><span class="p">()</span><span class="o">&lt;</span><span class="mi">3</span><span class="o">&gt;</span><span class="p">();</span>
+<span class="w">    </span><span class="k">case</span><span class="w"> </span><span class="mi">4</span><span class="p">:</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">select</span><span class="p">.</span><span class="k">template</span><span class="w"> </span><span class="k">operator</span><span class="p">()</span><span class="o">&lt;</span><span class="mi">4</span><span class="o">&gt;</span><span class="p">();</span>
+<span class="w">    </span><span class="k">case</span><span class="w"> </span><span class="mi">5</span><span class="p">:</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">select</span><span class="p">.</span><span class="k">template</span><span class="w"> </span><span class="k">operator</span><span class="p">()</span><span class="o">&lt;</span><span class="mi">5</span><span class="o">&gt;</span><span class="p">();</span>
+<span class="w">    </span><span class="k">case</span><span class="w"> </span><span class="mi">6</span><span class="p">:</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">select</span><span class="p">.</span><span class="k">template</span><span class="w"> </span><span class="k">operator</span><span class="p">()</span><span class="o">&lt;</span><span class="mi">6</span><span class="o">&gt;</span><span class="p">();</span>
+<span class="w">    </span><span class="k">case</span><span class="w"> </span><span class="mi">8</span><span class="p">:</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">select</span><span class="p">.</span><span class="k">template</span><span class="w"> </span><span class="k">operator</span><span class="p">()</span><span class="o">&lt;</span><span class="mi">8</span><span class="o">&gt;</span><span class="p">();</span>
+<span class="w">    </span><span class="k">default</span><span class="o">:</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="p">{};</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+
 <span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="p">...</span><span class="w"> </span><span class="n">I</span><span class="p">,</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">F</span><span class="o">&gt;</span>
 <span class="n">__CRB_DEVICE_FUNC__</span><span class="w"> </span><span class="kt">void</span>
 <span class="n">ForDOFs1ToN</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">integer_sequence</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="p">,</span><span class="w"> </span><span class="n">I</span><span class="p">...</span><span class="o">&gt;</span><span class="w"> </span><span class="n">sequence</span><span class="p">,</span><span class="w"> </span><span class="n">F</span><span class="o">&amp;</span><span class="w"> </span><span class="n">f</span><span class="p">)</span>
@@ -111,36 +146,91 @@
 <span class="w">  </span><span class="p">(</span><span class="n">f</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">integral_constant</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="p">,</span><span class="w"> </span><span class="n">I</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="o">&gt;</span><span class="p">{}),</span><span class="w"> </span><span class="p">...);</span>
 <span class="p">}</span>
 
-<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">class</span><span class="w"> </span><span class="nc">F</span><span class="o">&gt;</span>
+<span class="cm">/**</span>
+<span class="cm"> * Call a function with the cell DOF count as a compile-time constant.</span>
+<span class="cm"> * With `fixed_ndofs &gt; 0` only that count is compiled. This keeps register and stack use at what</span>
+<span class="cm"> * that cell type needs. The caller guarantees that every cell has that count. With</span>
+<span class="cm"> * `fixed_ndofs == 0` every count up to max_ndofs is compiled and selected at run time.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \tparam fixed_ndofs Single compiled cell DOF count, or 0 to compile all counts.</span>
+<span class="cm"> * \tparam max_ndofs Largest compiled DOF count when the cell count can vary.</span>
+<span class="cm"> * \tparam F Type of the function.</span>
+<span class="cm"> * \param num_nodes Number of nodes (DOFs) of the cell.</span>
+<span class="cm"> * \param f Function called with a `std::integral_constant` of the DOF count.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">fixed_ndofs</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">max_ndofs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">LBSProblem</span><span class="o">::</span><span class="n">max_dofs_gpu</span><span class="p">,</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">F</span><span class="o">&gt;</span>
 <span class="n">__CRB_DEVICE_FUNC__</span><span class="w"> </span><span class="kt">void</span>
-<span class="n">ForDOFs1ToMax</span><span class="p">(</span><span class="n">F</span><span class="o">&amp;</span><span class="w"> </span><span class="n">f</span><span class="p">)</span>
+<span class="n">DispatchCellDOFs</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">num_nodes</span><span class="p">,</span><span class="w"> </span><span class="n">F</span><span class="o">&amp;</span><span class="w"> </span><span class="n">f</span><span class="p">)</span>
 <span class="p">{</span>
-<span class="w">  </span><span class="n">ForDOFs1ToN</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">make_integer_sequence</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="p">,</span><span class="w"> </span><span class="n">LBSProblem</span><span class="o">::</span><span class="n">max_dofs_gpu</span><span class="o">&gt;</span><span class="p">{},</span><span class="w"> </span><span class="n">f</span><span class="p">);</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="p">(</span><span class="n">fixed_ndofs</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">num_nodes</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">fixed_ndofs</span><span class="p">)</span>
+<span class="w">      </span><span class="n">f</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">integral_constant</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="p">,</span><span class="w"> </span><span class="n">fixed_ndofs</span><span class="o">&gt;</span><span class="p">{});</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="w">  </span><span class="k">else</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">done</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
+<span class="w">    </span><span class="k">auto</span><span class="w"> </span><span class="n">Dispatch</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="o">&amp;</span><span class="p">](</span><span class="k">auto</span><span class="w"> </span><span class="n">dof_c</span><span class="p">)</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">not</span><span class="w"> </span><span class="n">done</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="n">num_nodes</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="k">decltype</span><span class="p">(</span><span class="n">dof_c</span><span class="p">)</span><span class="o">::</span><span class="n">value</span><span class="p">)</span>
+<span class="w">      </span><span class="p">{</span>
+<span class="w">        </span><span class="n">f</span><span class="p">(</span><span class="n">dof_c</span><span class="p">);</span>
+<span class="w">        </span><span class="n">done</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">true</span><span class="p">;</span>
+<span class="w">      </span><span class="p">}</span>
+<span class="w">    </span><span class="p">};</span>
+<span class="w">    </span><span class="n">ForDOFs1ToN</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">make_integer_sequence</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="p">,</span><span class="w"> </span><span class="n">max_ndofs</span><span class="o">&gt;</span><span class="p">{},</span><span class="w"> </span><span class="n">Dispatch</span><span class="p">);</span>
+<span class="w">  </span><span class="p">}</span>
 <span class="p">}</span>
 
-<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="n">SweepKind</span><span class="w"> </span><span class="n">k</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">time_dependent</span><span class="p">,</span><span class="w"> </span><span class="k">class</span><span class="p">...</span><span class="w"> </span><span class="n">Args</span><span class="o">&gt;</span>
+<span class="cm">/**</span>
+<span class="cm"> * Sweep one cell with the sweep body of its DOF count.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \tparam k Sweep kind.</span>
+<span class="cm"> * \tparam max_ndofs Largest compiled DOF count when the cell count can vary.</span>
+<span class="cm"> * \tparam time_dependent Whether to solve a theta stage of a time step.</span>
+<span class="cm"> * \tparam fixed_ndofs Single compiled cell DOF count, or 0 to compile all counts.</span>
+<span class="cm"> * \param n Cell DOF count.</span>
+<span class="cm"> * \param args Arguments of Sweep.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="n">SweepKind</span><span class="w"> </span><span class="n">k</span><span class="p">,</span>
+<span class="w">          </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">max_ndofs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">LBSProblem</span><span class="o">::</span><span class="n">max_dofs_gpu</span><span class="p">,</span>
+<span class="w">          </span><span class="kt">bool</span><span class="w"> </span><span class="n">time_dependent</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">,</span>
+<span class="w">          </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">fixed_ndofs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">,</span>
+<span class="w">          </span><span class="k">class</span><span class="p">...</span><span class="w"> </span><span class="n">Args</span><span class="o">&gt;</span>
 <span class="n">__CRB_DEVICE_FUNC__</span><span class="w"> </span><span class="kt">void</span>
 <span class="n">SweepDispatch</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="n">Args</span><span class="o">&amp;</span><span class="p">...</span><span class="w"> </span><span class="n">args</span><span class="p">)</span>
 <span class="p">{</span>
-<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">done</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
-<span class="w">  </span><span class="k">auto</span><span class="w"> </span><span class="n">dispatch</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="o">&amp;</span><span class="p">](</span><span class="k">auto</span><span class="w"> </span><span class="n">dof_c</span><span class="p">)</span>
+<span class="w">  </span><span class="k">auto</span><span class="w"> </span><span class="n">SweepCell</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="o">&amp;</span><span class="p">](</span><span class="k">auto</span><span class="w"> </span><span class="n">dof_c</span><span class="p">)</span>
 <span class="w">  </span><span class="p">{</span>
-<span class="w">    </span><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">dof</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">decltype</span><span class="p">(</span><span class="n">dof_c</span><span class="p">)</span><span class="o">::</span><span class="n">value</span><span class="p">;</span>
-<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="o">!</span><span class="n">done</span><span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="n">n</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">dof</span><span class="p">)</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="p">(</span><span class="n">fixed_ndofs</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span>
 <span class="w">    </span><span class="p">{</span>
-<span class="w">      </span><span class="n">gpu_kernel</span><span class="o">::</span><span class="n">Sweep</span><span class="o">&lt;</span><span class="n">dof</span><span class="p">,</span><span class="w"> </span><span class="n">k</span><span class="p">,</span><span class="w"> </span><span class="n">time_dependent</span><span class="o">&gt;</span><span class="p">(</span><span class="n">args</span><span class="p">...);</span>
-<span class="w">      </span><span class="n">done</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">true</span><span class="p">;</span>
+<span class="w">      </span><span class="n">CRB_INLINE_CALL</span>
+<span class="w">      </span><span class="n">gpu_kernel</span><span class="o">::</span><span class="n">Sweep</span><span class="o">&lt;</span><span class="k">decltype</span><span class="p">(</span><span class="n">dof_c</span><span class="p">)</span><span class="o">::</span><span class="n">value</span><span class="p">,</span><span class="w"> </span><span class="n">k</span><span class="p">,</span><span class="w"> </span><span class="n">time_dependent</span><span class="p">,</span><span class="w"> </span><span class="nb">true</span><span class="o">&gt;</span><span class="p">(</span><span class="n">args</span><span class="p">...);</span>
 <span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">else</span>
+<span class="w">      </span><span class="n">gpu_kernel</span><span class="o">::</span><span class="n">Sweep</span><span class="o">&lt;</span><span class="k">decltype</span><span class="p">(</span><span class="n">dof_c</span><span class="p">)</span><span class="o">::</span><span class="n">value</span><span class="p">,</span><span class="w"> </span><span class="n">k</span><span class="p">,</span><span class="w"> </span><span class="n">time_dependent</span><span class="o">&gt;</span><span class="p">(</span><span class="n">args</span><span class="p">...);</span>
 <span class="w">  </span><span class="p">};</span>
-<span class="w">  </span><span class="n">ForDOFs1ToMax</span><span class="p">(</span><span class="n">dispatch</span><span class="p">);</span>
+<span class="w">  </span><span class="n">DispatchCellDOFs</span><span class="o">&lt;</span><span class="n">fixed_ndofs</span><span class="p">,</span><span class="w"> </span><span class="n">max_ndofs</span><span class="o">&gt;</span><span class="p">(</span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="n">SweepCell</span><span class="p">);</span>
 <span class="p">}</span>
 
-<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="n">SweepKind</span><span class="w"> </span><span class="n">k</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">time_dependent</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="o">&gt;</span>
+<span class="cm">/**</span>
+<span class="cm"> * Sweep a list of cells for one angle set, with one thread per cell and angle-group.</span>
+<span class="cm"> * x is the angle-group and y is the cell. Every launch uses at most threshold threads per block.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \tparam k Sweep kind.</span>
+<span class="cm"> * \tparam time_dependent Whether to solve a theta stage of a time step.</span>
+<span class="cm"> * \tparam fixed_ndofs Single compiled cell DOF count, or 0 for all counts (see DispatchCellDOFs).</span>
+<span class="cm"> * \param index Execution index of the thread.</span>
+<span class="cm"> * \param args Arguments of the angle set.</span>
+<span class="cm"> * \param cells_to_sweep Local cell indices.</span>
+<span class="cm"> * \param num_cells Number of cells to sweep.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="n">SweepKind</span><span class="w"> </span><span class="n">k</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">time_dependent</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">fixed_ndofs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="o">&gt;</span>
 <span class="n">__CRB_GLOBAL_FUNC__</span><span class="w"> </span><span class="kt">void</span>
-<span class="n">SweepKernel</span><span class="p">(</span><span class="n">crb</span><span class="o">::</span><span class="n">Index</span><span class="w"> </span><span class="n">index</span><span class="p">,</span>
-<span class="w">            </span><span class="n">Arguments</span><span class="o">&lt;</span><span class="n">k</span><span class="o">&gt;</span><span class="w"> </span><span class="n">args</span><span class="p">,</span>
-<span class="w">            </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">*</span><span class="w"> </span><span class="n">cells_to_sweep</span><span class="p">,</span>
-<span class="w">            </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">num_cells</span><span class="p">)</span>
+<span class="n">CRB_LAUNCH_BOUNDS</span><span class="p">(</span><span class="n">threshold</span><span class="p">)</span><span class="w"> </span><span class="n">SweepKernel</span><span class="p">(</span><span class="n">crb</span><span class="o">::</span><span class="n">Index</span><span class="w"> </span><span class="n">index</span><span class="p">,</span>
+<span class="w">                                         </span><span class="n">Arguments</span><span class="o">&lt;</span><span class="n">k</span><span class="o">&gt;</span><span class="w"> </span><span class="n">args</span><span class="p">,</span>
+<span class="w">                                         </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">*</span><span class="w"> </span><span class="n">cells_to_sweep</span><span class="p">,</span>
+<span class="w">                                         </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">num_cells</span><span class="p">)</span>
 <span class="p">{</span>
 <span class="w">  </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">cell_idx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">index</span><span class="p">.</span><span class="n">get_global_id</span><span class="o">&lt;</span><span class="mi">1</span><span class="o">&gt;</span><span class="p">();</span>
 <span class="w">  </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">angle_group_idx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">index</span><span class="p">.</span><span class="n">get_global_id</span><span class="o">&lt;</span><span class="mi">0</span><span class="o">&gt;</span><span class="p">();</span>
@@ -162,8 +252,94 @@
 <span class="w">    </span><span class="n">num_moments</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">quadrature</span><span class="p">.</span><span class="n">num_moments</span><span class="p">;</span>
 <span class="w">    </span><span class="n">quadrature</span><span class="p">.</span><span class="n">GetDirectionView</span><span class="p">(</span><span class="n">direction</span><span class="p">,</span><span class="w"> </span><span class="n">direction_num</span><span class="p">);</span>
 <span class="w">  </span><span class="p">}</span>
-<span class="w">  </span><span class="n">opensn</span><span class="o">::</span><span class="n">gpu_kernel</span><span class="o">::</span><span class="n">SweepDispatch</span><span class="o">&lt;</span><span class="n">k</span><span class="p">,</span><span class="w"> </span><span class="n">time_dependent</span><span class="o">&gt;</span><span class="p">(</span>
+<span class="w">  </span><span class="n">opensn</span><span class="o">::</span><span class="n">gpu_kernel</span><span class="o">::</span><span class="n">SweepDispatch</span><span class="o">&lt;</span><span class="n">k</span><span class="p">,</span><span class="w"> </span><span class="n">LBSProblem</span><span class="o">::</span><span class="n">max_dofs_gpu</span><span class="p">,</span><span class="w"> </span><span class="n">time_dependent</span><span class="p">,</span><span class="w"> </span><span class="n">fixed_ndofs</span><span class="o">&gt;</span><span class="p">(</span>
 <span class="w">    </span><span class="n">cell</span><span class="p">.</span><span class="n">num_nodes</span><span class="p">,</span><span class="w"> </span><span class="n">args</span><span class="p">,</span><span class="w"> </span><span class="n">cell</span><span class="p">,</span><span class="w"> </span><span class="n">direction</span><span class="p">,</span><span class="w"> </span><span class="n">cell_edge_data</span><span class="p">,</span><span class="w"> </span><span class="n">angle_group_idx</span><span class="p">,</span><span class="w"> </span><span class="n">group_idx</span><span class="p">,</span><span class="w"> </span><span class="n">num_moments</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Sweep the row-tile lane of one thread in one AAH level (see GetRowTileLane and SweepRows).</span>
+<span class="cm"> * The fused and the non-fused AAH row kernels use this function.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \tparam shape Cell shape from row_shapes.</span>
+<span class="cm"> * \tparam packed_rows See SweepRows. If false, tile_width must be ROW_WAVE_SIZE.</span>
+<span class="cm"> * \tparam time_dependent Whether to solve a theta stage of a time step.</span>
+<span class="cm"> * \param index Execution index of the thread.</span>
+<span class="cm"> * \param args Arguments of the angle set.</span>
+<span class="cm"> * \param cells_to_sweep Local cell indices of the level.</span>
+<span class="cm"> * \param num_cells Number of cells in the level.</span>
+<span class="cm"> * \param block Block index along x.</span>
+<span class="cm"> * \param thread Thread index in the block.</span>
+<span class="cm"> * \param tile_width Lanes in one tile.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="n">CellType</span><span class="w"> </span><span class="n">shape</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">packed_rows</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">time_dependent</span><span class="o">&gt;</span>
+<span class="n">__CRB_DEVICE_FUNC__</span><span class="w"> </span><span class="kt">void</span>
+<span class="n">SweepAAHRowLane</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">crb</span><span class="o">::</span><span class="n">Index</span><span class="o">&amp;</span><span class="w"> </span><span class="n">index</span><span class="p">,</span>
+<span class="w">                </span><span class="k">const</span><span class="w"> </span><span class="n">Arguments</span><span class="o">&lt;</span><span class="n">SweepKind</span><span class="o">::</span><span class="n">AAH</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">args</span><span class="p">,</span>
+<span class="w">                </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">*</span><span class="w"> </span><span class="n">cells_to_sweep</span><span class="p">,</span>
+<span class="w">                </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">num_cells</span><span class="p">,</span>
+<span class="w">                </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">block</span><span class="p">,</span>
+<span class="w">                </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="kr">thread</span><span class="p">,</span>
+<span class="w">                </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">tile_width</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="n">RowTileLane</span><span class="w"> </span><span class="n">lane</span><span class="w"> </span><span class="o">=</span>
+<span class="w">    </span><span class="n">GetRowTileLane</span><span class="p">(</span><span class="n">block</span><span class="p">,</span><span class="w"> </span><span class="kr">thread</span><span class="p">,</span><span class="w"> </span><span class="n">tile_width</span><span class="p">,</span><span class="w"> </span><span class="n">args</span><span class="p">.</span><span class="n">groupset_size</span><span class="p">,</span><span class="w"> </span><span class="n">args</span><span class="p">.</span><span class="n">angleset_size</span><span class="p">);</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="k">not</span><span class="w"> </span><span class="n">lane</span><span class="p">.</span><span class="n">SelectCell</span><span class="p">(</span><span class="n">num_cells</span><span class="p">,</span><span class="w"> </span><span class="n">args</span><span class="p">.</span><span class="n">groupset_size</span><span class="p">,</span><span class="w"> </span><span class="n">packed_rows</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="n">num_cells</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mi">0</span><span class="p">))</span>
+<span class="w">    </span><span class="k">return</span><span class="p">;</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">cell_local_idx</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">cells_to_sweep</span><span class="p">[</span><span class="n">lane</span><span class="p">.</span><span class="n">cell</span><span class="p">];</span>
+<span class="w">  </span><span class="n">CellView</span><span class="w"> </span><span class="n">cell</span><span class="p">;</span>
+<span class="w">  </span><span class="n">MeshView</span><span class="p">(</span><span class="n">args</span><span class="p">.</span><span class="n">mesh_data</span><span class="p">).</span><span class="n">GetCellView</span><span class="p">(</span><span class="n">cell</span><span class="p">,</span><span class="w"> </span><span class="n">cell_local_idx</span><span class="p">);</span>
+<span class="w">  </span><span class="k">constexpr</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">ndofs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">GetRowShapeTraits</span><span class="o">&lt;</span><span class="n">shape</span><span class="o">&gt;</span><span class="p">().</span><span class="n">nodes</span><span class="p">;</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">cell</span><span class="p">.</span><span class="n">num_nodes</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">ndofs</span><span class="p">)</span>
+<span class="w">    </span><span class="k">return</span><span class="p">;</span>
+<span class="w">  </span><span class="k">auto</span><span class="w"> </span><span class="p">[</span><span class="n">cell_edge_data</span><span class="p">,</span><span class="w"> </span><span class="n">_</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">GetCellDataIndex</span><span class="p">(</span><span class="n">args</span><span class="p">.</span><span class="n">flud_index</span><span class="p">,</span><span class="w"> </span><span class="n">cell_local_idx</span><span class="p">);</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">num_moments</span><span class="p">;</span>
+<span class="w">  </span><span class="n">DirectionView</span><span class="w"> </span><span class="n">direction</span><span class="p">;</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="n">QuadratureView</span><span class="w"> </span><span class="nf">quadrature</span><span class="p">(</span><span class="n">args</span><span class="p">.</span><span class="n">quad_data</span><span class="p">);</span>
+<span class="w">    </span><span class="n">num_moments</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">quadrature</span><span class="p">.</span><span class="n">num_moments</span><span class="p">;</span>
+<span class="w">    </span><span class="n">quadrature</span><span class="p">.</span><span class="n">GetDirectionView</span><span class="p">(</span><span class="n">direction</span><span class="p">,</span><span class="w"> </span><span class="n">args</span><span class="p">.</span><span class="n">directions</span><span class="p">[</span><span class="n">lane</span><span class="p">.</span><span class="n">angle</span><span class="p">]);</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="w">  </span><span class="n">SweepRows</span><span class="o">&lt;</span><span class="n">shape</span><span class="p">,</span><span class="w"> </span><span class="n">SweepKind</span><span class="o">::</span><span class="n">AAH</span><span class="p">,</span><span class="w"> </span><span class="n">packed_rows</span><span class="p">,</span><span class="w"> </span><span class="n">time_dependent</span><span class="o">&gt;</span><span class="p">(</span><span class="n">index</span><span class="p">,</span>
+<span class="w">                                                                </span><span class="n">args</span><span class="p">,</span>
+<span class="w">                                                                </span><span class="n">cell</span><span class="p">,</span>
+<span class="w">                                                                </span><span class="n">direction</span><span class="p">,</span>
+<span class="w">                                                                </span><span class="n">cell_edge_data</span><span class="p">,</span>
+<span class="w">                                                                </span><span class="n">lane</span><span class="p">.</span><span class="n">angle</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">args</span><span class="p">.</span><span class="n">groupset_size</span><span class="w"> </span><span class="o">+</span>
+<span class="w">                                                                  </span><span class="n">lane</span><span class="p">.</span><span class="n">group</span><span class="p">,</span>
+<span class="w">                                                                </span><span class="n">lane</span><span class="p">.</span><span class="n">group</span><span class="p">,</span>
+<span class="w">                                                                </span><span class="n">num_moments</span><span class="p">,</span>
+<span class="w">                                                                </span><span class="n">tile_width</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Sweep one level of one AAH angle set with the row kernel. x enumerates row tiles (see</span>
+<span class="cm"> * GetRowTileLane). Every block has threshold threads.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \tparam shape Cell shape from row_shapes.</span>
+<span class="cm"> * \tparam packed_rows See SweepRows.</span>
+<span class="cm"> * \tparam time_dependent Whether to solve a theta stage of a time step.</span>
+<span class="cm"> * \param index Execution index of the thread.</span>
+<span class="cm"> * \param args Arguments of the angle set.</span>
+<span class="cm"> * \param cells_to_sweep Local cell indices of the level.</span>
+<span class="cm"> * \param num_cells Number of cells in the level.</span>
+<span class="cm"> * \param tile_width Lanes in one tile.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="n">CellType</span><span class="w"> </span><span class="n">shape</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">packed_rows</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">time_dependent</span><span class="o">&gt;</span>
+<span class="n">__CRB_GLOBAL_FUNC__</span><span class="w"> </span><span class="kt">void</span>
+<span class="n">CRB_LAUNCH_BOUNDS</span><span class="p">(</span><span class="n">threshold</span><span class="p">)</span><span class="w"> </span><span class="n">RowSweepKernel</span><span class="p">(</span><span class="n">crb</span><span class="o">::</span><span class="n">Index</span><span class="w"> </span><span class="n">index</span><span class="p">,</span>
+<span class="w">                                            </span><span class="n">Arguments</span><span class="o">&lt;</span><span class="n">SweepKind</span><span class="o">::</span><span class="n">AAH</span><span class="o">&gt;</span><span class="w"> </span><span class="n">args</span><span class="p">,</span>
+<span class="w">                                            </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">*</span><span class="w"> </span><span class="n">cells_to_sweep</span><span class="p">,</span>
+<span class="w">                                            </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">num_cells</span><span class="p">,</span>
+<span class="w">                                            </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">tile_width</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="n">CRB_INLINE_CALL</span>
+<span class="w">  </span><span class="n">SweepAAHRowLane</span><span class="o">&lt;</span><span class="n">shape</span><span class="p">,</span><span class="w"> </span><span class="n">packed_rows</span><span class="p">,</span><span class="w"> </span><span class="n">time_dependent</span><span class="o">&gt;</span><span class="p">(</span><span class="n">index</span><span class="p">,</span>
+<span class="w">                                                      </span><span class="n">args</span><span class="p">,</span>
+<span class="w">                                                      </span><span class="n">cells_to_sweep</span><span class="p">,</span>
+<span class="w">                                                      </span><span class="n">num_cells</span><span class="p">,</span>
+<span class="w">                                                      </span><span class="n">index</span><span class="p">.</span><span class="n">get_group</span><span class="o">&lt;</span><span class="mi">0</span><span class="o">&gt;</span><span class="p">(),</span>
+<span class="w">                                                      </span><span class="n">index</span><span class="p">.</span><span class="n">get_local_id</span><span class="o">&lt;</span><span class="mi">0</span><span class="o">&gt;</span><span class="p">(),</span>
+<span class="w">                                                      </span><span class="n">tile_width</span><span class="p">);</span>
 <span class="p">}</span>
 
 <span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn::gpu_kernel</span>

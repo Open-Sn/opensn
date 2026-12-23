@@ -1,0 +1,14 @@
+.. _exhale_variable_namespaceopensn_1a9817a7b333c936fb8f97094084be0691:
+
+Variable opensn::CBCD_REMOTE_FACE_BIT
+=====================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_angle_set_cbcd_ready_cell.h`
+
+
+Variable Documentation
+----------------------
+
+
+.. doxygenvariable:: opensn::CBCD_REMOTE_FACE_BIT
+   :project: opensn

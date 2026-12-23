@@ -13,18 +13,12 @@ Nested Relationships
 Nested Types
 ************
 
-- :ref:`exhale_struct_structopensn_1_1_c_b_c_d___asynchronous_communicator_1_1_buffer_item`
-- :ref:`exhale_struct_structopensn_1_1_c_b_c_d___asynchronous_communicator_1_1_message_key`
-- :ref:`exhale_struct_structopensn_1_1_c_b_c_d___asynchronous_communicator_1_1_message_key_hash`
-
-
-Inheritance Relationships
--------------------------
-
-Base Type
-*********
-
-- ``public opensn::AsynchronousCommunicator`` (:ref:`exhale_class_classopensn_1_1_asynchronous_communicator`)
+- :ref:`exhale_struct_structopensn_1_1_c_b_c_d___asynchronous_communicator_1_1_destination_peer`
+- :ref:`exhale_struct_structopensn_1_1_c_b_c_d___asynchronous_communicator_1_1_incoming_census`
+- :ref:`exhale_struct_structopensn_1_1_c_b_c_d___asynchronous_communicator_1_1_message_pair_send`
+- :ref:`exhale_struct_structopensn_1_1_c_b_c_d___asynchronous_communicator_1_1_outgoing_census`
+- :ref:`exhale_struct_structopensn_1_1_c_b_c_d___asynchronous_communicator_1_1_payload_receive`
+- :ref:`exhale_struct_structopensn_1_1_c_b_c_d___asynchronous_communicator_1_1_source_peer`
 
 
 Class Documentation

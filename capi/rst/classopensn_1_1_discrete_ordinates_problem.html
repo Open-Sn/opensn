@@ -468,6 +468,17 @@
 </dd></dl>
 
 <dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem21GetGPUCBCSweepWorkersEv">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a710ec74b34b9c19308a4a70047eea499"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetGPUCBCSweepWorkers</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem21GetGPUCBCSweepWorkersEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Return the requested number of sweep workers for each groupset of a GPU CBC sweep. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>The <code class="docutils literal notranslate"><span class="pre">gpu_cbc_sweep_workers</span></code> option. A groupset uses at most one worker per angle set. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem26GetNumPhiIterativeUnknownsEv">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a4a1d5adbc3b73d3a5ec33419f7fc0741"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">pair</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint64_t</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint64_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetNumPhiIterativeUnknowns</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem26GetNumPhiIterativeUnknownsEv" title="Link to this definition"></a><br /></dt>
 <dd><p>Return the maximum number of host threads for sweep setup on this rank. </p>
@@ -485,6 +496,17 @@
 <dl class="field-list simple">
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
 <dd class="field-odd"><p>The OpenSn thread count (at least 1), capped by <code class="docutils literal notranslate"><span class="pre">sweep_setup_threads</span></code> when positive. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem17CheckSweepRuntimeEv">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1aa27148da4ed38e3c3f2672f08eaf39a8"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CheckSweepRuntime</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem17CheckSweepRuntimeEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Reject a sweep while the runtime needs a successful rebuild. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Throws<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">logic_error</span></span></span> – If a rebuild is pending. </p>
 </dd>
 </dl>
 </dd></dl>
@@ -548,25 +570,49 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem19ComputeBalanceTableEd">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a6c310c12c5bbc8bbec38c922fe3c23d7"></span><a class="reference internal" href="structopensn_1_1_balance_table.html#_CPPv4N6opensn12BalanceTableE" title="opensn::BalanceTable"><span class="n"><span class="pre">BalanceTable</span></span></a><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ComputeBalanceTable</span></span></span><span class="sig-paren">(</span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">scaling_factor</span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">1.0</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem19ComputeBalanceTableEd" title="Link to this definition"></a><br /></dt>
-<dd><p>Returns the sweep boundaries as a read-only reference. </p>
+<dd><p>Return a read-only reference to the sweep boundaries. </p>
+<p>For device CBC, the host owns the source and lagged fields. After a sweep, call TransferDeviceBoundaryData(groupset_id, false) before you read unlagged reflecting flux. A host pointer to that flux is current until the next device CBC sweep of its groupset.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Sweep boundaries by boundary ID. </p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem14ComputeBalanceEd">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1ae640725237cbebc60658135cd96fd6bb"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ComputeBalance</span></span></span><span class="sig-paren">(</span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">scaling_factor</span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">1.0</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem14ComputeBalanceEd" title="Link to this definition"></a><br /></dt>
-<dd><p>Returns the sweep boundaries as a read-only reference. </p>
+<dd><p>Return a read-only reference to the sweep boundaries. </p>
+<p>For device CBC, the host owns the source and lagged fields. After a sweep, call TransferDeviceBoundaryData(groupset_id, false) before you read unlagged reflecting flux. A host pointer to that flux is current until the next device CBC sweep of its groupset.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Sweep boundaries by boundary ID. </p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem18GetSweepBoundariesEv">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1af3d9137efc2caa65951e727071e51523"></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">map</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">uint64_t</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">shared_ptr</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="classopensn_1_1_sweep_boundary.html#_CPPv4N6opensn13SweepBoundaryE" title="opensn::SweepBoundary"><span class="n"><span class="pre">SweepBoundary</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetSweepBoundaries</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem18GetSweepBoundariesEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Returns the sweep boundaries as a read-only reference. </p>
+<dd><p>Return a read-only reference to the sweep boundaries. </p>
+<p>For device CBC, the host owns the source and lagged fields. After a sweep, call TransferDeviceBoundaryData(groupset_id, false) before you read unlagged reflecting flux. A host pointer to that flux is current until the next device CBC sweep of its groupset.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Sweep boundaries by boundary ID. </p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem22GetBoundaryDefinitionsEv">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1ae4edc6e4c2592fb3272e40f47e38450e"></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">map</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">uint64_t</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference internal" href="structopensn_1_1_boundary_definition.html#_CPPv4N6opensn18BoundaryDefinitionE" title="opensn::BoundaryDefinition"><span class="n"><span class="pre">BoundaryDefinition</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetBoundaryDefinitions</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem22GetBoundaryDefinitionsEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Returns the sweep boundaries as a read-only reference. </p>
+<dd><p>Return a read-only reference to the sweep boundaries. </p>
+<p>For device CBC, the host owns the source and lagged fields. After a sweep, call TransferDeviceBoundaryData(groupset_id, false) before you read unlagged reflecting flux. A host pointer to that flux is current until the next device CBC sweep of its groupset.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Sweep boundaries by boundary ID. </p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">
@@ -602,7 +648,13 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem27IsAdjointSolutionReorientedEv">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1aa383334d34bf87a55a85f2e3e3c54c47"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">IsAdjointSolutionReoriented</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem27IsAdjointSolutionReorientedEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Returns the sweep boundaries as a read-only reference. </p>
+<dd><p>Return a read-only reference to the sweep boundaries. </p>
+<p>For device CBC, the host owns the source and lagged fields. After a sweep, call TransferDeviceBoundaryData(groupset_id, false) before you read unlagged reflecting flux. A host pointer to that flux is current until the next device CBC sweep of its groupset.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Sweep boundaries by boundary ID. </p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">
@@ -741,7 +793,13 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem23InitializeSolverSchemesEv">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a418d7f93e02d5e6dbaac3291a33f0193"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">InitializeSolverSchemes</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem23InitializeSolverSchemesEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Time-absorption scale 1/(theta dt) for the current mode, time step, and theta (0 when steady). </p>
+<dd><p>Warn on rank 0 if a GPU CBC sweep uses more threads than the cores that the rank may run on. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem30WarnIfGPUCBCThreadsExceedCoresEv">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a1188c2419e8ab27500acf9a483110488"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">WarnIfGPUCBCThreadsExceedCores</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem30WarnIfGPUCBCThreadsExceedCoresEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Warn on rank 0 if a GPU CBC sweep uses more threads than the cores that the rank may run on. </p>
 </dd></dl>
 
 <dl class="cpp function">
@@ -766,19 +824,19 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem17SetSweepChunkModeE14SweepChunkMode">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a343af69a359198a70e8301283b61cc63"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">SetSweepChunkMode</span></span></span><span class="sig-paren">(</span><a class="reference internal" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem14SweepChunkModeE" title="opensn::DiscreteOrdinatesProblem::SweepChunkMode"><span class="n"><span class="pre">SweepChunkMode</span></span></a><span class="w"> </span><span class="n sig-param"><span class="pre">mode</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem17SetSweepChunkModeE14SweepChunkMode" title="Link to this definition"></a><br /></dt>
-<dd><p>Time-absorption scale 1/(theta dt) for the current mode, time step, and theta (0 when steady). </p>
+<dd><p>Warn on rank 0 if a GPU CBC sweep uses more threads than the cores that the rank may run on. </p>
 </dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem19ResetSweepChunkModeEv">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a687af8aeb4773e4e0ccf2701abbedba8"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ResetSweepChunkMode</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem19ResetSweepChunkModeEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Time-absorption scale 1/(theta dt) for the current mode, time step, and theta (0 when steady). </p>
+<dd><p>Warn on rank 0 if a GPU CBC sweep uses more threads than the cores that the rank may run on. </p>
 </dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem9ResetModeE14SweepChunkModed">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a549e23be32551a9a5a7309a5f68f8d23"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ResetMode</span></span></span><span class="sig-paren">(</span><a class="reference internal" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem14SweepChunkModeE" title="opensn::DiscreteOrdinatesProblem::SweepChunkMode"><span class="n"><span class="pre">SweepChunkMode</span></span></a><span class="w"> </span><span class="n sig-param"><span class="pre">target_mode</span></span>, <span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">reconstruction_keff</span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">1.0</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem9ResetModeE14SweepChunkModed" title="Link to this definition"></a><br /></dt>
-<dd><p>Time-absorption scale 1/(theta dt) for the current mode, time step, and theta (0 when steady). </p>
+<dd><p>Warn on rank 0 if a GPU CBC sweep uses more threads than the cores that the rank may run on. </p>
 </dd></dl>
 
 <dl class="cpp function">
@@ -791,19 +849,36 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem25InitializeBoundaryCarrierEv">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1ac9c0d8fa4aef06bbc4d913228d2a1e47"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">InitializeBoundaryCarrier</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem25InitializeBoundaryCarrierEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Time-absorption scale 1/(theta dt) for the current mode, time step, and theta (0 when steady). </p>
+<dd><p>Warn on rank 0 if a GPU CBC sweep uses more threads than the cores that the rank may run on. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem27UploadDeviceBoundarySourcesEi">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a4d85c1fe98128fdc412813d5996b1dc3"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">UploadDeviceBoundarySources</span></span></span><span class="sig-paren">(</span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">groupset_id</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem27UploadDeviceBoundarySourcesEi" title="Link to this definition"></a><br /></dt>
+<dd><p>Copy the groupset’s incident boundary sources to device storage. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>groupset_id</strong> – ID of the groupset whose boundary sources are uploaded. </p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem25SortAngleSetsAngleIndicesEv">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a47730b2e80fd4916b61668ae96637c16"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">SortAngleSetsAngleIndices</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem25SortAngleSetsAngleIndicesEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Sort the angle indices within each angle set so that one set maps exactly to another under all reflected angle mappings. </p>
+<dd><p>Sort the angle indices within each angle set to match the reflected angle sets. </p>
+<p>A set can map to itself when all its directions are tangent to the boundary.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Throws<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">logic_error</span></span></span> – If a self-reflected direction is not tangent to every local face of its boundary. </p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem20ResetBoundaryCarrierEv">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1aea270921cb7f2810b08aed5c4b10b476"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ResetBoundaryCarrier</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem20ResetBoundaryCarrierEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Time-absorption scale 1/(theta dt) for the current mode, time step, and theta (0 when steady). </p>
+<dd><p>Warn on rank 0 if a GPU CBC sweep uses more threads than the cores that the rank may run on. </p>
 </dd></dl>
 
 <dl class="cpp function">
@@ -967,6 +1042,18 @@
 </dd></dl>
 
 <dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem24CreateAngularFluxHistoryEv">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a1b45cb971e423d711d89b295e01fd850"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">unique_ptr</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="classopensn_1_1_psi_local_storage.html#_CPPv4N6opensn15PsiLocalStorageE" title="opensn::PsiLocalStorage"><span class="n"><span class="pre">PsiLocalStorage</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CreateAngularFluxHistory</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem24CreateAngularFluxHistoryEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Create zeroed storage for the angular flux of an earlier time step, with the groupsets that <a class="reference internal" href="#classopensn_1_1_discrete_ordinates_problem_1ab37f32c2699c322749e144f6207eb0cf"><span class="std std-ref">GetPsiNewLocal()</span></a> holds. </p>
+<p>It is on the GPU only if the GPU shares the host memory.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Storage owned by the caller. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem15GetPhiENewLocalEv">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a159989099e0632a585bde7ef0f3e2dc5"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetPhiENewLocal</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem15GetPhiENewLocalEv" title="Link to this definition"></a><br /></dt>
 <dd><p>Read/write access to cellwise scalar CSDA slope moments \phi_{E,g}. </p>
@@ -1090,46 +1177,200 @@
 <dd></dd></dl>
 
 <dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem21CopyPhiAndSrcToDeviceENSt6size_tE">
-<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a44f30da7dab8bd1771a85a36bc0b30b4"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CopyPhiAndSrcToDevice</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">flux_block</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem21CopyPhiAndSrcToDeviceENSt6size_tE" title="Link to this definition"></a><br /></dt>
-<dd><p>Copies the source moments of block <code class="docutils literal notranslate"><span class="pre">flux_block</span></code> to the device, unless BuildSourceMomentsOnDevice built them there, and zeroes the device destination flux of that block. </p>
-</dd></dl>
-
-<dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem27CopyPhiAndOutflowBackToHostENSt6size_tE">
-<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a60a7d578d9fc79598f0ef477c5e3f714"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CopyPhiAndOutflowBackToHost</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">flux_block</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem27CopyPhiAndOutflowBackToHostENSt6size_tE" title="Link to this definition"></a><br /></dt>
-<dd><p>Copies the scalar flux of block <code class="docutils literal notranslate"><span class="pre">flux_block</span></code>, and the outflows, back to the host. </p>
-</dd></dl>
-
-<dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem20SetSweepFluxOnDeviceENSt8optionalINSt6size_tEEE">
-<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a3e81176ef63d9bf6d680efffe6d767af"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">SetSweepFluxOnDevice</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">optional</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">flux_block</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem20SetSweepFluxOnDeviceENSt8optionalINSt6size_tEEE" title="Link to this definition"></a><br /></dt>
-<dd><p>Makes sweeps of scalar-flux block <code class="docutils literal notranslate"><span class="pre">flux_block</span></code> keep it in device memory: the sweep zeroes the block on the device instead of on the host, and leaves the result only on the device, at GetPhiBlockDevicePtr. </p>
-<p>The host block is then stale. Without a value, sweeps transfer every block as usual. </p>
-</dd></dl>
-
-<dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem19IsSweepFluxOnDeviceENSt6size_tE">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1adc17a823f6ce07c7cd80f30590140f2f"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">IsSweepFluxOnDevice</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">flux_block</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem19IsSweepFluxOnDeviceENSt6size_tE" title="Link to this definition"></a><br /></dt>
 <dd><p>Whether sweeps keep scalar-flux block <code class="docutils literal notranslate"><span class="pre">flux_block</span></code> in device memory. </p>
 </dd></dl>
 
 <dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem20GetPhiBlockDevicePtrENSt6size_tE">
-<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a8f662cf4854f5edf8a871116cf8a6b66"></span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="p"><span class="pre">*</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetPhiBlockDevicePtr</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">flux_block</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem20GetPhiBlockDevicePtrENSt6size_tE" title="Link to this definition"></a><br /></dt>
-<dd><p>Device address of scalar-flux block <code class="docutils literal notranslate"><span class="pre">flux_block</span></code>, which a sweep writes. </p>
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem26ImportDeviceWGSDelayedFluxERK11LBSGroupsetNSt4spanIKdEE">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a7696d717a55fe79283317c8d7b4f7464"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ImportDeviceWGSDelayedFlux</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_l_b_s_groupset.html#_CPPv4N6opensn11LBSGroupsetE" title="opensn::LBSGroupset"><span class="n"><span class="pre">LBSGroupset</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">groupset</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">span</span></span><span class="p"><span class="pre">&lt;</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">tail</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem26ImportDeviceWGSDelayedFluxERK11LBSGroupsetNSt4spanIKdEE" title="Link to this definition"></a><br /></dt>
+<dd><p>Copy the tail of a compact device vector to the OLD delayed flux, excluding host reflectors. </p>
+<p>Only available when <code class="docutils literal notranslate"><span class="pre">__OPENSN_WITH_GPU__</span></code> is defined.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>groupset</strong> – Groupset that owns the delayed flux. </p></li>
+<li><p><strong>tail</strong> – Delayed angular unknowns of this rank in device memory. </p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem26ExportDeviceWGSDelayedFluxERK11LBSGroupsetNSt4spanIdEE">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a51a9c970505dd0e1a24e47411c3bb0b5"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ExportDeviceWGSDelayedFlux</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_l_b_s_groupset.html#_CPPv4N6opensn11LBSGroupsetE" title="opensn::LBSGroupset"><span class="n"><span class="pre">LBSGroupset</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">groupset</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">span</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">tail</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem26ExportDeviceWGSDelayedFluxERK11LBSGroupsetNSt4spanIdEE" title="Link to this definition"></a><br /></dt>
+<dd><p>Copy the NEW delayed flux to the tail of a compact device vector, excluding host reflectors. </p>
+<p>Only available when <code class="docutils literal notranslate"><span class="pre">__OPENSN_WITH_GPU__</span></code> is defined.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>groupset</strong> – Groupset that owns the delayed flux. </p></li>
+<li><p><strong>tail</strong> – Destination for the delayed angular unknowns of this rank in device memory. </p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem26OverrideDeviceWGSSweepFluxENSt6size_tENSt4spanIdEE">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a2e9929e9fc85aa02261b448d1bdc49a1"></span><a class="reference internal" href="classopensn_1_1_scoped_restore.html#_CPPv4N6opensn13ScopedRestoreE" title="opensn::ScopedRestore"><span class="n"><span class="pre">ScopedRestore</span></span></a><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">OverrideDeviceWGSSweepFlux</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">block</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">span</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">flux</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem26OverrideDeviceWGSSweepFluxENSt6size_tENSt4spanIdEE" title="Link to this definition"></a><br /></dt>
+<dd><p>Make sweeps write scalar-flux block <code class="docutils literal notranslate"><span class="pre">block</span></code> to <code class="docutils literal notranslate"><span class="pre">flux</span></code>, a compact block in device memory, while the guard exists. </p>
+<p>The host block of phi_new is then stale. Keep <code class="docutils literal notranslate"><span class="pre">flux</span></code> valid until the sweep finishes.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>block</strong> – Scalar-flux block of the groupset. </p></li>
+<li><p><strong>flux</strong> – Destination with the size of the block. </p></li>
+</ul>
+</dd>
+<dt class="field-even">Throws<span class="colon">:</span></dt>
+<dd class="field-even"><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">logic_error</span></span></span> – If <code class="docutils literal notranslate"><span class="pre">flux</span></code> does not have the size of the block. </p>
+</dd>
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Guard that restores the previous destination. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem21GetDeviceWGSSweepFluxEv">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1aaaf573e773032a1b02e49298228fd694"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">span</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetDeviceWGSSweepFlux</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem21GetDeviceWGSSweepFluxEv" title="Link to this definition"></a><br /></dt>
+<dd></dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem22AssembleSourceForSweepERK11LBSGroupset11SourceFlagsRK17SetSourceFunctionbbbNSt8optionalIdEE">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1aa6e1cf3bead17d3a31009ecea67ffc5f"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">AssembleSourceForSweep</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_l_b_s_groupset.html#_CPPv4N6opensn11LBSGroupsetE" title="opensn::LBSGroupset"><span class="n"><span class="pre">LBSGroupset</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">groupset</span></span>, <a class="reference internal" href="structopensn_1_1_source_flags.html#_CPPv4N6opensn11SourceFlagsE" title="opensn::SourceFlags"><span class="n"><span class="pre">SourceFlags</span></span></a><span class="w"> </span><span class="n sig-param"><span class="pre">flags</span></span>, <span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="typedef_namespaceopensn_1a1d32fbdf6360aebb2fd763b0f02aeca4.html#_CPPv4N6opensn17SetSourceFunctionE" title="opensn::SetSourceFunction"><span class="n"><span class="pre">SetSourceFunction</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">host_source</span></span>, <span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">has_moment_callbacks</span></span>, <span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">require_host_moments</span></span>, <span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">zero_base</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">optional</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">fission_scale</span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">nullopt</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem22AssembleSourceForSweepERK11LBSGroupset11SourceFlagsRK17SetSourceFunctionbbbNSt8optionalIdEE" title="Link to this definition"></a><br /></dt>
+<dd><p>Assemble source moments for the immediately following within-groupset sweep. </p>
+<p>Preparation and assembly are local to the rank. An uncaught error ends the run on every rank. OpenSn publishes the device source only to the immediately following sweep.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>groupset</strong> – Groupset that will consume the source. </p></li>
+<li><p><strong>flags</strong> – Source terms to assemble. </p></li>
+<li><p><strong>host_source</strong> – Function for source assembly on the host. </p></li>
+<li><p><strong>has_moment_callbacks</strong> – Whether moment callbacks require host assembly. </p></li>
+<li><p><strong>require_host_moments</strong> – Whether the caller requires host source moments. </p></li>
+<li><p><strong>zero_base</strong> – Whether to assemble from zero. On host fallback, zero the active source block. </p></li>
+<li><p><strong>fission_scale</strong> – Optional dimensionless fission multiplier for a zero-base request. </p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem20BeginPIFissionSourceENSt4spanIKdEEd">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a545e1c6c80982ad2d454daf72f3b50e1"></span><a class="reference internal" href="classopensn_1_1_scoped_restore.html#_CPPv4N6opensn13ScopedRestoreE" title="opensn::ScopedRestore"><span class="n"><span class="pre">ScopedRestore</span></span></a><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">BeginPIFissionSource</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">span</span></span><span class="p"><span class="pre">&lt;</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">phi</span></span>, <span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">scale</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem20BeginPIFissionSourceENSt4spanIKdEEd" title="Link to this definition"></a><br /></dt>
+<dd><p>Build a scaled, lagged PI source. </p>
+<p>The returned scope keeps the device base active.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>phi</strong> – Flux moments that the source is built from. </p></li>
+<li><p><strong>scale</strong> – Multiplier for the fission source. </p></li>
+</ul>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Guard that ends the use of the device base. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem20CheckPIFissionSourceEv">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1afa493be99860dd6b399b26dfd48789fe"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CheckPIFissionSource</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem20CheckPIFissionSourceEv" title="Link to this definition"></a><br /></dt>
+<dd><p>End device reuse when an acceleration pre-hook has changed host Q. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem18PrepareDeviceSweepERK11LBSGroupset">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a005ec8f195be770f91bc7a982bec2687"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">PrepareDeviceSweep</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_l_b_s_groupset.html#_CPPv4N6opensn11LBSGroupsetE" title="opensn::LBSGroupset"><span class="n"><span class="pre">LBSGroupset</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">groupset</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem18PrepareDeviceSweepERK11LBSGroupset" title="Link to this definition"></a><br /></dt>
+<dd><p>Prepare the device sweep of this rank. </p>
+<p>Sends the source moments that were not built on the device, and clears the flux and the outflow tallies of the groupset. The sweep streams wait for the source and the clears (WaitForDeviceSource); the host does not.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>groupset</strong> – Groupset to sweep. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem17FinishDeviceSweepERK11LBSGroupset">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a0353f0ce43a937dd9a1a5974c3a93237"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">FinishDeviceSweep</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_l_b_s_groupset.html#_CPPv4N6opensn11LBSGroupsetE" title="opensn::LBSGroupset"><span class="n"><span class="pre">LBSGroupset</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">groupset</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem17FinishDeviceSweepERK11LBSGroupset" title="Link to this definition"></a><br /></dt>
+<dd><p>Copy the finished flux to the host and mark the device outflow slice complete. </p>
+<p>The flux is not copied while <a class="reference internal" href="#classopensn_1_1_discrete_ordinates_problem_1adc17a823f6ce07c7cd80f30590140f2f"><span class="std std-ref">IsSweepFluxOnDevice()</span></a> is true for its block.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>groupset</strong> – Groupset of the finished sweep. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem29CopyDeviceSourceMomentsToHostERK11LBSGroupset">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a6a9340b75e47011b12308abb007caff7"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CopyDeviceSourceMomentsToHost</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_l_b_s_groupset.html#_CPPv4N6opensn11LBSGroupsetE" title="opensn::LBSGroupset"><span class="n"><span class="pre">LBSGroupset</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">groupset</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem29CopyDeviceSourceMomentsToHostERK11LBSGroupset" title="Link to this definition"></a><br /></dt>
+<dd><p>Copy the groupset’s block of the device source moments to the current storage of that block of the host source moments. </p>
+<p>GPU builds only; CPU builds do nothing. Local; for tests and diagnostics of device source assembly.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>groupset</strong> – Groupset whose source moments are copied. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem19WaitForDeviceSourceERN7caribou6StreamERNSt8uint64_tE">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a0d4a79587f523b03e2ecc5cc133aa175"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">WaitForDeviceSource</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">caribou</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">Stream</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">stream</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint64_t</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">waited</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem19WaitForDeviceSourceERN7caribou6StreamERNSt8uint64_tE" title="Link to this definition"></a><br /></dt>
+<dd><p>Make the work that is submitted to <code class="docutils literal notranslate"><span class="pre">stream</span></code> after this call start after the last PrepareDeviceSweep, without a wait of the host. </p>
+<p><code class="docutils literal notranslate"><span class="pre">waited</span></code> holds the preparation that <code class="docutils literal notranslate"><span class="pre">stream</span></code> waited for last, and the call does nothing when it is current, so a sweep stream waits once for each preparation. Call it before each sweep launch. GPU builds only; CPU builds do nothing. Local.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>stream</strong> – Stream of the sweep launch. </p></li>
+<li><p><strong>waited</strong> – Last preparation that <code class="docutils literal notranslate"><span class="pre">stream</span></code> waited for, updated by the call. </p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem22TalliesOutflowOnDeviceEv">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1ad55dee33fb8551e38f3121a63c45a5b3"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">TalliesOutflowOnDevice</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem22TalliesOutflowOnDeviceEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Deterministic sweeps reconstruct their tallies in a fixed order on the host. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem21PublishOutflowForHostEv">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1ab0dd56db0d0055d9b22661df20b9c93c"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">PublishOutflowForHost</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem21PublishOutflowForHostEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Copy the local device outflow tallies to the host. </p>
 </dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem26TransferDeviceBoundaryDataEibb">
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a144a4e9104df80e9154a2ba3ebe9293b"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">TransferDeviceBoundaryData</span></span></span><span class="sig-paren">(</span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">groupset_id</span></span>, <span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">host_to_device</span></span>, <span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">force</span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="k"><span class="pre">false</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem26TransferDeviceBoundaryDataEibb" title="Link to this definition"></a><br /></dt>
-<dd><p>Transfer data in boundary to device or vice-versa. </p>
+<dd><p>Copy boundary data between the host and device with no sweep in progress. </p>
+<p>For device CBC with reflecting boundaries, a download makes unlagged reflecting flux current. The host owns the source and lagged fields. Device AAH downloads the full bank. A host pointer to unlagged reflecting flux is current until the next device CBC sweep of its groupset. If any unlagged reflecting range is stale on the host, upload only sources and lagged OLD. In other cases, upload the full bank.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>groupset_id</strong> – Groupset ID. </p></li>
-<li><p><strong>host_to_device</strong> – Flag indicating the direction of transfer. </p></li>
-<li><p><strong>force</strong> – Force update. </p></li>
+<li><p><strong>host_to_device</strong> – True to upload. False to download. </p></li>
+<li><p><strong>force</strong> – Transfer data also when the problem has no reflecting boundaries. </p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem29SynchronizeCBCDReflectingFluxEiNSt4spanIK8uint64_tEE">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a8e89a8014ffdffc2c473595e1171809d"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">SynchronizeCBCDReflectingFlux</span></span></span><span class="sig-paren">(</span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">groupset_id</span></span>, <span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">span</span></span><span class="p"><span class="pre">&lt;</span></span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">uint64_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">boundary_ids</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem29SynchronizeCBCDReflectingFluxEiNSt4spanIK8uint64_tEE" title="Link to this definition"></a><br /></dt>
+<dd><p>Make requested unlagged reflecting flux current on the host after a device CBC sweep. </p>
+<p>Call on all ranks when the problem uses device CBC and has reflecting boundaries.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>groupset_id</strong> – Groupset ID. </p></li>
+<li><p><strong>boundary_ids</strong> – Boundaries to synchronize. </p></li>
 </ul>
 </dd>
 </dl>

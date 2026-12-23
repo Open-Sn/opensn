@@ -117,7 +117,18 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn18DeviceVectorMirror17ZeroBlockOnDeviceENSt6size_tE">
 <span class="target" id="classopensn_1_1_device_vector_mirror_1a5e26d7e322ed0c2a50f114aca1c458f1"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ZeroBlockOnDevice</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">block</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn18DeviceVectorMirror17ZeroBlockOnDeviceENSt6size_tE" title="Link to this definition"></a><br /></dt>
-<dd><p>Set block <code class="docutils literal notranslate"><span class="pre">block</span></code> of the device memory to zero. </p>
+<dd><p>Set block <code class="docutils literal notranslate"><span class="pre">block</span></code> of the device memory to zero on the null stream, without a host wait. </p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>block</strong> – Block index. </p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn18DeviceVectorMirror7GetSizeEv">
+<span class="target" id="classopensn_1_1_device_vector_mirror_1af71a75224d7b9feafbb949042affd3b6"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetSize</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn18DeviceVectorMirror7GetSizeEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Return the allocated device extent in elements. </p>
 </dd></dl>
 
 <dl class="cpp function">

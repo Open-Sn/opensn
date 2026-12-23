@@ -199,9 +199,8 @@ be used.</p>
 <p><code class="docutils literal notranslate"><span class="pre">AAH</span></code> is the general default and is the safer choice for most users.</p>
 <p>It supports the delayed-angular-flux machinery used to break intra-partition
 cyclic sweep dependencies.
-Host CBC also breaks spatial cycles with <code class="docutils literal notranslate"><span class="pre">allow_cycles=True</span></code>.</p>
-<p>Both <code class="docutils literal notranslate"><span class="pre">AAH</span></code> and <code class="docutils literal notranslate"><span class="pre">CBC</span></code> support time-dependent (transient) mode on the CPU.
-GPU <code class="docutils literal notranslate"><span class="pre">CBC</span></code> requires an acyclic cell graph.</p>
+CBC also breaks spatial cycles with <code class="docutils literal notranslate"><span class="pre">allow_cycles=True</span></code>.</p>
+<p>Both <code class="docutils literal notranslate"><span class="pre">AAH</span></code> and <code class="docutils literal notranslate"><span class="pre">CBC</span></code> support time-dependent (transient) mode.</p>
 <p>See <a class="reference internal" href="discrete_ordinates_problems.html"><span class="doc">Discrete-Ordinates Problems</span></a> for sweep scheduling and GPU support.</p>
 <p>For CPU curvilinear problems, both <code class="docutils literal notranslate"><span class="pre">AAH</span></code> and <code class="docutils literal notranslate"><span class="pre">CBC</span></code> are available.
 Curvilinear GPU sweeps are not yet supported.</p>

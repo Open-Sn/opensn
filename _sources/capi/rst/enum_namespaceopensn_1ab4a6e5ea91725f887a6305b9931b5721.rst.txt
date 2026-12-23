@@ -1,0 +1,14 @@
+.. _exhale_enum_namespaceopensn_1ab4a6e5ea91725f887a6305b9931b5721:
+
+Enum OutflowHostAccess
+======================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_lbs_problem_outflow_cell_outflow_view.h`
+
+
+Enum Documentation
+------------------
+
+
+.. doxygenenum:: opensn::OutflowHostAccess
+   :project: opensn

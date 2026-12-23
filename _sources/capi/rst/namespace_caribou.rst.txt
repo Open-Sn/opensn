@@ -1,0 +1,13 @@
+
+.. _namespace_caribou:
+
+Namespace caribou
+=================
+
+
+.. contents:: Contents
+   :local:
+   :backlinks: none
+
+
+

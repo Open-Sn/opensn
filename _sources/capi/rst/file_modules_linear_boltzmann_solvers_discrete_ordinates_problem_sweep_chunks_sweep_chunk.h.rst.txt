@@ -118,12 +118,14 @@ Classes
 
 - :ref:`exhale_class_classopensn_1_1_sweep_chunk`
 
+- :ref:`exhale_class_classopensn_1_1_sweep_chunk_1_1_device_transient_angular_flux`
+
 
 Functions
 ---------
 
 
-- :ref:`exhale_function_namespaceopensn_1ab0d087da54d00a5eda5a44f10aa0e792`
-
 - :ref:`exhale_function_namespaceopensn_1ad65f15ecacd41288f16a3865f5257fb2`
+
+- :ref:`exhale_function_namespaceopensn_1ab0d087da54d00a5eda5a44f10aa0e792`
 

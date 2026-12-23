@@ -12,10 +12,16 @@ Directory source_functions
 
 *Directory path:* ``modules/linear_boltzmann_solvers/discrete_ordinates_problem/source_functions``
 
+Subdirectories
+--------------
+
+- :ref:`dir_modules_linear_boltzmann_solvers_discrete_ordinates_problem_source_functions_gpu_kernel`
+
 
 Files
 -----
 
+- :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_source_functions_fixed_source_transfer.h`
 - :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_source_functions_source_function.h`
 - :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_source_functions_transient_source_function.h`
 

@@ -94,6 +94,7 @@
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/wgs_context.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/lbs_problem/groupset/lbs_groupset.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;chrono&gt;</span>
 
 <span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span>
 <span class="p">{</span>
@@ -104,6 +105,8 @@
 <span class="w">  </span><span class="p">{</span>
 <span class="w">    </span><span class="kt">double</span><span class="w"> </span><span class="n">total_sweep_time</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.0</span><span class="p">;</span>
 <span class="w">    </span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_sweeps</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Final sweeps that used the saved right-hand-side sources.</span>
+<span class="w">    </span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_rhs_reuses</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
 <span class="w">  </span><span class="p">};</span>
 
 <span class="w">  </span><span class="n">SweepWGSContext</span><span class="p">(</span><span class="n">DiscreteOrdinatesProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">do_problem</span><span class="p">,</span>
@@ -121,6 +124,22 @@
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">PreSolveCallback</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ApplyInverseTransportOperator</span><span class="p">(</span><span class="n">SourceFlags</span><span class="w"> </span><span class="n">scope</span><span class="p">)</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Assemble the requested groupset source and apply the inverse transport operator.</span>
+<span class="cm">   * All ranks in the problem communicator must call this function.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param scope Source terms to assemble.</span>
+<span class="cm">   * \param require_host_moments Whether to make the resulting source moments current on the host.</span>
+<span class="cm">   * \param rhs_time_term Optional setting for including the time-discretization term on the</span>
+<span class="cm">   * right-hand side.</span>
+<span class="cm">   * \param zero_base Whether to start with a zero source base.</span>
+<span class="cm">   * \param fission_scale Optional multiplier for fission production.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">AssembleAndSweep</span><span class="p">(</span><span class="n">SourceFlags</span><span class="w"> </span><span class="n">scope</span><span class="p">,</span>
+<span class="w">                        </span><span class="kt">bool</span><span class="w"> </span><span class="n">require_host_moments</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">,</span>
+<span class="w">                        </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="kt">bool</span><span class="o">&gt;</span><span class="w"> </span><span class="n">rhs_time_term</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">nullopt</span><span class="p">,</span>
+<span class="w">                        </span><span class="kt">bool</span><span class="w"> </span><span class="n">zero_base</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">,</span>
+<span class="w">                        </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">fission_scale</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">nullopt</span><span class="p">)</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * True for the methods whose PostSolveCallback sweeps with the converged phi to recover the</span>
@@ -154,18 +173,53 @@
 <span class="w">  </span><span class="n">SweepStats</span><span class="w"> </span><span class="n">sweep_stats_</span><span class="p">;</span>
 
 <span class="k">private</span><span class="o">:</span>
+<span class="w">  </span><span class="c1">/// Settings for assembling the source of a sweep. See AssembleAndSweep.</span>
+<span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">SourceAssembly</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">/// Whether to make the resulting source moments current on the host.</span>
+<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">require_host_moments</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Whether to start with a zero source base.</span>
+<span class="w">    </span><span class="kt">bool</span><span class="w"> </span><span class="n">zero_base</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Optional multiplier for fission production.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">fission_scale</span><span class="p">;</span>
+<span class="w">  </span><span class="p">};</span>
+
+<span class="w">  </span><span class="c1">/// Source terms and settings of one sweep.</span>
+<span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">SweepRequest</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="c1">/// Source terms of the sweep.</span>
+<span class="w">    </span><span class="n">SourceFlags</span><span class="w"> </span><span class="n">scope</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Source assembly before the sweep, or empty to use the current source moments.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="n">SourceAssembly</span><span class="o">&gt;</span><span class="w"> </span><span class="n">assembly</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// Whether to include the right-hand-side time term, or empty to keep the chunk's setting.</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="kt">bool</span><span class="o">&gt;</span><span class="w"> </span><span class="n">rhs_time_term</span><span class="p">;</span>
+<span class="w">  </span><span class="p">};</span>
+
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Sets the sources of a sweep that rebuilds the angular flux from the converged flux moments and</span>
-<span class="cm">   * returns their scope. Rank-local.</span>
+<span class="cm">   * Prepare a sweep and run it. Collective.</span>
+<span class="cm">   * \param request Source terms and settings of the sweep.</span>
 <span class="cm">   */</span>
-<span class="w">  </span><span class="n">SourceFlags</span><span class="w"> </span><span class="n">SetRebuildSources</span><span class="p">(</span><span class="kt">bool</span><span class="w"> </span><span class="n">zero_incoming_delayed_psi</span><span class="p">);</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">RunSweep</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">SweepRequest</span><span class="o">&amp;</span><span class="w"> </span><span class="n">request</span><span class="p">);</span>
 
-<span class="w">  </span><span class="c1">/// The rank-local part of ApplyInverseTransportOperator: zeroes the outflow tallies and the sweep</span>
-<span class="w">  </span><span class="c1">/// destinations.</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">PrepareSweep</span><span class="p">(</span><span class="n">SourceFlags</span><span class="w"> </span><span class="n">scope</span><span class="p">);</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Assemble the source and zero the sweep destinations, which is the rank-local part of RunSweep.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param request Source terms and settings of the sweep.</span>
+<span class="cm">   * \return Time spent preparing the device, zero without GPUs.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">chrono</span><span class="o">::</span><span class="n">high_resolution_clock</span><span class="o">::</span><span class="n">duration</span><span class="w"> </span><span class="nf">PrepareSweep</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">SweepRequest</span><span class="o">&amp;</span><span class="w"> </span><span class="n">request</span><span class="p">);</span>
 
-<span class="w">  </span><span class="c1">/// The communicating part of ApplyInverseTransportOperator: the sweep that PrepareSweep prepared.</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">RunPreparedSweep</span><span class="p">();</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Zero rank-local sweep destinations before the communicating sweep.</span>
+<span class="cm">   * \param scope Source terms of the sweep.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">PrepareScheduler</span><span class="p">(</span><span class="n">SourceFlags</span><span class="w"> </span><span class="n">scope</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Run the sweep that PrepareSweep prepared, which is the communicating part of RunSweep.</span>
+<span class="cm">   * \param upload_time Device preparation time to add to the sweep statistics.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">RunPreparedSweep</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">chrono</span><span class="o">::</span><span class="n">high_resolution_clock</span><span class="o">::</span><span class="n">duration</span><span class="w"> </span><span class="n">upload_time</span><span class="p">);</span>
 
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">defer_final_sweep_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
 <span class="p">};</span>

@@ -101,34 +101,45 @@
 <dl class="cpp struct">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn20CBCD_FLUDSPointerSetE">
 <span class="target" id="structopensn_1_1_c_b_c_d___f_l_u_d_s_pointer_set"></span><span class="k"><span class="pre">struct</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CBCD_FLUDSPointerSet</span></span></span><span class="w"> </span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="k"><span class="pre">public</span></span><span class="w"> </span><span class="n"><span class="pre">opensn</span></span><span class="p"><span class="pre">::</span></span><a class="reference internal" href="structopensn_1_1_f_l_u_d_s_pointer_set.html#_CPPv4N6opensn15FLUDSPointerSetE" title="opensn::FLUDSPointerSet"><span class="n"><span class="pre">FLUDSPointerSet</span></span></a><a class="headerlink" href="#_CPPv4N6opensn20CBCD_FLUDSPointerSetE" title="Link to this definition"></a><br /></dt>
-<dd><p>Set of device pointers to local, boundary, and non-local buffers for CBCD <a class="reference internal" href="classopensn_1_1_f_l_u_d_s.html#classopensn_1_1_f_l_u_d_s"><span class="std std-ref">FLUDS</span></a>. </p>
-<div class="breathe-sectiondef docutils container">
-<p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-functions">Public Functions</p>
-<dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4NK6opensn20CBCD_FLUDSPointerSet22GetIncomingFluxPointerERK14CBCD_NodeIndexj">
-<span class="target" id="structopensn_1_1_c_b_c_d___f_l_u_d_s_pointer_set_1a5c8998ec43e1ae352b76faaae79f5f61"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">constexpr</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="p"><span class="pre">*</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetIncomingFluxPointer</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_c_b_c_d___node_index.html#_CPPv4N6opensn14CBCD_NodeIndexE" title="opensn::CBCD_NodeIndex"><span class="n"><span class="pre">CBCD_NodeIndex</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">node_index</span></span>, <span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">angle_group_idx</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="k"><span class="pre">noexcept</span></span><a class="headerlink" href="#_CPPv4NK6opensn20CBCD_FLUDSPointerSet22GetIncomingFluxPointerERK14CBCD_NodeIndexj" title="Link to this definition"></a><br /></dt>
-<dd><p>Get pointer to the incoming angular flux (if the face is not incoming, a nullptr is returned). </p>
-</dd></dl>
-
-<dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4NK6opensn20CBCD_FLUDSPointerSet22GetOutgoingFluxPointerERK14CBCD_NodeIndexj">
-<span class="target" id="structopensn_1_1_c_b_c_d___f_l_u_d_s_pointer_set_1a531d89dc85f36130f0243a0f91f38d0f"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">constexpr</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="p"><span class="pre">*</span></span><span class="sig-name descname"><span class="n"><span class="pre">GetOutgoingFluxPointer</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_c_b_c_d___node_index.html#_CPPv4N6opensn14CBCD_NodeIndexE" title="opensn::CBCD_NodeIndex"><span class="n"><span class="pre">CBCD_NodeIndex</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">node_index</span></span>, <span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">angle_group_idx</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="k"><span class="pre">noexcept</span></span><a class="headerlink" href="#_CPPv4NK6opensn20CBCD_FLUDSPointerSet22GetOutgoingFluxPointerERK14CBCD_NodeIndexj" title="Link to this definition"></a><br /></dt>
-<dd><p>Get pointer to the outgoing angular flux (if the face is not outgoing, a nullptr is returned). </p>
-</dd></dl>
-
-</div>
+<dd><p>Borrowed device views of CBC angular fluxes and per-cell face offsets. </p>
+<p>Offsets count doubles. Group varies fastest within the angle/group stride. Retain the <a class="reference internal" href="classopensn_1_1_f_l_u_d_s.html#classopensn_1_1_f_l_u_d_s"><span class="std std-ref">FLUDS</span></a> and banks through kernel completion. The kernel supplies the per-cell offset arrays from its launch metadata. </p>
 <div class="breathe-sectiondef docutils container">
 <p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-members">Public Members</p>
 <dl class="cpp var">
 <dt class="sig sig-object cpp">
-<span class="target" id="structopensn_1_1_c_b_c_d___f_l_u_d_s_pointer_set_1a01b926977c95d188af59b9140fcb2b49"></span><span class="sig-name descname"><span class="pre">double</span> <span class="pre">*__restrict__</span> <span class="pre">incoming_boundary_psi</span>&#160;&#160; <span class="pre">=</span> <span class="pre">nullptr</span></span></dt>
-<dd><p>Pointer to incoming boundary angular fluxes. </p>
+<span class="target" id="structopensn_1_1_c_b_c_d___f_l_u_d_s_pointer_set_1a48d04f8c7cfea5f4d33be2b319dc3a66"></span><span class="sig-name descname"><span class="pre">const</span> <span class="pre">std::uint64_t</span> <span class="pre">*__restrict__</span> <span class="pre">permutations</span>&#160;&#160; <span class="pre">=</span> <span class="pre">nullptr</span></span></dt>
+<dd><p><a class="reference internal" href="classopensn_1_1_mesh.html#classopensn_1_1_mesh"><span class="std std-ref">Mesh</span></a> table, advanced to the cell’s permutations by the fused kernel. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn20CBCD_FLUDSPointerSet14faces_per_cellE">
+<span class="target" id="structopensn_1_1_c_b_c_d___f_l_u_d_s_pointer_set_1a56e78fe659f600b4f4cab2773e609ba4"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint32_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">faces_per_cell</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">0</span></span><a class="headerlink" href="#_CPPv4N6opensn20CBCD_FLUDSPointerSet14faces_per_cellE" title="Link to this definition"></a><br /></dt>
+<dd><p>Uniform face count, or zero when the table starts with per-cell offsets. </p>
 </dd></dl>
 
 <dl class="cpp var">
 <dt class="sig sig-object cpp">
-<span class="target" id="structopensn_1_1_c_b_c_d___f_l_u_d_s_pointer_set_1a4c90d3d7719d4f7c2f1600efe466022b"></span><span class="sig-name descname"><span class="pre">double</span> <span class="pre">*__restrict__</span> <span class="pre">outgoing_boundary_psi</span>&#160;&#160; <span class="pre">=</span> <span class="pre">nullptr</span></span></dt>
-<dd><p>Pointer to outgoing boundary angular fluxes. </p>
+<span class="target" id="structopensn_1_1_c_b_c_d___f_l_u_d_s_pointer_set_1ac6fdf3e28c37ab9295aca01e09340c58"></span><span class="sig-name descname"><span class="pre">const</span> <span class="pre">std::uint64_t</span> <span class="pre">*__restrict__</span> <span class="pre">incoming_payload_offsets</span>&#160;&#160; <span class="pre">=</span> <span class="pre">nullptr</span></span></dt>
+<dd><p>Offsets into the incoming bank, indexed by the cell’s incoming nonlocal face. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp">
+<span class="target" id="structopensn_1_1_c_b_c_d___f_l_u_d_s_pointer_set_1aba273f7bc016744a2664342818c2b5f2"></span><span class="sig-name descname"><span class="pre">const</span> <span class="pre">std::uint64_t</span> <span class="pre">*__restrict__</span> <span class="pre">outgoing_payload_offsets</span>&#160;&#160; <span class="pre">=</span> <span class="pre">nullptr</span></span></dt>
+<dd><p>Offsets into the outgoing bank, indexed by the cell’s outgoing nonlocal face. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp">
+<span class="target" id="structopensn_1_1_c_b_c_d___f_l_u_d_s_pointer_set_1a14bd1e8841e72f7703836260aac5a18f"></span><span class="sig-name descname"><span class="pre">const</span> <span class="pre">CBCD_BoundaryFaceAddress</span> <span class="pre">*__restrict__</span> <span class="pre">incoming_boundary_map</span>&#160;&#160; <span class="pre">=</span> <span class="pre">nullptr</span></span></dt>
+<dd><p>Incoming addresses indexed by boundary face number. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp">
+<span class="target" id="structopensn_1_1_c_b_c_d___f_l_u_d_s_pointer_set_1abc586308761718e79f0239cd5a590244"></span><span class="sig-name descname"><span class="pre">const</span> <span class="pre">std::uint64_t</span> <span class="pre">*__restrict__</span> <span class="pre">outgoing_boundary_map</span>&#160;&#160; <span class="pre">=</span> <span class="pre">nullptr</span></span></dt>
+<dd><p>Outgoing offsets stored as 64-bit entries. </p>
+<p>Entries for faces with multiple nodes also store a stride. </p>
 </dd></dl>
 
 </div>

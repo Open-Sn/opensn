@@ -1,0 +1,14 @@
+.. _exhale_variable_namespaceopensn_1_1cbcd__message_1ac653bdc9825d8d4f86c726eb3984dc3a:
+
+Variable opensn::cbcd_message::LaterPayload
+===========================================
+
+- Defined in :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_sweep_communicators_cbcd_message_size.h`
+
+
+Variable Documentation
+----------------------
+
+
+.. doxygenvariable:: opensn::cbcd_message::LaterPayload
+   :project: opensn

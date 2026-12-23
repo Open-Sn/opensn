@@ -30,6 +30,8 @@ Includes
 --------
 
 
+- ``chrono``
+
 - ``modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_discrete_ordinates_problem.h`)
 
 - ``modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/wgs_context.h`` (:ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_iterative_methods_wgs_context.h`)
@@ -55,6 +57,10 @@ Classes
 
 
 - :ref:`exhale_struct_structopensn_1_1_sweep_w_g_s_context`
+
+- :ref:`exhale_struct_structopensn_1_1_sweep_w_g_s_context_1_1_source_assembly`
+
+- :ref:`exhale_struct_structopensn_1_1_sweep_w_g_s_context_1_1_sweep_request`
 
 - :ref:`exhale_struct_structopensn_1_1_sweep_w_g_s_context_1_1_sweep_stats`
 

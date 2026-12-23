@@ -1,0 +1,612 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Program Listing for File device_source_kernels.h &mdash; OpenSn 1.0.1 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../_static/sphinx-design.min.css?v=6a604523" />
+      <link rel="stylesheet" type="text/css" href="../../_static/collapsible-lists/css/tree_view.css?v=a885cde7" />
+      <link rel="stylesheet" type="text/css" href="../../_static/pyopensn.css?v=59501074" />
+
+  
+      <script src="../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../_static/documentation_options.js?v=292eb321"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../../_static/design-tabs.js?v=fcb327ea"></script>
+      <script src="../../_static/collapsible-lists/js/CollapsibleLists.compressed.js?v=73120307"></script>
+      <script src="../../_static/collapsible-lists/js/apply-collapsible-lists.js?v=660e4f45"></script>
+      <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script src="../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../index.html" class="icon icon-home">
+            OpenSn
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <ul>
+<li class="toctree-l1"><a class="reference internal" href="../../install/index.html">Quick Install Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../userguide/index.html">OpenSn User Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../theory/index.html">Theory Manual</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../tutorials/index.html">Tutorials</a></li>
+<li class="toctree-l1"><a class="reference internal" href="index.html">C++ API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../pyapi/index.html">Python API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../devguide/index.html">Developer’s Guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../appendices/index.html">Appendices</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../gallery/index.html">Gallery</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">OpenSn</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Program Listing for File device_source_kernels.h</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="program-listing-for-file-device-source-kernels-h">
+<span id="program-listing-file-modules-linear-boltzmann-solvers-discrete-ordinates-problem-source-functions-gpu-kernel-device-source-kernels-h"></span><h1>Program Listing for File device_source_kernels.h<a class="headerlink" href="#program-listing-for-file-device-source-kernels-h" title="Link to this heading"></a></h1>
+<p>↰ <a class="reference internal" href="file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_source_functions_gpu_kernel_device_source_kernels.h.html#file-modules-linear-boltzmann-solvers-discrete-ordinates-problem-source-functions-gpu-kernel-device-source-kernels-h"><span class="std std-ref">Return to documentation for file</span></a> (<code class="docutils literal notranslate"><span class="pre">modules/linear_boltzmann_solvers/discrete_ordinates_problem/source_functions/gpu_kernel/device_source_kernels.h</span></code>)</p>
+<div class="highlight-cpp notranslate"><div class="highlight"><pre><span></span><span class="c1">// SPDX-FileCopyrightText: 2026 The OpenSn Authors &lt;https://open-sn.github.io/opensn/&gt;</span>
+<span class="c1">// SPDX-License-Identifier: MIT</span>
+
+<span class="cp">#pragma once</span>
+
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/lbs_problem/device/carrier/material_source_plan.h"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">"caribou/kernel.hpp"</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cmath&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstddef&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstdint&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;limits&gt;</span>
+
+<span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span><span class="o">::</span><span class="nn">gpu_kernel</span>
+<span class="p">{</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Return the number of production factors per material.</span>
+<span class="cm"> * Each material stores the emission spectrum followed by the production weights.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \param groups Number of energy groups.</span>
+<span class="cm"> * \return Distance between the factors of consecutive materials.</span>
+<span class="cm"> */</span>
+<span class="n">__CRB_DEVICE_FUNC__</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span>
+<span class="n">ProductionFactorStride</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">groups</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">groups</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">groups</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="c1">/// Production tag for a nonfissile material.</span>
+<span class="k">constexpr</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="n">no_fission</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="c1">/// Production tag for a dense group-to-group matrix.</span>
+<span class="k">constexpr</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="n">dense_fission</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="c1">/// Production tag for a separable matrix.</span>
+<span class="k">constexpr</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="n">factored_fission</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span><span class="p">;</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Fission production of each material. kind[material] is no_fission, dense_fission (the</span>
+<span class="cm"> * production matrix F, row-major groups x groups, at values + offsets[material]), or</span>
+<span class="cm"> * factored_fission (F[g][gp] = a[g] b[gp] with a at factors + material * 2 groups and b after it).</span>
+<span class="cm"> * kind is null when no material has fission.</span>
+<span class="cm"> */</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">ProductionTables</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="c1">/// Production representation by material.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">char</span><span class="o">*</span><span class="w"> </span><span class="n">kind</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Dense production matrices packed by material.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">values</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Material offsets into the production matrices.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">*</span><span class="w"> </span><span class="n">offsets</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Factors for materials with separable production.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">factors</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="c1">/// Previous precursor inventory and emission coefficients of each material, by family then group.</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">PreviousPrecursorSource</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="c1">/// Previous precursor concentrations in device storage.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">inventory</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Emission coefficient for each material, precursor family, and destination group.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">coefficients</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Material offsets into the emission coefficient table.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">*</span><span class="w"> </span><span class="n">offsets</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Number of precursor inventory values per node.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">stride</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Scalar flux moments in the flux-moment layout.</span>
+<span class="cm"> * The index of (node, moment, g) is</span>
+<span class="cm"> * group_base[g] - block_offset + (node * moments + moment) * group_stride[g].</span>
+<span class="cm"> */</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">FluxMoments</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="c1">/// Flux moment values in the groupset-blocked layout.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">values</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Index of node zero, moment zero for each group.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">*</span><span class="w"> </span><span class="n">group_base</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Stride between moments for each group.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">*</span><span class="w"> </span><span class="n">group_stride</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Index in the flux-moment layout of the first entry of `values`.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">block_offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Sum w[gp] phi(gp) over the columns [0, first) and [end, groups) when `across`, and</span>
+<span class="cm"> * [first, end) when `within`, in this order.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \tparam I Index type.</span>
+<span class="cm"> * \tparam scaled Whether to multiply each weight by `scale`.</span>
+<span class="cm"> * \param w Weight of each group.</span>
+<span class="cm"> * \param groups Number of energy groups.</span>
+<span class="cm"> * \param first First group of the groupset.</span>
+<span class="cm"> * \param end End of the group range of the groupset.</span>
+<span class="cm"> * \param across Whether to add the groups outside the groupset.</span>
+<span class="cm"> * \param within Whether to add the groups of the groupset.</span>
+<span class="cm"> * \param phi_within Callable that returns the flux of a group of the groupset.</span>
+<span class="cm"> * \param phi_across Callable that returns the flux of a group outside the groupset.</span>
+<span class="cm"> * \param scale Factor of each weight, read only if `scaled` is true.</span>
+<span class="cm"> * \return Weighted sum.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">class</span><span class="w"> </span><span class="nc">I</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">scaled</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">,</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">Within</span><span class="p">,</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">Across</span><span class="o">&gt;</span>
+<span class="n">__CRB_DEVICE_FUNC__</span><span class="w"> </span><span class="kt">double</span>
+<span class="n">WeightedSum</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">w</span><span class="p">,</span>
+<span class="w">            </span><span class="n">I</span><span class="w"> </span><span class="n">groups</span><span class="p">,</span>
+<span class="w">            </span><span class="n">I</span><span class="w"> </span><span class="n">first</span><span class="p">,</span>
+<span class="w">            </span><span class="n">I</span><span class="w"> </span><span class="n">end</span><span class="p">,</span>
+<span class="w">            </span><span class="kt">bool</span><span class="w"> </span><span class="n">across</span><span class="p">,</span>
+<span class="w">            </span><span class="kt">bool</span><span class="w"> </span><span class="n">within</span><span class="p">,</span>
+<span class="w">            </span><span class="n">Within</span><span class="w"> </span><span class="n">phi_within</span><span class="p">,</span>
+<span class="w">            </span><span class="n">Across</span><span class="w"> </span><span class="n">phi_across</span><span class="p">,</span>
+<span class="w">            </span><span class="kt">double</span><span class="w"> </span><span class="n">scale</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1.0</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">Weight</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="o">&amp;</span><span class="p">](</span><span class="n">I</span><span class="w"> </span><span class="n">column</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="p">(</span><span class="n">scaled</span><span class="p">)</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">scale</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">w</span><span class="p">[</span><span class="n">column</span><span class="p">];</span>
+<span class="w">    </span><span class="k">else</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">w</span><span class="p">[</span><span class="n">column</span><span class="p">];</span>
+<span class="w">  </span><span class="p">};</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">value</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.0</span><span class="p">;</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">across</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">I</span><span class="w"> </span><span class="n">gp</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">gp</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">first</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">gp</span><span class="p">)</span>
+<span class="w">      </span><span class="n">value</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">Weight</span><span class="p">(</span><span class="n">gp</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">phi_across</span><span class="p">(</span><span class="n">gp</span><span class="p">);</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">auto</span><span class="w"> </span><span class="n">gp</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">end</span><span class="p">;</span><span class="w"> </span><span class="n">gp</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">groups</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">gp</span><span class="p">)</span>
+<span class="w">      </span><span class="n">value</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">Weight</span><span class="p">(</span><span class="n">gp</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">phi_across</span><span class="p">(</span><span class="n">gp</span><span class="p">);</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">within</span><span class="p">)</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">auto</span><span class="w"> </span><span class="n">gp</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">first</span><span class="p">;</span><span class="w"> </span><span class="n">gp</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">end</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">gp</span><span class="p">)</span>
+<span class="w">      </span><span class="n">value</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">Weight</span><span class="p">(</span><span class="n">gp</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">phi_within</span><span class="p">(</span><span class="n">gp</span><span class="p">);</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">value</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="c1">/// Views and settings for a device source launch.</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">SourceArguments</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="c1">/// Material index of each node.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">*</span><span class="w"> </span><span class="n">material</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Entry offsets for the packed transfer rows.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">*</span><span class="w"> </span><span class="n">row_offsets</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Source group index of each transfer entry.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="o">*</span><span class="w"> </span><span class="n">columns</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Coefficient of each transfer entry.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">scattering</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Within-groupset and diagonal entry ranges by transfer row.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">DeviceSourceRowRanges</span><span class="o">*</span><span class="w"> </span><span class="n">ranges</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Scattering order of each flux moment.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="o">*</span><span class="w"> </span><span class="n">ell</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Flux-moment index of node 0, moment 0 of each group.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">*</span><span class="w"> </span><span class="n">group_base</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Stride between moments for each group.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">*</span><span class="w"> </span><span class="n">group_stride</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Input flux moments in device storage.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">phi</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Fixed-source moments in device storage when present.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">fixed</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Material production tables in device storage.</span>
+<span class="w">  </span><span class="n">ProductionTables</span><span class="w"> </span><span class="n">production</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Previous-precursor source data for a transient evaluation.</span>
+<span class="w">  </span><span class="n">PreviousPrecursorSource</span><span class="w"> </span><span class="n">previous_precursors</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Weighted production sum of each node, for materials with factored production.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">production_sum</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Scalar flux base for power-iteration fission when active.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">pi_base</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Device source-moment destination.</span>
+<span class="w">  </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">q</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Output size, moment, group and order counts, and groupset block offset.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">count</span><span class="p">,</span><span class="w"> </span><span class="n">moments</span><span class="p">,</span><span class="w"> </span><span class="n">groups</span><span class="p">,</span><span class="w"> </span><span class="n">orders</span><span class="p">,</span><span class="w"> </span><span class="n">block_offset</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// First and last group indices of the destination groupset.</span>
+<span class="w">  </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">first</span><span class="p">,</span><span class="w"> </span><span class="n">last</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Scattering scopes, diagonal suppression, and fixed-source layout.</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">across</span><span class="p">,</span><span class="w"> </span><span class="n">within</span><span class="p">,</span><span class="w"> </span><span class="n">suppress_diagonal</span><span class="p">,</span><span class="w"> </span><span class="n">nodal_fixed</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Fission scopes and whether to preserve the host source base.</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">fission_across</span><span class="p">,</span><span class="w"> </span><span class="n">fission_within</span><span class="p">,</span><span class="w"> </span><span class="n">host_base</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Multiplier for the fission source.</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">fission_scale</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Flux-moment index of the first entry of `phi`, nonzero for a groupset-local input.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">phi_offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Evaluate the scattering source of one output.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \param a Source arguments.</span>
+<span class="cm"> * \param row Transfer row of the material, scattering order, and destination group.</span>
+<span class="cm"> * \param phi_within Callable that returns the flux of a group of the groupset.</span>
+<span class="cm"> * \param phi_across Callable that returns the flux of a group outside the groupset.</span>
+<span class="cm"> * \return Scattering source.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">class</span><span class="w"> </span><span class="nc">I</span><span class="p">,</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">Within</span><span class="p">,</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">Across</span><span class="o">&gt;</span>
+<span class="n">__CRB_DEVICE_FUNC__</span><span class="w"> </span><span class="kt">double</span>
+<span class="n">ScatterSum</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">SourceArguments</span><span class="o">&amp;</span><span class="w"> </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">I</span><span class="w"> </span><span class="n">row</span><span class="p">,</span><span class="w"> </span><span class="n">Within</span><span class="w"> </span><span class="n">phi_within</span><span class="p">,</span><span class="w"> </span><span class="n">Across</span><span class="w"> </span><span class="n">phi_across</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">begin</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">row_offsets</span><span class="p">[</span><span class="n">row</span><span class="p">];</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="o">&gt;</span><span class="p">(</span><span class="n">a</span><span class="p">.</span><span class="n">row_offsets</span><span class="p">[</span><span class="n">row</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">]</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">begin</span><span class="p">);</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">ranges</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">ranges</span><span class="p">[</span><span class="n">row</span><span class="p">];</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="o">*</span><span class="w"> </span><span class="n">columns</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">columns</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">begin</span><span class="p">;</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="o">*</span><span class="w"> </span><span class="n">values</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">scattering</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">begin</span><span class="p">;</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">value</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.0</span><span class="p">;</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">a</span><span class="p">.</span><span class="n">across</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">e</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="n">e</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">ranges</span><span class="p">.</span><span class="n">within_begin</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">e</span><span class="p">)</span>
+<span class="w">      </span><span class="n">value</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">values</span><span class="p">[</span><span class="n">e</span><span class="p">]</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">phi_across</span><span class="p">(</span><span class="n">columns</span><span class="p">[</span><span class="n">e</span><span class="p">]);</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">auto</span><span class="w"> </span><span class="n">e</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ranges</span><span class="p">.</span><span class="n">within_end</span><span class="p">;</span><span class="w"> </span><span class="n">e</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">size</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">e</span><span class="p">)</span>
+<span class="w">      </span><span class="n">value</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">values</span><span class="p">[</span><span class="n">e</span><span class="p">]</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">phi_across</span><span class="p">(</span><span class="n">columns</span><span class="p">[</span><span class="n">e</span><span class="p">]);</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">a</span><span class="p">.</span><span class="n">within</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">a</span><span class="p">.</span><span class="n">suppress_diagonal</span><span class="p">)</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">auto</span><span class="w"> </span><span class="n">e</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ranges</span><span class="p">.</span><span class="n">within_begin</span><span class="p">;</span><span class="w"> </span><span class="n">e</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">ranges</span><span class="p">.</span><span class="n">diagonal_begin</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">e</span><span class="p">)</span>
+<span class="w">        </span><span class="n">value</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">values</span><span class="p">[</span><span class="n">e</span><span class="p">]</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">phi_within</span><span class="p">(</span><span class="n">columns</span><span class="p">[</span><span class="n">e</span><span class="p">]);</span>
+<span class="w">      </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">auto</span><span class="w"> </span><span class="n">e</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ranges</span><span class="p">.</span><span class="n">diagonal_end</span><span class="p">;</span><span class="w"> </span><span class="n">e</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">ranges</span><span class="p">.</span><span class="n">within_end</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">e</span><span class="p">)</span>
+<span class="w">        </span><span class="n">value</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">values</span><span class="p">[</span><span class="n">e</span><span class="p">]</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">phi_within</span><span class="p">(</span><span class="n">columns</span><span class="p">[</span><span class="n">e</span><span class="p">]);</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">    </span><span class="k">else</span>
+<span class="w">      </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">auto</span><span class="w"> </span><span class="n">e</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ranges</span><span class="p">.</span><span class="n">within_begin</span><span class="p">;</span><span class="w"> </span><span class="n">e</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">ranges</span><span class="p">.</span><span class="n">within_end</span><span class="p">;</span><span class="w"> </span><span class="o">++</span><span class="n">e</span><span class="p">)</span>
+<span class="w">        </span><span class="n">value</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">values</span><span class="p">[</span><span class="n">e</span><span class="p">]</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">phi_within</span><span class="p">(</span><span class="n">columns</span><span class="p">[</span><span class="n">e</span><span class="p">]);</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">value</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Evaluate one production row over [first, end) and its complement in WeightedSum order.</span>
+<span class="cm"> * Only factored rows read sum. The PI base uses the full range and a single reader.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \param production Production tables.</span>
+<span class="cm"> * \param kind Production tag of the material.</span>
+<span class="cm"> * \param material Material index.</span>
+<span class="cm"> * \param g Destination group.</span>
+<span class="cm"> * \param sum Weighted production sum of the node.</span>
+<span class="cm"> * \param groups Number of energy groups.</span>
+<span class="cm"> * \param first First group of the groupset.</span>
+<span class="cm"> * \param end End of the group range of the groupset.</span>
+<span class="cm"> * \param across Whether to add the groups outside the groupset.</span>
+<span class="cm"> * \param within Whether to add the groups of the groupset.</span>
+<span class="cm"> * \param phi_within Callable that returns the flux of a group of the groupset.</span>
+<span class="cm"> * \param phi_across Callable that returns the flux of a group outside the groupset.</span>
+<span class="cm"> * \return Fission source, zero for a nonfissile material.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">class</span><span class="w"> </span><span class="nc">I</span><span class="p">,</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">Within</span><span class="p">,</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">Across</span><span class="o">&gt;</span>
+<span class="n">__CRB_DEVICE_FUNC__</span><span class="w"> </span><span class="kt">double</span>
+<span class="n">EvaluateProduction</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">ProductionTables</span><span class="o">&amp;</span><span class="w"> </span><span class="n">production</span><span class="p">,</span>
+<span class="w">                   </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">char</span><span class="w"> </span><span class="n">kind</span><span class="p">,</span>
+<span class="w">                   </span><span class="n">I</span><span class="w"> </span><span class="n">material</span><span class="p">,</span>
+<span class="w">                   </span><span class="n">I</span><span class="w"> </span><span class="n">g</span><span class="p">,</span>
+<span class="w">                   </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">sum</span><span class="p">,</span>
+<span class="w">                   </span><span class="n">I</span><span class="w"> </span><span class="n">groups</span><span class="p">,</span>
+<span class="w">                   </span><span class="n">I</span><span class="w"> </span><span class="n">first</span><span class="p">,</span>
+<span class="w">                   </span><span class="n">I</span><span class="w"> </span><span class="n">end</span><span class="p">,</span>
+<span class="w">                   </span><span class="kt">bool</span><span class="w"> </span><span class="n">across</span><span class="p">,</span>
+<span class="w">                   </span><span class="kt">bool</span><span class="w"> </span><span class="n">within</span><span class="p">,</span>
+<span class="w">                   </span><span class="n">Within</span><span class="w"> </span><span class="n">phi_within</span><span class="p">,</span>
+<span class="w">                   </span><span class="n">Across</span><span class="w"> </span><span class="n">phi_across</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">kind</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">factored_fission</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="o">*</span><span class="w"> </span><span class="n">factors</span><span class="w"> </span><span class="o">=</span>
+<span class="w">      </span><span class="n">production</span><span class="p">.</span><span class="n">factors</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="p">{</span><span class="n">material</span><span class="p">}</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">ProductionFactorStride</span><span class="p">(</span><span class="n">groups</span><span class="p">);</span>
+<span class="w">    </span><span class="c1">// NOLINTNEXTLINE(clang-analyzer-core.NullDereference)</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">value</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">factors</span><span class="p">[</span><span class="n">g</span><span class="p">]</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="o">*</span><span class="n">sum</span><span class="p">;</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">isfinite</span><span class="p">(</span><span class="n">value</span><span class="p">)</span><span class="w"> </span><span class="k">and</span>
+<span class="w">        </span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">abs</span><span class="p">(</span><span class="n">factors</span><span class="p">[</span><span class="n">g</span><span class="p">])</span><span class="w"> </span><span class="o">&lt;=</span><span class="w"> </span><span class="mf">1.0</span><span class="w"> </span><span class="k">or</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">abs</span><span class="p">(</span><span class="o">*</span><span class="n">sum</span><span class="p">)</span><span class="w"> </span><span class="o">&gt;=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">numeric_limits</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;::</span><span class="n">min</span><span class="p">()))</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">value</span><span class="p">;</span>
+
+<span class="w">    </span><span class="c1">// Scale individual weights when factoring would overflow or lose subnormal terms.</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">WeightedSum</span><span class="o">&lt;</span><span class="n">I</span><span class="p">,</span><span class="w"> </span><span class="nb">true</span><span class="o">&gt;</span><span class="p">(</span>
+<span class="w">      </span><span class="n">factors</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">groups</span><span class="p">,</span><span class="w"> </span><span class="n">groups</span><span class="p">,</span><span class="w"> </span><span class="n">first</span><span class="p">,</span><span class="w"> </span><span class="n">end</span><span class="p">,</span><span class="w"> </span><span class="n">across</span><span class="p">,</span><span class="w"> </span><span class="n">within</span><span class="p">,</span><span class="w"> </span><span class="n">phi_within</span><span class="p">,</span><span class="w"> </span><span class="n">phi_across</span><span class="p">,</span><span class="w"> </span><span class="n">factors</span><span class="p">[</span><span class="n">g</span><span class="p">]);</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">kind</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">dense_fission</span><span class="p">)</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">WeightedSum</span><span class="o">&lt;</span><span class="n">I</span><span class="o">&gt;</span><span class="p">(</span><span class="n">production</span><span class="p">.</span><span class="n">values</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">production</span><span class="p">.</span><span class="n">offsets</span><span class="p">[</span><span class="n">material</span><span class="p">]</span><span class="w"> </span><span class="o">+</span>
+<span class="w">                            </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">g</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">groups</span><span class="p">,</span>
+<span class="w">                          </span><span class="n">groups</span><span class="p">,</span>
+<span class="w">                          </span><span class="n">first</span><span class="p">,</span>
+<span class="w">                          </span><span class="n">end</span><span class="p">,</span>
+<span class="w">                          </span><span class="n">across</span><span class="p">,</span>
+<span class="w">                          </span><span class="n">within</span><span class="p">,</span>
+<span class="w">                          </span><span class="n">phi_within</span><span class="p">,</span>
+<span class="w">                          </span><span class="n">phi_across</span><span class="p">);</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="mf">0.0</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Evaluate the fission source of one group at a node.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \param a Source arguments.</span>
+<span class="cm"> * \param material Material index of the node.</span>
+<span class="cm"> * \param g Destination group.</span>
+<span class="cm"> * \param sum Weighted production sum of the node, read only for factored production.</span>
+<span class="cm"> * \param phi_within Callable that returns the flux of a group of the groupset.</span>
+<span class="cm"> * \param phi_across Callable that returns the flux of a group outside the groupset.</span>
+<span class="cm"> * \return Fission source, without the fission scale.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">class</span><span class="w"> </span><span class="nc">I</span><span class="p">,</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">Within</span><span class="p">,</span><span class="w"> </span><span class="k">class</span><span class="w"> </span><span class="nc">Across</span><span class="o">&gt;</span>
+<span class="n">__CRB_DEVICE_FUNC__</span><span class="w"> </span><span class="kt">double</span>
+<span class="n">FissionSource</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">SourceArguments</span><span class="o">&amp;</span><span class="w"> </span><span class="n">a</span><span class="p">,</span>
+<span class="w">              </span><span class="n">I</span><span class="w"> </span><span class="n">material</span><span class="p">,</span>
+<span class="w">              </span><span class="n">I</span><span class="w"> </span><span class="n">g</span><span class="p">,</span>
+<span class="w">              </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">sum</span><span class="p">,</span>
+<span class="w">              </span><span class="n">Within</span><span class="w"> </span><span class="n">phi_within</span><span class="p">,</span>
+<span class="w">              </span><span class="n">Across</span><span class="w"> </span><span class="n">phi_across</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">EvaluateProduction</span><span class="o">&lt;</span><span class="n">I</span><span class="o">&gt;</span><span class="p">(</span><span class="n">a</span><span class="p">.</span><span class="n">production</span><span class="p">,</span>
+<span class="w">                               </span><span class="n">a</span><span class="p">.</span><span class="n">production</span><span class="p">.</span><span class="n">kind</span><span class="p">[</span><span class="n">material</span><span class="p">],</span>
+<span class="w">                               </span><span class="n">material</span><span class="p">,</span>
+<span class="w">                               </span><span class="n">g</span><span class="p">,</span>
+<span class="w">                               </span><span class="n">sum</span><span class="p">,</span>
+<span class="w">                               </span><span class="n">a</span><span class="p">.</span><span class="n">groups</span><span class="p">,</span>
+<span class="w">                               </span><span class="n">a</span><span class="p">.</span><span class="n">first</span><span class="p">,</span>
+<span class="w">                               </span><span class="n">a</span><span class="p">.</span><span class="n">last</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">I</span><span class="p">{</span><span class="mi">1</span><span class="p">},</span>
+<span class="w">                               </span><span class="n">a</span><span class="p">.</span><span class="n">fission_across</span><span class="p">,</span>
+<span class="w">                               </span><span class="n">a</span><span class="p">.</span><span class="n">fission_within</span><span class="p">,</span>
+<span class="w">                               </span><span class="n">phi_within</span><span class="p">,</span>
+<span class="w">                               </span><span class="n">phi_across</span><span class="p">);</span>
+<span class="p">}</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Write the source of one output.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \param a Source arguments.</span>
+<span class="cm"> * \param index Index of the output in the source moments.</span>
+<span class="cm"> * \param block_index `index` minus the groupset block offset.</span>
+<span class="cm"> * \param node Local node index.</span>
+<span class="cm"> * \param moment Moment index.</span>
+<span class="cm"> * \param g Destination group.</span>
+<span class="cm"> * \param material Material index of the node.</span>
+<span class="cm"> * \param scatter Scattering source.</span>
+<span class="cm"> * \param fission Fission source, without the fission scale.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">class</span><span class="w"> </span><span class="nc">I</span><span class="o">&gt;</span>
+<span class="n">__CRB_DEVICE_FUNC__</span><span class="w"> </span><span class="kt">void</span>
+<span class="n">StoreSource</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">SourceArguments</span><span class="o">&amp;</span><span class="w"> </span><span class="n">a</span><span class="p">,</span>
+<span class="w">            </span><span class="n">I</span><span class="w"> </span><span class="n">index</span><span class="p">,</span>
+<span class="w">            </span><span class="n">I</span><span class="w"> </span><span class="n">block_index</span><span class="p">,</span>
+<span class="w">            </span><span class="n">I</span><span class="w"> </span><span class="n">node</span><span class="p">,</span>
+<span class="w">            </span><span class="n">I</span><span class="w"> </span><span class="n">moment</span><span class="p">,</span>
+<span class="w">            </span><span class="n">I</span><span class="w"> </span><span class="n">g</span><span class="p">,</span>
+<span class="w">            </span><span class="n">I</span><span class="w"> </span><span class="n">material</span><span class="p">,</span>
+<span class="w">            </span><span class="kt">double</span><span class="w"> </span><span class="n">scatter</span><span class="p">,</span>
+<span class="w">            </span><span class="kt">double</span><span class="w"> </span><span class="n">fission</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="n">rhs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">fixed</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">nodal_fixed</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">fixed</span><span class="p">[</span><span class="n">block_index</span><span class="p">]</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mf">0.0</span><span class="p">;</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">a</span><span class="p">.</span><span class="n">fission_scale</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="mf">1.0</span><span class="p">)</span>
+<span class="w">    </span><span class="n">rhs</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">fission_scale</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">fission</span><span class="p">;</span>
+<span class="w">  </span><span class="n">rhs</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">scatter</span><span class="p">;</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">a</span><span class="p">.</span><span class="n">fission_scale</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mf">1.0</span><span class="p">)</span>
+<span class="w">    </span><span class="n">rhs</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">fission</span><span class="p">;</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="o">&amp;</span><span class="w"> </span><span class="n">previous</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">previous_precursors</span><span class="p">;</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">moment</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="n">previous</span><span class="p">.</span><span class="n">inventory</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">begin</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">previous</span><span class="p">.</span><span class="n">offsets</span><span class="p">[</span><span class="n">material</span><span class="p">];</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">end</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">previous</span><span class="p">.</span><span class="n">offsets</span><span class="p">[</span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">material</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">];</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">base</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">node</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">previous</span><span class="p">.</span><span class="n">stride</span><span class="p">;</span>
+<span class="w">    </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">auto</span><span class="w"> </span><span class="n">entry</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">begin</span><span class="p">,</span><span class="w"> </span><span class="n">family</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="p">{</span><span class="mi">0</span><span class="p">};</span><span class="w"> </span><span class="n">entry</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">end</span><span class="p">;</span><span class="w"> </span><span class="n">entry</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">groups</span><span class="p">,</span><span class="w"> </span><span class="o">++</span><span class="n">family</span><span class="p">)</span>
+<span class="w">      </span><span class="n">rhs</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">previous</span><span class="p">.</span><span class="n">coefficients</span><span class="p">[</span><span class="n">entry</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">g</span><span class="p">]</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">previous</span><span class="p">.</span><span class="n">inventory</span><span class="p">[</span><span class="n">base</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">family</span><span class="p">];</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">a</span><span class="p">.</span><span class="n">host_base</span><span class="p">)</span>
+<span class="w">    </span><span class="n">rhs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">q</span><span class="p">[</span><span class="n">index</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">rhs</span><span class="p">;</span>
+<span class="w">  </span><span class="k">else</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">a</span><span class="p">.</span><span class="n">pi_base</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="n">moment</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span>
+<span class="w">    </span><span class="n">rhs</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">pi_base</span><span class="p">[</span><span class="n">node</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">groups</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">g</span><span class="p">]</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">rhs</span><span class="p">;</span>
+<span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">a</span><span class="p">.</span><span class="n">fixed</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="k">not</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">nodal_fixed</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="n">moment</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">)</span>
+<span class="w">    </span><span class="n">rhs</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">fixed</span><span class="p">[</span><span class="n">node</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="p">(</span><span class="n">a</span><span class="p">.</span><span class="n">last</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">first</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">I</span><span class="p">{</span><span class="mi">1</span><span class="p">})</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">g</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">first</span><span class="p">];</span>
+<span class="w">  </span><span class="n">a</span><span class="p">.</span><span class="n">q</span><span class="p">[</span><span class="n">index</span><span class="p">]</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">rhs</span><span class="p">;</span>
+<span class="p">}</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Compute the weighted production sum of each node with factored production, over the columns that</span>
+<span class="cm"> * WeightedSum selects with `first`, `end`, `across` and `within`.</span>
+<span class="cm"> *</span>
+<span class="cm"> * \param index Execution index of the thread.</span>
+<span class="cm"> * \param production Production tables.</span>
+<span class="cm"> * \param materials Material index of each node.</span>
+<span class="cm"> * \param phi Scalar flux moments.</span>
+<span class="cm"> * \param sums Output with one value per node. Other nodes keep their values.</span>
+<span class="cm"> * \param nodes Number of local nodes.</span>
+<span class="cm"> * \param groups Number of energy groups.</span>
+<span class="cm"> * \param moments Number of moments.</span>
+<span class="cm"> * \param first First group of the groupset.</span>
+<span class="cm"> * \param end End of the group range of the groupset.</span>
+<span class="cm"> * \param across Whether to add the groups outside the groupset.</span>
+<span class="cm"> * \param within Whether to add the groups of the groupset.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">class</span><span class="w"> </span><span class="nc">I</span><span class="o">&gt;</span>
+<span class="n">__CRB_GLOBAL_FUNC__</span><span class="w"> </span><span class="kt">void</span>
+<span class="n">ProductionSums</span><span class="p">(</span><span class="n">caribou</span><span class="o">::</span><span class="n">Index</span><span class="w"> </span><span class="n">index</span><span class="p">,</span>
+<span class="w">               </span><span class="n">ProductionTables</span><span class="w"> </span><span class="n">production</span><span class="p">,</span>
+<span class="w">               </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">*</span><span class="w"> </span><span class="n">materials</span><span class="p">,</span>
+<span class="w">               </span><span class="n">FluxMoments</span><span class="w"> </span><span class="n">phi</span><span class="p">,</span>
+<span class="w">               </span><span class="c1">// NOLINTNEXTLINE(readability-non-const-parameter)</span>
+<span class="w">               </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">sums</span><span class="p">,</span>
+<span class="w">               </span><span class="n">I</span><span class="w"> </span><span class="n">nodes</span><span class="p">,</span>
+<span class="w">               </span><span class="n">I</span><span class="w"> </span><span class="n">groups</span><span class="p">,</span>
+<span class="w">               </span><span class="n">I</span><span class="w"> </span><span class="n">moments</span><span class="p">,</span>
+<span class="w">               </span><span class="n">I</span><span class="w"> </span><span class="n">first</span><span class="p">,</span>
+<span class="w">               </span><span class="n">I</span><span class="w"> </span><span class="n">end</span><span class="p">,</span>
+<span class="w">               </span><span class="kt">bool</span><span class="w"> </span><span class="n">across</span><span class="p">,</span>
+<span class="w">               </span><span class="kt">bool</span><span class="w"> </span><span class="n">within</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">I</span><span class="w"> </span><span class="n">stride</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">index</span><span class="p">.</span><span class="n">get_global_range</span><span class="o">&lt;</span><span class="mi">0</span><span class="o">&gt;</span><span class="p">();</span>
+<span class="w">  </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="n">I</span><span class="w"> </span><span class="n">node</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">index</span><span class="p">.</span><span class="n">get_global_id</span><span class="o">&lt;</span><span class="mi">0</span><span class="o">&gt;</span><span class="p">();</span><span class="w"> </span><span class="n">node</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">nodes</span><span class="p">;</span><span class="w"> </span><span class="n">node</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">stride</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">I</span><span class="w"> </span><span class="n">material</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">materials</span><span class="p">[</span><span class="n">node</span><span class="p">];</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">production</span><span class="p">.</span><span class="n">kind</span><span class="p">[</span><span class="n">material</span><span class="p">]</span><span class="w"> </span><span class="o">!=</span><span class="w"> </span><span class="n">factored_fission</span><span class="p">)</span>
+<span class="w">      </span><span class="k">continue</span><span class="p">;</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">I</span><span class="w"> </span><span class="n">node_moment</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">node</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">moments</span><span class="p">;</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">Read</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="o">&amp;</span><span class="p">](</span><span class="n">I</span><span class="w"> </span><span class="n">gp</span><span class="p">)</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">phi</span><span class="p">.</span><span class="n">values</span><span class="p">[</span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">I</span><span class="o">&gt;</span><span class="p">(</span><span class="n">phi</span><span class="p">.</span><span class="n">group_base</span><span class="p">[</span><span class="n">gp</span><span class="p">]</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">phi</span><span class="p">.</span><span class="n">block_offset</span><span class="p">)</span><span class="w"> </span><span class="o">+</span>
+<span class="w">                        </span><span class="n">node_moment</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">I</span><span class="o">&gt;</span><span class="p">(</span><span class="n">phi</span><span class="p">.</span><span class="n">group_stride</span><span class="p">[</span><span class="n">gp</span><span class="p">])];</span>
+<span class="w">    </span><span class="p">};</span>
+<span class="w">    </span><span class="n">sums</span><span class="p">[</span><span class="n">node</span><span class="p">]</span><span class="w"> </span><span class="o">=</span>
+<span class="w">      </span><span class="n">WeightedSum</span><span class="o">&lt;</span><span class="n">I</span><span class="o">&gt;</span><span class="p">(</span><span class="n">production</span><span class="p">.</span><span class="n">factors</span><span class="w"> </span><span class="o">+</span>
+<span class="w">                       </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="o">&gt;</span><span class="p">(</span><span class="n">material</span><span class="p">)</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">ProductionFactorStride</span><span class="p">(</span><span class="n">groups</span><span class="p">)</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">groups</span><span class="p">,</span>
+<span class="w">                     </span><span class="n">groups</span><span class="p">,</span>
+<span class="w">                     </span><span class="n">first</span><span class="p">,</span>
+<span class="w">                     </span><span class="n">end</span><span class="p">,</span>
+<span class="w">                     </span><span class="n">across</span><span class="p">,</span>
+<span class="w">                     </span><span class="n">within</span><span class="p">,</span>
+<span class="w">                     </span><span class="n">Read</span><span class="p">,</span>
+<span class="w">                     </span><span class="n">Read</span><span class="p">);</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+
+<span class="cm">/**</span>
+<span class="cm"> * Assemble one output (node, moment, g) per work item, with consecutive work items on</span>
+<span class="cm"> * consecutive g. The output index in the groupset block is the work index, because the block is</span>
+<span class="cm"> * stored [node][moment][group in groupset].</span>
+<span class="cm"> *</span>
+<span class="cm"> * \param index Execution index of the thread.</span>
+<span class="cm"> * \param a Source arguments.</span>
+<span class="cm"> */</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">class</span><span class="w"> </span><span class="nc">I</span><span class="o">&gt;</span>
+<span class="n">__CRB_GLOBAL_FUNC__</span><span class="w"> </span><span class="kt">void</span>
+<span class="n">AssembleRows</span><span class="p">(</span><span class="n">caribou</span><span class="o">::</span><span class="n">Index</span><span class="w"> </span><span class="n">index</span><span class="p">,</span><span class="w"> </span><span class="n">SourceArguments</span><span class="w"> </span><span class="n">a</span><span class="p">)</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">I</span><span class="w"> </span><span class="n">width</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">last</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">first</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="p">;</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">I</span><span class="w"> </span><span class="n">moments</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">moments</span><span class="p">;</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">I</span><span class="w"> </span><span class="n">groups</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">groups</span><span class="p">;</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">I</span><span class="w"> </span><span class="n">first_work</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">index</span><span class="p">.</span><span class="n">get_global_id</span><span class="o">&lt;</span><span class="mi">0</span><span class="o">&gt;</span><span class="p">();</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">I</span><span class="w"> </span><span class="n">stride</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">index</span><span class="p">.</span><span class="n">get_global_range</span><span class="o">&lt;</span><span class="mi">0</span><span class="o">&gt;</span><span class="p">();</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">I</span><span class="w"> </span><span class="n">count</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">count</span><span class="p">;</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="n">I</span><span class="w"> </span><span class="n">block_offset</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">block_offset</span><span class="p">;</span>
+<span class="w">  </span><span class="k">for</span><span class="w"> </span><span class="p">(</span><span class="k">auto</span><span class="w"> </span><span class="n">work</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">first_work</span><span class="p">;</span><span class="w"> </span><span class="n">work</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">count</span><span class="p">;</span><span class="w"> </span><span class="n">work</span><span class="w"> </span><span class="o">+=</span><span class="w"> </span><span class="n">stride</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">I</span><span class="w"> </span><span class="n">j</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">work</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">width</span><span class="p">;</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">I</span><span class="w"> </span><span class="n">node_moment</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">work</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">width</span><span class="p">;</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">I</span><span class="w"> </span><span class="n">moment</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">node_moment</span><span class="w"> </span><span class="o">%</span><span class="w"> </span><span class="n">moments</span><span class="p">;</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">I</span><span class="w"> </span><span class="n">node</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">node_moment</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="n">moments</span><span class="p">;</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">I</span><span class="w"> </span><span class="n">g</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">first</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">j</span><span class="p">;</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">I</span><span class="w"> </span><span class="n">index</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">block_offset</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">work</span><span class="p">;</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">I</span><span class="w"> </span><span class="n">material</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">material</span><span class="p">[</span><span class="n">node</span><span class="p">];</span>
+<span class="w">    </span><span class="c1">// Unsigned wraparound cancels when subtracting the first group's offset.</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="n">I</span><span class="w"> </span><span class="n">within_base</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">block_offset</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">phi_offset</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">node_moment</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">width</span><span class="w"> </span><span class="o">-</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">first</span><span class="p">;</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">PhiWithin</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="o">&amp;</span><span class="p">](</span><span class="n">I</span><span class="w"> </span><span class="n">gp</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">phi</span><span class="p">[</span><span class="n">within_base</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">gp</span><span class="p">];</span><span class="w"> </span><span class="p">};</span>
+<span class="w">    </span><span class="k">const</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">PhiAcross</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">[</span><span class="o">&amp;</span><span class="p">](</span><span class="n">I</span><span class="w"> </span><span class="n">gp</span><span class="p">)</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">a</span>
+<span class="w">        </span><span class="p">.</span><span class="n">phi</span><span class="p">[</span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">I</span><span class="o">&gt;</span><span class="p">(</span><span class="n">a</span><span class="p">.</span><span class="n">group_base</span><span class="p">[</span><span class="n">gp</span><span class="p">])</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">node_moment</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="k">static_cast</span><span class="o">&lt;</span><span class="n">I</span><span class="o">&gt;</span><span class="p">(</span><span class="n">a</span><span class="p">.</span><span class="n">group_stride</span><span class="p">[</span><span class="n">gp</span><span class="p">])];</span>
+<span class="w">    </span><span class="p">};</span>
+
+<span class="w">    </span><span class="kt">double</span><span class="w"> </span><span class="n">fission</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.0</span><span class="p">;</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">moment</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="k">and</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">production</span><span class="p">.</span><span class="n">kind</span><span class="p">)</span>
+<span class="w">      </span><span class="n">fission</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">FissionSource</span><span class="o">&lt;</span><span class="n">I</span><span class="o">&gt;</span><span class="p">(</span>
+<span class="w">        </span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">material</span><span class="p">,</span><span class="w"> </span><span class="n">g</span><span class="p">,</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">production_sum</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">production_sum</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">node</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">,</span><span class="w"> </span><span class="n">PhiWithin</span><span class="p">,</span><span class="w"> </span><span class="n">PhiAcross</span><span class="p">);</span>
+<span class="w">    </span><span class="kt">double</span><span class="w"> </span><span class="n">scatter</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.0</span><span class="p">;</span>
+<span class="w">    </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">a</span><span class="p">.</span><span class="n">across</span><span class="w"> </span><span class="k">or</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">within</span><span class="p">)</span>
+<span class="w">      </span><span class="n">scatter</span><span class="w"> </span><span class="o">=</span>
+<span class="w">        </span><span class="n">ScatterSum</span><span class="o">&lt;</span><span class="n">I</span><span class="o">&gt;</span><span class="p">(</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="n">material</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">orders</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">a</span><span class="p">.</span><span class="n">ell</span><span class="p">[</span><span class="n">moment</span><span class="p">])</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">groups</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">g</span><span class="p">,</span><span class="w"> </span><span class="n">PhiWithin</span><span class="p">,</span><span class="w"> </span><span class="n">PhiAcross</span><span class="p">);</span>
+<span class="w">    </span><span class="n">StoreSource</span><span class="o">&lt;</span><span class="n">I</span><span class="o">&gt;</span><span class="p">(</span><span class="n">a</span><span class="p">,</span><span class="w"> </span><span class="n">index</span><span class="p">,</span><span class="w"> </span><span class="n">work</span><span class="p">,</span><span class="w"> </span><span class="n">node</span><span class="p">,</span><span class="w"> </span><span class="n">moment</span><span class="p">,</span><span class="w"> </span><span class="n">g</span><span class="p">,</span><span class="w"> </span><span class="n">material</span><span class="p">,</span><span class="w"> </span><span class="n">scatter</span><span class="p">,</span><span class="w"> </span><span class="n">fission</span><span class="p">);</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+
+<span class="c1">/// Tiles of nodes of one material for the tiled kernel.</span>
+<span class="k">struct</span><span class="w"> </span><span class="nc">TileArguments</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="c1">/// Local nodes, grouped by material.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="o">*</span><span class="w"> </span><span class="n">nodes</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// First position in `nodes` of each tile.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="o">*</span><span class="w"> </span><span class="n">start</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Node count of each tile.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="o">*</span><span class="w"> </span><span class="n">size</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Material index of each tile.</span>
+<span class="w">  </span><span class="k">const</span><span class="w"> </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="o">*</span><span class="w"> </span><span class="n">material</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Number of tiles.</span>
+<span class="w">  </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">tiles</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Maximum nodes of a tile and shared-memory doubles per node of the flux tile.</span>
+<span class="w">  </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">tile_nodes</span><span class="p">,</span><span class="w"> </span><span class="n">pitch</span><span class="p">;</span>
+<span class="w">  </span><span class="c1">/// Flux columns that the source reads.</span>
+<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">read_within</span><span class="p">,</span><span class="w"> </span><span class="n">read_across</span><span class="p">;</span>
+<span class="p">};</span>
+
+<span class="p">}</span><span class="w"> </span><span class="c1">// namespace opensn::gpu_kernel</span>
+</pre></div>
+</div>
+</section>
+
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2023-present, OpenSn team.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

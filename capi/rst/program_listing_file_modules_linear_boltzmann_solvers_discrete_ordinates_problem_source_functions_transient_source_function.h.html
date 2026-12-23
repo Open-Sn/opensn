@@ -108,6 +108,18 @@
 <span class="cm">   */</span>
 <span class="w">  </span><span class="k">explicit</span><span class="w"> </span><span class="n">TransientSourceFunction</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">DiscreteOrdinatesProblem</span><span class="o">&amp;</span><span class="w"> </span><span class="n">do_problem</span><span class="p">);</span>
 
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Return the stage emission coefficient for one precursor family and group.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \param precursor Precursor family.</span>
+<span class="cm">   * \param group Emission group.</span>
+<span class="cm">   * \param effective_dt Product of theta and the time step.</span>
+<span class="cm">   * \return Spectrum times decay constant divided by 1 + effective_dt times decay constant.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="nf">EmissionCoefficient</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">MultiGroupXS</span><span class="o">::</span><span class="n">Precursor</span><span class="o">&amp;</span><span class="w"> </span><span class="n">precursor</span><span class="p">,</span>
+<span class="w">                                    </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">group</span><span class="p">,</span>
+<span class="w">                                    </span><span class="kt">double</span><span class="w"> </span><span class="n">effective_dt</span><span class="p">);</span>
+
 <span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="nf">DelayedFission</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">PrecursorList</span><span class="o">&amp;</span><span class="w"> </span><span class="n">precursors</span><span class="p">,</span>
 <span class="w">                        </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">nu_delayed_sigma_f</span><span class="p">,</span>
 <span class="w">                        </span><span class="k">const</span><span class="w"> </span><span class="kt">double</span><span class="o">*</span><span class="w"> </span><span class="n">phi</span><span class="p">,</span>
