@@ -200,7 +200,10 @@ Problem options available in Python include:
 * ``field_function_prefix``
 * ``fused_aao_sweep`` and ``fused_aao_lanes`` for GPU ``"AAH"`` sweeps (see
   :doc:`discrete_ordinates_problems`)
-* ``sweep_setup_threads`` for sweep ordering and supported FLUDS setup (see
+* ``sweep_setup_threads`` for sweep ordering and FLUDS setup for AAH and CBC on
+  CPUs and GPUs, including rebuilds (see
+  :doc:`discrete_ordinates_problems`)
+* ``gpu_cbc_sweep_workers`` for GPU ``"CBC"`` sweeps (see
   :doc:`discrete_ordinates_problems`)
 
 ``use_precursors`` controls whether delayed-neutron precursor treatment is kept
@@ -607,13 +610,15 @@ Use it when:
 Supported problems
 ------------------
 
-Transient solves do not currently support curvilinear (RZ or 1D spherical) geometry, adjoint
-mode, or GPU acceleration with ``sweep_type="CBC"``. A problem with any of these is rejected when
-it is created with ``time_dependent=True`` or switched with ``SetTimeDependentMode()``.
+Transient solves do not currently support curvilinear (RZ or 1D spherical) geometry or adjoint
+mode. A problem with either is rejected when it is created with ``time_dependent=True``
+or switched with ``SetTimeDependentMode()``.
 
 With ``use_gpus=True`` and ``sweep_type="AAH"``, the transient sweeps run on the GPU with either
 the all-at-once scheduler or ``options.fused_aao_sweep=True``. They solve the same theta-scheme
-equations as the CPU sweeps, so the two agree to floating-point rounding and iteration tolerance.
+and BDF2 equations as the CPU sweeps, so the two agree to floating-point rounding and iteration
+tolerance.
+The same holds for ``sweep_type="CBC"``, which uses the workers and MPI settings of steady sweeps.
 
 Constructor
 -----------
@@ -700,8 +705,10 @@ The :doc:`time discretization tutorial
 three schemes on problems with exact solutions.
 
 BDF2 uses the two previous time levels, so it stores one more copy of the
-angular flux, the scalar flux, and the precursors than the theta scheme. Its
-first step after :py:meth:`Initialize` is a backward-Euler step, which keeps
+angular flux, the scalar flux, and the precursors than the theta scheme.
+On GPUs with integrated memory, the angular history stays on the device.
+Other systems store it on the host.
+The first step after :py:meth:`Initialize` is a backward-Euler step, which keeps
 the transient second-order accurate. A solver that resumes from a checkpoint
 with compatible BDF2 history continues with BDF2 steps (see below). Each later
 step must be less than :math:`1 + \sqrt{2} \approx 2.414` times the previous

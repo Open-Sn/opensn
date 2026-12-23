@@ -99,6 +99,8 @@ if __name__ == "__main__":
     }
     if USE_GPUS:
         options["fused_aao_sweep"] = FUSED
+        if globals().get("sweep_type", "AAH") == "CBC":
+            options["gpu_cbc_sweep_workers"] = globals().get("gpu_cbc_sweep_workers", 1)
 
     problem = DiscreteOrdinatesProblem(
         mesh=grid,

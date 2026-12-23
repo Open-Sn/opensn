@@ -82,7 +82,8 @@ WGSContext::MatrixAction(Mat& matrix, Vec& action_vector, Vec& action)
   std::optional<ScopedVecArray<false>> av_checkout;
   const PetscScalar* v = nullptr;
   PetscScalar* av = nullptr;
-  if (device_krylov)
+  const bool staged = device_krylov;
+  if (staged)
   {
     const auto size = block_size + delayed_staging.size();
     krylov_in.resize(size);
@@ -113,26 +114,11 @@ WGSContext::MatrixAction(Mat& matrix, Vec& action_vector, Vec& action)
       groupset.angle_agg->SetOldDelayedAngularDOFsFromArray(index, v);
     }
 
-    // Setting the source using updated phi_old. The redirected destination starts at zero, so the
-    // GPU, if it builds the sources, does not need its host values.
-    {
-      CALI_CXX_MARK_SCOPE("Source");
-      SourceFlags scope = lhs_src_scope_;
-      if (const auto device_flags = gs_context_ptr->DeviceSourceFlags(); not device_flags.Empty())
-        scope |= device_flags | ZERO_SOURCE_DESTINATION;
-      set_source_function(groupset,
-                          do_problem.GetQMomentsLocal().Blocks(),
-                          do_problem.GetPhiOldLocal().ConstBlocks(),
-                          scope);
-    }
-
-    // Disable RHS time term in Krylov operator
-    if (auto* sweep_ctx = dynamic_cast<SweepWGSContext*>(gs_context_ptr);
-        sweep_ctx and sweep_ctx->sweep_chunk->IsTimeDependent())
-      sweep_ctx->sweep_chunk->IncludeRHSTimeTerm(false);
-
-    // Apply transport operator
-    gs_context_ptr->ApplyInverseTransportOperator(lhs_src_scope_);
+    const auto* sweep_ctx = dynamic_cast<const SweepWGSContext*>(gs_context_ptr);
+    const auto rhs_time_term = sweep_ctx and sweep_ctx->sweep_chunk->IsTimeDependent()
+                                 ? std::optional<bool>{false}
+                                 : std::nullopt;
+    gs_context_ptr->AssembleAndSweep(lhs_src_scope_, false, rhs_time_term, true);
 
     if (groupset.angle_agg)
     {
@@ -140,7 +126,7 @@ WGSContext::MatrixAction(Mat& matrix, Vec& action_vector, Vec& action)
       groupset.angle_agg->AppendNewDelayedAngularDOFsToArray(index, av);
     }
   }
-  if (device_krylov)
+  if (staged)
     CopyHostToVec(krylov_out, {}, action);
   else
   {
@@ -170,8 +156,7 @@ WGSContext::DeviceTransportAction(Vec action_vector, Vec action)
   const auto block_size = do_problem.GetPhiOldLocal().GetBlockSize(block);
   const auto num_delayed = delayed_staging.size();
 
-  // Input. The flux part stays on the device for the source kernel. The delayed unknowns are
-  // host data of the angle aggregation.
+  // Keep the input checked out until all sweep streams have consumed the source.
   {
     const PetscScalar* v = nullptr;
     PetscMemType mtype = PETSC_MEMTYPE_HOST;
@@ -183,32 +168,42 @@ WGSContext::DeviceTransportAction(Vec action_vector, Vec action)
     }
     try
     {
+      SynchronizeDeviceKrylov();
       if (groupset.angle_agg and num_delayed > 0)
       {
-        CopyDeviceToHostArray(delayed_staging.data(), v + block_size, num_delayed);
-        int64_t index = -1;
-        groupset.angle_agg->SetOldDelayedAngularDOFsFromArray(index, delayed_staging.data());
+#ifdef __OPENSN_WITH_GPU__
+        if (device_delayed_flux)
+          do_problem.ImportDeviceWGSDelayedFlux(groupset, {v + block_size, num_delayed});
+        else
+#endif
+        {
+          CopyDeviceToHostArray(delayed_staging.data(), v + block_size, num_delayed);
+          int64_t index = -1;
+          groupset.angle_agg->SetOldDelayedAngularDOFsFromArray(index, delayed_staging.data());
+        }
       }
-      CALI_CXX_MARK_SCOPE("Source");
-      const bool built = do_problem.BuildSourceMomentsOnDevice(
-        groupset, do_problem.GetPhiOldLocal().ConstBlocks(), lhs_src_scope_, v);
-      OpenSnLogicalErrorIf(not built,
-                           "WGSContext::DeviceTransportAction: the GPU did not build the sources.");
+      {
+        CALI_CXX_MARK_SCOPE("Source");
+        const bool built = do_problem.BuildSourceMomentsOnDevice(
+          groupset, do_problem.GetPhiOldLocal().ConstBlocks(), lhs_src_scope_, v);
+        OpenSnLogicalErrorIf(
+          not built, "WGSContext::DeviceTransportAction: the GPU did not build the sources.");
+      }
+      // Sweep, keeping the destination flux on the device.
+      if (auto* sweep_ctx = dynamic_cast<SweepWGSContext*>(this);
+          sweep_ctx and sweep_ctx->sweep_chunk->IsTimeDependent())
+        sweep_ctx->sweep_chunk->IncludeRHSTimeTerm(false);
+      SweepToDeviceVec(lhs_src_scope_, action);
     }
     catch (...)
     {
+      DrainDeviceSource();
       static_cast<void>(VecRestoreArrayReadAndMemType(action_vector, &v));
       throw;
     }
     OpenSnPETScCall(VecRestoreArrayReadAndMemType(action_vector, &v));
   }
 
-  // Sweep, keeping the destination flux on the device.
-  if (auto* sweep_ctx = dynamic_cast<SweepWGSContext*>(this);
-      sweep_ctx and sweep_ctx->sweep_chunk->IsTimeDependent())
-    sweep_ctx->sweep_chunk->IncludeRHSTimeTerm(false);
-  ApplyInverseTransportOperatorOnDevice(lhs_src_scope_);
-  CopySweepResultToDeviceVec(action);
   return true;
 }
 
@@ -219,39 +214,43 @@ WGSContext::KeepsSweepFluxOnDevice() const
 }
 
 void
-WGSContext::ApplyInverseTransportOperatorOnDevice(SourceFlags scope)
-{
-  OpenSnLogicalErrorIf(not KeepsSweepFluxOnDevice(),
-                       "WGSContext::ApplyInverseTransportOperatorOnDevice needs a GPU problem "
-                       "without deterministic sweeps.");
-  do_problem.SetSweepFluxOnDevice(do_problem.GetFluxBlock(groupset));
-  try
-  {
-    ApplyInverseTransportOperator(scope);
-  }
-  catch (...)
-  {
-    do_problem.SetSweepFluxOnDevice(std::nullopt);
-    throw;
-  }
-  do_problem.SetSweepFluxOnDevice(std::nullopt);
-}
-
-void
-WGSContext::CopySweepResultToDeviceVec(Vec out)
+WGSContext::SweepToDeviceVec(SourceFlags scope, Vec out)
 {
   const auto block = do_problem.GetFluxBlock(groupset);
-  const auto block_size = do_problem.GetPhiOldLocal().GetBlockSize(block);
-  const auto num_delayed = delayed_staging.size();
-  ScopedDeviceVecArray<false> out_array(out);
-  CopyDeviceToDeviceArray(out_array.Get(), do_problem.GetPhiBlockDevicePtr(block), block_size);
-  if (groupset.angle_agg and num_delayed > 0)
+  const auto count = do_problem.GetFluxMomentLayout().GetBlockSize(block);
+  ScopedDeviceVecArray<false> output(out);
+  SynchronizeDeviceKrylov();
   {
-    int64_t index = -1;
-    groupset.angle_agg->AppendNewDelayedAngularDOFsToArray(index, delayed_staging.data());
-    CopyHostToDeviceArray(out_array.Get() + block_size, delayed_staging.data(), num_delayed);
+    auto flux = do_problem.OverrideDeviceWGSSweepFlux(block, {output.Get(), count});
+    const auto* sweep = dynamic_cast<const SweepWGSContext*>(this);
+    // RebuildsFluxAfterSolve excludes both deferred and single-iteration solves.
+    // Time-dependent sweeps also consume the stored angular history.
+    std::optional<ScopedRestore> restore_store;
+    if (sweep and RebuildsFluxAfterSolve() and not sweep->sweep_chunk->IsTimeDependent() and
+        sweep->sweep_chunk->moment_callbacks.empty() and
+        not do_problem.GetOptions().csda_enabled and
+        do_problem.IsBuiltinSource(set_source_function))
+    {
+      restore_store.emplace([sweep] { sweep->sweep_chunk->OmitAngularStore(false); });
+      sweep->sweep_chunk->OmitAngularStore(true);
+    }
+    ApplyInverseTransportOperator(scope);
   }
-  out_array.Restore();
+  if (groupset.angle_agg and not delayed_staging.empty())
+  {
+    auto* tail = output.Get() + count;
+#ifdef __OPENSN_WITH_GPU__
+    if (device_delayed_flux)
+      do_problem.ExportDeviceWGSDelayedFlux(groupset, {tail, delayed_staging.size()});
+    else
+#endif
+    {
+      int64_t index = -1;
+      groupset.angle_agg->AppendNewDelayedAngularDOFsToArray(index, delayed_staging.data());
+      CopyHostToDeviceArray(tail, delayed_staging.data(), delayed_staging.size());
+    }
+  }
+  output.Restore();
 }
 
 std::span<double>

@@ -53,11 +53,15 @@ BuildAAHGPUFludsCommonData(SweepRuntime& runtime,
 void
 BuildCBCGPUFludsCommonData(SweepRuntime& runtime,
                            const SpatialDiscretization& discretization,
-                           const std::vector<CellFaceNodalMapping>& grid_nodal_mappings)
+                           const std::vector<CellFaceNodalMapping>& grid_nodal_mappings,
+                           const SPDSFaceNeighborInfoVec& neighbors,
+                           std::size_t num_setup_threads)
 {
   static_cast<void>(runtime);
   static_cast<void>(discretization);
   static_cast<void>(grid_nodal_mappings);
+  static_cast<void>(neighbors);
+  static_cast<void>(num_setup_threads);
   throw std::runtime_error(
     "GPU sweeps require OpenSn built with a GPU backend (OPENSN_WITH_CUDA, OPENSN_WITH_HIP, or "
     "OPENSN_WITH_SYCL).");
@@ -469,13 +473,13 @@ BuildCBCSPDS(
       size_t sweep_ordering_id,
       const Vector3& omega) -> std::shared_ptr<SPDS>
     {
+      const auto id = static_cast<int>(ordinal_offsets.at(quadrature) + sweep_ordering_id);
+      const auto allow_cycles = allow_cycles_map.at(quadrature);
+      if (use_gpus)
+        return std::make_shared<CBC_SPDS>(
+          id, omega, grid, face_neighbor_info, allow_cycles, CBC_SPDS::TaskStorage::DEVICE_TASKS);
       return std::make_shared<CBC_SPDS>(
-        static_cast<int>(ordinal_offsets.at(quadrature) + sweep_ordering_id),
-        omega,
-        grid,
-        face_neighbor_info,
-        allow_cycles_map.at(quadrature) and not use_gpus,
-        use_gpus ? CBC_SPDS::TaskStorage::DEVICE_TASKS : CBC_SPDS::TaskStorage::HOST_CSR);
+        id, omega, grid, face_neighbor_info, allow_cycles, CBC_SPDS::TaskStorage::HOST_CSR);
     });
 }
 
@@ -811,7 +815,7 @@ GetCBCGraphOwners(std::size_t count)
 }
 
 void
-CheckCBCNoLagCellGraphs(const SweepRuntime& runtime, std::size_t max_threads, bool use_gpus)
+CheckCBCNoLagCellGraphs(const SweepRuntime& runtime, std::size_t max_threads)
 {
   if (mpi_comm.size() == 1)
     return;
@@ -868,11 +872,10 @@ CheckCBCNoLagCellGraphs(const SweepRuntime& runtime, std::size_t max_threads, bo
     return;
 
   const auto& spds = orderings[failed->index];
-  throw std::invalid_argument(
-    "CBC ordering " + std::to_string(spds->GetId()) +
-    ": global cell dependency cycle, lowest remaining global cell ID " +
-    std::to_string(failed->lowest_remaining_cell) + " across ranks" +
-    (use_gpus ? ". GPU CBC cannot break cycles." : ". Set allow_cycles=True."));
+  throw std::invalid_argument("CBC ordering " + std::to_string(spds->GetId()) +
+                              ": global cell dependency cycle, lowest remaining global cell ID " +
+                              std::to_string(failed->lowest_remaining_cell) +
+                              " across ranks. Set allow_cycles=True.");
 }
 
 void
@@ -1008,8 +1011,7 @@ BuildSweepRuntime(const std::string& problem_name,
   }
   else if (sweep_type == "CBC")
   {
-    if (not use_gpus and
-        MapGeometryTypeToCoordSys(geometry_type) == CoordinateSystemType::CARTESIAN)
+    if (MapGeometryTypeToCoordSys(geometry_type) == CoordinateSystemType::CARTESIAN)
       for (const auto& quadrature : runtime.quadrature_order)
       {
         auto& grouping = runtime.quadrature_unq_so_grouping_map.at(quadrature);
@@ -1029,9 +1031,8 @@ BuildSweepRuntime(const std::string& problem_name,
                  quadrature_aggregation_map,
                  use_gpus,
                  num_setup_threads);
-    CheckCBCNoLagCellGraphs(runtime, num_setup_threads, use_gpus);
-    if (not use_gpus)
-      BuildCBCGlobalSweepGraph(runtime, *face_neighbor_info, num_setup_threads);
+    CheckCBCNoLagCellGraphs(runtime, num_setup_threads);
+    BuildCBCGlobalSweepGraph(runtime, *face_neighbor_info, num_setup_threads);
   }
   else
     OpenSnInvalidArgument("Unsupported sweep type \"" + sweep_type + "\"");
@@ -1051,7 +1052,8 @@ BuildSweepRuntime(const std::string& problem_name,
       detail::BuildAAHGPUFludsCommonData(
         runtime, discretization, grid_nodal_mappings, num_setup_threads);
     else if (sweep_type == "CBC")
-      detail::BuildCBCGPUFludsCommonData(runtime, discretization, grid_nodal_mappings);
+      detail::BuildCBCGPUFludsCommonData(
+        runtime, discretization, grid_nodal_mappings, *face_neighbor_info, num_setup_threads);
   }
 
   return runtime;

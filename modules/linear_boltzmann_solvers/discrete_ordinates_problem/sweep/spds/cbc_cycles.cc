@@ -26,7 +26,9 @@
 namespace opensn
 {
 using detail::CBCPackets;
+using detail::FindCyclicRankNeighbors;
 using detail::GatherCBCCycleWords;
+using detail::RankEdges;
 using detail::RunSweepCollectiveSequence;
 
 namespace
@@ -268,16 +270,8 @@ detail::GatherCBCCycleWords(const mpi::Communicator& comm,
     comm, packets, self == targets.end() ? 0 : senders[self - targets.begin()], mpi::Tag{2});
 }
 
-namespace
-{
-
-// A packed face pair stores two 32-bit indices in one uint64_t.
-constexpr auto cycle_core_face_index_bits = std::numeric_limits<std::uint32_t>::digits;
-
-using RankEdges = std::set<std::pair<int, int>>;
-
 std::map<int, std::set<int>>
-FindCyclicRankNeighbors(const RankEdges& outgoing, const RankEdges& incoming)
+detail::FindCyclicRankNeighbors(const RankEdges& outgoing, const RankEdges& incoming)
 {
   if (outgoing != incoming)
     throw std::logic_error("The incoming and outgoing rank graph metadata for CBC disagree.");
@@ -307,6 +301,12 @@ FindCyclicRankNeighbors(const RankEdges& outgoing, const RankEdges& incoming)
     }
   return neighbors;
 }
+
+namespace
+{
+
+// A packed face pair stores two 32-bit indices in one uint64_t.
+constexpr auto cycle_core_face_index_bits = std::numeric_limits<std::uint32_t>::digits;
 
 std::vector<Words>
 RankComponentNeighbors(const mpi::Communicator& comm,

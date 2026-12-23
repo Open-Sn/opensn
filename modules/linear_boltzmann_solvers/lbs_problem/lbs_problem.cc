@@ -423,7 +423,9 @@ void
 LBSProblem::RebuildRuntimeObjects()
 {
   InitializeMaterials();
+  auto outflow = std::move(outflow_carrier_);
   ResetGPUCarriers();
+  outflow_carrier_ = std::move(outflow);
   InitializeGPUExtras();
 }
 
@@ -520,7 +522,7 @@ LBSProblem::GetQMomentsLocal() const
 const std::vector<double>&
 LBSProblem::GetExtSrcMomentsLocal() const
 {
-  return ext_src_moments_local_;
+  return ext_src_moments_local_.Get();
 }
 
 void
@@ -531,7 +533,7 @@ LBSProblem::CheckExtSrcMomentsSize(std::size_t size) const
       size != phi_old_local_.Size(),
       "SetExtSrcMomentsFrom size mismatch. Provided size=" + std::to_string(size) +
         ", expected storage size=" + std::to_string(phi_old_local_.Size()) + ".");
-  assert((ext_src_moments_local_.empty() or size == ext_src_moments_local_.size()) &&
+  assert((ext_src_moments_local_.Get().empty() or size == ext_src_moments_local_.Get().size()) &&
          "SetExtSrcMomentsFrom size mismatch.");
 }
 
@@ -539,14 +541,14 @@ void
 LBSProblem::SetExtSrcMomentsFrom(const std::vector<double>& ext_src_moments)
 {
   CheckExtSrcMomentsSize(ext_src_moments.size());
-  ext_src_moments_local_ = ext_src_moments;
+  ext_src_moments_local_.Mutable() = ext_src_moments;
 }
 
 void
 LBSProblem::SetExtSrcMomentsFrom(std::vector<double>&& ext_src_moments)
 {
   CheckExtSrcMomentsSize(ext_src_moments.size());
-  ext_src_moments_local_ = std::move(ext_src_moments);
+  ext_src_moments_local_.Mutable() = std::move(ext_src_moments);
 }
 
 void
@@ -562,8 +564,8 @@ LBSProblem::RequireSourceMoments(const std::optional<std::string>& local_error) 
   }
   // A rank without cells has no moments either; reduce so that every rank reports the error. The
   // same reduction reports a rank-local error.
-  const bool provided = ext_src_moments_local_.size() == phi_old_local_.Size() or
-                        (ext_src_moments_local_.empty() and SuppliesSourceMoments());
+  const bool provided = ext_src_moments_local_.Get().size() == phi_old_local_.Size() or
+                        (ext_src_moments_local_.Get().empty() and SuppliesSourceMoments());
   constexpr int local_failure = 2;
   const int local_state = local_error ? local_failure : (provided ? 0 : 1);
   int state = 0;
@@ -656,7 +658,7 @@ LBSProblem::GetOptionsBlock()
                               4194304,
                               "The maximum size in bytes of one sweep MPI message. Larger "
                               "angular-flux transfers are split into messages of at most this "
-                              "size. Applies to CPU and GPU AAH sweeps and CPU CBC sweeps.");
+                              "size.");
   params.AddOptionalParameter(
     "max_mpi_outstanding_sends",
     0,
@@ -764,18 +766,25 @@ LBSProblem::GetOptionsBlock()
     "stream) that may be in flight at once on each rank. More lanes let angle sets that become "
     "ready while other runs are in flight, such as those waiting on other ranks, start without "
     "waiting. Ignored unless fused_aao_sweep is true.");
+  params.AddOptionalParameter("sweep_setup_threads",
+                              0,
+                              "Maximum host threads per rank for sweep ordering and FLUDS setup. "
+                              "Independent work limits the thread count. "
+                              "Zero uses the OpenSn thread count (OPENSN_NUM_THREADS, default 1). "
+                              "Larger values are capped at that count.");
   params.AddOptionalParameter(
-    "sweep_setup_threads",
-    0,
-    "Maximum host threads per rank for sweep ordering and FLUDS setup. "
-    "GPU CBC FLUDS setup is serial. Independent work limits the thread count. "
-    "Zero uses the OpenSn thread count (OPENSN_NUM_THREADS, default 1). Larger values are capped "
-    "at that count.");
+    "gpu_cbc_sweep_workers",
+    8,
+    "Number of sweep worker threads on each rank for each groupset of a GPU CBC sweep. The number "
+    "of angle sets limits it. Each worker uses its own GPU stream. Should be below the number "
+    "of cores bound to each rank. OpenSn ignores it unless sweep_type is \"CBC\" and use_gpus is "
+    "true.");
 
   params.ConstrainParameterRange("max_mpi_message_size", AllowableRangeLowLimit::New(1024));
   params.ConstrainParameterRange("max_mpi_outstanding_sends", AllowableRangeLowLimit::New(0));
   params.ConstrainParameterRange("fused_aao_lanes", AllowableRangeLowLimit::New(1));
   params.ConstrainParameterRange("sweep_setup_threads", AllowableRangeLowLimit::New(0));
+  params.ConstrainParameterRange("gpu_cbc_sweep_workers", AllowableRangeLowLimit::New(1));
   params.ConstrainParameterRange("write_restart_time_interval", AllowableRangeLowLimit::New(0));
   params.ConstrainParameterRange(
     "power_default_kappa",
@@ -881,6 +890,9 @@ LBSProblem::ParseOptions(const InputParameters& input)
     {"sweep_setup_threads",
      [this](const ParameterBlock& spec)
      { options_.sweep_setup_threads = static_cast<unsigned int>(spec.GetValue<int>()); }},
+    {"gpu_cbc_sweep_workers",
+     [this](const ParameterBlock& spec)
+     { options_.gpu_cbc_sweep_workers = static_cast<unsigned int>(spec.GetValue<int>()); }},
   };
 
   for (const auto& spec : specified_params.GetParameters())
@@ -1829,13 +1841,14 @@ LBSProblem::ZeroPrecursors()
 void
 LBSProblem::ZeroExtSrcMoments()
 {
-  std::fill(ext_src_moments_local_.begin(), ext_src_moments_local_.end(), 0.0);
+  auto& values = ext_src_moments_local_.Mutable();
+  std::fill(values.begin(), values.end(), 0.0);
 }
 
 void
 LBSProblem::ScaleExtSrcMoments(double factor)
 {
-  for (auto& value : ext_src_moments_local_)
+  for (auto& value : ext_src_moments_local_.Mutable())
     value *= factor;
 }
 
@@ -1856,7 +1869,7 @@ LBSProblem::SetAdjoint(bool adjoint)
   point_sources_.clear();
   volumetric_sources_.clear();
   ClearBoundarySources();
-  ext_src_moments_local_.clear();
+  ext_src_moments_local_.Mutable().clear();
 
   // Rebuild the materials, and everything that depends on them, in the new mode.
   RebuildRuntimeObjects();

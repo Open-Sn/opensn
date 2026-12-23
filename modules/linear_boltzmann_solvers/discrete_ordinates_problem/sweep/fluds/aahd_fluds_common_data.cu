@@ -111,12 +111,17 @@ AAHD_FLUDSCommonData::CopyFlattenNodeIndexToDevice()
   }
   for (std::size_t i = 0; i < node_indexes_.size(); ++i)
     host_data[header_size + i] = node_indexes_[i].GetCoreValue();
-  // copy data to GPU
-  DeallocateDeviceMemory();
-  auto device_memory = std::make_shared<crb::DeviceMemory<std::uint64_t>>(host_data.size());
-  crb::copy(*device_memory, host_data, host_data.size());
-  device_node_indexes_ = device_memory->get();
-  device_node_indexes_memory_ = std::move(device_memory);
+  if (host_data.empty())
+    return;
+  if (device_node_indexes_ == nullptr)
+  {
+    auto device_memory = std::make_shared<crb::DeviceMemory<std::uint64_t>>(host_data.size());
+    crb::copy(*device_memory, host_data, host_data.size());
+    device_node_indexes_ = device_memory->get();
+    device_node_indexes_memory_ = std::move(device_memory);
+  }
+  else
+    crb::copy(device_node_indexes_, host_data);
 }
 
 } // namespace opensn

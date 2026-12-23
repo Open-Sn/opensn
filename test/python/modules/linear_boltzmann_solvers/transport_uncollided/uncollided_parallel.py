@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
 
+# The gold integral is the serial host AAH result. The check is that the number of ranks and the
+# sweep do not change it.
+
 import importlib
 import os
 import sys

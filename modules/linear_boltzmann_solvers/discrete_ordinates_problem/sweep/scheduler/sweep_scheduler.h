@@ -83,6 +83,18 @@ private:
   /// Applies a first-in-first-out sweep scheduling on device.
   void ScheduleAlgoAsyncFIFO(SweepChunk& sweep_chunk);
 
+  /// Size the worker pool to the device CBC sweep chunk lanes and select the lagged variant.
+  void InitializeAlgoAsyncFIFO();
+
+  /**
+   * Sweep every device CBC angle set to completion on the worker pool.
+   *
+   * \tparam lagged Whether the sweep exchanges lagged flux.
+   * \param sweep_chunk Device CBC sweep chunk.
+   */
+  template <bool lagged>
+  void ScheduleAlgoAsyncFIFOImpl(SweepChunk& sweep_chunk);
+
   /// Initializes the depth-of-graph algorithm.
   void InitializeAlgoDOG();
 
@@ -97,6 +109,8 @@ private:
 
 private:
   SchedulingAlgorithm scheduler_type_;
+  /// Whether the asynchronous sweep exchanges lagged flux.
+  bool async_fifo_lagged_ = false;
   AngleAggregation& angle_agg_;
   /// FIFO angle sets that have been admitted but have yet to finish.
   std::vector<AngleSet*> fifo_active_angle_sets_;

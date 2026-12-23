@@ -20,7 +20,7 @@ CBC_AngleSet::CBC_AngleSet(std::size_t id,
                            std::shared_ptr<SweepSendWindow> send_window)
   : AngleSet(id, groupset, spds, fluds, angle_indices, boundaries),
     cbc_spds_(dynamic_cast<const CBC_SPDS&>(spds_)),
-    task_graph_(&cbc_spds_.PrepareHostTaskGraph()),
+    task_graph_(&cbc_spds_.GetHostTaskGraph()),
     async_comm_(groupset.id, id, *fluds, limits, sweep_communicator, std::move(send_window))
 {
 }

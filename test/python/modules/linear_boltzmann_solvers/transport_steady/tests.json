@@ -1921,6 +1921,272 @@
     ]
   },
   {
+    "file": "cbc_hex_equilibrium_gpu.py",
+    "comment": "GPU CBC with the hex row kernel gives the exact uniform isotropic flux in 64 groups",
+    "args": ["-v 1"],
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "checks": [
+      {"type": "StrCompare", "key": "row-streamed hex kernel for 8-DOF cells"},
+      {"type": "KeyValuePair", "key": "HEX_PHI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "HEX_PSI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "HEX_BALANCE_ERROR=", "goldvalue": 0, "abs_tol": 1e-9}
+    ]
+  },
+  {
+    "file": "cbc_hex_equilibrium_gpu.py",
+    "comment": "GPU CBC with the tet row kernel gives the exact uniform isotropic flux in 64 groups",
+    "outfileprefix": "cbc_tet_equilibrium_gpu",
+    "args": ["-v 1", "tetrahedra=True"],
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "checks": [
+      {"type": "StrCompare", "key": "row-streamed tet kernel for 4-DOF cells"},
+      {"type": "KeyValuePair", "key": "TET_PHI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "TET_PSI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "TET_BALANCE_ERROR=", "goldvalue": 0, "abs_tol": 1e-9}
+    ]
+  },
+  {
+    "file": "cbc_hex_equilibrium_gpu.py",
+    "comment": "GPU CBC with the hex row kernel gives the exact uniform isotropic flux in two groupsets of 7 and 13 groups (deterministic sweeps)",
+    "outfileprefix": "cbc_hex_equilibrium_split_gpu",
+    "args": ["-v 1", "groups=20", "split=7", "deterministic=True"],
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "checks": [
+      {"type": "StrCompare", "key": "row-streamed hex kernel for 8-DOF cells"},
+      {"type": "KeyValuePair", "key": "HEX_PHI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "HEX_PSI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "HEX_BALANCE_ERROR=", "goldvalue": 0, "abs_tol": 1e-9}
+    ]
+  },
+  {
+    "file": "cbc_hex_equilibrium_gpu.py",
+    "comment": "GPU CBC with the tet row kernel gives the exact uniform isotropic flux in 65 groups, which leave a partial group tile",
+    "outfileprefix": "cbc_tet_equilibrium_partial_gpu",
+    "args": ["-v 1", "tetrahedra=True", "groups=65"],
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "checks": [
+      {"type": "StrCompare", "key": "row-streamed tet kernel for 4-DOF cells"},
+      {"type": "KeyValuePair", "key": "TET_PHI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "TET_PSI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "TET_BALANCE_ERROR=", "goldvalue": 0, "abs_tol": 1e-9}
+    ]
+  },
+  {
+    "file": "cbc_hex_equilibrium_gpu.py",
+    "comment": "GPU CBC with the quad row kernel gives the exact uniform isotropic flux in 7 groups, which share a packed group tile",
+    "outfileprefix": "cbc_quad_equilibrium_gpu",
+    "args": ["-v 1", "quadrilaterals=True", "groups=7"],
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "checks": [
+      {"type": "StrCompare", "key": "row-streamed quad kernel for 4-DOF cells"},
+      {"type": "KeyValuePair", "key": "QUAD_PHI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "QUAD_PSI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "QUAD_BALANCE_ERROR=", "goldvalue": 0, "abs_tol": 1e-9}
+    ]
+  },
+  {
+    "file": "cbc_hex_equilibrium_gpu.py",
+    "comment": "GPU CBC with the hex row kernel gives the exact uniform isotropic flux with a reflecting ymin boundary",
+    "outfileprefix": "cbc_hex_equilibrium_reflecting_gpu",
+    "args": ["-v 1", "groups=13", "reflecting_boundary=\"ymin\""],
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "checks": [
+      {"type": "StrCompare", "key": "row-streamed hex kernel for 8-DOF cells"},
+      {"type": "KeyValuePair", "key": "HEX_PHI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "HEX_PSI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "HEX_BALANCE_ERROR=", "goldvalue": 0, "abs_tol": 1e-9}
+    ]
+  },
+  {
+    "file": "cbc_hex_equilibrium_gpu.py",
+    "comment": "GPU CBC with the hex row kernel gives the exact uniform isotropic flux with a reflecting zmin boundary and two sweep workers",
+    "outfileprefix": "cbc_hex_equilibrium_reflecting_two_workers_gpu",
+    "args": ["-v 1", "groups=13", "reflecting_boundary=\"zmin\"", "gpu_cbc_sweep_workers=2"],
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "checks": [
+      {"type": "StrCompare", "key": "row-streamed hex kernel for 8-DOF cells"},
+      {"type": "KeyValuePair", "key": "HEX_PHI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "HEX_PSI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "HEX_BALANCE_ERROR=", "goldvalue": 0, "abs_tol": 1e-9}
+    ]
+  },
+  {
+    "file": "cbc_row_affine_gpu.py",
+    "comment": "GPU CBC with the hex row kernel gives the exact affine flux in every direction",
+    "outfileprefix": "cbc_row_affine_hex_gpu",
+    "args": ["-v 1"],
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "checks": [
+      {"type": "StrCompare", "key": "row-streamed hex kernel for 8-DOF cells"},
+      {"type": "KeyValuePair", "key": "CBC_AFFINE_PHI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "CBC_AFFINE_PSI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "CBC_AFFINE_BALANCE_ERROR=", "goldvalue": 0, "abs_tol": 1e-9}
+    ]
+  },
+  {
+    "file": "cbc_row_affine_gpu.py",
+    "comment": "GPU CBC with the quad row kernel gives the exact affine flux in every direction",
+    "outfileprefix": "cbc_row_affine_quad_gpu",
+    "args": ["-v 1", "quadrilaterals=True"],
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "checks": [
+      {"type": "StrCompare", "key": "row-streamed quad kernel for 4-DOF cells"},
+      {"type": "KeyValuePair", "key": "CBC_AFFINE_PHI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "CBC_AFFINE_PSI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "CBC_AFFINE_BALANCE_ERROR=", "goldvalue": 0, "abs_tol": 1e-9}
+    ]
+  },
+  {
+    "file": "cbc_hex_equilibrium_gpu.py",
+    "comment": "GPU AAH with the hex row kernel gives the exact uniform isotropic flux in 64 groups",
+    "outfileprefix": "aah_row_equilibrium_hex_gpu",
+    "args": ["sweep_type=\"AAH\"", "-v 1"],
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "checks": [
+      {"type": "StrCompare", "key": "row-streamed hex kernel for 8-DOF cells"},
+      {"type": "KeyValuePair", "key": "HEX_PHI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "HEX_PSI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "HEX_BALANCE_ERROR=", "goldvalue": 0, "abs_tol": 1e-9}
+    ]
+  },
+  {
+    "file": "cbc_hex_equilibrium_gpu.py",
+    "comment": "GPU AAH with the tet row kernel gives the exact uniform isotropic flux in 64 groups",
+    "outfileprefix": "aah_row_equilibrium_tet_gpu",
+    "args": ["sweep_type=\"AAH\"", "-v 1", "tetrahedra=True"],
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "checks": [
+      {"type": "StrCompare", "key": "row-streamed tet kernel for 4-DOF cells"},
+      {"type": "KeyValuePair", "key": "TET_PHI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "TET_PSI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "TET_BALANCE_ERROR=", "goldvalue": 0, "abs_tol": 1e-9}
+    ]
+  },
+  {
+    "file": "cbc_hex_equilibrium_gpu.py",
+    "comment": "Fused GPU AAH with the tet row kernel gives the exact uniform isotropic flux in 65 groups, which leave a partial group tile",
+    "outfileprefix": "aah_row_equilibrium_tet_partial_fused_gpu",
+    "args": ["sweep_type=\"AAH\"", "-v 1", "tetrahedra=True", "groups=65", "fused=True"],
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "checks": [
+      {"type": "StrCompare", "key": "row-streamed tet kernel for 4-DOF cells"},
+      {"type": "KeyValuePair", "key": "TET_PHI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "TET_PSI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "TET_BALANCE_ERROR=", "goldvalue": 0, "abs_tol": 1e-9}
+    ]
+  },
+  {
+    "file": "cbc_hex_equilibrium_gpu.py",
+    "comment": "Fused GPU AAH with the quad row kernel gives the exact uniform isotropic flux in 7 groups, which share a packed group tile",
+    "outfileprefix": "aah_row_equilibrium_quad_packed_fused_gpu",
+    "args": ["sweep_type=\"AAH\"", "-v 1", "quadrilaterals=True", "groups=7", "fused=True"],
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "checks": [
+      {"type": "StrCompare", "key": "row-streamed quad kernel for 4-DOF cells"},
+      {"type": "KeyValuePair", "key": "QUAD_PHI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "QUAD_PSI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "QUAD_BALANCE_ERROR=", "goldvalue": 0, "abs_tol": 1e-9}
+    ]
+  },
+  {
+    "file": "cbc_hex_equilibrium_gpu.py",
+    "comment": "Fused GPU AAH with the hex row kernel gives the exact uniform isotropic flux in two groupsets of 7 and 13 groups (deterministic sweeps)",
+    "outfileprefix": "aah_row_equilibrium_split_fused_gpu",
+    "args": ["sweep_type=\"AAH\"", "-v 1", "groups=20", "split=7", "deterministic=True", "fused=True"],
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "checks": [
+      {"type": "StrCompare", "key": "row-streamed hex kernel for 8-DOF cells"},
+      {"type": "KeyValuePair", "key": "HEX_PHI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "HEX_PSI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "HEX_BALANCE_ERROR=", "goldvalue": 0, "abs_tol": 1e-9}
+    ]
+  },
+  {
+    "file": "cbc_hex_equilibrium_gpu.py",
+    "comment": "GPU AAH with the hex row kernel gives the exact uniform isotropic flux with a reflecting ymin boundary",
+    "outfileprefix": "aah_row_equilibrium_reflecting_gpu",
+    "args": ["sweep_type=\"AAH\"", "-v 1", "groups=13", "reflecting_boundary=\"ymin\""],
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "checks": [
+      {"type": "StrCompare", "key": "row-streamed hex kernel for 8-DOF cells"},
+      {"type": "KeyValuePair", "key": "HEX_PHI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "HEX_PSI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "HEX_BALANCE_ERROR=", "goldvalue": 0, "abs_tol": 1e-9}
+    ]
+  },
+  {
+    "file": "cbc_row_affine_gpu.py",
+    "comment": "Fused GPU AAH with the hex row kernel gives the exact affine flux in every direction",
+    "outfileprefix": "aah_row_affine_hex_fused_gpu",
+    "args": ["sweep_type=\"AAH\"", "-v 1", "fused=True"],
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "checks": [
+      {"type": "StrCompare", "key": "row-streamed hex kernel for 8-DOF cells"},
+      {"type": "KeyValuePair", "key": "AAH_AFFINE_PHI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "AAH_AFFINE_PSI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "AAH_AFFINE_BALANCE_ERROR=", "goldvalue": 0, "abs_tol": 1e-9}
+    ]
+  },
+  {
+    "file": "cbc_row_affine_gpu.py",
+    "comment": "GPU AAH with the quad row kernel gives the exact affine flux in every direction",
+    "outfileprefix": "aah_row_affine_quad_gpu",
+    "args": ["sweep_type=\"AAH\"", "-v 1", "quadrilaterals=True"],
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "checks": [
+      {"type": "StrCompare", "key": "row-streamed quad kernel for 4-DOF cells"},
+      {"type": "KeyValuePair", "key": "AAH_AFFINE_PHI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "AAH_AFFINE_PSI_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "AAH_AFFINE_BALANCE_ERROR=", "goldvalue": 0, "abs_tol": 1e-9}
+    ]
+  },
+  {
+    "file": "cbc_event_completion.py",
+    "comment": "GPU CBC gives the exact flux and balance on a two-material slab split between two ranks.",
+    "outfileprefix": "cbc_event_completion_gpu",
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "checks": [
+      {"type": "KeyValuePair", "key": "CBC_EVENT_FLUX_ERROR=", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "CBC_EVENT_BALANCE_ERROR=", "goldvalue": 0, "abs_tol": 1e-9}
+    ]
+  },
+  {
     "file": "reed_balance_crichardson.py",
     "comment": "1D LinearBSolver Reed problem with Classic Richardson and balance printout",
     "num_procs": 1,
@@ -2535,6 +2801,12 @@
       },
       {
         "type": "KeyValuePair",
+        "key": "CBC_REFLECTING_NET_LEAKAGE=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-10
+      },
+      {
+        "type": "KeyValuePair",
         "key": "AAH_FUSED_GPU_CPU_MAX_ABS_DIFF=",
         "goldvalue": 0.0,
         "abs_tol": 1.0e-9
@@ -2550,6 +2822,24 @@
         "key": "AAH_FUSED_GPU_CPU_BALANCE_DIFF=",
         "goldvalue": 0.0,
         "abs_tol": 1.0e-9
+      }
+    ]
+  },
+  {
+    "file": "cbcd_reflecting_followers.py",
+    "comment": "Device CBC with 2 sweep workers on a polygon with 33 reflecting followers. Compare with the exact absorber solution.",
+    "requires_gpu": true,
+    "num_procs": 1,
+    "weight_class": "short",
+    "args": [
+      "gpu_cbc_sweep_workers=2"
+    ],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "CBC_REFLECTING_FOLLOWERS_MAX_ERROR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-12
       }
     ]
   },
@@ -2594,6 +2884,23 @@
         "goldvalue": 0.0,
         "abs_tol": 1e-9
       }
+    ]
+  },
+  {
+    "file": "transport_lebedev_reflecting.py",
+    "comment": "GPU CBC with tangent directions on planar mirrors: infinite-medium flux and mirror symmetry",
+    "outfileprefix": "transport_lebedev_reflecting_cbc_gpu",
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": ["use_gpus=True", "sweep_type=\"CBC\""],
+    "checks": [
+      {"type": "KeyValuePair", "key": "LEBEDEV_2D_INFINITE_MEDIUM_MIN=", "goldvalue": 3.25, "rel_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "LEBEDEV_2D_INFINITE_MEDIUM_MAX=", "goldvalue": 3.25, "rel_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "LEBEDEV_3D_INFINITE_MEDIUM_MIN=", "goldvalue": 3.25, "rel_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "LEBEDEV_3D_INFINITE_MEDIUM_MAX=", "goldvalue": 3.25, "rel_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "LEBEDEV_2D_MIRROR_ABSORPTION_REL_DIFF=", "goldvalue": 0.0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "LEBEDEV_2D_MIRROR_PEAK_REL_DIFF=", "goldvalue": 0.0, "abs_tol": 1e-9}
     ]
   },
   {
@@ -3301,6 +3608,34 @@
     ]
   },
   {
+    "file": "transport_fixed_source_verification.py",
+    "comment": "GPU CBC with 3 sweep workers checks PWLD slab convergence, infinite-medium flux, boundary equivalence, and point-source balance.",
+    "outfileprefix": "transport_fixed_source_verification_cbc_gpu_workers3",
+    "num_procs": 2,
+    "requires_gpu": true,
+    "weight_class": "short",
+    "env": {"OPENSN_NUM_THREADS": "4"},
+    "args": [
+      "sweep_type=\"CBC\"",
+      "use_gpus=True",
+      "gpu_cbc_sweep_workers=3"
+    ],
+    "checks": [
+      {"type": "KeyValuePair", "key": "FSV_SLAB_IN_ERR", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "FSV_SLAB_ABS_ERR", "goldvalue": 0, "abs_tol": 5e-06},
+      {"type": "KeyValuePair", "key": "FSV_SLAB_OUT_ERR", "goldvalue": 0, "abs_tol": 5e-05},
+      {"type": "KeyValuePair", "key": "FSV_SLAB_ABS_ORDER", "goldvalue": 2.95, "abs_tol": 0.25},
+      {"type": "KeyValuePair", "key": "FSV_SLAB_OUT_ORDER", "goldvalue": 2.95, "abs_tol": 0.25},
+      {"type": "KeyValuePair", "key": "FSV_ARBITRARY_DIFF", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "FSV_INF_MAX_ERR_1D", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "FSV_INF_MAX_ERR_2D", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "FSV_INF_MAX_ERR_3D", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "FSV_INF_MAX_ERR_2D_AGS", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "FSV_POINT_PROD_ERR", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "FSV_POINT_BALANCE", "goldvalue": 0, "abs_tol": 1e-08}
+    ]
+  },
+  {
     "file": "transport_anisotropic_scattering_verification.py",
     "comment": "P3 anisotropic scattering in a slab vs an independent diamond-difference reference (Richardson-extrapolated), with PWLD order and a 3D reflecting-sides slab matching 1D (CBC sweeps)",
     "outfileprefix": "transport_anisotropic_scattering_verification_cbc",
@@ -3856,6 +4191,69 @@
       "sweep_type=\"AAH\"",
       "use_gpus=True",
       "fused_aao_sweep=True"
+    ],
+    "checks": [
+      {"type": "KeyValuePair", "key": "DETERMINISTIC_PHI_REPEAT_MATCH=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "DETERMINISTIC_LEAKAGE_REPEAT_MATCH=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "DETERMINISTIC_VS_DEFAULT_PHI_REL_DIFF=", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "DETERMINISTIC_VS_DEFAULT_LEAKAGE_REL_DIFF=", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "DETERMINISTIC_RELATIVE_BALANCE=", "goldvalue": 0, "abs_tol": 1e-10}
+    ]
+  },
+  {
+    "file": "deterministic_sweeps.py",
+    "comment": "deterministic_sweeps: 2-rank GPU CBC fixed-source solves with 1 and 4 sweep setup threads agree bitwise, match the default mode to round-off, and conserve particles",
+    "outfileprefix": "deterministic_sweeps_steady_cbc_gpu_setup_threads",
+    "num_procs": 2,
+    "requires_gpu": true,
+    "weight_class": "short",
+    "args": [
+      "case=\"steady\"",
+      "sweep_type=\"CBC\"",
+      "use_gpus=True",
+      "sweep_setup_threads=4"
+    ],
+    "checks": [
+      {"type": "KeyValuePair", "key": "DETERMINISTIC_PHI_REPEAT_MATCH=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "DETERMINISTIC_LEAKAGE_REPEAT_MATCH=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "DETERMINISTIC_VS_DEFAULT_PHI_REL_DIFF=", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "DETERMINISTIC_VS_DEFAULT_LEAKAGE_REL_DIFF=", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "DETERMINISTIC_RELATIVE_BALANCE=", "goldvalue": 0, "abs_tol": 1e-10}
+    ]
+  },
+  {
+    "file": "deterministic_sweeps.py",
+    "comment": "deterministic_sweeps: 2-rank GPU CBC fixed-source solves with 1 and 2 sweep workers agree bitwise, match the default mode with 2 workers to round-off, and conserve particles",
+    "outfileprefix": "deterministic_sweeps_steady_cbc_gpu_workers2",
+    "num_procs": 2,
+    "requires_gpu": true,
+    "weight_class": "short",
+    "args": [
+      "case=\"steady\"",
+      "sweep_type=\"CBC\"",
+      "use_gpus=True",
+      "gpu_cbc_sweep_workers=2"
+    ],
+    "checks": [
+      {"type": "KeyValuePair", "key": "DETERMINISTIC_PHI_REPEAT_MATCH=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "DETERMINISTIC_LEAKAGE_REPEAT_MATCH=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "DETERMINISTIC_VS_DEFAULT_PHI_REL_DIFF=", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "DETERMINISTIC_VS_DEFAULT_LEAKAGE_REL_DIFF=", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "DETERMINISTIC_RELATIVE_BALANCE=", "goldvalue": 0, "abs_tol": 1e-10}
+    ]
+  },
+  {
+    "file": "deterministic_sweeps.py",
+    "comment": "deterministic_sweeps: 4-rank GPU CBC fixed-source solves with 1 and 4 sweep workers agree bitwise, match the default mode with 4 workers to round-off, and conserve particles",
+    "outfileprefix": "deterministic_sweeps_steady_cbc_gpu_workers4",
+    "num_procs": 4,
+    "requires_gpu": true,
+    "weight_class": "intermediate",
+    "args": [
+      "case=\"steady\"",
+      "sweep_type=\"CBC\"",
+      "use_gpus=True",
+      "gpu_cbc_sweep_workers=4"
     ],
     "checks": [
       {"type": "KeyValuePair", "key": "DETERMINISTIC_PHI_REPEAT_MATCH=", "goldvalue": 1, "abs_tol": 0},
@@ -4763,6 +5161,25 @@
   },
   {
     "file": "cbc_distributed_cycle_rejected.py",
+    "outfileprefix": "cbc_cycle_outside_rank_zero_gpu",
+    "comment": "Rank zero has matching local face orientations. Only the finer quadrature has a cycle on ranks one and two.",
+    "num_procs": 3,
+    "weight_class": "short",
+    "requires_gpu": "True",
+    "args": [
+      "use_gpus=True"
+    ],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "CBC_GLOBAL_CYCLE_REJECTED_RANKS=",
+        "goldvalue": 3,
+        "abs_tol": 0
+      }
+    ]
+  },
+  {
+    "file": "cbc_distributed_cycle_rejected.py",
     "comment": "With allow_cycles=False, every rank rejects a cell cycle that crosses the two ranks. Each local cell graph is acyclic.",
     "num_procs": 2,
     "weight_class": "short",
@@ -4789,6 +5206,70 @@
       }
     ],
     "outfileprefix": "cbc_cycle_outside_rank_zero"
+  },
+  {
+    "file": "wgs_aliased_flux_gpu.py",
+    "outfileprefix": "wgs_aliased_flux_gpu_1rank",
+    "comment": "Check the scattering update in the second single-sweep PETSc Richardson solve.",
+    "num_procs": 1,
+    "requires_gpu": true,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "WGS_ALIAS_MAX_ERROR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      }
+    ]
+  },
+  {
+    "file": "wgs_aliased_flux_gpu.py",
+    "outfileprefix": "wgs_aliased_flux_gpu_2rank",
+    "comment": "Check the scattering update in the second single-sweep PETSc Richardson solve.",
+    "num_procs": 2,
+    "requires_gpu": true,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "WGS_ALIAS_MAX_ERROR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      }
+    ]
+  },
+  {
+    "file": "cbc_power_aliased_flux_gpu.py",
+    "outfileprefix": "cbc_power_aliased_flux_gpu_1rank",
+    "comment": "Check conservation on two fixed-work device CBC power iterates.",
+    "num_procs": 1,
+    "requires_gpu": true,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "CBC_POWER_MAX_BALANCE_ERROR=",
+        "goldvalue": 0.0,
+        "abs_tol": 3.637978807091713e-12
+      }
+    ]
+  },
+  {
+    "file": "cbc_power_aliased_flux_gpu.py",
+    "outfileprefix": "cbc_power_aliased_flux_gpu_2rank",
+    "comment": "Check conservation on two fixed-work device CBC power iterates.",
+    "num_procs": 2,
+    "requires_gpu": true,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "CBC_POWER_MAX_BALANCE_ERROR=",
+        "goldvalue": 0.0,
+        "abs_tol": 3.637978807091713e-12
+      }
+    ]
   },
   {
     "file": "cbc_acyclic_modes.py",
@@ -4826,6 +5307,123 @@
       {
         "type": "StrCompare",
         "key": "CBC acyclic modes agree"
+      }
+    ]
+  },
+  {
+    "file": "cbc_acyclic_modes.py",
+    "comment": "GPU CBC with allow_cycles=False and allow_cycles=True agrees with AAH on acyclic cell graphs.",
+    "outfileprefix": "cbc_acyclic_modes_gpu",
+    "num_procs": 4,
+    "requires_gpu": "True",
+    "weight_class": "short",
+    "args": ["-v 1", "use_gpus=True"],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "CBC_ACYCLIC_HEX_MAX_CLOSURE=",
+        "goldvalue": 0.0,
+        "abs_tol": 2e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "CBC_ACYCLIC_HEX_MAX_DIFFERENCE=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "CBC_ACYCLIC_TET_MAX_CLOSURE=",
+        "goldvalue": 0.0,
+        "abs_tol": 2e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "CBC_ACYCLIC_TET_MAX_DIFFERENCE=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "StrCompare",
+        "key": "CBC acyclic modes agree"
+      }
+    ]
+  },
+  {
+    "file": "cbcd_arrival_chain_gpu.py",
+    "comment": "GPU CBC gives the exact flux when local faces reuse a receive range, also after a rebuild and a restart.",
+    "num_procs": 2,
+    "requires_gpu": true,
+    "weight_class": "short",
+    "args": [
+      "gpu_cbc_sweep_workers=2"
+    ],
+    "checks": [
+      {"type": "FloatCompare", "key": "CBCD_CHAIN_ERROR", "wordnum": 3, "gold": 0.0, "abs_tol": 5.0e-10}
+    ]
+  },
+  {
+    "file": "cbc_device_restart.py",
+    "comment": "Compare resumed and rebuilt GPU CBC sweeps with an uninterrupted solve, also with reflecting boundaries.",
+    "num_procs": 2,
+    "requires_gpu": "True",
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "CBC_RESTART_MAX_ERROR=",
+        "goldvalue": 0.0,
+        "abs_tol": 5e-10
+      }
+    ]
+  },
+  {
+    "file": "cbc_device_restart.py",
+    "comment": "Compare resumed and rebuilt sweeps with an uninterrupted solve.",
+    "outfileprefix": "cbc_device_restart_local",
+    "num_procs": 1,
+    "requires_gpu": true,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "CBC_RESTART_MAX_ERROR=",
+        "goldvalue": 0.0,
+        "abs_tol": 5e-10
+      }
+    ]
+  },
+  {
+    "file": "cbc_local_cycle_rejected.py",
+    "comment": "With allow_cycles=False, GPU CBC rejects a cell cycle inside one rank.",
+    "outfileprefix": "cbc_local_cycle_rejected_gpu",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": "True",
+    "args": ["use_gpus=True"],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "CBC_LOCAL_CYCLE_REJECTED=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ]
+  },
+  {
+    "file": "cbc_distributed_cycle_rejected.py",
+    "comment": "With allow_cycles=False, every rank rejects a cell cycle that crosses the two ranks. Each local cell graph is acyclic.",
+    "outfileprefix": "cbc_distributed_cycle_rejected_gpu",
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": "True",
+    "args": ["use_gpus=True"],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "CBC_GLOBAL_CYCLE_REJECTED_RANKS=",
+        "goldvalue": 2,
+        "abs_tol": 0
       }
     ]
   },
@@ -4876,6 +5474,130 @@
         "type": "KeyValuePair",
         "key": "CBC_EQUILIBRIUM_BALANCE=",
         "goldvalue": 0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "cbc_host_cycle_exact.py",
+    "comment": "Check constant and affine flux and particle balance on a cyclic mesh.",
+    "outfileprefix": "cbc_cycle_exact_device_1",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": "True",
+    "args": ["use_gpus=True"],
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "CBC_EXACT_ERROR_0",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 5e-09
+      },
+      {
+        "type": "FloatCompare",
+        "key": "CBC_EXACT_ERROR_1",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 5e-09
+      }
+    ]
+  },
+  {
+    "file": "cbc_host_cycle_exact.py",
+    "comment": "Check constant and affine flux and particle balance on a cyclic mesh.",
+    "outfileprefix": "cbc_cycle_exact_device_2",
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": "True",
+    "args": ["use_gpus=True"],
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "CBC_EXACT_ERROR_0",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 5e-09
+      },
+      {
+        "type": "FloatCompare",
+        "key": "CBC_EXACT_ERROR_1",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 5e-09
+      }
+    ]
+  },
+  {
+    "file": "cbc_host_cycle_exact.py",
+    "comment": "Check constant and affine flux and particle balance on a cyclic mesh.",
+    "outfileprefix": "cbc_cycle_exact_device_4",
+    "num_procs": 4,
+    "weight_class": "short",
+    "requires_gpu": "True",
+    "args": ["use_gpus=True"],
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "CBC_EXACT_ERROR_0",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 5e-09
+      },
+      {
+        "type": "FloatCompare",
+        "key": "CBC_EXACT_ERROR_1",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 5e-09
+      }
+    ]
+  },
+  {
+    "file": "cbc_host_cycle_exact.py",
+    "comment": "Check the affine flux and particle balance after rebuilding with SetXSMap.",
+    "outfileprefix": "cbc_cycle_exact_device_4_rebuild",
+    "num_procs": 4,
+    "weight_class": "short",
+    "requires_gpu": "True",
+    "args": ["use_gpus=True", "multi=True"],
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "CBC_EXACT_ERROR_1",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 5e-09
+      }
+    ]
+  },
+  {
+    "file": "cbc_device_cycle_exact.py",
+    "outfileprefix": "cbc_cycle_exact_device_split",
+    "comment": "Check split ordinary and lagged device messages against an affine solution.",
+    "num_procs": 2,
+    "requires_gpu": "True",
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "CBC_SPLIT_GROUPS",
+        "wordnum": 3,
+        "gold": 48,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "FloatCompare",
+        "key": "CBC_SPLIT_SPATIAL_LAG",
+        "wordnum": 3,
+        "gold": 6144,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "FloatCompare",
+        "key": "CBC_SPLIT_FLUX_ERROR",
+        "wordnum": 3,
+        "gold": 0.0,
         "abs_tol": 1e-10
       }
     ]
@@ -5089,6 +5811,73 @@
         "key": "MIXED_CELL_EQUILIBRIUM_BALANCE=",
         "goldvalue": 0,
         "abs_tol": 1e-11
+      }
+    ]
+  },
+  {
+    "file": "device_source_fixed.py",
+    "comment": "Device AAH with a volumetric source and within- and across-groupset scattering",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": "True",
+    "args": ["use_gpu=True"],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "DEVICE_SOURCE_REFERENCE_ERROR=",
+        "goldvalue": 0.0,
+        "abs_tol": 2e-10
+      }
+    ]
+  },
+  {
+    "file": "device_source_fixed.py",
+    "outfileprefix": "device_source_fixed_fission_cbc",
+    "comment": "GPU CBC with volumetric, scattering and fission sources gives the exact uniform flux",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": ["use_gpu=True", "case=\"fission\"", "sweep=\"CBC\""],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "DEVICE_SOURCE_REFERENCE_ERROR=",
+        "goldvalue": 0.0,
+        "abs_tol": 2e-10
+      }
+    ]
+  },
+  {
+    "file": "device_source_fixed.py",
+    "outfileprefix": "device_source_fixed_point_fused",
+    "comment": "Fused GPU AAH with a point source conserves particles in a cube with one reflecting face",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": ["use_gpu=True", "case=\"point\"", "fused=True"],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "DEVICE_SOURCE_REFERENCE_ERROR=",
+        "goldvalue": 0.0,
+        "abs_tol": 2e-10
+      }
+    ]
+  },
+  {
+    "file": "device_source_fixed.py",
+    "outfileprefix": "device_source_fixed_point_cbc",
+    "comment": "GPU CBC with a point source conserves particles in a cube with one reflecting face",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": ["use_gpu=True", "case=\"point\"", "sweep=\"CBC\""],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "DEVICE_SOURCE_REFERENCE_ERROR=",
+        "goldvalue": 0.0,
+        "abs_tol": 2e-10
       }
     ]
   },

@@ -6,6 +6,7 @@
 #pragma once
 
 #include <cstddef>      // std::size_t
+#include <cstdint>      // std::uint32_t
 #include <type_traits>  // std::is_trivially_copyable_v, std::remove_cvref_t
 #include <utility>      // std::move
 
@@ -43,9 +44,11 @@ namespace caribou {
  * @endcode
  * @tparam Kernel Pointer to the kernel entry point. The kernel takes caribou::Index as its first argument, followed by
  * trivially-copyable user arguments.
+ * @tparam SubGroupSize Sub-group size that the kernel requires, or zero for no requirement. Check it first with
+ * caribou::supports_sub_group_size. CUDA and HIP do not use the value: the warp (wavefront) size of the device applies.
  */
-template <auto Kernel>
-class KernelLauncher : public impl::KernelLauncher<Kernel> {
+template <auto Kernel, std::uint32_t SubGroupSize = 0>
+class KernelLauncher : public impl::KernelLauncher<Kernel, SubGroupSize> {
   public:
     /**
      * @brief Construct a launcher with a fixed execution configuration.
@@ -58,7 +61,7 @@ class KernelLauncher : public impl::KernelLauncher<Kernel> {
      */
     KernelLauncher(const Dim3 & grid, const Dim3 & block, std::size_t dynamic_shared_mem = 0,
                    Stream stream = Stream::get_null_stream()) :
-    impl::KernelLauncher<Kernel>(dynamic_shared_mem, std::move(stream)) {
+    impl::KernelLauncher<Kernel, SubGroupSize>(dynamic_shared_mem, std::move(stream)) {
         this->set_grid_block(grid, block);
     }
 
@@ -74,6 +77,18 @@ class KernelLauncher : public impl::KernelLauncher<Kernel> {
     }
 
     /**
+     * @brief Launch the bound kernel and throw if the submission fails.
+     * @details Synchronize the stream to report errors during execution.
+     */
+    template <typename... Args>
+    requires(std::is_trivially_copyable_v<std::remove_cvref_t<Args>> && ...)
+    void launch_checked(const Args &... args) const {
+        impl::check_last_launch();
+        this->launch(args...);
+        impl::check_last_launch();
+    }
+
+    /**
      * @brief Update the launch grid and block dimensions.
      * @param grid Grid dimensions (number of blocks) in CUDA/HIP ordering.
      * @param block Block dimensions in CUDA/HIP ordering.
@@ -82,7 +97,7 @@ class KernelLauncher : public impl::KernelLauncher<Kernel> {
 
     /**
      * @brief Set the dynamic shared-memory size used for subsequent launches.
-     * @note For SYCL, nonzero dynamic shared memory is mapped to a ``sycl::local_accessor<char, 1>``.
+     * @note For SYCL, nonzero dynamic shared memory is mapped to a ``sycl::local_accessor`` of 16-byte aligned elements.
      */
     void set_shared_mem(std::size_t dynamic_shared_mem) { this->dynamic_shared_mem_ = dynamic_shared_mem; }
 };

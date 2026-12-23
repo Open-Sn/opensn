@@ -77,6 +77,13 @@ PsiLocalStorage::Configure(const Mesh& grid,
     std::size_t num_directions = 0;
     for (const auto& angle_set : layout.angle_sets)
       num_directions += angle_set.size();
+    constexpr auto max_values = std::numeric_limits<std::size_t>::max() / sizeof(double);
+    const auto num_nodes = cell_offsets.back();
+    if (layout.num_groups != 0 and num_directions > max_values / layout.num_groups)
+      throw std::length_error("PsiLocalStorage: the groupset stride exceeds the allocation limit.");
+    strides[gs] = num_directions * layout.num_groups;
+    if (strides[gs] != 0 and num_nodes > max_values / strides[gs])
+      throw std::length_error("PsiLocalStorage: angular flux exceeds the allocation limit.");
     auto& offsets = angle_offsets[gs];
     offsets.assign(num_directions, std::numeric_limits<std::uint64_t>::max());
     std::uint64_t position = 0;
@@ -89,7 +96,6 @@ PsiLocalStorage::Configure(const Mesh& grid,
                                " do not hold each of their directions exactly once.");
         offsets[direction] = position++ * layout.num_groups;
       }
-    strides[gs] = num_directions * layout.num_groups;
   }
 
   // Keep the values of allocated groupsets whose layout changes, in nodal order.
@@ -138,11 +144,59 @@ PsiLocalStorage::CopyFrom(const PsiLocalStorage& other, std::size_t groupset_id)
   {
     const auto size = Size(groupset_id);
     if (size > 0)
-      std::memcpy(HostData(groupset_id), other.HostData(groupset_id), size * sizeof(double));
+      std::memcpy(
+        HostDataForOverwrite(groupset_id), other.HostData(groupset_id), size * sizeof(double));
     HostValuesChanged(groupset_id);
   }
   else
     SetNodalVector(groupset_id, other.GetNodalVector(groupset_id));
+}
+
+bool
+PsiLocalStorage::HasSameUnknownsAs(const PsiLocalStorage& other) const
+{
+  if (cell_offsets_ != other.cell_offsets_ or layouts_.size() != other.layouts_.size())
+    return false;
+  for (std::size_t gs = 0; gs < layouts_.size(); ++gs)
+    if (IsAllocated(gs) != other.IsAllocated(gs) or
+        layouts_[gs].num_groups != other.layouts_[gs].num_groups or
+        angle_offsets_[gs].size() != other.angle_offsets_[gs].size())
+      return false;
+  return true;
+}
+
+void
+PsiLocalStorage::FormBDF2StartingState(PsiLocalStorage& history,
+                                       std::size_t groupset_id,
+                                       double weight)
+{
+  if (not IsAllocated(groupset_id) or Size(groupset_id) == 0)
+    return;
+  OpenSnInvalidArgumentIf(&history == this or not HasSameUnknownsAs(history),
+                          "BDF2 history of groupset " + std::to_string(groupset_id) +
+                            " must be a separate store with the same unknowns.");
+  if (FormBDF2StartingStateOnDevice(history, groupset_id, weight))
+    return;
+
+  const auto num_groups = layouts_[groupset_id].num_groups;
+  const auto num_directions = angle_offsets_[groupset_id].size();
+  double* current_values = HostData(groupset_id);
+  double* history_values = history.HostData(groupset_id);
+  for (std::uint32_t c = 0; c + 1 < cell_offsets_.size(); ++c)
+    for (std::uint32_t i = 0; i < GetCellNumNodes(c); ++i)
+      for (std::uint32_t d = 0; d < num_directions; ++d)
+        for (unsigned int g = 0; g < num_groups; ++g)
+        {
+          auto& current = current_values[Index(c, d, groupset_id, g, i)];
+          auto& previous = history_values[history.Index(c, d, groupset_id, g, i)];
+          const double former = current;
+          if (weight != 0.0)
+            current = (1.0 + weight) * former - weight * previous;
+          previous = former;
+        }
+  if (weight != 0.0)
+    HostValuesChanged(groupset_id);
+  history.HostValuesChanged(groupset_id);
 }
 
 std::vector<double>
@@ -181,7 +235,7 @@ PsiLocalStorage::SetNodalVector(std::size_t groupset_id, const std::vector<doubl
   const auto& layout = layouts_.at(groupset_id);
   const auto num_groups = layout.num_groups;
   const auto num_directions = angle_offsets_[groupset_id].size();
-  double* data = HostData(groupset_id);
+  double* data = HostDataForOverwrite(groupset_id);
   std::size_t n = 0;
   for (std::uint32_t c = 0; c + 1 < cell_offsets_.size(); ++c)
     for (std::uint32_t i = 0; i < GetCellNumNodes(c); ++i)

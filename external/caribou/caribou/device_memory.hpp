@@ -6,10 +6,9 @@
 #pragma once
 
 #include <atomic>   // std::atomic
-#include <cassert>  // assert
 #include <cstdint>  // std::uint64_t
 #include <limits>   // std::numeric_limits
-#include <new>      // std::bad_alloc
+#include <new>      // std::bad_array_new_length
 #include <utility>  // std::exchange
 
 #include <cstddef>
@@ -17,121 +16,18 @@
 
 namespace caribou::impl {
 
-/**
- * @brief Counter of requested live device bytes and their high-water mark across host threads.
- * @details Reserve the bytes before the backend call. Release them after the free or after a failed allocation. A
- * successful allocation commits the reserved total that its reservation saw. The peak is then an upper bound on the
- * live requested bytes, also when backend calls on different threads overlap.
- *
- * All members are thread safe. The operations use relaxed atomics. Synchronize the allocating and freeing host
- * threads with the reader before reading the tracked live count. The peak can include overlapping reservations,
- * including a reservation that later fails.
- *
- * A reservation that would overflow the count fails with ``std::bad_alloc``. The release method clamps the count at 0
- * if it gets more bytes than are live. Debug builds assert on this underflow.
- */
-class DeviceMemoryUsage {
-  public:
-    /**
-     * @brief Add bytes to the live count before a backend allocation.
-     * @details If the sum cannot be represented, ``std::bad_alloc`` is thrown and the live count does not change.
-     * @param bytes Number of bytes that the allocation requests.
-     * @return Live count after this reservation. Give it to commit if the allocation succeeds.
-     */
-    [[nodiscard]]
-    std::uint64_t reserve(std::uint64_t bytes) {
-        constexpr auto max_bytes = std::numeric_limits<std::uint64_t>::max();
-        auto live = live_.load(std::memory_order_relaxed);
-        std::uint64_t total = 0;
-        do {
-            if (bytes > max_bytes - live) {
-                throw std::bad_alloc();
-            }
-            total = live + bytes;
-        } while (!live_.compare_exchange_weak(live, total, std::memory_order_relaxed));
-        return total;
-    }
-
-    /**
-     * @brief Record the live count of a successful allocation in the peak.
-     * @param reserved_total Value that reserve returned for this allocation.
-     */
-    void commit(std::uint64_t reserved_total) noexcept {
-        auto peak = peak_.load(std::memory_order_relaxed);
-        while (reserved_total > peak && !peak_.compare_exchange_weak(peak, reserved_total, std::memory_order_relaxed)) {
-        }
-    }
-
-    /**
-     * @brief Remove bytes from the live count after a free or a failed allocation.
-     * @details The live count does not go below 0. Debug builds assert when @p bytes is larger than the live count.
-     * @param bytes Number of bytes that a matching reserve added.
-     */
-    void release(std::uint64_t bytes) noexcept {
-        auto live = live_.load(std::memory_order_relaxed);
-        std::uint64_t remaining = 0;
-        do {
-            assert(bytes <= live && "device memory count released more bytes than are live");
-            remaining = bytes > live ? 0 : live - bytes;
-        } while (!live_.compare_exchange_weak(live, remaining, std::memory_order_relaxed));
-    }
-
-    /**
-     * @brief Get the high-water mark of the committed live counts, in bytes.
-     * @details The value is an upper bound on the peak live requested bytes only after every allocating thread
-     * synchronizes with the calling thread.
-     */
-    std::uint64_t peak_bytes() const noexcept { return peak_.load(std::memory_order_relaxed); }
-
-    /**
-     * @brief Get the live count, in bytes.
-     * @details The value is exact only after every thread that reserves or releases bytes synchronizes with the calling
-     * thread.
-     */
-    std::uint64_t live_bytes() const noexcept { return live_.load(std::memory_order_relaxed); }
-
-  private:
-    /** @brief Requested bytes that reservations or allocations hold now.*/
-    std::atomic<std::uint64_t> live_{0};
-    /** @brief Largest live count that a successful allocation committed.*/
-    std::atomic<std::uint64_t> peak_{0};
-};
-
-/** @brief Device memory counter of this process, which caribou::DeviceMemory updates.*/
-inline constinit DeviceMemoryUsage device_memory_usage;
-
-/** @brief Guard that removes a reservation if the backend allocation fails.*/
-class MemoryReservationGuard {
-  public:
-    explicit MemoryReservationGuard(std::uint64_t bytes) :
-    bytes_(bytes), reserved_total_(device_memory_usage.reserve(bytes)) {}
-    MemoryReservationGuard(const MemoryReservationGuard &) = delete;
-    MemoryReservationGuard & operator=(const MemoryReservationGuard &) = delete;
-
-    ~MemoryReservationGuard() {
-        if (bytes_ != 0) {
-            device_memory_usage.release(bytes_);
-        }
-    }
-
-    /** @brief Commit a successful allocation and return its byte count.*/
-    std::uint64_t commit() noexcept {
-        device_memory_usage.commit(reserved_total_);
-        return std::exchange(bytes_, 0);
-    }
-
-  private:
-    std::uint64_t bytes_;
-    std::uint64_t reserved_total_;
-};
+/** @brief Requested device bytes of the live and in-flight allocations of this process.*/
+inline constinit std::atomic<std::uint64_t> live_device_bytes{0};
+/** @brief Largest live count that a successful allocation saw.*/
+inline constinit std::atomic<std::uint64_t> peak_device_bytes{0};
 
 }  // namespace caribou::impl
 
 namespace caribou {
 
-/** @brief Live and peak requested bytes of one counter.*/
+/** @brief Live and peak requested bytes.*/
 struct MemoryUsage {
-    /** @brief Tracked requested bytes, including in-flight reservations.*/
+    /** @brief Tracked requested bytes, including allocations in progress.*/
     std::uint64_t live_bytes = 0;
     /** @brief Upper bound on the peak of tracked device allocations.*/
     std::uint64_t peak_bytes = 0;
@@ -143,14 +39,13 @@ struct MemoryUsage {
  * the call. Synchronizing a GPU stream does not synchronize the host threads.
  * @return Live and peak tracked bytes of caribou::DeviceMemory allocations.
  */
-inline MemoryUsage get_device_memory_usage(void) noexcept {
-    return {impl::device_memory_usage.live_bytes(), impl::device_memory_usage.peak_bytes()};
-}
+inline MemoryUsage get_device_memory_usage(void) noexcept { return {impl::live_device_bytes, impl::peak_device_bytes}; }
 
 }  // namespace caribou
 
 #if defined(__NVCC__) || defined(__HIPCC__) || (defined(SYCL_LANGUAGE_VERSION) && defined(__INTEL_LLVM_COMPILER))
     #include "caribou/backend.hpp"
+    #include "caribou/stream.hpp"
     #include BACKEND(device_memory.hpp)
 
 namespace caribou::impl {
@@ -191,11 +86,7 @@ class DeviceMemoryDeleter {
     }
 
     /** @brief Remove this allocation from the device memory count of the process.*/
-    void release_bytes() const noexcept {
-        if (tracked_bytes != 0) {
-            impl::device_memory_usage.release(tracked_bytes);
-        }
-    }
+    void release_bytes() const noexcept { impl::live_device_bytes.fetch_sub(tracked_bytes, std::memory_order_relaxed); }
 
     /** @brief Number of bytes that this deleter removes from the device memory count.*/
     std::uint64_t tracked_bytes = 0;
@@ -294,12 +185,22 @@ class DeviceMemory {
         std::swap(size_, other.size_);
     }
 
-    /** @brief Zero-fill device memory with zeros.*/
-    void zero_fill(void) {
-        if (size_) {
-            impl::memset_device<T>(this->get(), size_);
+    /** @brief Zero-fill a device range on the given stream.*/
+    static void zero_fill(T * ptr, std::size_t count, Stream & stream) {
+        if (count) {
+            impl::memset_device(ptr, impl::checked_byte_count<T>(count), impl::get_handle(stream));
         }
     }
+
+    /** @brief Zero-fill a device range and wait for completion.*/
+    static void zero_fill(T * ptr, std::size_t count) {
+        if (count) {
+            impl::memset_device(ptr, count);
+        }
+    }
+
+    /** @brief Zero-fill device memory with zeros.*/
+    void zero_fill(void) { zero_fill(this->get(), size_); }
     /// @}
 
   private:
@@ -311,12 +212,21 @@ class DeviceMemory {
         if (n == 0) {
             return {nullptr, DeviceMemoryDeleter<T>()};
         }
-        impl::MemoryReservationGuard guard(impl::checked_byte_count<T>(n));
-        T * ptr = impl::malloc_device<T>(n);
-        if (!ptr) {
-            throw std::bad_alloc();
+        const std::uint64_t bytes = impl::checked_byte_count<T>(n);
+        // Count the bytes before the backend call. The peak is then an upper bound also when threads allocate at the
+        // same time.
+        const auto live = impl::live_device_bytes.fetch_add(bytes, std::memory_order_relaxed) + bytes;
+        T * ptr = nullptr;
+        try {
+            ptr = impl::malloc_device<T>(n);
+        } catch (...) {
+            impl::live_device_bytes.fetch_sub(bytes, std::memory_order_relaxed);
+            throw;
         }
-        return {ptr, DeviceMemoryDeleter<T>(guard.commit())};
+        auto peak = impl::peak_device_bytes.load(std::memory_order_relaxed);
+        while (live > peak && !impl::peak_device_bytes.compare_exchange_weak(peak, live, std::memory_order_relaxed)) {
+        }
+        return {ptr, DeviceMemoryDeleter<T>(bytes)};
     }
 
     MemoryPtr<T> memory_;

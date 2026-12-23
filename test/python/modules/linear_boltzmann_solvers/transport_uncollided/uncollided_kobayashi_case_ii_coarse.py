@@ -1,16 +1,21 @@
 #!/usr/bin/env python3
-"""Long Kobayashi case-ii regression on the coarse tetrahedral mesh."""
+"""Kobayashi case II on the coarse tetrahedral mesh."""
+
+# The gold point fluxes are the host AAH result on this mesh. They detect changes and differences
+# between sweeps, not the error of the coarse mesh against the published benchmark.
 
 from uncollided_kobayashi_utils import print_point_values, rank, run_kobayashi_case
 
 
 if __name__ == "__main__":
+    use_gpu = globals().get("use_gpu", False)
     result = run_kobayashi_case(
         "kobayashi_dog_leg.msh",
         "ii",
         "uncollided_kobayashi_coarse.h5",
         "uncollided_kobayashi_case_ii_coarse.csv",
-        require_existing_uncollided=True,
+        require_existing_uncollided=not use_gpu,
+        use_gpu=use_gpu,
     )
 
     if rank == 0:

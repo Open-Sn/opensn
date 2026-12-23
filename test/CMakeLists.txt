@@ -24,12 +24,23 @@ target_link_libraries(opensn-unit
     GTest::gtest_main
 )
 if(OPENSN_WITH_GPU)
-  set_property(SOURCE unit/main.cc APPEND PROPERTY COMPILE_DEFINITIONS __OPENSN_WITH_GPU__)
+  set_property(SOURCE unit/main.cc unit/modules/linear_boltzmann_solvers/psi_local_storage_test.cc
+    APPEND PROPERTY COMPILE_DEFINITIONS __OPENSN_WITH_GPU__)
+  set(arrival_test unit/modules/linear_boltzmann_solvers/cbcd_arrival_chain_test.cu)
   set(DEVICE_TESTS
     unit/caribou_test.cu
-    unit/modules/linear_boltzmann_solvers/mesh_carrier_layout_test.cu)
+    unit/linear_boltzmann_solver/fixed_source_transfer_test.cu
+    unit/modules/linear_boltzmann_solvers/aahd_delayed_bank_test.cu
+    unit/modules/linear_boltzmann_solvers/cbcd_angle_set_test.cu
+    ${arrival_test}
+    unit/modules/linear_boltzmann_solvers/mesh_carrier_layout_test.cu
+    unit/modules/linear_boltzmann_solvers/row_tile_test.cu)
   target_sources(opensn-unit PRIVATE ${DEVICE_TESTS})
   target_link_libraries(opensn-unit PRIVATE libcaribou)
+  if(OPENSN_USE_GPU_AWARE_MPI)
+    set_property(SOURCE ${arrival_test} APPEND PROPERTY COMPILE_DEFINITIONS
+      __OPENSN_USE_GPU_AWARE_MPI__)
+  endif()
   if(OPENSN_WITH_CUDA)
     set_source_files_properties(${DEVICE_TESTS} PROPERTIES LANGUAGE CUDA)
     target_compile_features(opensn-unit PRIVATE cuda_std_20)

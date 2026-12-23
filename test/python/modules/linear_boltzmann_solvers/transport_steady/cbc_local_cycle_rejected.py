@@ -43,6 +43,7 @@ if __name__ == "__main__":
             }],
             xs_map=[{"block_ids": [0], "xs": xs}],
             sweep_type="CBC",
+            use_gpus=globals().get("use_gpus", False),
         )
     except ValueError as error:
         if not str(error).startswith(

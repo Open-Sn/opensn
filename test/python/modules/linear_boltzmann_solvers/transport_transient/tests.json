@@ -276,6 +276,42 @@
   },
   {
     "file": "transient_3d_mixed_time_dependent_bcs.py",
+    "comment": "3D mixed time-dependent boundary conditions on GPUs (CBC)",
+    "outfileprefix": "transient_3d_mixed_time_dependent_bcs_cbcd",
+    "num_procs": 4,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "use_gpus=True",
+      "sweep_type=\"CBC\"",
+      "gpu_cbc_sweep_workers=4"
+    ],
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "TD_MIXED_3D_MAX_PHI",
+        "wordnum": 1,
+        "gold": 0.08186206556045,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "FloatCompare",
+        "key": "TD_MIXED_3D_BALANCE",
+        "wordnum": 1,
+        "gold": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "FloatCompare",
+        "key": "TD_MIXED_3D_PSI_MOMENT_ERR",
+        "wordnum": 1,
+        "gold": 0.0,
+        "abs_tol": 1e-12
+      }
+    ]
+  },
+  {
+    "file": "transient_3d_mixed_time_dependent_bcs.py",
     "comment": "3D mixed time-dependent boundary conditions",
     "num_procs": 4,
     "checks": [
@@ -2211,6 +2247,154 @@
     ]
   },
   {
+    "file": "transient_cbcd_multigroup_exact.py",
+    "comment": "GPU CBC transient of a two-group reflecting slab follows the exact theta recurrence (one rank)",
+    "outfileprefix": "cbcd_transient_exact_serial",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "CBCD_TRANSIENT_PHI_ERROR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-11
+      },
+      {
+        "type": "FloatCompare",
+        "key": "CBCD_TRANSIENT_PSI_ERROR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-11
+      },
+      {
+        "type": "FloatCompare",
+        "key": "CBCD_TRANSIENT_BALANCE_ERROR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-11
+      }
+    ]
+  },
+  {
+    "file": "transient_cbcd_multigroup_exact.py",
+    "comment": "GPU CBC transient of a two-group reflecting slab follows the exact theta recurrence (two ranks, 4 sweep workers)",
+    "outfileprefix": "cbcd_transient_exact_workers",
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "gpu_cbc_sweep_workers=4"
+    ],
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "CBCD_TRANSIENT_PHI_ERROR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-11
+      },
+      {
+        "type": "FloatCompare",
+        "key": "CBCD_TRANSIENT_PSI_ERROR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-11
+      },
+      {
+        "type": "FloatCompare",
+        "key": "CBCD_TRANSIENT_BALANCE_ERROR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-11
+      }
+    ]
+  },
+  {
+    "file": "transient_cbcd_multigroup_exact.py",
+    "comment": "GPU CBC transient of a two-group reflecting slab follows the exact theta recurrence (two ranks, 4 sweep workers, deterministic sweeps)",
+    "outfileprefix": "cbcd_transient_exact_deterministic",
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "gpu_cbc_sweep_workers=4",
+      "deterministic_sweeps=True"
+    ],
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "CBCD_TRANSIENT_PHI_ERROR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-11
+      },
+      {
+        "type": "FloatCompare",
+        "key": "CBCD_TRANSIENT_PSI_ERROR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-11
+      },
+      {
+        "type": "FloatCompare",
+        "key": "CBCD_TRANSIENT_BALANCE_ERROR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-11
+      }
+    ]
+  },
+  {
+    "file": "transient_device_precursor_source.py",
+    "comment": "Check the device GMRES precursor source against the exact theta recurrence",
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "DEVICE_PRECURSOR_SOURCE_ERROR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-11
+      },
+      {
+        "type": "FloatCompare",
+        "key": "DEVICE_PRECURSOR_BALANCE_ERROR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-11
+      }
+    ]
+  },
+  {
+    "file": "transient_device_precursor_source.py",
+    "outfileprefix": "transient_cbcd_precursor_source",
+    "comment": "Check device CBC precursor production and inventory decay",
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": ["sweep_type=\"CBC\""],
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "DEVICE_PRECURSOR_SOURCE_ERROR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-11
+      },
+      {
+        "type": "FloatCompare",
+        "key": "DEVICE_PRECURSOR_BALANCE_ERROR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-11
+      }
+    ]
+  },
+  {
     "file": "transient_theta_infinite_medium_exact.py",
     "comment": "Exact theta-scheme recurrence (theta = 1, 1/2, 0.7) for a fissile infinite medium with two precursor families and a ramp source, AAH and CBC, plus the discrete balance identity; compute_balance=True prints the theta-centered timestep balance after each Execute() step",
     "num_procs": 2,
@@ -2281,7 +2465,7 @@
   },
   {
     "file": "transient_reconstructed_keigen_restart.py",
-    "comment": "Angular flux reconstructed on the host from a steady state drives GPU transient sweeps (AAH) that follow the exact recurrence",
+    "comment": "Angular flux reconstructed on the host from a steady state drives GPU transient sweeps (AAH and CBC) that follow the exact recurrence",
     "outfileprefix": "transient_reconstructed_keigen_restart_gpu",
     "num_procs": 2,
     "requires_gpu": true,
@@ -2483,6 +2667,105 @@
         "key": "LEAK_TD_MIXED_REJECTED=",
         "goldvalue": 1,
         "abs_tol": 0
+      }
+    ]
+  },
+  {
+    "file": "transient_leakage_theta.py",
+    "outfileprefix": "cbcd_transient_leakage_theta",
+    "comment": "Device CBC: ComputeLeakage after a Crank-Nicolson step uses the boundary inflow of its sweeps at t^(n+theta) and rejects a mixed angular flux",
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "use_gpus=True",
+      "sweep_type=\"CBC\""
+    ],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "LEAK_TD_CN_XMIN_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-9
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "LEAK_TD_CN_OPEN_BALANCE_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-9
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "LEAK_TD_CN_REFLECTING_OVER_INFLOW=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-9
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "LEAK_TD_BE_OPEN_BALANCE_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-9
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "LEAK_TD_BE_REFLECTING_OVER_INFLOW=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-9
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "LEAK_TD_MIXED_REJECTED=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      }
+    ]
+  },
+  {
+    "file": "transient_end_of_step_failure.py",
+    "outfileprefix": "cbcd_transient_end_of_step_failure",
+    "comment": "Check device CBC failure recovery before and during angular-flux publication",
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "use_gpus=True",
+      "sweep_type=\"CBC\""
+    ],
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "BUILDS_PER_STEP",
+        "wordnum": 1,
+        "gold": 4,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "FloatCompare",
+        "key": "BUILDS_PER_STEP",
+        "wordnum": 2,
+        "gold": 4,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "FloatCompare",
+        "key": "SOLVE_FAILURE_PHI_DIFF",
+        "wordnum": 1,
+        "gold": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "FloatCompare",
+        "key": "RECOVERED_PHI_DIFF",
+        "wordnum": 1,
+        "gold": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "FloatCompare",
+        "key": "END_OF_STEP_FAILURE_PASS",
+        "wordnum": 1,
+        "gold": 1,
+        "abs_tol": 1e-12
       }
     ]
   },
@@ -2849,6 +3132,124 @@
     ]
   },
   {
+    "file": "transient_bdf2_infinite_medium.py",
+    "comment": "GPU BDF2 in a reflecting slab matches the variable-step infinite-medium recurrence, closes the balance and converges at second order in a pure absorber",
+    "outfileprefix": "transient_bdf2_infinite_medium_gpu",
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": ["use_gpus=True"],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "BDF2_INF_RECURRENCE_MAX_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "BDF2_INF_EXECUTE_MAX_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "BDF2_INF_FAILED_STEP_MAX_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "BDF2_INF_FAILED_STEP_RAISED=",
+        "goldvalue": 1.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "BDF2_INF_BALANCE_MAX_REL_RESIDUAL=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "BDF2_INF_BALANCE_MAX_INITIAL_MISMATCH=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "BDF2_INF_ORDER_MIN=",
+        "goldvalue": 2.0,
+        "abs_tol": 0.1
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "BDF2_INF_REJECTED=",
+        "goldvalue": 1.0,
+        "abs_tol": 1e-12
+      }
+    ]
+  },
+  {
+    "file": "transient_bdf2_infinite_medium.py",
+    "comment": "GPU CBC with BDF2 in a reflecting slab matches the variable-step infinite-medium recurrence, closes the balance and converges at second order in a pure absorber",
+    "outfileprefix": "transient_bdf2_infinite_medium_cbc_gpu",
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": ["use_gpus=True", "sweep_type=\"CBC\""],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "BDF2_INF_RECURRENCE_MAX_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "BDF2_INF_EXECUTE_MAX_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "BDF2_INF_FAILED_STEP_MAX_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "BDF2_INF_FAILED_STEP_RAISED=",
+        "goldvalue": 1.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "BDF2_INF_BALANCE_MAX_REL_RESIDUAL=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "BDF2_INF_BALANCE_MAX_INITIAL_MISMATCH=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "BDF2_INF_ORDER_MIN=",
+        "goldvalue": 2.0,
+        "abs_tol": 0.1
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "BDF2_INF_REJECTED=",
+        "goldvalue": 1.0,
+        "abs_tol": 1e-12
+      }
+    ]
+  },
+  {
     "file": "transient_bdf2_slab_convergence.py",
     "outfileprefix": "transient_bdf2_slab_convergence_aah",
     "comment": "BDF2 converges at second order in time in a heterogeneous slab with leakage, and its balance closes (AAH)",
@@ -2916,6 +3317,64 @@
   },
   {
     "file": "transient_bdf2_restart.py",
+    "comment": "A GPU BDF2 transient with precursors resumed from restart data after a shortened step reproduces the uninterrupted transient, also when the steps after a much shorter last step double back to dt, and a theta solver rejects the BDF2 restart data",
+    "num_procs": 2,
+    "outfileprefix": "transient_bdf2_restart_gpu",
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": ["use_gpus=True"],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "BDF2_RESTART_MAX_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "BDF2_RESTART_SHORT_STEP_MAX_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "BDF2_RESTART_SCHEME_MISMATCH_REJECTED=",
+        "goldvalue": 1.0,
+        "abs_tol": 1e-12
+      }
+    ]
+  },
+  {
+    "file": "transient_bdf2_restart.py",
+    "comment": "A device CBC BDF2 transient with precursors resumed from restart data after a shortened step reproduces the uninterrupted transient, also when the steps after a much shorter last step double back to dt, and a theta solver rejects the BDF2 restart data",
+    "num_procs": 2,
+    "outfileprefix": "transient_bdf2_restart_gpu_cbc",
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": ["use_gpus=True", "sweep_type=\"CBC\""],
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "BDF2_RESTART_MAX_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "BDF2_RESTART_SHORT_STEP_MAX_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "BDF2_RESTART_SCHEME_MISMATCH_REJECTED=",
+        "goldvalue": 1.0,
+        "abs_tol": 1e-12
+      }
+    ]
+  },
+  {
+    "file": "transient_bdf2_restart.py",
     "comment": "A BDF2 transient with precursors resumed from restart data after a shortened step reproduces the uninterrupted transient, also when the steps after a much shorter last step double back to dt, and a theta solver rejects the BDF2 restart data",
     "num_procs": 2,
     "checks": [
@@ -2974,6 +3433,41 @@
         "key": "RestartHarmonicsOK=",
         "goldvalue": 1.0,
         "abs_tol": 0.0
+      }
+    ]
+  },
+  {
+    "file": "cbc_spatial_restart.py",
+    "comment": "Check a GPU CBC transient restart with two groupsets on a mesh with a cell cycle.",
+    "outfileprefix": "cbcd_transient_spatial_restart",
+    "num_procs": 2,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "use_gpus=True",
+      "gpu_cbc_sweep_workers=4"
+    ],
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "CBC_SPATIAL_RESTART_LOAD_ERROR",
+        "wordnum": 3,
+        "gold": 0,
+        "abs_tol": 0
+      },
+      {
+        "type": "FloatCompare",
+        "key": "CBC_SPATIAL_RESTART_RESUME_ERROR",
+        "wordnum": 3,
+        "gold": 0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "CBC_SPATIAL_RESTART_EXACT_ERROR",
+        "wordnum": 3,
+        "gold": 0,
+        "abs_tol": 1e-10
       }
     ]
   },
@@ -3144,6 +3638,926 @@
         "wordnum": 3,
         "gold": 0.0,
         "abs_tol": 2e-10
+      }
+    ]
+  },
+  {
+    "file": "transient_hex_row_theta.py",
+    "comment": "GPU AAH with the hex row kernel follows the exact theta recurrence on reflecting hexahedra",
+    "outfileprefix": "transient_hex_row_theta_aah",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": ["sweep_type=\"AAH\""],
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "row-streamed hex kernel for 8-DOF cells"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "TD_HEX_ROW_PHI_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "TD_HEX_ROW_PSI_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "TD_HEX_ROW_BALANCE_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "transient_hex_row_theta.py",
+    "comment": "Fused GPU AAH with the hex row kernel follows the exact theta recurrence on reflecting hexahedra",
+    "outfileprefix": "transient_hex_row_theta_aah_fused",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": ["sweep_type=\"AAH\"", "fused_aao_sweep=True"],
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "row-streamed hex kernel for 8-DOF cells"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "TD_HEX_ROW_PHI_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "TD_HEX_ROW_PSI_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "TD_HEX_ROW_BALANCE_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "transient_hex_row_theta.py",
+    "comment": "GPU CBC with the hex row kernel follows the exact theta recurrence on reflecting hexahedra",
+    "outfileprefix": "transient_hex_row_theta_cbc",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": ["sweep_type=\"CBC\""],
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "row-streamed hex kernel for 8-DOF cells"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "TD_HEX_ROW_PHI_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "TD_HEX_ROW_PSI_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "TD_HEX_ROW_BALANCE_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "gpu_row_shapes.py",
+    "comment": "GPU AAH with the triangle row kernel in a steady state: exact uniform flux, and nodal fluxes of a localized source against host AAH",
+    "outfileprefix": "gpu_row_triangle_aah_steady",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "shape=\"triangle\"",
+      "sweep_type=\"AAH\"",
+      "transient=False",
+      "groups=64"
+    ],
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "row-streamed triangle kernel for 3-DOF cells"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_64",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_63",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "gpu_row_shapes.py",
+    "comment": "GPU AAH with the triangle row kernel in one theta step: exact uniform flux, and nodal fluxes of a localized source against host AAH",
+    "outfileprefix": "gpu_row_triangle_aah_theta",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "shape=\"triangle\"",
+      "sweep_type=\"AAH\"",
+      "transient=True",
+      "groups=63"
+    ],
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "row-streamed triangle kernel for 3-DOF cells"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_64",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_63",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "gpu_row_shapes.py",
+    "comment": "Fused GPU AAH with the triangle row kernel in a steady state: exact uniform flux, and nodal fluxes of a localized source against host AAH",
+    "outfileprefix": "gpu_row_triangle_aah_fused_steady",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "shape=\"triangle\"",
+      "sweep_type=\"AAH\"",
+      "transient=False",
+      "groups=64",
+      "fused_aao_sweep=True"
+    ],
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "row-streamed triangle kernel for 3-DOF cells"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_64",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_63",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "gpu_row_shapes.py",
+    "comment": "Fused GPU AAH with the triangle row kernel in one theta step: exact uniform flux, and nodal fluxes of a localized source against host AAH",
+    "outfileprefix": "gpu_row_triangle_aah_fused_theta",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "shape=\"triangle\"",
+      "sweep_type=\"AAH\"",
+      "transient=True",
+      "groups=63",
+      "fused_aao_sweep=True"
+    ],
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "row-streamed triangle kernel for 3-DOF cells"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_64",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_63",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "gpu_row_shapes.py",
+    "comment": "GPU CBC with the triangle row kernel in a steady state: exact uniform flux, and nodal fluxes of a localized source against host AAH",
+    "outfileprefix": "gpu_row_triangle_cbc_steady",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "shape=\"triangle\"",
+      "sweep_type=\"CBC\"",
+      "transient=False",
+      "groups=64"
+    ],
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "row-streamed triangle kernel for 3-DOF cells"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_64",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_63",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "gpu_row_shapes.py",
+    "comment": "GPU CBC with the triangle row kernel in one theta step: exact uniform flux, and nodal fluxes of a localized source against host AAH",
+    "outfileprefix": "gpu_row_triangle_cbc_theta",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "shape=\"triangle\"",
+      "sweep_type=\"CBC\"",
+      "transient=True",
+      "groups=63"
+    ],
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "row-streamed triangle kernel for 3-DOF cells"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_64",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_63",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "gpu_row_shapes.py",
+    "comment": "GPU AAH with the wedge row kernel in a steady state: exact uniform flux, and nodal fluxes of a localized source against host AAH",
+    "outfileprefix": "gpu_row_wedge_aah_steady",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "shape=\"wedge\"",
+      "sweep_type=\"AAH\"",
+      "transient=False",
+      "groups=64"
+    ],
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "row-streamed wedge kernel for 6-DOF cells"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_64",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_63",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "gpu_row_shapes.py",
+    "comment": "GPU AAH with the wedge row kernel in one theta step: exact uniform flux, and nodal fluxes of a localized source against host AAH",
+    "outfileprefix": "gpu_row_wedge_aah_theta",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "shape=\"wedge\"",
+      "sweep_type=\"AAH\"",
+      "transient=True",
+      "groups=63"
+    ],
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "row-streamed wedge kernel for 6-DOF cells"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_64",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_63",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "gpu_row_shapes.py",
+    "comment": "Fused GPU AAH with the wedge row kernel in a steady state: exact uniform flux, and nodal fluxes of a localized source against host AAH",
+    "outfileprefix": "gpu_row_wedge_aah_fused_steady",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "shape=\"wedge\"",
+      "sweep_type=\"AAH\"",
+      "transient=False",
+      "groups=64",
+      "fused_aao_sweep=True"
+    ],
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "row-streamed wedge kernel for 6-DOF cells"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_64",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_63",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "gpu_row_shapes.py",
+    "comment": "Fused GPU AAH with the wedge row kernel in one theta step: exact uniform flux, and nodal fluxes of a localized source against host AAH",
+    "outfileprefix": "gpu_row_wedge_aah_fused_theta",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "shape=\"wedge\"",
+      "sweep_type=\"AAH\"",
+      "transient=True",
+      "groups=63",
+      "fused_aao_sweep=True"
+    ],
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "row-streamed wedge kernel for 6-DOF cells"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_64",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_63",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "gpu_row_shapes.py",
+    "comment": "GPU CBC with the wedge row kernel in a steady state: exact uniform flux, and nodal fluxes of a localized source against host AAH",
+    "outfileprefix": "gpu_row_wedge_cbc_steady",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "shape=\"wedge\"",
+      "sweep_type=\"CBC\"",
+      "transient=False",
+      "groups=64"
+    ],
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "row-streamed wedge kernel for 6-DOF cells"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_64",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_63",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "gpu_row_shapes.py",
+    "comment": "GPU CBC with the wedge row kernel in one theta step: exact uniform flux, and nodal fluxes of a localized source against host AAH",
+    "outfileprefix": "gpu_row_wedge_cbc_theta",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "shape=\"wedge\"",
+      "sweep_type=\"CBC\"",
+      "transient=True",
+      "groups=63"
+    ],
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "row-streamed wedge kernel for 6-DOF cells"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_64",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_63",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "gpu_row_shapes.py",
+    "comment": "GPU AAH with the pyramid row kernel in a steady state: exact uniform flux, and nodal fluxes of a localized source against host AAH",
+    "outfileprefix": "gpu_row_pyramid_aah_steady",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "shape=\"pyramid\"",
+      "sweep_type=\"AAH\"",
+      "transient=False",
+      "groups=64"
+    ],
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "row-streamed pyramid kernel for 5-DOF cells"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_64",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_63",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "gpu_row_shapes.py",
+    "comment": "GPU AAH with the pyramid row kernel in one theta step: exact uniform flux, and nodal fluxes of a localized source against host AAH",
+    "outfileprefix": "gpu_row_pyramid_aah_theta",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "shape=\"pyramid\"",
+      "sweep_type=\"AAH\"",
+      "transient=True",
+      "groups=63"
+    ],
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "row-streamed pyramid kernel for 5-DOF cells"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_64",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_63",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "gpu_row_shapes.py",
+    "comment": "Fused GPU AAH with the pyramid row kernel in a steady state: exact uniform flux, and nodal fluxes of a localized source against host AAH",
+    "outfileprefix": "gpu_row_pyramid_aah_fused_steady",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "shape=\"pyramid\"",
+      "sweep_type=\"AAH\"",
+      "transient=False",
+      "groups=64",
+      "fused_aao_sweep=True"
+    ],
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "row-streamed pyramid kernel for 5-DOF cells"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_64",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_63",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "gpu_row_shapes.py",
+    "comment": "Fused GPU AAH with the pyramid row kernel in one theta step: exact uniform flux, and nodal fluxes of a localized source against host AAH",
+    "outfileprefix": "gpu_row_pyramid_aah_fused_theta",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "shape=\"pyramid\"",
+      "sweep_type=\"AAH\"",
+      "transient=True",
+      "groups=63",
+      "fused_aao_sweep=True"
+    ],
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "row-streamed pyramid kernel for 5-DOF cells"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_64",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_63",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "gpu_row_shapes.py",
+    "comment": "GPU CBC with the pyramid row kernel in a steady state: exact uniform flux, and nodal fluxes of a localized source against host AAH",
+    "outfileprefix": "gpu_row_pyramid_cbc_steady",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "shape=\"pyramid\"",
+      "sweep_type=\"CBC\"",
+      "transient=False",
+      "groups=64"
+    ],
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "row-streamed pyramid kernel for 5-DOF cells"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_64",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_63",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "gpu_row_shapes.py",
+    "comment": "GPU CBC with the pyramid row kernel in one theta step: exact uniform flux, and nodal fluxes of a localized source against host AAH",
+    "outfileprefix": "gpu_row_pyramid_cbc_theta",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "shape=\"pyramid\"",
+      "sweep_type=\"CBC\"",
+      "transient=True",
+      "groups=63"
+    ],
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "row-streamed pyramid kernel for 5-DOF cells"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_64",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_63",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "gpu_row_shapes.py",
+    "comment": "GPU CBC with the fixed-size pyramid kernel in a steady state: exact uniform flux, and nodal fluxes of a localized source against host AAH",
+    "outfileprefix": "gpu_fixed_pyramid_cbc_steady",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "shape=\"pyramid\"",
+      "sweep_type=\"CBC\"",
+      "transient=False",
+      "groups=1"
+    ],
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "fixed-DOF kernel for 5-DOF cells"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_1",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      }
+    ]
+  },
+  {
+    "file": "gpu_row_shapes.py",
+    "comment": "GPU CBC with the fixed-size pyramid kernel in one theta step: exact uniform flux, and nodal fluxes of a localized source against host AAH",
+    "outfileprefix": "gpu_fixed_pyramid_cbc_theta",
+    "num_procs": 1,
+    "weight_class": "short",
+    "requires_gpu": true,
+    "args": [
+      "shape=\"pyramid\"",
+      "sweep_type=\"CBC\"",
+      "transient=True",
+      "groups=1"
+    ],
+    "checks": [
+      {
+        "type": "StrCompare",
+        "key": "fixed-DOF kernel for 5-DOF cells"
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_RELERR",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "FloatCompare",
+        "key": "GPU_ROW_SHAPE_SPATIAL_1",
+        "wordnum": 3,
+        "gold": 0.0,
+        "abs_tol": 1e-10
       }
     ]
   }

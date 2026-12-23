@@ -20,7 +20,7 @@ void async_copy(T * dst, const T * src, std::size_t n, StreamNativeHandle stream
 
 template <typename T>
 void sync_copy(T * dst, const T * src, std::size_t n) {
-    StreamNativeHandle & null_stream = get_null_stream_handle();
+    Stream & null_stream = get_null_stream_handle();
     null_stream.memcpy(reinterpret_cast<void *>(dst), reinterpret_cast<const void *>(src), checked_byte_count<T>(n));
     synchronize(null_stream);
 }

@@ -63,6 +63,15 @@ public:
 
   void ZeroOpposingDelayedAngularFluxOld(int groupset_id) override;
 
+  /**
+   * Return the local value count of one angular flux field after boundary setup.
+   *
+   * \param groupset_id Groupset index.
+   * \return Number of values in one version of the angular flux on this rank.
+   * \throw std::out_of_range If the boundary has no storage for the groupset.
+   */
+  std::size_t GetAngularFluxFieldSize(int groupset_id) const;
+
   size_t CountDelayedAngularDOFsNew(int groupset_id) const override;
 
   size_t CountDelayedAngularDOFsOld(int groupset_id) const override;

@@ -5,6 +5,7 @@
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_aggregation/angle_aggregation.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/fluds_common_data.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/spds/spds.h"
 #include <cstddef>
 #include <map>
 #include <memory>
@@ -109,9 +110,20 @@ void BuildAAHGPUFludsCommonData(SweepRuntime& runtime,
                                 const std::vector<CellFaceNodalMapping>& grid_nodal_mappings,
                                 std::size_t num_setup_threads);
 
+/**
+ * Build the device CBC FLUDS common data of all sweep orderings.
+ *
+ * \param runtime Sweep runtime with the SPDS of all orderings. Receives the FLUDS common data.
+ * \param discretization Spatial discretization of the problem.
+ * \param grid_nodal_mappings Face-node mappings of the local cells.
+ * \param neighbors Face neighbor information of the local cells. The face storage plan uses it.
+ * \param num_setup_threads Maximum number of host threads. Zero requests one thread.
+ */
 void BuildCBCGPUFludsCommonData(SweepRuntime& runtime,
                                 const SpatialDiscretization& discretization,
-                                const std::vector<CellFaceNodalMapping>& grid_nodal_mappings);
+                                const std::vector<CellFaceNodalMapping>& grid_nodal_mappings,
+                                const SPDSFaceNeighborInfoVec& neighbors,
+                                std::size_t num_setup_threads);
 
 } // namespace detail
 

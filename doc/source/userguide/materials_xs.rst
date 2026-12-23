@@ -140,8 +140,8 @@ structure.
    ``Execute``.
 
    GPU sweeps refresh total cross sections and inverse velocities. The GPU
-   source kernel also refreshes scattering and prompt fission data. These
-   updates alone leave the diffusion operators unchanged.
+   source kernel also refreshes scattering, prompt fission and delayed fission
+   data. These updates alone leave the diffusion operators unchanged.
 
 .. note::
 

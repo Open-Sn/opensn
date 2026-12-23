@@ -69,7 +69,9 @@ AAHD_NonLocalBank::AAHD_NonLocalBank(const std::vector<std::size_t>& loc_sizes,
   : location_sizes(&loc_sizes), location_offsets(&loc_offsets), stride_size(stride)
 {
   if constexpr (not LBSProblem::use_gpu_aware_mpi)
+  {
     host_storage = crb::HostVector<double>(loc_offsets.back() * stride_size, 0.0);
+  }
   device_storage = crb::DeviceMemory<double>(loc_offsets.back() * stride_size);
 }
 
@@ -225,7 +227,6 @@ AAHD_FLUDS::AAHD_FLUDS(unsigned int num_groups,
                        const AAHD_FLUDSCommonData& common_data)
   : FLUDS(num_groups, num_angles, common_data.GetSPDS()),
     common_data_(common_data),
-    local_psi_(common_data_.GetLocalNodeStackSize() * num_groups_and_angles_),
     nonlocal_incoming_psi_bank_(common_data_.GetNumNonLocalIncomingNodes(),
                                 common_data_.GetNonLocalIncomingNodeOffsets(),
                                 num_groups_and_angles_),
@@ -233,6 +234,8 @@ AAHD_FLUDS::AAHD_FLUDS(unsigned int num_groups,
                                 common_data_.GetNonLocalOutgoingNodeOffsets(),
                                 num_groups_and_angles_)
 {
+  local_psi_ =
+    crb::DeviceMemory<double>(common_data_.GetLocalNodeStackSize() * num_groups_and_angles_);
   nonlocal_outgoing_psi_bank_.UpdateViews(deplocI_outgoing_psi_view_);
   nonlocal_incoming_psi_bank_.UpdateViews(prelocI_outgoing_psi_view_);
 }

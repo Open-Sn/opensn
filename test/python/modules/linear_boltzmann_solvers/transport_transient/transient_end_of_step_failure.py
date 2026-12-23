@@ -28,6 +28,7 @@ RuntimeError that names it. Then:
 * k = 3, 4 (the final sweeps; at k = 4 groupset 0 holds psi^{n+1}): Advance() and Execute() must
   raise the solver's error. After Initialize() with initial_state="zero", a step must match a step
   from the zero state. RECOVERED_PHI_DIFF is the larger difference of the two.
+* When the callback fails at k = 3 on rank 0 only, every rank must raise the callback's error.
 * After a failure at k = 4, a solver with initial_state="existing" must still raise the solver's
   error after Initialize(). The problem holds the mark, so a second solver with
   initial_state="existing" on the same problem must raise it as well.
@@ -59,6 +60,8 @@ if "opensn_console" not in globals():
 NUM_GROUPS = 2
 DT = 0.1
 BUILDS_PER_STEP = 4
+USE_GPU = globals().get("use_gpus", False)
+SWEEP_TYPE = globals().get("sweep_type", "AAH")
 
 
 class SourceFailure(Exception):
@@ -85,6 +88,7 @@ def make_problem(grid, xs, callback):
         {
             "groups_from_to": (g, g),
             "angular_quadrature": GLProductQuadrature1DSlab(n_polar=2, scattering_order=0),
+            "allow_cycles": SWEEP_TYPE == "AAH",
             "inner_linear_method": "classic_richardson",
             "l_abs_tol": 1.0e-10,
             "l_max_its": 1,
@@ -95,6 +99,8 @@ def make_problem(grid, xs, callback):
         mesh=grid,
         num_groups=NUM_GROUPS,
         time_dependent=True,
+        use_gpus=USE_GPU,
+        sweep_type=SWEEP_TYPE,
         groupsets=groupsets,
         xs_map=[{"block_ids": [0], "xs": xs}],
         volumetric_sources=[VolumetricSource(block_ids=[0], strength_function=callback)],
@@ -186,6 +192,14 @@ if __name__ == "__main__":
             solver.Initialize()
             solver.Advance()
             recovered_diff = max(recovered_diff, phi_diff(problem, phi_ref, ref_max))
+
+    # A final sweep whose source fails on one rank must stop every rank before the sweep.
+    solver.Initialize()
+    source.calls = 0
+    source.raise_at = 2 * calls_per_build + 1 if rank == 0 else None
+    ok = raises(solver.Advance, RuntimeError, "Rank 0: SourceFailure") and ok
+    source.raise_at = None
+    ok = problem.GetTime() == 0.0 and ok
 
     # initial_state="existing" keeps the angular flux, so the solver still refuses to step.
     existing_source = CountingSource()

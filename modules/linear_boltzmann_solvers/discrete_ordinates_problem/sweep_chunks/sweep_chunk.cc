@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/sweep_chunk.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/psi_storage/cpu_psi_local_storage.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_set/angle_set.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/spds/spds.h"
@@ -13,6 +14,28 @@
 
 namespace opensn
 {
+void
+SweepChunk::DeviceTransientAngularFlux::Initialize(const DiscreteOrdinatesProblem& problem,
+                                                   std::size_t groupset_id)
+{
+  if (problem.GetOptions().deterministic_sweeps)
+    deterministic_psi_ = problem.CreateAngularFluxStorage(groupset_id);
+}
+
+void
+SweepChunk::DeviceTransientAngularFlux::RebuildDestinations(SweepChunk& chunk,
+                                                            const AngleAggregation& angle_agg,
+                                                            double theta) const
+{
+  OpenSnLogicalErrorIf(
+    not deterministic_psi_,
+    "Rebuilding time-dependent sweep destinations requires deterministic sweeps.");
+  chunk.ComputeTimeDependentDestinationsFromAngularFlux(
+    angle_agg, *deterministic_psi_, chunk.destination_psi_, theta);
+  if (chunk.advance_angular_flux_)
+    chunk.destination_psi_.AdoptFrom(*deterministic_psi_, chunk.groupset_.id);
+}
+
 void
 SweepChunk::Sweep(AngleSet& angle_set)
 {
@@ -152,6 +175,8 @@ ComputeDestinations(const AngleAggregation& angle_agg,
 void
 SweepChunk::ComputeDestinationsFromAngularFlux(const AngleAggregation& angle_agg)
 {
+  if (grid_->GetLocalCells().empty())
+    return;
   OpenSnLogicalErrorIf(not SaveAngularFluxEnabled(),
                        "Rebuilding sweep destinations requires stored angular fluxes.");
   FetchFluxBlocks();

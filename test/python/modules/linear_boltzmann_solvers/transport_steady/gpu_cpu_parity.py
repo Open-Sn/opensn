@@ -5,6 +5,9 @@
 """Compare complete CPU and GPU scalar-flux vectors for both GPU sweep types and the fused
 all-at-once AAH GPU scheduler."""
 
+# Each GPU sweep is compared with the CPU sweep of the same type, AAH with allow_cycles=True and CBC
+# with allow_cycles=False. Every solve must also satisfy the particle balance.
+
 import math
 import os
 import sys
@@ -16,6 +19,7 @@ size = MPI.COMM_WORLD.size
 
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
 from pyopensn.aquad import GLCProductQuadrature2DXY
+from pyopensn.context import Log
 from pyopensn.mesh import OrthogonalMeshGenerator
 from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
 from pyopensn.source import VolumetricSource
@@ -47,6 +51,7 @@ def solve(sweep_type, use_gpus, fused_aao_sweep=False):
                 "inner_linear_method": "petsc_gmres",
                 "l_abs_tol": 1.0e-12,
                 "l_max_its": 200,
+                "allow_cycles": sweep_type == "AAH",
             }
         ],
         xs_map=[{"block_ids": [0], "xs": xs}],
@@ -62,7 +67,21 @@ def solve(sweep_type, use_gpus, fused_aao_sweep=False):
     solver = SteadyStateSourceSolver(problem=problem, compute_balance=True, max_ags_iterations=1)
     solver.Initialize()
     solver.Execute()
-    return list(problem.GetPhiNewLocal()), solver.ComputeBalanceTable()["balance"]
+    leakage = None
+    if use_gpus and sweep_type == "CBC":
+        leakage = problem.ComputeLeakage(["ymin"])["ymin"][0]
+    balance = solver.ComputeBalanceTable()
+    scale = sum(abs(balance[key]) for key in
+                ("production_rate", "absorption_rate", "inflow_rate", "outflow_rate"))
+    residual = balance["balance"]
+    # Summing the converged cell equations cancels interior and reflecting currents.
+    # Leave three orders of magnitude above the 1e-12 absolute GMRES tolerance
+    # for summing the nodal residuals and accumulating face currents.
+    if not math.isfinite(residual) or not math.isfinite(scale) or scale <= 0.0:
+        raise RuntimeError("Invalid particle balance or rate scale.")
+    if abs(residual) > 1.0e-9 * scale:
+        raise RuntimeError(f"Relative particle balance error {abs(residual) / scale:.3e}.")
+    return list(problem.GetPhiNewLocal()), residual, leakage
 
 
 def compare(reference, candidate):
@@ -82,11 +101,13 @@ if __name__ == "__main__":
     for label, sweep_type, fused in (("AAH", "AAH", False),
                                      ("CBC", "CBC", False),
                                      ("AAH_FUSED", "AAH", True)):
-        cpu_phi, cpu_balance = solve(sweep_type, False)
-        gpu_phi, gpu_balance = solve(sweep_type, True, fused)
+        cpu_phi, cpu_balance, _ = solve(sweep_type, False)
+        gpu_phi, gpu_balance, leakage = solve(sweep_type, True, fused)
         max_abs, relative_l2 = compare(cpu_phi, gpu_phi)
 
         if rank == 0:
-            print(f"{label}_GPU_CPU_MAX_ABS_DIFF={max_abs:.16e}")
-            print(f"{label}_GPU_CPU_REL_L2_DIFF={relative_l2:.16e}")
-            print(f"{label}_GPU_CPU_BALANCE_DIFF={abs(cpu_balance - gpu_balance):.16e}")
+            Log(f"{label}_GPU_CPU_MAX_ABS_DIFF={max_abs:.16e}")
+            Log(f"{label}_GPU_CPU_REL_L2_DIFF={relative_l2:.16e}")
+            Log(f"{label}_GPU_CPU_BALANCE_DIFF={abs(cpu_balance - gpu_balance):.16e}")
+            if leakage is not None:
+                Log(f"CBC_REFLECTING_NET_LEAKAGE={leakage:.16e}")

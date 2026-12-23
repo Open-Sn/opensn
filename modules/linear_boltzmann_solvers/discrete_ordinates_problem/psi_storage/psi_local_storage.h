@@ -33,10 +33,10 @@ class LBSGroupset;
  * SetNodalVector convert to and from it.
  *
  * Elements are addressed by direction number, so every layout reads and writes the same values.
- * The host copy is authoritative outside a sweep. The bulk operations (Allocate, Zero, CopyFrom,
- * SetNodalVector) write through to a device copy, so it matches the host after any of them. A write
- * through the non-const Get changes only the host copy and marks the groupset as changed on the
- * host. CopyToDeviceIfHostChanged then uploads it.
+ * After a device sweep writes the values, the first host access refreshes the host copy if needed.
+ * Allocate, Zero, CopyFrom and SetNodalVector keep the host and device copies synchronized.
+ * A write through non-const Get changes the host copy. CopyToDeviceIfHostChanged uploads it
+ * before device code uses it.
  */
 class PsiLocalStorage
 {
@@ -117,6 +117,44 @@ public:
    */
   void CopyFrom(const PsiLocalStorage& other, std::size_t groupset_id);
 
+  /**
+   * Publish a scratch groupset's values. The scratch values may change.
+   *
+   * \param scratch Storage with the same groupset layouts and mesh.
+   * \param groupset_id Groupset index.
+   */
+  virtual void AdoptFrom(PsiLocalStorage& scratch, std::size_t groupset_id)
+  {
+    CopyFrom(scratch, groupset_id);
+  }
+
+  /**
+   * Check whether both storages hold the same groupsets, with the same cells, directions and
+   * groups.
+   *
+   * \param other Storage to compare with.
+   * \return True if the unknowns are the same. Their order may differ.
+   */
+  bool HasSameUnknownsAs(const PsiLocalStorage& other) const;
+
+  /**
+   * Form the BDF2 starting state (1 + weight) psi - weight `history` of an allocated groupset in
+   * this storage and move its former values to `history`. The two storages may order their values
+   * differently.
+   *
+   * \param history Storage of the older values, overwritten with the former values of this storage.
+   * \param groupset_id Groupset index.
+   * \param weight Extrapolation weight.
+   * \throw std::invalid_argument If `history` is this storage or holds other unknowns.
+   */
+  void FormBDF2StartingState(PsiLocalStorage& history, std::size_t groupset_id, double weight);
+
+  /**
+   * Mark the host copy stale after asynchronous device writes have completed.
+   * \param groupset_id Groupset index.
+   */
+  virtual void MarkDeviceValuesChanged(std::size_t groupset_id) {}
+
   /// Number of values of a groupset when allocated: local nodes times directions times groups.
   std::size_t Size(std::size_t groupset_id) const
   {
@@ -195,8 +233,30 @@ protected:
   virtual double* HostData(std::size_t groupset_id) = 0;
   virtual const double* HostData(std::size_t groupset_id) const = 0;
 
+  /**
+   * Return host storage for writing every value, followed by HostValuesChanged.
+   *
+   * \param groupset_id Groupset index.
+   * \return Host storage, which may hold stale values.
+   */
+  virtual double* HostDataForOverwrite(std::size_t groupset_id) { return HostData(groupset_id); }
+
   /// Called after the host values of a groupset were written in bulk, to write them through.
   virtual void HostValuesChanged(std::size_t groupset_id) {}
+
+  /**
+   * Form the BDF2 starting state on the device. See FormBDF2StartingState.
+   *
+   * \param history Storage of the older values.
+   * \param groupset_id Groupset index.
+   * \param weight Extrapolation weight.
+   * \return True if done, false if a store has no device values or the layouts differ.
+   */
+  virtual bool
+  FormBDF2StartingStateOnDevice(PsiLocalStorage& history, std::size_t groupset_id, double weight)
+  {
+    return false;
+  }
 
   /// Resizes the per-groupset containers. Groupsets beyond the new count are released first.
   virtual void ResizeGroupsets(std::size_t num_groupsets) = 0;

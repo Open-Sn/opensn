@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: MIT
 
 #include "test/unit/common/mesh_builders.h"
+#include "test/unit/common/single_cpu_affinity.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/communicators/cbcd_async_comm.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbc_fluds_common_data.h"
 #ifdef __OPENSN_WITH_GPU__
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/fluds/cbcd_fluds_common_data.h"
@@ -19,7 +21,9 @@
 #include <algorithm>
 #include <cstddef>
 #include <filesystem>
+#include <iostream>
 #include <memory>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -34,6 +38,7 @@ struct ProblemSettings
   std::string sweep_type = "AAH";
   bool use_gpus = false;
   int sweep_setup_threads = -2;
+  int gpu_cbc_sweep_workers = -2;
 };
 
 std::shared_ptr<DiscreteOrdinatesProblem>
@@ -60,6 +65,8 @@ MakeProblem(const std::shared_ptr<Mesh>& grid, const ProblemSettings& settings)
   options.AddParameter("verbose_inner_iterations", false);
   if (settings.sweep_setup_threads != -2)
     options.AddParameter("sweep_setup_threads", settings.sweep_setup_threads);
+  if (settings.gpu_cbc_sweep_workers != -2)
+    options.AddParameter("gpu_cbc_sweep_workers", settings.gpu_cbc_sweep_workers);
 
   ParameterBlock params;
   params.AddParameter("mesh", grid);
@@ -115,7 +122,7 @@ MakeNodalMappings(const Mesh& grid)
 }
 
 void
-ExpectSameSPDS(const SPDS& a, const SPDS& b, bool expect_cbc, bool use_gpus)
+ExpectSameSPDS(const SPDS& a, const SPDS& b, bool expect_cbc)
 {
   EXPECT_EQ(a.GetOmega().x, b.GetOmega().x);
   EXPECT_EQ(a.GetOmega().y, b.GetOmega().y);
@@ -142,19 +149,6 @@ ExpectSameSPDS(const SPDS& a, const SPDS& b, bool expect_cbc, bool use_gpus)
   EXPECT_EQ(cbc_a->GetInitialTaskDependencyCounts(), cbc_b->GetInitialTaskDependencyCounts());
   EXPECT_EQ(cbc_a->GetInitialReadyTasks(), cbc_b->GetInitialReadyTasks());
   EXPECT_TRUE(std::ranges::equal(cbc_a->GetRemoteCycleFaces(), cbc_b->GetRemoteCycleFaces()));
-  if (use_gpus)
-  {
-    const auto& tasks_a = cbc_a->GetTaskList();
-    const auto& tasks_b = cbc_b->GetTaskList();
-    ASSERT_EQ(tasks_a.size(), tasks_b.size());
-    for (std::size_t i = 0; i < tasks_a.size(); ++i)
-    {
-      EXPECT_EQ(tasks_a[i].num_dependencies, tasks_b[i].num_dependencies);
-      EXPECT_EQ(tasks_a[i].successors, tasks_b[i].successors);
-      EXPECT_EQ(tasks_a[i].reference_id, tasks_b[i].reference_id);
-    }
-    return;
-  }
   const auto& graph_a = cbc_a->GetHostTaskGraph();
   const auto& graph_b = cbc_b->GetHostTaskGraph();
   EXPECT_EQ(graph_a.successor_offsets, graph_b.successor_offsets);
@@ -240,7 +234,7 @@ ExpectSetupIndependentOfThreadCount(const DiscreteOrdinatesProblem& problem)
       ASSERT_EQ(spds_serial.size(), spds_threaded.size());
       ASSERT_GT(spds_serial.size(), 4U);
       for (std::size_t i = 0; i < spds_serial.size(); ++i)
-        ExpectSameSPDS(*spds_serial[i], *spds_threaded[i], expect_cbc, problem.UseGPUs());
+        ExpectSameSPDS(*spds_serial[i], *spds_threaded[i], expect_cbc);
 
       const auto& fluds_serial = serial.quadrature_fluds_commondata_map.at(quadrature);
       const auto& fluds_threaded = threaded.quadrature_fluds_commondata_map.at(quadrature);
@@ -309,3 +303,97 @@ TEST(SweepSetupThreads, DeviceSetupDoesNotDependOnThreadCount)
       *MakeProblem(grid, {.sweep_type = sweep_type, .use_gpus = true}));
   }
 }
+
+TEST(GPUCBCSweepWorkers, CountIsTheOptionLimitedByTheAngleSets)
+{
+  EXPECT_EQ(CBCD_NumSweepWorkers(8, 1), 1U);
+  EXPECT_EQ(CBCD_NumSweepWorkers(8, 3), 3U);
+  EXPECT_EQ(CBCD_NumSweepWorkers(8, 8), 8U);
+  EXPECT_EQ(CBCD_NumSweepWorkers(2, 4), 2U);
+  EXPECT_EQ(CBCD_NumSweepWorkers(1, 1), 1U);
+}
+
+TEST(GPUCBCSweepWorkers, DefaultIsEightWorkers)
+{
+  const auto grid = MakeBoxMesh();
+  EXPECT_EQ(MakeProblem(grid, {.sweep_type = "CBC"})->GetGPUCBCSweepWorkers(), 8U);
+  EXPECT_EQ(
+    MakeProblem(grid, {.sweep_type = "CBC", .gpu_cbc_sweep_workers = 3})->GetGPUCBCSweepWorkers(),
+    3U);
+}
+
+TEST(GPUCBCSweepWorkers, RejectsCountsBelowOne)
+{
+  const auto grid = MakeBoxMesh();
+  for (const int workers : {0, -1})
+    EXPECT_THROW(MakeProblem(grid, {.sweep_type = "CBC", .gpu_cbc_sweep_workers = workers}),
+                 std::invalid_argument);
+}
+
+TEST(GPUCBCSweepWorkers, IgnoredWithoutGPUCBC)
+{
+  // The value differs between ranks.
+  const int workers = 2 + mpi_comm.rank();
+  const auto grid = MakeBoxMesh();
+  for (const std::string sweep_type : {"AAH", "CBC"})
+  {
+    SCOPED_TRACE(sweep_type);
+    EXPECT_NO_THROW(
+      MakeProblem(grid, {.sweep_type = sweep_type, .gpu_cbc_sweep_workers = workers}));
+  }
+  int gpu_ranks = 0;
+  mpi_comm.all_reduce(HasGPU() ? 1 : 0, gpu_ranks, mpi::op::sum<int>());
+  if (gpu_ranks == mpi_comm.size())
+    EXPECT_NO_THROW(
+      MakeProblem(grid, {.sweep_type = "AAH", .use_gpus = true, .gpu_cbc_sweep_workers = workers}));
+}
+
+#ifdef __linux__
+TEST(GPUCBCSweepWorkers, WarnsOnceWhenThreadsExceedCores)
+{
+  int gpu_ranks = 0;
+  mpi_comm.all_reduce(HasGPU() ? 1 : 0, gpu_ranks, mpi::op::sum<int>());
+  if (gpu_ranks != mpi_comm.size())
+    GTEST_SKIP() << "GPU CBC requires a GPU on every rank.";
+  const auto grid = MakeBoxMesh();
+  const SingleCPUAffinity affinity;
+  int restricted_ranks = 0;
+  mpi_comm.all_reduce(affinity.IsActive() ? 1 : 0, restricted_ranks, mpi::op::sum<int>());
+  if (restricted_ranks != mpi_comm.size())
+    GTEST_SKIP() << "The CPU affinity of a rank cannot be changed.";
+
+  const auto CountWarnings = [&grid](const ProblemSettings& settings)
+  {
+    std::ostringstream captured;
+    auto* const cout_buffer = std::cout.rdbuf(captured.rdbuf());
+    std::string error;
+    try
+    {
+      MakeProblem(grid, settings);
+    }
+    catch (const std::exception& e)
+    {
+      error = e.what();
+    }
+    std::cout.rdbuf(cout_buffer);
+    EXPECT_TRUE(error.empty()) << error;
+    const auto output = captured.str();
+    const std::string warning = "gpu_cbc_sweep_workers";
+    int count = 0;
+    for (auto pos = output.find(warning); pos != std::string::npos;
+         pos = output.find(warning, pos + 1))
+      ++count;
+    return count;
+  };
+
+  const int on_root = mpi_comm.rank() == 0 ? 1 : 0;
+  EXPECT_EQ(CountWarnings({.sweep_type = "CBC", .use_gpus = true, .gpu_cbc_sweep_workers = 2}),
+            on_root);
+  // One worker fits on one core unless the rank also runs the progress thread.
+  EXPECT_EQ(CountWarnings({.sweep_type = "CBC", .use_gpus = true, .gpu_cbc_sweep_workers = 1}),
+            mpi_comm.size() > 1 ? on_root : 0);
+  // Only GPU CBC uses these workers.
+  EXPECT_EQ(CountWarnings({.sweep_type = "AAH", .use_gpus = true, .gpu_cbc_sweep_workers = 2}), 0);
+  EXPECT_EQ(CountWarnings({.sweep_type = "CBC", .gpu_cbc_sweep_workers = 2}), 0);
+}
+#endif

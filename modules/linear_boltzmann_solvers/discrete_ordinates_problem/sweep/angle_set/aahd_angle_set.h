@@ -22,6 +22,20 @@ class AAHDSweepChunk;
 class AAHD_AngleSet : public AngleSet
 {
 public:
+  /**
+   * Device AAH angle set with its communicator and device direction indices.
+   *
+   * \param id Angle-set index in the groupset.
+   * \param groupset Groupset that owns the angle set.
+   * \param spds Sweep ordering borrowed for the lifetime of the angle set.
+   * \param fluds Flux data shared with the angle set.
+   * \param angle_indices Direction indices in the groupset quadrature.
+   * \param boundaries Boundary map borrowed for the lifetime of the angle set.
+   * \param maximum_message_size Maximum MPI message size in bytes.
+   * \param sweep_communicator Communicator borrowed for the lifetime of the angle set.
+   * \param use_fused_aao True if a fused scheduler supplies the stream. Otherwise, the angle set
+   * creates its own stream.
+   */
   AAHD_AngleSet(size_t id,
                 const LBSGroupset& groupset,
                 const SPDS& spds,
@@ -29,7 +43,8 @@ public:
                 std::vector<size_t>& angle_indices,
                 std::map<uint64_t, std::shared_ptr<SweepBoundary>>& boundaries,
                 int maximum_message_size,
-                const SweepCommunicator& sweep_communicator);
+                const SweepCommunicator& sweep_communicator,
+                bool use_fused_aao);
 
   crb::Stream& GetStream() { return stream_; }
 
@@ -44,6 +59,14 @@ public:
   void PrepostReceives();
 
   bool IsReady();
+
+  /**
+   * Test readiness while predecessor angle sets can finish on pool workers.
+   * Synchronize dependency-counter reads with AngleSetAdvance's decrements.
+   *
+   * \return True if the upstream flux has arrived and all predecessor angle sets have finished.
+   */
+  bool IsReadyForThreadedSweep();
 
   void WaitForDownstreamAndDelayed();
 
@@ -124,7 +147,10 @@ public:
   static std::mutex m;
 
 protected:
-  /// Associated CUDA stream.
+  /**
+   * Stream for unfused sweeps.
+   * Fused sweeps use the scheduler's lane streams.
+   */
   crb::Stream stream_ = crb::Stream::get_null_stream();
 
   /// Asynchronous communicator.
