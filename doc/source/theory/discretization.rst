@@ -306,6 +306,55 @@ Spatial Discretization
   neighboring upwind elements. When an element lies on the domain
   boundary :math:`\Gamma`, the incoming contribution is supplied by
   boundary conditions.
+| **Form solved in the sweep** The equation above results from one
+  integration by parts of the streaming term, followed by the choice of
+  the upwind value in the boundary term. The sweep of OpenSn solves the
+  equations obtained by integrating the streaming term by parts a second
+  time, after the upwind values have been inserted. On each element, the
+  boundary terms of the second integration cancel the outflow term and
+  leave the jump :math:`\psi_d^{+}-\psi_d^{-}` on the inflow faces only:
+
+  .. math::
+
+     \sum\limits_{K\in T_{h}}\left\{ (b_{i}\,,\,\vec{\Omega}_d\cdot\vec{\nabla}\psi_d)_{K}
+     + (b_{i}\,,\,\sigma_t \psi_d )_{K}
+     + (\psi_d^{+}-\psi_d^{-} \, , \,b_{i}^{+})_{\partial K^{-}} \right\}
+     =\sum\limits_{K\in T_{h}} (q_d\,,\,b_{i})_{K} \,.
+
+  With :math:`\psi_d=\sum_j \psi_{d,j}\,b_j` on :math:`K`, the mass
+  matrix :math:`M_{ij}=\int_K b_i b_j\,d^3r`, the gradient matrix
+  :math:`\vec{G}_{ij}=\int_K b_i\,\vec{\nabla} b_j\,d^3r`, and the face
+  mass matrices :math:`M^f_{ij}=\int_f b_i b_j\,d^2r`, the system solved
+  for element :math:`K` and direction :math:`d` is
+
+  .. math::
+
+     \sum_j\Big[\vec{\Omega}_d\cdot\vec{G}_{ij}+\sigma_t M_{ij}
+     +\sum_{f\in\partial K^{-}}|\vec{\Omega}_d\cdot\vec{n}_f|\,M^f_{ij}\Big]\psi_{d,j}
+     =(q_d\,,\,b_i)_K
+     +\sum_{f\in\partial K^{-}}|\vec{\Omega}_d\cdot\vec{n}_f|\int_f b_i\,\psi_d^{-}\,d^2r \,,
+
+  with a constant :math:`\sigma_t` on :math:`K`. Only the inflow faces
+  appear, and their upwind values are known when the element is reached
+  in the sweep. In the one-integration form, the matrix is
+  :math:`-\vec{\Omega}_d\cdot\vec{G}^T+\sigma_t M+\sum_{f\in\partial K^{+}}(\vec{\Omega}_d\cdot\vec{n}_f)\,M^f`
+  with the same right-hand side. The two matrices are equal because
+
+  .. math::
+
+     \vec{G}_{ij}+\vec{G}_{ji}=\int_K \vec{\nabla}(b_i b_j)\,d^3r
+     =\sum_{f\in\partial K}\vec{n}_f\,M^f_{ij} \,,
+
+  which holds exactly when the basis functions are continuous inside
+  :math:`K` and the integrals are exact, as for the PWL functions below.
+  The two forms therefore give the same discrete solution. In the code,
+  :math:`M`, :math:`\vec{G}`, and :math:`M^f` are the unit-cell matrices
+  ``intV_shapeI_shapeJ``, ``intV_shapeI_gradshapeJ``, and
+  ``intS_shapeI_shapeJ``. The tutorial
+  :doc:`../tutorials/numerical_methods/spatial_discretization/pwld_single_cell`
+  builds these matrices in Python for one 2D cell and compares the two
+  forms and the resulting angular flux with OpenSn.
+
 | **Transport sweeps and task-directed graphs** It is important to note
   that, with a DGFEM discretization, the small linear system associated
   with cell :math:`K` can be solved for the angular flux :math:`\psi_d`
