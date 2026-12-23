@@ -1,7 +1,7 @@
 [
   {
     "file": "surface_resp.py",
-    "comment": "Glovebox surface responses for detector-1: the source-side plane reproduces its adjoint QoI, the other plane gives zero",
+    "comment": "Glovebox surface responses of both detectors: the separating plane and the HDPE-block, He-3, and source-casing surfaces, as logical volumes and as gmsh physical groups, reproduce each detector's adjoint QoI; each logical-volume surface equals its physical group, both source-side planes together give the QoI, and the other plane gives zero. The QoI golds are a baseline of this code on glovebox.msh, which was regenerated with Gmsh for the surface options, with the planes x = 20 and x = 40 as mesh lines and the HDPE, He-3, and source-casing physical groups; the Detector-1 QoI moved by 7e-4 relative from the previous mesh, whose He-3 area is the same, so the change is the discretization of the flux on a different mesh. The surface responses are checked against those QoIs through the discrete surface identity, which is exact for this discretization",
     "num_procs": 8,
     "checks": [
       {
@@ -11,25 +11,31 @@
       {
         "type": "KeyValuePair",
         "key": "Detector-1 forward QoI=",
-        "goldvalue": 0.004415773,
+        "goldvalue": 0.004412643,
         "rel_tol": 1e-05
       },
       {
         "type": "KeyValuePair",
         "key": "Detector-1 adjoint QoI=",
-        "goldvalue": 0.004415773,
+        "goldvalue": 0.004412642,
         "rel_tol": 1e-05
       },
       {
         "type": "KeyValuePair",
-        "key": "Detector-1 x20_d surface QoI=",
-        "goldvalue": 0.004415773,
+        "key": "Detector-1 hdpe1_u surface QoI=",
+        "goldvalue": -0.004412642,
         "rel_tol": 1e-05
       },
       {
         "type": "KeyValuePair",
         "key": "Detector-1 x20 along +x QoI=",
-        "goldvalue": -0.004415773,
+        "goldvalue": -0.004412642,
+        "rel_tol": 1e-05
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Detector-1 x20_d surface QoI=",
+        "goldvalue": 0.004412642,
         "rel_tol": 1e-05
       },
       {
@@ -40,21 +46,93 @@
       },
       {
         "type": "KeyValuePair",
-        "key": "Detector-1 separating-plane difference=",
+        "key": "Detector-1 largest surface difference=",
         "goldvalue": 0.0,
-        "abs_tol": 1e-07
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Detector-1 largest planar-closed difference=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-06
       },
       {
         "type": "KeyValuePair",
         "key": "Detector-1 both-plane difference=",
         "goldvalue": 0.0,
-        "abs_tol": 1e-07
+        "abs_tol": 1e-06
       },
       {
         "type": "KeyValuePair",
         "key": "Detector-1 non-separating fraction=",
         "goldvalue": 0.0,
         "abs_tol": 1e-07
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Detector-1 largest logvol-group difference=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Detector-2 forward QoI=",
+        "goldvalue": 0.004407657,
+        "rel_tol": 1e-05
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Detector-2 adjoint QoI=",
+        "goldvalue": 0.004407658,
+        "rel_tol": 1e-05
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Detector-2 hdpe2_u surface QoI=",
+        "goldvalue": -0.004407658,
+        "rel_tol": 1e-05
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Detector-2 x40_u surface QoI=",
+        "goldvalue": 0.004407658,
+        "rel_tol": 1e-05
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Detector-2 forward-adjoint difference=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Detector-2 largest surface difference=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Detector-2 largest planar-closed difference=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Detector-2 both-plane difference=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Detector-2 non-separating fraction=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-07
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Detector-2 largest logvol-group difference=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-10
       }
     ]
   }

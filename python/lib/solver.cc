@@ -10,6 +10,7 @@
 #include "framework/utils/collective_error.h"
 #include "framework/field_functions/field_function_grid_based.h"
 #include "framework/math/spatial_weight_function.h"
+#include "framework/mesh/logical_volume/logical_volume.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/discrete_ordinates_keigen_acceleration.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/cmfd_acceleration.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/scdsa_acceleration.h"
@@ -100,6 +101,162 @@ FluxMomentsView(const LBSProblem& problem, std::span<const double> phi)
   py::array_t<double> array(static_cast<py::ssize_t>(ordered.size()), ordered.data());
   array.attr("setflags")(py::arg("write") = false);
   return {array};
+}
+
+/// The dictionary of one surface angular-flux entry, with its `mapping` and `data` dictionaries.
+py::dict
+SurfaceFluxEntry(const DiscreteOrdinatesProblemIO::SurfaceAngularFlux& surface_flux,
+                 py::object mapping,
+                 py::dict data)
+{
+  py::dict entry;
+  entry["groupset_id"] = surface_flux.groupset_id;
+  entry["adjoint"] = surface_flux.adjoint;
+  entry["num_partitions"] = surface_flux.num_partitions;
+  entry["num_directions"] = surface_flux.num_directions;
+  entry["num_groups"] = surface_flux.num_groups;
+  entry["first_group"] = surface_flux.first_group;
+  entry["file_set_id"] = surface_flux.file_set_id;
+  entry["interior"] = surface_flux.interior;
+  entry["surface_name"] = surface_flux.surface_name;
+  entry["mapping"] = std::move(mapping);
+  entry["data"] = std::move(data);
+  return entry;
+}
+
+/**
+ * Convert surface angular fluxes, as returned by ReadSurfaceAngularFluxes or
+ * GetSurfaceAngularFluxes, to a list of dictionaries, one per entry.
+ */
+py::list
+SurfaceAngularFluxesToList(
+  const std::vector<DiscreteOrdinatesProblemIO::SurfaceAngularFlux>& surface_fluxes)
+{
+  py::list result;
+  for (const auto& surface_flux : surface_fluxes)
+  {
+    const auto& surface_map = *surface_flux.mapping;
+    py::dict mapping;
+    mapping["cell_ids"] = surface_map.cell_ids;
+    mapping["num_face_nodes"] = surface_map.num_face_nodes;
+    mapping["cell_map"] = surface_map.cell_map;
+    mapping["centroid_origin"] = surface_map.centroid_origin;
+    mapping["centroid_spacing"] = surface_map.centroid_spacing;
+    mapping["nodes_x"] = surface_map.nodes_x;
+    mapping["nodes_y"] = surface_map.nodes_y;
+    mapping["nodes_z"] = surface_map.nodes_z;
+    mapping["normals"] = surface_map.normals;
+    mapping["fe_shape"] = surface_map.fe_shape;
+    mapping["M_ij"] = surface_map.mass_matrix;
+
+    py::dict data;
+    data["omega"] = surface_flux.data.omega;
+    data["weights"] = surface_flux.data.weights;
+    data["psi"] = surface_flux.data.psi;
+    data["upwind_psi"] = surface_flux.data.upwind_psi;
+
+    result.append(SurfaceFluxEntry(surface_flux, std::move(mapping), std::move(data)));
+  }
+  return result;
+}
+
+/// A capsule that owns `object` and deletes it when Python frees the capsule.
+template <typename X>
+py::capsule
+OwningCapsule(std::unique_ptr<X> object)
+{
+  py::capsule capsule(
+    object.get(), [](void* pointer) { const std::unique_ptr<X> owned(static_cast<X*>(pointer)); });
+  // The capsule owns the object from here.
+  [[maybe_unused]] const X* released = object.release();
+  return capsule;
+}
+
+/// A 1-D NumPy array that takes over the buffer of `values` without copying it.
+template <typename T>
+py::array_t<T>
+MoveToArray(std::vector<T>&& values)
+{
+  auto holder = std::make_unique<std::vector<T>>(std::move(values));
+  const auto size = static_cast<py::ssize_t>(holder->size());
+  const T* data = holder->data();
+  // The capsule frees the vector with the last array that uses it.
+  const auto owner = OwningCapsule(std::move(holder));
+  return py::array_t<T>({size}, {static_cast<py::ssize_t>(sizeof(T))}, data, owner);
+}
+
+/// A read-only 1-D NumPy view of `size` values at `data`, kept alive by `owner`.
+template <typename T>
+py::array_t<T>
+SharedMapView(const T* data, const std::size_t size, const py::capsule& owner)
+{
+  py::array_t<T> array(
+    {static_cast<py::ssize_t>(size)}, {static_cast<py::ssize_t>(sizeof(T))}, data, owner);
+  array.attr("setflags")(py::arg("write") = false);
+  return array;
+}
+
+/**
+ * Convert surface angular fluxes to a list of dictionaries with NumPy arrays, in the layout of
+ * SurfaceAngularFluxesToList. The angular-flux data and quadrature become arrays that take over the
+ * buffers of `surface_fluxes` without copying them. The mapping arrays are read-only views of the
+ * shared surface map, which they keep alive, and the entries of a tag share its arrays and
+ * 'cell_map'.
+ */
+py::list
+SurfaceAngularFluxesToArrays(
+  std::vector<DiscreteOrdinatesProblemIO::SurfaceAngularFlux> surface_fluxes)
+{
+  using SurfaceMap = DiscreteOrdinatesProblemIO::SurfaceMap;
+  using SharedMap = std::shared_ptr<const SurfaceMap>;
+
+  // The mapping of each surface map, built once and shallow-copied into each entry.
+  std::map<const SurfaceMap*, py::dict> mappings;
+  py::list result;
+  for (auto& surface_flux : surface_fluxes)
+  {
+    const auto& shared_map = surface_flux.mapping;
+    auto found = mappings.find(shared_map.get());
+    if (found == mappings.end())
+    {
+      const auto owner = OwningCapsule(std::make_unique<SharedMap>(shared_map));
+      const auto View = [&owner](const auto& values)
+      { return SharedMapView(values.data(), values.size(), owner); };
+      const auto& surface_map = *shared_map;
+      py::dict mapping;
+      mapping["cell_ids"] = View(surface_map.cell_ids);
+      mapping["num_face_nodes"] = View(surface_map.num_face_nodes);
+      mapping["cell_map"] = surface_map.cell_map;
+      mapping["centroid_origin"] = View(surface_map.centroid_origin);
+      mapping["centroid_spacing"] = surface_map.centroid_spacing;
+      mapping["nodes_x"] = View(surface_map.nodes_x);
+      mapping["nodes_y"] = View(surface_map.nodes_y);
+      mapping["nodes_z"] = View(surface_map.nodes_z);
+      mapping["normals"] = View(surface_map.normals);
+      mapping["fe_shape"] = View(surface_map.fe_shape);
+      mapping["M_ij"] = View(surface_map.mass_matrix);
+      found = mappings.emplace(shared_map.get(), std::move(mapping)).first;
+    }
+
+    py::dict data;
+    data["omega"] = MoveToArray(std::move(surface_flux.data.omega));
+    data["weights"] = MoveToArray(std::move(surface_flux.data.weights));
+    data["psi"] = MoveToArray(std::move(surface_flux.data.psi));
+    data["upwind_psi"] = MoveToArray(std::move(surface_flux.data.upwind_psi));
+
+    result.append(SurfaceFluxEntry(surface_flux, found->second.attr("copy")(), std::move(data)));
+  }
+  return result;
+}
+
+/// Convert surface angular fluxes to Python lists, or to NumPy arrays when `as_numpy` is true.
+py::list
+SurfaceAngularFluxesToPython(
+  std::vector<DiscreteOrdinatesProblemIO::SurfaceAngularFlux>&& surface_fluxes, const bool as_numpy)
+{
+  if (as_numpy)
+    return SurfaceAngularFluxesToArrays(std::move(surface_fluxes));
+  return SurfaceAngularFluxesToList(surface_fluxes);
 }
 
 } // namespace
@@ -896,10 +1053,16 @@ WrapLBS(py::module& slv)
     [](DiscreteOrdinatesProblem& self,
        const std::string& file_base,
        const std::vector<std::string>& boundary_surfaces,
-       const std::map<std::string, std::pair<std::string, double>>& interior_surfaces)
+       const std::map<std::string, std::pair<std::string, double>>& planar_surfaces,
+       const std::map<std::string, std::shared_ptr<LogicalVolume>>& logvol_surfaces,
+       const std::vector<std::string>& group_surfaces)
     {
-      DiscreteOrdinatesProblemIO::WriteSurfaceAngularFluxes(
-        self, file_base, boundary_surfaces, interior_surfaces);
+      DiscreteOrdinatesProblemIO::WriteSurfaceAngularFluxes(self,
+                                                            file_base,
+                                                            boundary_surfaces,
+                                                            planar_surfaces,
+                                                            logvol_surfaces,
+                                                            group_surfaces);
     },
     R"(
     Write surface angular flux data to file.
@@ -910,52 +1073,96 @@ WrapLBS(py::module& slv)
         File basename.
     boundary_surfaces: list[str], default=[]
         Boundary names to export.
-    interior_surfaces: dict[str, tuple[str, float]], default={}
-        Interior surfaces in the form {'name': ('axis', value)}, where axis is 'x', 'y', or 'z'.
-        Each interior surface is written under two tags: '<name>_u' for faces whose outward normal
+    planar_surfaces: dict[str, tuple[str, float]], default={}
+        Planar surfaces in the form {'name': ('axis', value)}, where axis is 'x', 'y', or 'z'.
+        Each planar surface is written under two tags: '<name>_u' for faces whose outward normal
         aligns with the positive axis and '<name>_d' for faces with the opposite orientation.
-        An interior surface must lie inside the mesh, on cell faces (it may not cut through a
-        cell), must match at least one cell face, and may not share a plane with another interior
-        surface. Use a nonempty name. Neither the name nor its generated tags may equal a
-        requested boundary name. An interior surface may not coincide with an exterior boundary.
-        Export that boundary by name using boundary_surfaces instead.
+        A planar surface must lie inside the mesh, on cell faces (it may not cut through a cell),
+        must match at least one cell face, and may not share a plane with another planar surface.
+        Use a nonempty name. Neither the name nor its generated tags may equal a requested boundary
+        or surface name or a generated tag of another surface; logical-volume and group surfaces
+        follow the same rule. A planar surface may not coincide with an exterior boundary. Export
+        that boundary by name using boundary_surfaces instead.
+    logvol_surfaces: dict[str, pyopensn.logvol.LogicalVolume], default={}
+        Surfaces in the form {'name': logical_volume}. Each surface is the set of cell faces
+        between the cells whose centroids lie inside the logical volume and the cells whose
+        centroids do not, the same cell test as ``SetBlockIDFromLogicalVolume``. A volume that
+        cuts through cells therefore selects the cell faces enclosing the selected cells. Each
+        face is written twice: under '<name>_u' from the inside cell, whose normal points out of
+        the volume, and under '<name>_d' from the outside cell, whose normal points into it.
+        The test depends only on the volume, so the cells of a volume nested inside it count as
+        inside. A volume with a hole, such as a ``BooleanLogicalVolume`` that removes an inner
+        volume, gives a surface with an outer and an inner part under one name, evaluated
+        together. Where the volume reaches an exterior boundary, the boundary faces of inside
+        cells are not written, so the surface is open there, and a warning gives the number of
+        omitted faces. A surface response along it omits the boundary part, which contributes
+        nothing where the boundary is vacuum, or reflecting, in both the forward and adjoint
+        problems, but can be nonzero where a boundary source prescribes an incoming flux. Each
+        surface must match at least one interior cell face and may not share a face with another
+        logical-volume, group, or planar surface. The name follows the naming rule of planar
+        surfaces.
+    group_surfaces: list[str], default=[]
+        Names of physical groups of the mesh file, of dimension one less than the mesh (for
+        example gmsh curve groups in a 2D mesh), whose faces inside the mesh are exported. The
+        group need not be closed. Each face is written twice: under '<name>_u' from the cell whose
+        outward normal points along the face's reference normal, and under '<name>_d' from the
+        other cell. The reference normal follows the vertex order of the mesh-file element: in 2D
+        it is the tangent from the first to the second vertex rotated clockwise, so it points out
+        of a loop traversed counterclockwise; in 3D it is the right-hand normal. Reverse elements
+        in the mesh generator, such as with ``gmsh.model.mesh.reverse``, to choose it. A group must
+        have at least one face inside the mesh (export faces on the exterior boundary with
+        boundary_surfaces), may not share a face with another requested surface, and follows the
+        naming rule of planar surfaces. A face can belong to several groups, in MSH 2.2 and 4.1
+        files alike, and groups that share faces are written in separate calls. Only meshes set up
+        by a mesh generator's ``Execute`` from a file keep these groups, but
+        ``DistributedMeshGenerator`` and ``SplitFileMeshGenerator`` do not.
 
     Notes
     -----
-    Requires ``options.save_angular_flux=True``. Collective over all ranks; surface selections may
-    differ by rank, but each file contains only its rank's tags, and
+    Requires ``options.save_angular_flux=True``. Collective over all ranks. Boundary and planar
+    surface requests may differ by rank, but each file contains only its rank's tags, and
     :py:class:`pyopensn.response.ResponseEvaluator` requires every requested tag in every file of a
-    set. Request the same surfaces on every rank for data that a ResponseEvaluator will read. Each
-    rank writes ``<file_base><rank>.h5``. The file records whether the problem
-    is in adjoint mode, and for each tag whether it is one side of an interior surface or a
-    boundary, so boundary names may end in ``_u`` or ``_d``. An adjoint problem must have completed an adjoint steady-state or
-    k-eigenvalue solve, which leaves the stored angular flux as the adjoint flux for the listed
-    direction, so forward and adjoint data with the same indices refer to the same direction.
+    set, so request the same surfaces on every rank for data that a ResponseEvaluator will read.
+    Logical-volume and group surface requests must be the same on every rank, as they are when every
+    rank runs the same input; this is not checked. Each rank writes ``<file_base><rank>.h5``. The
+    file records whether the problem is in adjoint mode, and for each tag whether it is one side of
+    an interior surface or a boundary, so boundary names may end in ``_u`` or ``_d``. An adjoint
+    problem must have completed an adjoint steady-state or k-eigenvalue solve, which leaves the
+    stored angular flux as the adjoint flux for the listed direction, so forward and adjoint data
+    with the same indices refer to the same direction.
     Restart data are loaded in the internal sweep orientation, so execute an adjoint solver after
     a restart read before writing. For boundary tags the file also holds the boundary-condition
     values of the directions entering the domain. They are those the solve that produced the
     angular flux used, which the solver records when it finishes, so boundary conditions changed
     after the solve do not affect the file. An angular flux that has not come from a completed
     solve, because it was zeroed, read from a file, loaded from restart data, or reset by a mode
-    change, has no such record and cannot be written. After a time step with ``theta < 1`` the
-    angular flux is at the end of the step, but the sweeps used the boundary values at
-    ``t + theta * dt``, so a boundary tag is accepted only for a boundary that was a vacuum
-    boundary in that step, whose entering values are zero at every time. Boundary options changed
-    after the step do not change this. Steady-state solves and steps with ``theta = 1`` have no
-    such restriction.
+    change, has no such record and cannot be written. Neither can an angular flux that a failed
+    time step left mixing two time levels, even though it keeps the record of an earlier step.
+    After a time step with ``theta < 1`` the angular flux is at the end of the step, but the
+    sweeps used the boundary values at ``t + theta * dt``, so a boundary tag is accepted only for
+    a boundary that was a vacuum boundary in that step, whose entering values are zero at every
+    time. Boundary options changed after the step do not change this. Steady-state solves and
+    steps with ``theta = 1`` have no such restriction. Use :py:meth:`GetSurfaceAngularFluxes` to
+    get the same data without writing; both reuse the surface selection the problem keeps for the
+    same arguments.
 
     Raises
     ------
     ValueError
         If ``options.save_angular_flux`` is false; if the stored angular flux has not come from a
-        completed solve; if the problem is in adjoint mode and its solution is not in the physical
-        orientation left by an adjoint solve; if a boundary name is
-        unknown or not on the mesh; if the angular flux comes from a time step with ``theta < 1``
-        and a requested boundary was not a vacuum boundary in that step.
-        An interior surface is also rejected if it has an empty name or an invalid axis, lies
-        outside the mesh, cuts through a cell, shares a plane with another interior surface,
-        coincides with an exterior boundary, matches no mesh faces, or has a name or generated
-        tag equal to a requested boundary name.
+        completed solve or, on any rank, mixes two time levels after a failed time step; if the
+        problem is in adjoint mode and its solution is not in the physical orientation left by an
+        adjoint solve; if a boundary name is empty or ``.``, is unknown, or is not on the mesh; if
+        the angular flux comes from a time step with ``theta < 1`` and a requested boundary was not
+        a vacuum boundary in that step. A planar surface is also rejected if it has an empty name
+        or an invalid axis, lies outside the mesh, cuts through a cell, shares a plane with another
+        planar surface, coincides with an exterior boundary, matches no mesh faces, or has a name or
+        generated tag equal to another requested surface's name or tag. Also raised if a
+        logical-volume surface has an empty name or no logical volume, matches no interior mesh
+        faces, shares a face with another surface, or has a name or generated tag equal to another
+        requested surface's name or tag, or if a group surface is not a physical group of the mesh,
+        has no faces inside the mesh, shares a face with another surface, or has a name or generated
+        tag equal to another requested surface's name or tag.
         A problem with an uncollided flux is also rejected, because its stored angular flux holds
         only the collided part.
     RuntimeError
@@ -963,14 +1170,17 @@ WrapLBS(py::module& slv)
     )",
     py::arg("file_base"),
     py::arg("boundary_surfaces") = std::vector<std::string>{},
-    py::arg("interior_surfaces") = std::map<std::string, std::pair<std::string, double>>{}
+    py::arg("planar_surfaces") = std::map<std::string, std::pair<std::string, double>>{},
+    py::arg("logvol_surfaces") = std::map<std::string, std::shared_ptr<LogicalVolume>>{},
+    py::arg("group_surfaces") = std::vector<std::string>{}
   );
   lbs_problem.def(
     "ReadSurfaceAngularFluxes",
     [](DiscreteOrdinatesProblem& /*self*/,
        const std::string& file_base,
        py::list surfaces,
-       const std::optional<std::int64_t> partition)
+       const std::optional<std::int64_t> partition,
+       const bool as_numpy)
     {
       std::vector<std::string> surface_ids;
       for (py::handle surface : surfaces)
@@ -980,46 +1190,9 @@ WrapLBS(py::module& slv)
         throw std::invalid_argument("ReadSurfaceAngularFluxes: partition must be non-negative.");
       const auto file_id = partition.has_value() ? static_cast<uint64_t>(*partition)
                                                  : static_cast<uint64_t>(opensn::mpi_comm.rank());
-      const auto surface_fluxes =
-        DiscreteOrdinatesProblemIO::ReadSurfaceAngularFluxes(file_base, file_id, surface_ids);
-      py::list result;
-      for (const auto& surface_flux : surface_fluxes)
-      {
-        const auto& surface_map = *surface_flux.mapping;
-        py::dict mapping;
-        mapping["cell_ids"] = surface_map.cell_ids;
-        mapping["num_face_nodes"] = surface_map.num_face_nodes;
-        mapping["cell_map"] = surface_map.cell_map;
-        mapping["centroid_origin"] = surface_map.centroid_origin;
-        mapping["centroid_spacing"] = surface_map.centroid_spacing;
-        mapping["nodes_x"] = surface_map.nodes_x;
-        mapping["nodes_y"] = surface_map.nodes_y;
-        mapping["nodes_z"] = surface_map.nodes_z;
-        mapping["normals"] = surface_map.normals;
-        mapping["fe_shape"] = surface_map.fe_shape;
-        mapping["M_ij"] = surface_map.mass_matrix;
-
-        py::dict data;
-        data["omega"] = surface_flux.data.omega;
-        data["weights"] = surface_flux.data.weights;
-        data["psi"] = surface_flux.data.psi;
-        data["upwind_psi"] = surface_flux.data.upwind_psi;
-
-        py::dict entry;
-        entry["groupset_id"] = surface_flux.groupset_id;
-        entry["adjoint"] = surface_flux.adjoint;
-        entry["num_partitions"] = surface_flux.num_partitions;
-        entry["num_directions"] = surface_flux.num_directions;
-        entry["num_groups"] = surface_flux.num_groups;
-        entry["first_group"] = surface_flux.first_group;
-        entry["file_set_id"] = surface_flux.file_set_id;
-        entry["interior"] = surface_flux.interior;
-        entry["surface_name"] = surface_flux.surface_name;
-        entry["mapping"] = std::move(mapping);
-        entry["data"] = std::move(data);
-        result.append(std::move(entry));
-      }
-      return result;
+      return SurfaceAngularFluxesToPython(
+        DiscreteOrdinatesProblemIO::ReadSurfaceAngularFluxes(file_base, file_id, surface_ids),
+        as_numpy);
     },
     R"(
     Read surface angular fluxes from file.
@@ -1030,13 +1203,20 @@ WrapLBS(py::module& slv)
         File basename.
     surfaces: list[str]
         Surface names to read. Use the boundary name for an exterior boundary. An interior surface
-        named '<name>' is stored as '<name>_u', for faces whose outward normal aligns with the
-        positive axis, and '<name>_d', for faces with the opposite orientation: pass '<name>' to
-        read both, '_u' first, or one of the tags to read that side only. A name that is itself a
+        named '<name>' is stored as '<name>_u' and '<name>_d'. '<name>_u' holds the faces whose
+        outward normal is the positive axis of a planar surface, points out of the volume of a
+        logical-volume surface, or points along the reference normal of the mesh-file elements of
+        a group surface; '<name>_d' holds the opposite side. Pass '<name>' to read both, '_u'
+        first, or one of the tags to read that side only. A name that is itself a
         stored tag reads that tag; a bare name reads two tags only if both are recorded as sides
         of an interior surface.
     partition: int, optional
         Index of the file to read, ``<file_base><partition>.h5``. Defaults to this rank.
+    as_numpy: bool, default=False
+        Return the arrays as 1-D NumPy arrays instead of lists: float64, and uint64 for
+        'cell_ids' and 'num_face_nodes'. The 'data' arrays take over the read values without a
+        copy. The 'mapping' arrays are read-only and shared by the entries of a tag, as is its
+        'cell_map', which stays a dict.
 
     Returns
     -------
@@ -1094,7 +1274,85 @@ WrapLBS(py::module& slv)
     )",
     py::arg("file_base"),
     py::arg("surfaces"),
-    py::arg("partition") = py::none()
+    py::arg("partition") = py::none(),
+    py::arg("as_numpy") = false
+  );
+  lbs_problem.def(
+    "GetSurfaceAngularFluxes",
+    [](DiscreteOrdinatesProblem& self,
+       const std::vector<std::string>& boundary_surfaces,
+       const std::map<std::string, std::pair<std::string, double>>& planar_surfaces,
+       const std::map<std::string, std::shared_ptr<LogicalVolume>>& logvol_surfaces,
+       const std::vector<std::string>& group_surfaces,
+       const bool as_numpy)
+    {
+      const SurfaceRequest request{
+        boundary_surfaces, planar_surfaces, logvol_surfaces, group_surfaces};
+      return SurfaceAngularFluxesToPython(
+        DiscreteOrdinatesProblemIO::GetSurfaceAngularFluxes(self, request), as_numpy);
+    },
+    R"(
+    Get this rank's surface angular fluxes of the stored solution without writing a file.
+
+    The surfaces are given as for :py:meth:`WriteSurfaceAngularFluxes`, with the same rules and
+    tags. The result is what :py:meth:`ReadSurfaceAngularFluxes` returns for the file this rank
+    would write with the same surface.
+
+    Parameters
+    ----------
+    boundary_surfaces: list[str], default=[]
+        Boundary names.
+    planar_surfaces: dict[str, tuple[str, float]], default={}
+        Planar surfaces in the form {'name': ('axis', value)}, tagged '<name>_u' and '<name>_d'.
+    logvol_surfaces: dict[str, pyopensn.logvol.LogicalVolume], default={}
+        Logical-volume surfaces in the form {'name': logical_volume}, tagged '<name>_u' and
+        '<name>_d'.
+    group_surfaces: list[str], default=[]
+        Names of physical groups of the mesh file, tagged '<name>_u' and '<name>_d'.
+    as_numpy: bool, default=False
+        Return the arrays as 1-D NumPy arrays instead of lists, as for
+        :py:meth:`ReadSurfaceAngularFluxes`. The 'data' arrays take over the extracted values
+        without a copy. The 'mapping' arrays are read-only views of the problem's cached surface
+        geometry, which they keep alive after the cache is cleared.
+
+    Returns
+    -------
+    List[dict]
+        One entry per groupset and tag, ordered by groupset and then by tag, with every tag of the
+        request in sorted order, including tags without faces on this rank. The keys and layout
+        are those of :py:meth:`ReadSurfaceAngularFluxes`. 'num_partitions' is the number of ranks
+        and 'file_set_id' is 0. Only the faces of this rank's cells are included.
+
+    Notes
+    -----
+    Requires ``options.save_angular_flux=True`` and the same solution state as
+    :py:meth:`WriteSurfaceAngularFluxes`. Collective over all ranks. The first call for a set of
+    surfaces checks them against the mesh and selects their faces. The problem keeps that
+    selection, with its geometry, and later calls with the same arguments (the same logical-volume
+    objects) skip the checks and the selection. Each call still builds a new result: it copies the
+    current angular flux and the quadrature, builds the 'cell_map' dict again, and lists also
+    convert the geometry to Python values again, while NumPy geometry arrays view the kept
+    buffers. :py:meth:`WriteSurfaceAngularFluxes`
+    uses the same selections. Selections are discarded when the problem rebuilds its runtime
+    objects, as setters such as ``SetXSMap`` and a change of adjoint mode do, and at most 16 are
+    kept. The problem takes the mesh's boundary IDs when it is created, so after relabeling the
+    mesh's boundaries, for example with ``SetUniformBoundaryID``, create a new problem to export
+    them. Lists take about 32 bytes per value, four times the
+    memory of the C++ data, and are built value by value; for large surfaces or repeated calls,
+    use ``as_numpy=True``, which takes 8 bytes per value.
+
+    Raises
+    ------
+    ValueError
+        Under the conditions of :py:meth:`WriteSurfaceAngularFluxes`.
+    RuntimeError
+        If no rank requests a surface.
+    )",
+    py::arg("boundary_surfaces") = std::vector<std::string>{},
+    py::arg("planar_surfaces") = std::map<std::string, std::pair<std::string, double>>{},
+    py::arg("logvol_surfaces") = std::map<std::string, std::shared_ptr<LogicalVolume>>{},
+    py::arg("group_surfaces") = std::vector<std::string>{},
+    py::arg("as_numpy") = false
   );
   lbs_problem.def(
     "SetPointSources",

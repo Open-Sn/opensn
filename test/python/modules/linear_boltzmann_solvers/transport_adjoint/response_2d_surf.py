@@ -146,11 +146,8 @@ if __name__ == "__main__":
     try:
         invalid_boundary_rejected = False
         invalid_boundaries = ["missing"] if rank == 0 else []
-        expected_error = (
-            "not found in the boundary-name map"
-            if rank == 0
-            else "requested on another rank"
-        )
+        # Every rank reports the error of the rank that requested the missing boundary.
+        expected_error = "not found in the boundary-name map"
         try:
             problem.WriteSurfaceAngularFluxes(
                 invalid_boundary_prefix, boundary_surfaces=invalid_boundaries
@@ -181,38 +178,68 @@ if __name__ == "__main__":
         problem.WriteSurfaceAngularFluxes(
             invalid_surface_prefix,
             boundary_surfaces=["xmin"],
-            interior_surfaces={"not_interior": ("x", 0.0)},
+            planar_surfaces={"not_interior": ("x", 0.0)},
         )
     except ValueError as error:
         boundary_as_internal_rejected = "coincides with an exterior boundary" in str(error)
     if not boundary_as_internal_rejected:
-        raise RuntimeError("An interior surface coincident with a boundary was not rejected")
+        raise RuntimeError("A planar surface coincident with a boundary was not rejected")
     if os.path.exists(f"{invalid_surface_prefix}{rank}.h5"):
         raise RuntimeError("Rejected surface selection created an output file")
 
     invalid_interior_cases = [
         ({"cuts_cells": ("x", 6.25)}, "cuts through mesh cells"),
         ({"outside": ("x", 12.0)}, "lies outside the mesh"),
+        # A NaN passes every comparison with the mesh and would match every face.
+        ({"nan": ("x", float("nan"))}, "non-finite coordinate"),
         ({"first": ("y", 4.0), "second": ("y", 4.0)}, "defined on the same plane"),
+        # The face tolerance is 1e-10 times the mesh extent, 1e-9 here. These planes are 1.5e-9
+        # apart, but the faces on x = 6 lie within the tolerance of both, so both would claim them.
+        (
+            {"lower": ("x", 6.0 - 7.5e-10), "upper": ("x", 6.0 + 7.5e-10)},
+            "defined on the same plane",
+        ),
+        # The name plane_u would also name side u of the planar surface plane.
+        (
+            {"plane": ("y", 4.0), "plane_u": ("y", 6.0)},
+            "collides with a requested surface name or tag",
+        ),
     ]
-    for interior_surfaces, expected_error in invalid_interior_cases:
+    for planar_surfaces, expected_error in invalid_interior_cases:
         rejected = False
         try:
             problem.WriteSurfaceAngularFluxes(
-                invalid_surface_prefix, interior_surfaces=interior_surfaces
+                invalid_surface_prefix, planar_surfaces=planar_surfaces
             )
         except ValueError as error:
             rejected = expected_error in str(error)
         if not rejected:
-            raise RuntimeError(f"Invalid interior surface {interior_surfaces} was not rejected")
+            raise RuntimeError(f"Invalid planar surface {planar_surfaces} was not rejected")
         if os.path.exists(f"{invalid_surface_prefix}{rank}.h5"):
             raise RuntimeError("Rejected surface selection created an output file")
 
     problem.WriteSurfaceAngularFluxes(
         forward_surface_prefix,
         boundary_surfaces=["xmin", "xmax", "ymin", "ymax"],
-        interior_surfaces={"inter_x": ("x", 6.0)},
+        planar_surfaces={"inter_x": ("x", 6.0)},
     )
+
+    # A file that one rank cannot open fails the write on every rank, not only on that rank.
+    failing_prefix = (
+        "SurfaceWriteFail_p" if rank == 0 else "NoSuchDirectory/SurfaceWriteFail_p"
+    )
+    write_failed = False
+    try:
+        problem.WriteSurfaceAngularFluxes(failing_prefix, planar_surfaces={"inter_x": ("x", 6.0)})
+    except RuntimeError as error:
+        write_failed = "Failed to open" in str(error)
+        if not write_failed:
+            raise
+    if not write_failed:
+        raise RuntimeError(f"Rank {rank} did not fail the write that rank 1 could not open")
+    barrier()
+    if rank == 0 and os.path.exists("SurfaceWriteFail_p0.h5"):
+        os.remove("SurfaceWriteFail_p0.h5")
 
     # Surface selections may differ by rank. In particular, all ranks must participate
     # in boundary-ID discovery even when only rank 0 requests a boundary surface.
@@ -222,7 +249,7 @@ if __name__ == "__main__":
     problem.WriteSurfaceAngularFluxes(
         rank_dependent_surface_prefix,
         boundary_surfaces=rank_dependent_boundaries,
-        interior_surfaces=rank_dependent_interior,
+        planar_surfaces=rank_dependent_interior,
     )
 
     # Every requested surface is readable on every rank, including ranks that own no
@@ -258,7 +285,7 @@ if __name__ == "__main__":
     adjoint_surface_prefix = "InteriorSurf_AdjSrc_p"
     problem.WriteFluxMoments(adjoint_flux_prefix)
     problem.WriteSurfaceAngularFluxes(
-        adjoint_surface_prefix, interior_surfaces={"inter_x": ("x", 6.0)}
+        adjoint_surface_prefix, planar_surfaces={"inter_x": ("x", 6.0)}
     )
 
     evaluator = ResponseEvaluator(problem=problem)
