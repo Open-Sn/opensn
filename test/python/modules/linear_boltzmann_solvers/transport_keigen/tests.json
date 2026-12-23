@@ -2047,6 +2047,30 @@
     ]
   },
   {
+    "file": "keigen_scdsa_opposing_reflecting.py",
+    "comment": "SCDSA with lagged angular fluxes from opposing reflecting boundaries must converge to the infinite-medium solution: a flat flux and k = 1",
+    "num_procs": 4,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "SCDSA_REFLECTING_CONVERGED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "SCDSA_REFLECTING_K", "goldvalue": 1.0, "abs_tol": 1e-06},
+      {"type": "KeyValuePair", "key": "SCDSA_REFLECTING_FLUX_MAX_REL_DEV", "goldvalue": 0, "abs_tol": 1e-05}
+    ]
+  },
+  {
+    "file": "keigen_scdsa_opposing_reflecting.py",
+    "outfileprefix": "keigen_scdsa_opposing_reflecting_cbc",
+    "args": ["sweep_type=\"CBC\""],
+    "comment": "SCDSA with lagged angular fluxes from opposing reflecting boundaries must converge to the infinite-medium solution: a flat flux and k = 1",
+    "num_procs": 4,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "SCDSA_REFLECTING_CONVERGED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "SCDSA_REFLECTING_K", "goldvalue": 1.0, "abs_tol": 1e-06},
+      {"type": "KeyValuePair", "key": "SCDSA_REFLECTING_FLUX_MAX_REL_DEV", "goldvalue": 0, "abs_tol": 1e-05}
+    ]
+  },
+  {
     "file": "keigenvalue_transport_2d_2g_cmfd_high_dominance.py",
     "comment": "CMFD (identity coarse mesh, one sweep per power iteration) on a 220 cm reflected 2D core with a high dominance ratio: k must match the unaccelerated k_tol=1e-12 reference, and the power iterations must not grow with the dominance ratio (76 with a converged coarse eigenproblem; 296 when the coarse power iteration stops on k alone)",
     "num_procs": 4,
