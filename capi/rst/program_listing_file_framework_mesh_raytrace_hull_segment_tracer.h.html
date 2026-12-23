@@ -303,12 +303,17 @@
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Find every crossing of each segment with the hull.</span>
 <span class="cm">   *</span>
+<span class="cm">   * Trace is called for every path, so it does not check that excluded_triangles is sorted,</span>
+<span class="cm">   * which would cost a pass over the list for each path: the caller checks a list once, with</span>
+<span class="cm">   * CheckExcludedTriangles, where it builds it. With a list that is not sorted, triangles of</span>
+<span class="cm">   * the list can be crossed. BruteForceSegmentTracer, which is meant for verification, checks</span>
+<span class="cm">   * the list in every call.</span>
+<span class="cm">   *</span>
 <span class="cm">   * \param segments Segments to trace.</span>
 <span class="cm">   * \param excluded_triangles Sorted indices of triangles to ignore, such as those returned by</span>
 <span class="cm">   *        MaterialHull::FindEndPointExclusions.</span>
 <span class="cm">   * \param crossings Crossings of the segments, overwritten.</span>
 <span class="cm">   * \param counters Counts of the work done, added to.</span>
-<span class="cm">   * \throw std::invalid_argument If excluded_triangles is not sorted.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">Trace</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">HullSegment</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">segments</span><span class="p">,</span>
 <span class="w">                     </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">excluded_triangles</span><span class="p">,</span>
@@ -319,9 +324,8 @@
 <span class="cm">   * Find every crossing of each segment with the hull, without counting the work done.</span>
 <span class="cm">   *</span>
 <span class="cm">   * \param segments Segments to trace.</span>
-<span class="cm">   * \param excluded_triangles Sorted indices of triangles to ignore.</span>
+<span class="cm">   * \param excluded_triangles Sorted indices of triangles to ignore; not checked, see above.</span>
 <span class="cm">   * \param crossings Crossings of the segments, overwritten.</span>
-<span class="cm">   * \throw std::invalid_argument If excluded_triangles is not sorted.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Trace</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">HullSegment</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">segments</span><span class="p">,</span>
 <span class="w">             </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">excluded_triangles</span><span class="p">,</span>
@@ -447,18 +451,19 @@
 <span class="cm">   */</span>
 <span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">SortCrossings</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">HullCrossing</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">crossings</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">first</span><span class="p">);</span>
 
-<span class="w">  </span><span class="c1">/// Start material of a segment whose crossings are not consistent.</span>
-<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">INVALID_MATERIAL</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">numeric_limits</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;::</span><span class="n">max</span><span class="p">();</span>
-
-<span class="k">protected</span><span class="o">:</span>
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Check that a list of excluded triangles is sorted.</span>
+<span class="cm">   * Check that a list of excluded triangles is sorted, as Trace requires. To be called once</span>
+<span class="cm">   * for a list, where it is built.</span>
 <span class="cm">   *</span>
 <span class="cm">   * \param excluded_triangles Indices of triangles to ignore.</span>
 <span class="cm">   * \throw std::invalid_argument If excluded_triangles is not sorted.</span>
 <span class="cm">   */</span>
-<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">CheckExcludedTriangles</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">excluded_triangles</span><span class="p">);</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">CheckExcludedTriangles</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">excluded_triangles</span><span class="p">);</span>
 
+<span class="w">  </span><span class="c1">/// Start material of a segment whose crossings are not consistent.</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">INVALID_MATERIAL</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">numeric_limits</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;::</span><span class="n">max</span><span class="p">();</span>
+
+<span class="k">protected</span><span class="o">:</span>
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Check that the box of CollectCandidates is a box.</span>
 <span class="cm">   *</span>
@@ -466,7 +471,7 @@
 <span class="cm">   * \param upper Upper corner of the box.</span>
 <span class="cm">   * \throw std::invalid_argument If lower exceeds upper on an axis, or a coordinate is NaN.</span>
 <span class="cm">   */</span>
-<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">CheckCandidateBox</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Vector3</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lower</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">Vector3</span><span class="o">&amp;</span><span class="w"> </span><span class="n">upper</span><span class="p">);</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="n">CheckCandidateBox</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Vector3</span><span class="o">&amp;</span><span class="w"> </span><span class="n">lower</span><span class="p">,</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">Vector3</span><span class="o">&amp;</span><span class="w"> </span><span class="n">upper</span><span class="p">);</span>
 <span class="p">};</span>
 
 <span class="cm">/**</span>
