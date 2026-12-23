@@ -190,7 +190,9 @@ scattering order. Aliased by ‘ell’. Specify at most one of the two.</p></li>
 <li><p><strong>ell</strong> (<em>int</em><em>, </em><em>optional</em>) – Alias for ‘moment’. Specify at most one of ‘moment’ and ‘ell’.</p></li>
 <li><p><strong>from_group</strong> (<em>int</em><em>, </em><em>optional</em>) – Source group for the scatter coefficient.</p></li>
 <li><p><strong>to_group</strong> (<em>int</em><em>, </em><em>optional</em>) – Destination group for the scatter coefficient.</p></li>
-<li><p><strong>relative</strong> (<em>bool</em><em>, </em><em>optional</em>) – Return relative sensitivities x*dR/dx instead of dR/dx. Default False.</p></li>
+<li><p><strong>relative</strong> (<em>bool</em><em>, </em><em>optional</em>) – Return relative sensitivities x*dR/dx instead of dR/dx. Default False. When the selection
+holds materials with different values x_c, the result is the sum of x_c*dR/dx_c over those
+materials.</p></li>
 <li><p><strong>forward_flux_moments</strong> (<em>str</em><em>, </em><em>optional</em>) – Forward flux-moment file prefix. Empty (default) uses the current phi, which requires a
 forward problem. The file must have been written by a forward problem.</p></li>
 <li><p><strong>adjoint_flux_moments</strong> (<em>str</em><em>, </em><em>optional</em>) – Adjoint flux-moment file prefix. Empty (default) uses the current phi, which requires an

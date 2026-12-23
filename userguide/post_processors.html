@@ -837,7 +837,8 @@ selected cells changes <code class="docutils literal notranslate"><span class="p
 change of the same coefficient in cells outside the selection is not included.
 To obtain the dimensionless
 fractional sensitivity <code class="docutils literal notranslate"><span class="pre">(x</span> <span class="pre">/</span> <span class="pre">R)</span> <span class="pre">*</span> <span class="pre">dR/dx</span></code>, divide the result by the
-unperturbed response when it is nonzero.</p>
+unperturbed response when it is nonzero. See <a class="reference internal" href="../theory/adjoint.html#theory-xs-sensitivity"><span class="std std-ref">First-order cross-section sensitivities</span></a> for
+the derivation.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">sens</span> <span class="o">=</span> <span class="n">CrossSectionSensitivityPostprocessor</span><span class="p">(</span>
     <span class="n">problem</span><span class="o">=</span><span class="n">phys</span><span class="p">,</span>
     <span class="n">sensitivity_type</span><span class="o">=</span><span class="s2">"sigma_t"</span><span class="p">,</span>
@@ -850,7 +851,8 @@ unperturbed response when it is nonzero.</p>
 <section id="discrete-formulas">
 <h3><span class="section-number">28.9.6. </span>Discrete Formulas<a class="headerlink" href="#discrete-formulas" title="Link to this heading"></a></h3>
 <p>The sensitivities are exact derivatives of the discrete response for the
-supported Cartesian geometries (see <a class="reference internal" href="../theory/adjoint.html"><span class="doc">Adjoint Flux Formalism</span></a>). Products of
+supported Cartesian geometries (see <a class="reference internal" href="../theory/adjoint.html#theory-xs-sensitivity"><span class="std std-ref">First-order cross-section sensitivities</span></a> for the
+derivation). Products of
 forward and adjoint fields are integrated with the consistent finite-element
 mass matrix <span class="math notranslate nohighlight">\(M_{ij}=\int b_i b_j\,dV\)</span>, which is how the collision,
 scattering, and fission terms enter the discrete transport equations. For a

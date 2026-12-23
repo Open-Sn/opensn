@@ -111,11 +111,11 @@ Functions
 
 - :ref:`exhale_function_namespaceopensn_1a35be80e0f351b4919de232fe6036adf5`
 
-- :ref:`exhale_function_namespaceopensn_1a2e9ad6fb0de915647541c4e0a38da944`
-
 - :ref:`exhale_function_namespaceopensn_1a1db21edbe652b9056919775b1a2814ca`
 
 - :ref:`exhale_function_namespaceopensn_1acbda8c7555f75f9befa814a1188e7350`
+
+- :ref:`exhale_function_namespaceopensn_1a2e9ad6fb0de915647541c4e0a38da944`
 
 - :ref:`exhale_function_namespaceopensn_1ae03913bf5adfaa95cd0c9a65f9b5de11`
 

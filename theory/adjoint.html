@@ -67,6 +67,13 @@
 <li class="toctree-l3"><a class="reference internal" href="#discrete-adjoint-formulation">9.1. Discrete adjoint formulation</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#theory-adjoint-response-identity">9.2. Theory: adjoint response identity</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#discrete-implementation">9.3. Discrete implementation</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#first-order-cross-section-sensitivities">9.4. First-order cross-section sensitivities</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#fixed-source-problems">9.4.1. Fixed-source problems</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#k-eigenvalue-problems">9.4.2. k-eigenvalue problems</a></li>
+<li class="toctree-l4"><a class="reference internal" href="#discrete-form">9.4.3. Discrete form</a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="#references">9.5. References</a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="csda.html">10. Continuous Slowing-Down Approximation</a></li>
@@ -185,7 +192,8 @@ averaged over group <span class="math notranslate nohighlight">\(g\)</span> rath
 </div>
 <ul class="simple">
 <li><p>quantities of interest,</p></li>
-<li><p>first-order sensitivity in quantities of interest,</p></li>
+<li><p>first-order sensitivity in quantities of interest (see
+<a class="reference internal" href="#theory-xs-sensitivity"><span class="std std-ref">First-order cross-section sensitivities</span></a>),</p></li>
 <li><p>an importance map.</p></li>
 </ul>
 </section>
@@ -282,6 +290,182 @@ cross sections produces. For Galerkin operators the two agree only when
 <span class="math notranslate nohighlight">\(\Sigma\)</span>. That does not hold in general for anisotropic scattering with
 multidimensional Galerkin sets, so OpenSn rejects Galerkin quadratures in
 adjoint mode.</p>
+</section>
+<section id="first-order-cross-section-sensitivities">
+<span id="theory-xs-sensitivity"></span><h2><span class="section-number">9.4. </span>First-order cross-section sensitivities<a class="headerlink" href="#first-order-cross-section-sensitivities" title="Link to this heading"></a></h2>
+<p>The sensitivity of a response <span class="math notranslate nohighlight">\(R\)</span> to a cross-section coefficient
+<span class="math notranslate nohighlight">\(x\)</span> is the derivative <span class="math notranslate nohighlight">\(\partial R/\partial x\)</span>. The coefficient is a
+total cross section <span class="math notranslate nohighlight">\(\sigma_t^g\)</span>, a scattering transfer moment
+<span class="math notranslate nohighlight">\(\sigma_{s,\ell}^{g'\to g}\)</span>, or a fission production coefficient
+<span class="math notranslate nohighlight">\(\nu\sigma_{f,g'}\)</span>, in a selected set of cells. A finite-difference
+estimate needs at least one additional forward solve for every coefficient and
+every set of cells (two for a central difference), and the difference of two
+nearly equal responses carries the iteration error of both solves. With the
+forward and the adjoint solutions, each derivative is instead an inner product
+of the two solutions, so for one response, one forward and one adjoint solve
+give the sensitivities to all coefficients in all regions
+<span class="bibtex-citation" id="id1">[<a class="reference internal" href="#id6" title="Weston M Stacey. Nuclear reactor physics. John Wiley &amp; Sons, 2007.">Sta07</a>]</span>. OpenSn evaluates
+these inner products with
+<a class="reference internal" href="../pyapi/generated/pyopensn.post.CrossSectionSensitivityPostprocessor.html#pyopensn.post.CrossSectionSensitivityPostprocessor" title="pyopensn.post.CrossSectionSensitivityPostprocessor"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.post.CrossSectionSensitivityPostprocessor</span></code></a>; see
+<a class="reference internal" href="../userguide/post_processors.html#userguide-xs-sensitivity"><span class="std std-ref">Cross-Section Sensitivity Postprocessor</span></a> for its use.</p>
+<section id="fixed-source-problems">
+<h3><span class="section-number">9.4.1. </span>Fixed-source problems<a class="headerlink" href="#fixed-source-problems" title="Link to this heading"></a></h3>
+<p>Write the forward problem as <span class="math notranslate nohighlight">\(A\Psi=Q_{\mathrm{ext}}\)</span>, where</p>
+<div class="math notranslate nohighlight">
+\[A = \vec{\Omega}\cdot\vec{\nabla} + \sigma_t - S - F\]</div>
+<p>contains streaming, collision, scattering <span class="math notranslate nohighlight">\(S\)</span>, and fission production
+<span class="math notranslate nohighlight">\(F\)</span>, and let <span class="math notranslate nohighlight">\(A^\dagger\Psi^\dagger=Q^\dagger_{\mathrm{ext}}\)</span> be
+the adjoint problem for the response <span class="math notranslate nohighlight">\(R=(\Psi,Q^\dagger_{\mathrm{ext}})\)</span>
+(see <a class="reference internal" href="#theory-adjoint-response-identity">Theory: adjoint response identity</a>). Assume that the sources
+<span class="math notranslate nohighlight">\(Q_{\mathrm{ext}}\)</span>, the boundary data, and the response function
+<span class="math notranslate nohighlight">\(Q^\dagger_{\mathrm{ext}}\)</span> do not depend on <span class="math notranslate nohighlight">\(x\)</span>. Differentiating
+the forward problem gives
+<span class="math notranslate nohighlight">\(A\,\partial\Psi/\partial x=-(\partial A/\partial x)\Psi\)</span>, so</p>
+<div class="math notranslate nohighlight">
+\[\frac{\partial R}{\partial x}
+=\Big(\frac{\partial\Psi}{\partial x},A^\dagger\Psi^\dagger\Big)
+=\Big(A\frac{\partial\Psi}{\partial x},\Psi^\dagger\Big)
+=-\Big(\Psi^\dagger,\frac{\partial A}{\partial x}\Psi\Big).\]</div>
+<p>The derivative of the flux does not appear, so no additional solve is needed
+for each coefficient. Each coefficient enters <span class="math notranslate nohighlight">\(A\)</span> linearly, so
+<span class="math notranslate nohighlight">\(\partial A/\partial x\)</span> is the term of <span class="math notranslate nohighlight">\(A\)</span> that contains <span class="math notranslate nohighlight">\(x\)</span>,
+with <span class="math notranslate nohighlight">\(x\)</span> set to one in the selected cells and to zero elsewhere:</p>
+<ul class="simple">
+<li><p><span class="math notranslate nohighlight">\(\partial A/\partial\sigma_t^g\)</span> is the identity on the angular flux
+of group <span class="math notranslate nohighlight">\(g\)</span>, in every direction, in the selected cells, and zero on
+the other groups and in the other cells. The sensitivity is
+<span class="math notranslate nohighlight">\(-(\Psi^{\dagger,g},\Psi^g)\)</span> over the selected cells, negative when
+both solutions are positive.</p></li>
+<li><p><span class="math notranslate nohighlight">\(\partial A/\partial\sigma_{s,\ell}^{g'\to g}\)</span> is minus the scattering
+of moments of degree <span class="math notranslate nohighlight">\(\ell\)</span> from group <span class="math notranslate nohighlight">\(g'\)</span> into group <span class="math notranslate nohighlight">\(g\)</span>.
+The sensitivity is the adjoint-weighted scattering source, with a plus sign.</p></li>
+<li><p><span class="math notranslate nohighlight">\(\partial A/\partial\nu\sigma_{f,g'}\)</span> is minus the part of the fission
+production operator that acts on group <span class="math notranslate nohighlight">\(g'\)</span> (column <span class="math notranslate nohighlight">\(g'\)</span> of
+<span class="math notranslate nohighlight">\(F\)</span>), divided by <span class="math notranslate nohighlight">\(\nu\sigma_{f,g'}\)</span>, because the fission
+spectra and the delayed-neutron fraction are held fixed. The sensitivity is
+the adjoint-weighted fission source from group <span class="math notranslate nohighlight">\(g'\)</span>, divided by
+<span class="math notranslate nohighlight">\(\nu\sigma_{f,g'}\)</span>, with a plus sign.</p></li>
+</ul>
+<p>The total cross section, the scattering moments, and the production
+coefficients are treated as independent coefficients: a change of
+<span class="math notranslate nohighlight">\(\sigma_{s,0}^{g\to g'}\)</span> alone leaves <span class="math notranslate nohighlight">\(\sigma_t^g\)</span> unchanged. A
+change of a reaction cross section that also changes the total cross section,
+such as a change <span class="math notranslate nohighlight">\(\delta\)</span> of <span class="math notranslate nohighlight">\(\sigma_{s,0}^{g\to g'}\)</span> with
+<span class="math notranslate nohighlight">\(\sigma_t^g\)</span> increased by the same <span class="math notranslate nohighlight">\(\delta\)</span>, changes the response
+by <span class="math notranslate nohighlight">\((\partial R/\partial\sigma_t^g+\partial R/\partial\sigma_{s,0}^{g\to g'})\,\delta\)</span>
+to first order.</p>
+<p>If the response function depends on the perturbed coefficient, for example a
+reaction rate of the same cross section, the derivative has the additional
+direct term <span class="math notranslate nohighlight">\((\Psi,\partial Q^\dagger_{\mathrm{ext}}/\partial x)\)</span>. The
+postprocessor computes only the adjoint term above.</p>
+</section>
+<section id="k-eigenvalue-problems">
+<h3><span class="section-number">9.4.2. </span>k-eigenvalue problems<a class="headerlink" href="#k-eigenvalue-problems" title="Link to this heading"></a></h3>
+<p>Write the forward eigenvalue problem as <span class="math notranslate nohighlight">\(L\Psi=k^{-1}F\Psi\)</span> with
+<span class="math notranslate nohighlight">\(L=\vec{\Omega}\cdot\vec{\nabla}+\sigma_t-S\)</span>, and the adjoint problem as
+<span class="math notranslate nohighlight">\(L^\dagger\Psi^\dagger=k^{-1}F^\dagger\Psi^\dagger\)</span> with the same
+<span class="math notranslate nohighlight">\(k\)</span>. Differentiating the forward problem with respect to <span class="math notranslate nohighlight">\(x\)</span> and
+taking the inner product with <span class="math notranslate nohighlight">\(\Psi^\dagger\)</span> removes the terms in
+<span class="math notranslate nohighlight">\(\partial\Psi/\partial x\)</span>, because
+<span class="math notranslate nohighlight">\((L^\dagger-k^{-1}F^\dagger)\Psi^\dagger=0\)</span>. The remaining terms give</p>
+<div class="math notranslate nohighlight">
+\[\frac{\partial k}{\partial x}
+=\frac{k\,\big(\Psi^\dagger,\frac{\partial F}{\partial x}\Psi\big)
+       -k^2\,\big(\Psi^\dagger,\frac{\partial L}{\partial x}\Psi\big)}
+      {\big(\Psi^\dagger,F\Psi\big)}.\]</div>
+<p>The numerators are the fixed-source sensitivities above:
+<span class="math notranslate nohighlight">\(-(\Psi^\dagger,\partial L/\partial x\,\Psi)\)</span> for total and scattering
+coefficients, and <span class="math notranslate nohighlight">\((\Psi^\dagger,\partial F/\partial x\,\Psi)\)</span> for
+production coefficients. <code class="docutils literal notranslate"><span class="pre">ApplyKEigenvalueScaling(k)</span></code> therefore multiplies
+the total and scattering sensitivities by <span class="math notranslate nohighlight">\(k^2/(\Psi^\dagger,F\Psi)\)</span> and
+the production sensitivities by <span class="math notranslate nohighlight">\(k/(\Psi^\dagger,F\Psi)\)</span>. The ratio does
+not depend on the normalization of <span class="math notranslate nohighlight">\(\Psi\)</span> or <span class="math notranslate nohighlight">\(\Psi^\dagger\)</span>. The
+result is <span class="math notranslate nohighlight">\(\partial k/\partial x\)</span>, or <span class="math notranslate nohighlight">\(x\,\partial k/\partial x\)</span>
+with <code class="docutils literal notranslate"><span class="pre">relative=True</span></code>. The usual relative sensitivity coefficient
+<span class="math notranslate nohighlight">\((x/k)\,\partial k/\partial x\)</span> is the relative result divided by
+<span class="math notranslate nohighlight">\(k\)</span>. When the selected cells contain materials with different values of
+<span class="math notranslate nohighlight">\(x\)</span>, the relative result weights each cell by its own value; see the end
+of the next section.</p>
+</section>
+<section id="discrete-form">
+<h3><span class="section-number">9.4.3. </span>Discrete form<a class="headerlink" href="#discrete-form" title="Link to this heading"></a></h3>
+<p>OpenSn applies these formulas to the discrete equations, not to the continuous
+ones. Because the adjoint sweep is the exact transpose of the discrete operator
+(see <a class="reference internal" href="#discrete-implementation">Discrete implementation</a>), the result is the derivative of the discrete
+response or eigenvalue, to the tolerance of the two solves, and not an
+approximation of the continuous derivative. The inner product is the one
+in which the discrete adjoint identity holds:</p>
+<div class="math notranslate nohighlight">
+\[(f,h)_h = W\sum_{n}w_n\sum_g\sum_{\mathrm{cells}}\sum_{i,j}
+f^g_{n,i}\,M_{ij}\,h^g_{n,j},\]</div>
+<p>with the quadrature weights <span class="math notranslate nohighlight">\(w_n\)</span>, their sum <span class="math notranslate nohighlight">\(W\)</span>, and the cell mass
+matrix <span class="math notranslate nohighlight">\(M_{ij}=\int b_ib_j\,dV\)</span> of the finite-element basis functions
+<span class="math notranslate nohighlight">\(b_i\)</span>. The collision, scattering, and fission terms enter the discrete
+equations through this mass matrix.</p>
+<p>For the total cross section, <span class="math notranslate nohighlight">\(\partial A/\partial\sigma_t^g\)</span> acts on
+each direction separately, so the sensitivity is a sum over all directions of
+<span class="math notranslate nohighlight">\(\Psi^\dagger_n\Psi_n\)</span> and needs the forward and adjoint angular fluxes
+(<code class="docutils literal notranslate"><span class="pre">save_angular_flux=True</span></code> in both solves). The scattering and fission
+sources are computed from flux moments: a moment source of degree <span class="math notranslate nohighlight">\(\ell\)</span>
+enters direction <span class="math notranslate nohighlight">\(n\)</span> as
+<span class="math notranslate nohighlight">\(\sum_m \frac{2\ell+1}{W}Y_{\ell,m}(\vec{\Omega}_n)\,Q_{\ell,m}\)</span>, where
+<span class="math notranslate nohighlight">\(m\)</span> runs over the orders of degree <span class="math notranslate nohighlight">\(\ell\)</span> that the quadrature
+retains, and the fission source is the case <span class="math notranslate nohighlight">\(\ell=0\)</span>. Its inner product
+with <span class="math notranslate nohighlight">\(\Psi^\dagger\)</span> therefore contains
+<span class="math notranslate nohighlight">\(\sum_n w_nY_{\ell,m}(\vec{\Omega}_n)\Psi^\dagger_n=\phi^\dagger_{\ell,m}\)</span>,
+and the factors <span class="math notranslate nohighlight">\(W\)</span> cancel:</p>
+<div class="math notranslate nohighlight">
+\[\frac{\partial R}{\partial\sigma_{s,\ell}^{g'\to g}}
+=(2\ell+1)\sum_m\sum_{\mathrm{cells}}\sum_{i,j}
+\phi^{\dagger,g}_{\ell,m,i}\,M_{ij}\,\phi^{g'}_{\ell,m,j},
+\qquad
+\frac{\partial R}{\partial\nu\sigma_{f,g'}}
+=\sum_{\mathrm{cells}}\frac{1}{\nu\sigma_{f,g'}}\sum_g\sum_{i,j}
+F_{gg'}\,\phi^{\dagger,g}_{0,i}\,M_{ij}\,\phi^{g'}_{0,j},\]</div>
+<p>where <span class="math notranslate nohighlight">\(m\)</span> runs over the retained orders of degree <span class="math notranslate nohighlight">\(\ell\)</span>,
+<span class="math notranslate nohighlight">\(\phi_0\)</span> is the moment of degree zero, and <span class="math notranslate nohighlight">\(F_{gg'}\)</span> is the fission
+production matrix the solvers apply. The coefficient <span class="math notranslate nohighlight">\(\nu\sigma_{f,g'}\)</span>
+and the matrix <span class="math notranslate nohighlight">\(F_{gg'}\)</span> are those of the material of each cell, so the
+division is done cell by cell. These sensitivities need only the flux moments.
+The denominator <span class="math notranslate nohighlight">\((\Psi^\dagger,F\Psi)\)</span> of the eigenvalue formula reduces
+in the same way
+to <span class="math notranslate nohighlight">\(\sum_{g,g'}\sum_{\mathrm{cells}}\sum_{i,j}
+F_{gg'}\,\phi^{\dagger,g}_{0,i}\,M_{ij}\,\phi^{g'}_{0,j}\)</span>. The formulas for each
+type, including the treatment of delayed neutrons and of materials with
+<span class="math notranslate nohighlight">\(\nu\sigma_{f,g'}=0\)</span>, are listed in <a class="reference internal" href="../userguide/post_processors.html#userguide-xs-sensitivity"><span class="std std-ref">Cross-Section Sensitivity Postprocessor</span></a>.</p>
+<p>In the sensitivities, the sums over cells run over the selected cells; the
+denominator of the eigenvalue formula sums over all cells. The result is the
+derivative with respect to the coefficient in those cells, with the coefficient
+in the other cells held fixed. If the selected cells contain materials with
+different values <span class="math notranslate nohighlight">\(x_c\)</span> of the coefficient, the absolute result is the
+derivative for the same additive change <span class="math notranslate nohighlight">\(\delta\)</span> of every <span class="math notranslate nohighlight">\(x_c\)</span>.
+The relative result multiplies the contribution of each cell by its own
+<span class="math notranslate nohighlight">\(x_c\)</span> before the sum,</p>
+<div class="math notranslate nohighlight">
+\[\sum_{c}x_c\,\frac{\partial R}{\partial x_c},\]</div>
+<p>which is the derivative of <span class="math notranslate nohighlight">\(R\)</span> with respect to <span class="math notranslate nohighlight">\(\epsilon\)</span> for the
+same fractional change <span class="math notranslate nohighlight">\(x_c\to(1+\epsilon)\,x_c\)</span> of every <span class="math notranslate nohighlight">\(x_c\)</span>.
+It equals <span class="math notranslate nohighlight">\(x\,\partial R/\partial x\)</span> only when all selected cells have
+the same value <span class="math notranslate nohighlight">\(x\)</span>. The sensitivities of disjoint sets of cells that
+cover the domain add up, for absolute results, to the sensitivity to the same
+additive change of the coefficient in every cell, and for relative results to
+the sensitivity to the same fractional change of the coefficient in every
+cell.</p>
+<p>The sensitivity gives the first-order change of the response,
+<span class="math notranslate nohighlight">\(R(x+\delta x)\approx R(x)+(\partial R/\partial x)\,\delta x\)</span>. The
+neglected terms are of second order in <span class="math notranslate nohighlight">\(\delta x\)</span>.</p>
+</section>
+</section>
+<section id="references">
+<h2><span class="section-number">9.5. </span>References<a class="headerlink" href="#references" title="Link to this heading"></a></h2>
+<div class="docutils container" id="id2">
+<div role="list" class="citation-list">
+<div class="citation" id="id6" role="doc-biblioentry">
+<span class="label"><span class="fn-bracket">[</span><a role="doc-backlink" href="#id1">Sta07</a><span class="fn-bracket">]</span></span>
+<p>Weston M Stacey. <em>Nuclear reactor physics</em>. John Wiley &amp; Sons, 2007.</p>
+</div>
+</div>
+</div>
 </section>
 </section>
 
