@@ -271,8 +271,8 @@ Spatial Discretization
      (f,g)_{\partial K} &=& \int_{\partial K} d^{2}r \, | \vec{\Omega} \cdot \vec{n}(\vec{r}) | f(\vec{r}) g(\vec{r}).
      \end{aligned}
 
-  In the case of 3D geometries, these products are to be understood as
-  volume and surface integrals.
+  In 3D, these products are volume and surface integrals; in 2D, they
+  are area and line integrals.
 
 | The DGFEM applied to the transport equation is obtained by multiplying
   it by a (discontinuous) test function :math:`b_{i}` and integrating
@@ -334,7 +334,9 @@ Spatial Discretization
      =(q_d\,,\,b_i)_K
      +\sum_{f\in\partial K^{-}}|\vec{\Omega}_d\cdot\vec{n}_f|\int_f b_i\,\psi_d^{-}\,d^2r \,,
 
-  with a constant :math:`\sigma_t` on :math:`K`. Only the inflow faces
+  with a constant :math:`\sigma_t` on :math:`K`. In 2D, the integrals
+  over :math:`K` are area integrals and the integrals over :math:`f` are
+  line integrals. Only the inflow faces
   appear, and their upwind values are known when the element is reached
   in the sweep. In the one-integration form, the matrix is
   :math:`-\vec{\Omega}_d\cdot\vec{G}^T+\sigma_t M+\sum_{f\in\partial K^{+}}(\vec{\Omega}_d\cdot\vec{n}_f)\,M^f`
