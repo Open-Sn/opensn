@@ -2798,6 +2798,8 @@ UncollidedProblem::BuildVolumetricSources()
   const Vector3 box_lower(image_lower[0], image_lower[1], image_lower[2]);
   const Vector3 box_upper(image_upper[0], image_upper[1], image_upper[2]);
   volumetric_source_center_ = 0.5 * (box_lower + box_upper);
+  volumetric_source_box_lower_ = box_lower;
+  volumetric_source_box_upper_ = box_upper;
   // A little larger, so that a ray that grazes the box still reaches its far side.
   volumetric_source_radius_ = 0.5 * (box_upper - box_lower).Norm() * (1.0 + 1.0e-9);
 
@@ -2865,6 +2867,22 @@ UncollidedProblem::VolumetricDirections(const Vector3& point,
     near ? volumetric_near_directions_[1] : volumetric_far_directions_[1];
   const double half_width = 0.5 * cosine_width;
   const double azimuthal_weight = 2.0 * M_PI / static_cast<double>(num_azimuthal);
+  // The box of the emitting cells and of their images, relative to the point. Each corner is
+  // taken relative to the point, and not from the center of the box, which is rounded at the
+  // last digit of the coordinates: the difference of two positions has a round-off that grows
+  // with the distance only. The margin is far above it, so that a ray that grazes the box is
+  // kept and reaches its far side.
+  const double margin = 1.0e-9 * (radius + distance);
+  const Vector3 to_lower = volumetric_source_box_lower_ - point;
+  const Vector3 to_upper = volumetric_source_box_upper_ - point;
+  const std::array<double, 3> box_lower = {
+    to_lower.x - margin, to_lower.y - margin, to_lower.z - margin};
+  const std::array<double, 3> box_upper = {
+    to_upper.x + margin, to_upper.y + margin, to_upper.z + margin};
+  // A ray ends this far past the box. Triangles of the hull lie on the faces of the box, and a
+  // ray that ended on them would cross them at its end, in a last piece of no length when a
+  // reflecting plane passes there, where the crossing can be missed.
+  const double past_box = 1.0e-2 * radius;
   for (size_t i = 0; i < polar_points.size(); ++i)
   {
     const double mu = lowest_cosine + half_width * (polar_points[i] + 1.0);
@@ -2886,9 +2904,30 @@ UncollidedProblem::VolumetricDirections(const Vector3& point,
       const double length = along + std::sqrt(discriminant);
       if (length <= 0.0)
         continue;
+      // The sources lie in the box, of which the sphere is only a bound. A ray that misses the
+      // box meets no source, and a ray that meets it meets none beyond the point where it leaves
+      // the box: the ray is traced from the point, for the attenuation, to a little past leave.
+      const std::array<double, 3> way = {toward.x, toward.y, toward.z};
+      double enter = 0.0;
+      double leave = length;
+      for (size_t d = 0; d < 3 and enter <= leave; ++d)
+      {
+        if (way[d] == 0.0)
+        {
+          if (box_lower[d] > 0.0 or box_upper[d] < 0.0)
+            leave = -1.0;
+          continue;
+        }
+        const double t0 = box_lower[d] / way[d];
+        const double t1 = box_upper[d] / way[d];
+        enter = std::max(enter, std::min(t0, t1));
+        leave = std::min(leave, std::max(t0, t1));
+      }
+      if (enter > leave)
+        continue;
       directions.push_back(-1.0 * toward);
       weights.push_back(polar_weights[i] * half_width * azimuthal_weight);
-      lengths.push_back(length);
+      lengths.push_back(std::min(length, leave + past_box));
     }
   }
 }
@@ -3049,8 +3088,8 @@ UncollidedProblem::TraceVolumetricRay(const Cell& cell,
       if (consistent and not left_domain)
         AddSegment(std::max(0.0, 1.0 - position) * piece_length);
     }
-    // Every unfolded ray ends on the padded sphere enclosing all emitting cells and
-    // their images. It can end in a nonemitting material, but never in an emitter.
+    // Every unfolded ray ends past the box that holds all emitting cells and their
+    // images. It can end in a nonemitting material, but never in an emitter.
     // If a vacuum crossing at the edge of a reflecting plane was missed by both
     // folded pieces, the crossing list can otherwise look consistent. Retry from
     // the displaced start point just as for an inconsistent material transition.
