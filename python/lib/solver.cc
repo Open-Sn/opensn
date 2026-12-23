@@ -9,6 +9,7 @@
 #include "framework/utils/error.h"
 #include "framework/utils/collective_error.h"
 #include "framework/field_functions/field_function_grid_based.h"
+#include "framework/math/spatial_weight_function.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/discrete_ordinates_keigen_acceleration.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/cmfd_acceleration.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/scdsa_acceleration.h"
@@ -487,6 +488,109 @@ WrapLBS(py::module& slv)
     a solve, or after a call that reconfigures the problem (such as changing boundary options,
     the mode, adjoint mode, or cross sections), instead of reusing an earlier view: such a call
     can move the storage, which leaves an earlier aliasing view invalid.
+    )"
+  );
+  lbs_problem.def(
+    "GetLocalCellData",
+    [](const LBSProblem& self)
+    {
+      const auto& grid = *self.GetGrid();
+      const auto& discretization = self.GetSpatialDiscretization();
+      const auto& unit_cell_matrices = self.GetUnitCellMatrices();
+      const auto& cells = grid.GetLocalCells();
+      const auto num_cells = static_cast<py::ssize_t>(cells.size());
+      // The unit cell matrices omit the angular extent of curvilinear cells (2*pi in RZ, 4*pi
+      // in 1D spherical geometry); the exported matrices give physical volume integrals.
+      const double measure_scale = IntegralMeasureScale(grid.GetCoordinateSystem());
+
+      py::ssize_t num_nodes = 0;
+      for (const auto& cell : cells)
+        num_nodes += static_cast<py::ssize_t>(discretization.GetCellNumNodes(*cell));
+
+      py::array_t<std::int64_t> global_ids(num_cells);
+      py::array_t<std::int64_t> block_ids(num_cells);
+      py::array_t<std::int64_t> num_cell_nodes(num_cells);
+      py::array_t<double> node_locations({num_nodes, py::ssize_t{3}});
+      // One matrix per cell: the cells of a mesh with mixed cell types have different numbers
+      // of nodes, so the matrices cannot share one array.
+      py::list mass_matrices(num_cells);
+      auto ids = global_ids.mutable_unchecked<1>();
+      auto blocks = block_ids.mutable_unchecked<1>();
+      auto counts = num_cell_nodes.mutable_unchecked<1>();
+      auto locations = node_locations.mutable_unchecked<2>();
+
+      py::ssize_t node = 0;
+      py::ssize_t c = 0;
+      for (const auto& cell : cells)
+      {
+        ids(c) = static_cast<std::int64_t>(cell->global_id);
+        blocks(c) = static_cast<std::int64_t>(cell->block_id);
+        const auto& cell_nodes = discretization.GetCellNodeLocations(*cell);
+        counts(c) = static_cast<std::int64_t>(cell_nodes.size());
+        for (const auto& point : cell_nodes)
+        {
+          locations(node, 0) = point.x;
+          locations(node, 1) = point.y;
+          locations(node, 2) = point.z;
+          ++node;
+        }
+        const auto& mass = unit_cell_matrices[cell->local_id].intV_shapeI_shapeJ;
+        OpenSnLogicalErrorIf(mass.Rows() != cell_nodes.size() or
+                               mass.Columns() != cell_nodes.size(),
+                             "GetLocalCellData: mass matrix size differs from the node count.");
+        const auto n = static_cast<py::ssize_t>(cell_nodes.size());
+        py::array_t<double> cell_mass({n, n});
+        auto entries = cell_mass.mutable_unchecked<2>();
+        for (py::ssize_t i = 0; i < n; ++i)
+          for (py::ssize_t j = 0; j < n; ++j)
+            entries(i, j) = measure_scale * mass(i, j);
+        mass_matrices[c] = std::move(cell_mass);
+        ++c;
+      }
+
+      py::dict data;
+      data["global_ids"] = global_ids;
+      data["block_ids"] = block_ids;
+      data["num_cell_nodes"] = num_cell_nodes;
+      data["node_locations"] = node_locations;
+      data["mass_matrices"] = mass_matrices;
+      return data;
+    },
+    R"(
+    Get the cells, node locations, and mass matrices of the spatial discretization on this rank.
+
+    Returns
+    -------
+    dict
+        NumPy arrays (copies) that describe the local cells, in local cell order:
+
+        - ``global_ids``: ``int64`` array, the global id of each local cell.
+        - ``block_ids``: ``int64`` array, the block id of each local cell.
+        - ``num_cell_nodes``: ``int64`` array, the number of nodes of each local cell.
+        - ``node_locations``: ``float64`` array of shape ``(num_local_nodes, 3)``, the
+          coordinates of the nodes, cell by cell.
+        - ``mass_matrices``: list with one ``float64`` array per local cell, in local cell
+          order. Entry :math:`c` is the :math:`n_c \times n_c` mass matrix
+          :math:`M_{ij} = \int_K b_i b_j \, dV` of cell :math:`K = c`, where :math:`n_c` is
+          ``num_cell_nodes[c]``. :math:`dV` is the physical volume element (see the notes).
+
+    Notes
+    -----
+    The nodes are numbered as in :py:meth:`GetPhiNewLocal` and
+    :py:meth:`pyopensn.solver.DiscreteOrdinatesProblem.GetPsi`: cell by cell in local cell
+    order, and within a cell in the order of ``node_locations``. The integral over cell
+    :math:`K` of the product of two discrete functions with nodal values :math:`u` and
+    :math:`v` is therefore :math:`u^T M_K v`. Ghost cells are not included.
+
+    The matrices are in a list because cells with different numbers of nodes, as on a mesh with
+    mixed cell types, have matrices of different sizes.
+    ``numpy.split(node_locations, numpy.cumsum(num_cell_nodes)[:-1])`` gives the nodes of each
+    cell, and the same split of a nodal vector gives its values on each cell.
+
+    The integrals are physical volume integrals, as in the balance, the response evaluator, and
+    :py:class:`pyopensn.fieldfunc.FieldFunctionInterpolationVolume`: :math:`dV = 2\pi r\,dr\,dz`
+    in RZ geometry, with :math:`r` the x coordinate of ``node_locations``, and
+    :math:`dV = 4\pi r^2\,dr` in 1D spherical geometry, with :math:`r` the z coordinate.
     )"
   );
   lbs_problem.def(
@@ -2055,7 +2159,12 @@ WrapLBS(py::module& slv)
       return psi_list;
     },
     R"(
-    Return psi as a list of NumPy arrays (float64).
+    Return psi as a list of NumPy arrays (float64), one per groupset.
+
+    The values in each array are ordered by node, then direction, then group: the nodes of
+    the local cells in the order of the ``node_locations`` of :meth:`GetLocalCellData`, the
+    directions of the groupset's quadrature, and the groups of the groupset. The array of a
+    groupset whose angular flux is not stored is empty.
 
     The arrays are copies of the current angular-flux state. Mutating them does not
     mutate the problem. With an uncollided flux they hold only the collided part.
