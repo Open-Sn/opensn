@@ -666,18 +666,24 @@ TEST(HullSegmentTracerTest, UnsortedExclusionsAreRejected)
 {
   const VoxelModel model(1, 1, 1, Vector3(0.0, 0.0, 0.0), Vector3(1.0, 1.0, 1.0));
   const std::vector<HullSegment> segments = {{Vector3(0.3, 0.4, -1.0), Vector3(0.3, 0.4, 2.0)}};
+  // The caller of Trace checks a list once, where it builds it.
+  EXPECT_THROW(HullSegmentTracer::CheckExcludedTriangles({5, 2}), std::invalid_argument);
+  // Repeated indices are sorted.
+  EXPECT_NO_THROW(HullSegmentTracer::CheckExcludedTriangles({2, 2, 5}));
   for (const auto* backend : BACKENDS)
   {
     const auto tracer = HullSegmentTracer::Create(backend, model.Hull(false));
     HullCrossings crossings;
-    EXPECT_THROW(tracer->Trace(segments, {5, 2}, crossings), std::invalid_argument);
     std::vector<double> lengths;
     std::vector<std::uint32_t> start_materials;
     EXPECT_THROW(tracer->TraceLengths(segments, {5, 2}, 1, lengths, start_materials, crossings),
                  std::invalid_argument);
-    // Repeated indices are sorted.
     EXPECT_NO_THROW(tracer->Trace(segments, {2, 2, 5}, crossings));
   }
+  // The tracer meant for verification checks the list in every call of Trace.
+  const auto verifier = HullSegmentTracer::Create("brute_force", model.Hull(false));
+  HullCrossings crossings;
+  EXPECT_THROW(verifier->Trace(segments, {5, 2}, crossings), std::invalid_argument);
 }
 
 TEST(HullSegmentTracerTest, InvertedCandidateBoxIsRejected)

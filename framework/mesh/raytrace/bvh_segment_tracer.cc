@@ -326,7 +326,7 @@ BVHSegmentTracer::Trace(const std::vector<HullSegment>& segments,
                         HullCrossings& crossings,
                         HullTraceCounters& counters) const
 {
-  CheckExcludedTriangles(excluded_triangles);
+  // The exclusions are not checked here: see HullSegmentTracer::Trace.
   crossings.crossings.clear();
   crossings.offsets.assign(1, 0);
   std::uint64_t box_tests = 0;

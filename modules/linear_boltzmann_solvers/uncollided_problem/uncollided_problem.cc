@@ -2021,6 +2021,8 @@ UncollidedProblem::BuildMaterialHull()
         IsReflectingBoundary(triangles[t].boundary_id))
       reflecting_triangles.push_back(static_cast<std::uint32_t>(t));
   hull_reflecting_triangles_ = reflecting_triangles;
+  // The tracer does not check the exclusions of every path: each list is checked once here.
+  HullSegmentTracer::CheckExcludedTriangles(hull_reflecting_triangles_);
 
   // The unfolded hull: the hull mirrored across every combination of the reflecting planes,
   // which are mutually orthogonal, without the triangles on the planes, whose two sides are then
@@ -2079,6 +2081,9 @@ UncollidedProblem::BuildMaterialHull()
                             " lies on an interface between two materials, which the "
                             "material-hull ray tracer does not support.");
     }
+    // Checked after the catch above, which would report an unsorted list as a misplaced source.
+    HullSegmentTracer::CheckExcludedTriangles(source_point.hull_excluded_triangles);
+    HullSegmentTracer::CheckExcludedTriangles(source_point.unfolded_excluded_triangles);
 
     // The cells of a source can be on any rank. They must all be of one material.
     unsigned int lowest_material = std::numeric_limits<unsigned int>::max();

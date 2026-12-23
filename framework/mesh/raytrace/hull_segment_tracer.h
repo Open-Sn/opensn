@@ -216,12 +216,17 @@ public:
   /**
    * Find every crossing of each segment with the hull.
    *
+   * Trace is called for every path, so it does not check that excluded_triangles is sorted,
+   * which would cost a pass over the list for each path: the caller checks a list once, with
+   * CheckExcludedTriangles, where it builds it. With a list that is not sorted, triangles of
+   * the list can be crossed. BruteForceSegmentTracer, which is meant for verification, checks
+   * the list in every call.
+   *
    * \param segments Segments to trace.
    * \param excluded_triangles Sorted indices of triangles to ignore, such as those returned by
    *        MaterialHull::FindEndPointExclusions.
    * \param crossings Crossings of the segments, overwritten.
    * \param counters Counts of the work done, added to.
-   * \throw std::invalid_argument If excluded_triangles is not sorted.
    */
   virtual void Trace(const std::vector<HullSegment>& segments,
                      const std::vector<std::uint32_t>& excluded_triangles,
@@ -232,9 +237,8 @@ public:
    * Find every crossing of each segment with the hull, without counting the work done.
    *
    * \param segments Segments to trace.
-   * \param excluded_triangles Sorted indices of triangles to ignore.
+   * \param excluded_triangles Sorted indices of triangles to ignore; not checked, see above.
    * \param crossings Crossings of the segments, overwritten.
-   * \throw std::invalid_argument If excluded_triangles is not sorted.
    */
   void Trace(const std::vector<HullSegment>& segments,
              const std::vector<std::uint32_t>& excluded_triangles,
@@ -360,18 +364,19 @@ public:
    */
   static void SortCrossings(std::vector<HullCrossing>& crossings, std::size_t first);
 
-  /// Start material of a segment whose crossings are not consistent.
-  static constexpr std::uint32_t INVALID_MATERIAL = std::numeric_limits<std::uint32_t>::max();
-
-protected:
   /**
-   * Check that a list of excluded triangles is sorted.
+   * Check that a list of excluded triangles is sorted, as Trace requires. To be called once
+   * for a list, where it is built.
    *
    * \param excluded_triangles Indices of triangles to ignore.
    * \throw std::invalid_argument If excluded_triangles is not sorted.
    */
   static void CheckExcludedTriangles(const std::vector<std::uint32_t>& excluded_triangles);
 
+  /// Start material of a segment whose crossings are not consistent.
+  static constexpr std::uint32_t INVALID_MATERIAL = std::numeric_limits<std::uint32_t>::max();
+
+protected:
   /**
    * Check that the box of CollectCandidates is a box.
    *
