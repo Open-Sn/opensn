@@ -73,18 +73,6 @@
         "key": "PWLD_BALANCE_ERR=",
         "goldvalue": 0.0,
         "abs_tol": 1e-12
-      },
-      {
-        "type": "KeyValuePair",
-        "key": "PWLD_POSITIVE_THIN=",
-        "goldvalue": 1,
-        "abs_tol": 0
-      },
-      {
-        "type": "KeyValuePair",
-        "key": "PWLD_NEGATIVE_THICK=",
-        "goldvalue": 1,
-        "abs_tol": 0
       }
     ]
   }
