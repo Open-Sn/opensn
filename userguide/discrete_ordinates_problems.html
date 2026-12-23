@@ -1388,6 +1388,12 @@ function from the current state.</p>
 <code class="xref py py-meth docutils literal notranslate"><span class="pre">GetPsi()</span></code>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">GetPsi()</span></code> returns a list of NumPy arrays copied from the current angular-
 flux storage. Mutating the returned arrays does not mutate the problem.</p>
+<p>The arrays hold the values on this rank only, with the local nodes numbered cell by cell.
+<a class="reference internal" href="../pyapi/generated/pyopensn.solver.LBSProblem.html#pyopensn.solver.LBSProblem.GetLocalCellData" title="pyopensn.solver.LBSProblem.GetLocalCellData"><code class="xref py py-meth docutils literal notranslate"><span class="pre">pyopensn.solver.LBSProblem.GetLocalCellData()</span></code></a> gives the global id, block id, node
+locations, and mass matrix of each local cell in the same order. With the mass matrix
+<span class="math notranslate nohighlight">\(M_K\)</span> of cell <span class="math notranslate nohighlight">\(K\)</span>, the integral over the cell of the product of two angular fluxes,
+for example a forward and an adjoint one, is <span class="math notranslate nohighlight">\(\psi_K^T M_K \psi^\dagger_K\)</span> for each
+direction.</p>
 <p>This is a specialized interface and is mainly useful when:</p>
 <ul class="simple">
 <li><p>a workflow needs direct access to angular-flux data,</p></li>
