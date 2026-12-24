@@ -144,11 +144,9 @@ private:
  * receive buffer and is valid only during the call, so a callback copies what it keeps. Both
  * callbacks are rank-local and run a different number of times on each rank, so they must not make
  * MPI calls; an exception they throw is raised on every rank. File nodes are matched to local nodes
- * by location, so the order of nodes at distinct locations within a cell may differ: first at
- * exactly the same location, then within a small tolerance when that match is unique. Mesh checks
- * reject faces and edges shorter than 1e-12, so two nodes of a cell share a location only if the
- * cell touches itself; such nodes pair in their stored order, which files written from the same
- * mesh keep.
+ * by location, so the order of the nodes within a cell may differ: first at exactly the same
+ * location, then within a small tolerance when that match is unique. Nodes of a cell that share a
+ * location cannot be told apart, so they are ambiguous and rejected.
  *
  * `max_send_bytes` must be positive; zero throws std::invalid_argument before any file is opened.
  * The check is local, so every rank must pass the same budget.

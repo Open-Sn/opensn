@@ -31,6 +31,13 @@ public:
 
   SurfaceFiniteElementData MakeSurfaceFiniteElementData(size_t face_index) const override;
 
+  const Vector3& GetSideCenter() const override { return cell_center_; }
+
+  const Vector3& GetFaceSideCenter(size_t face_index) const override
+  {
+    return face_centers_[face_index];
+  }
+
   /// Actual shape functions as function of cartesian coordinates
   double ShapeValue(size_t i, const Vector3& xyz) const override;
 
@@ -86,6 +93,8 @@ private:
   /// Intermediate level of mapping.
   struct FEnodeFaceMap
   {
+    /// Weight of the node in the center of the face. Zero if the node is not on the face.
+    double center_weight = 0.0;
     std::vector<FEnodeSideMap> side_map;
   };
 
@@ -100,10 +109,10 @@ private:
   //  side s
   //  node_maps[n]->face_map[f]->side_map[s]
 
-  /// Face Beta-factor.
-  std::vector<double> face_betaf_;
-  /// Cell alpha-factor.
-  double alphac_;
+  /// Weights of the nodes in the center that the side tetrahedra share (see SideCenterWeights).
+  std::vector<double> center_weights_;
+  Vector3 cell_center_;
+  std::vector<Vector3> face_centers_;
   /// Holds determinants and data tet-by-tet.
   std::vector<FEface_data> face_data_;
   /// Maps nodes to side tets.

@@ -366,6 +366,30 @@ Spatial Discretization
   easy to check that :math:`b_j(\vec{r})` is equal to one on vertex
   :math:`j` of the polyhedron and zero on all its other vertices.
 
+| On some non-convex cells the centroid :math:`\vec{r}_c` lies on the wrong
+  side of a face, so some tetrahedra are inverted and have a negative volume.
+  The mass matrix can then have a negative eigenvalue, and the matrix that the
+  sweep solves in the cell, :math:`\mathbf{A}(\vec{\Omega}) + \Sigma_t
+  \mathbf{M}`, is singular at some values of :math:`\Sigma_t`. On these cells
+  only, the uniform weights :math:`1/N_v` are replaced by weights
+  :math:`w_j > 0` with :math:`\sum_j w_j = 1`:
+
+  .. math:: \vec{r}_c = \sum_{j=1}^{N_v} w_j \vec{r}_j
+
+  The basis function of vertex :math:`j` uses :math:`w_j` as the coefficient of
+  :math:`t_c`, so the basis still reproduces linear functions exactly. The
+  weights maximize :math:`\prod_k V_k(\vec{r}_c) \prod_j w_j`, where
+  :math:`V_k` is the signed volume of tetrahedron :math:`k`, over the centers
+  for which every volume is positive. All volumes are then positive, the mass
+  matrix is positive definite, and the sweep matrix is nonsingular for every
+  :math:`\Sigma_t > 0`. A face whose centroid would invert a triangle of the
+  face gets its weights in the same way from its own vertices, so the two cells
+  that share the face use the same weights. Polygons in 2D are treated like
+  polyhedra. A cell or a face for which no such center exists is not
+  star-shaped, and OpenSn rejects it. OpenSn also rejects it if every center
+  leaves a volume below about :math:`10^{-8}` of the mean volume, because the
+  basis would then be too distorted to use.
+
 .. figure:: images/PWL_pentagon.png
     :scale: 80%
     :align: center

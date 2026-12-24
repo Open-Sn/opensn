@@ -32,6 +32,8 @@ public:
 
   SurfaceFiniteElementData MakeSurfaceFiniteElementData(size_t face_index) const override;
 
+  const Vector3& GetSideCenter() const override { return vc_; }
+
   /// Pre-computation of the partial derivative along x of the shape function at a quadrature point.
   double SideGradShape_x(size_t side, size_t i) const;
 
@@ -68,7 +70,8 @@ private:
   const LineQuadrature& surface_quadrature_;
 
   std::size_t num_of_subtris_;
-  double beta_;
+  /// Weights of the nodes in the center that the side triangles share (see SideCenterWeights).
+  std::vector<double> center_weights_;
   Vector3 vc_;
   std::vector<std::vector<int>> node_to_side_map_;
 

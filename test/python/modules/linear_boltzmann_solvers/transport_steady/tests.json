@@ -3195,6 +3195,46 @@
     ]
   },
   {
+    "file": "transport_inverted_sides.py",
+    "comment": "Pure absorption in cells that are not star-shaped about the average of their vertices. The average flux in an L-shaped cell is compared with ray integrals for the same quadrature, within the discretization error of one cell. The flux in an extruded mesh with incident flux one must not exceed one.",
+    "num_procs": 1,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "INVERTED_SIDES_L_MAX_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.015
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "INVERTED_SIDES_MAX_FLUX=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0
+      }
+    ]
+  },
+  {
+    "file": "transport_dsa_inverted_sides.py",
+    "comment": "WGDSA on non-convex cells with inverted side simplices and on two cells that share two faces. The all-reflecting flux is exactly 10, and with vacuum boundaries the flux must equal that of the unaccelerated solve.",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "DSA_INVERTED_INFINITE_MAX_REL_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "DSA_INVERTED_VACUUM_MAX_REL_DIFF=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      }
+    ]
+  },
+  {
     "file": "transport_tgdsa_two_group_infinite_medium.py",
     "comment": "TGDSA spectrum (Perron eigenvector when the Jacobi matrix has eigenvalues +/-rho), computed over the accelerated groupset only, and convergence of TGDSA alone and WGDSA+TGDSA: 2-group infinite medium, classic Richardson, exact phi from (Sigma_t - S) phi = Q",
     "num_procs": 2,

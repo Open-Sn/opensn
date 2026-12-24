@@ -52,8 +52,10 @@ struct HullTriangle
  * A face with more than three vertices is split into one triangle per edge around the face
  * centroid. These are the side triangles of the piecewise-linear spatial discretization, so the
  * hull is the surface the solver uses, including for non-planar faces, and a hull triangle is
- * identified by the (cell, face, side) of a side triangle. A face with three vertices is planar
- * and is one triangle, with side 0: splitting it would not change the surface.
+ * identified by the (cell, face, side) of a side triangle. The exception is a non-planar face whose
+ * centroid inverts a triangle, because the discretization splits it around another point. A face
+ * with three vertices is planar and is one triangle, with side 0: splitting it would not change the
+ * surface.
  *
  * The hull of the whole mesh is replicated on every MPI rank and its triangles are sorted by
  * (owner cell global id, face, side), so it does not depend on the partitioning. Its memory cost
