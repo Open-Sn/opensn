@@ -118,10 +118,27 @@ public:
   /// Adds to the right-hand side without applying spatial discretization.
   void AddToRHS(const std::vector<double>& values);
 
-  /// Adds to the entries into the matrix without applying spatial discretization.
+  /**
+   * Adds values to matrix entries without applying the spatial discretization. Not collective: a
+   * rank may call it any number of times, with any number of entries, or not at all. PETSc holds
+   * the values for rows owned by another rank until the next assembly. After its last call, every
+   * rank calls FlushMatrixAssembly() once, also a rank that added nothing.
+   *
+   * \param rows Global row index of each entry.
+   * \param cols Global column index of each entry.
+   * \param vals Value added to each entry.
+   * \throw std::invalid_argument If the three vectors differ in size.
+   */
   void AddToMatrix(const std::vector<PetscInt>& rows,
                    const std::vector<PetscInt>& cols,
                    const std::vector<double>& vals);
+
+  /**
+   * Flush-assembles the matrix, which sends the values added through AddToMatrix() for rows owned
+   * by other ranks to their owners. Collective: every rank must call it, also a rank that added
+   * nothing. Values can still be added to the matrix afterwards, as AssembleAand_b() does.
+   */
+  void FlushMatrixAssembly();
 
   /**
    * Solves the system and stores the local solution in the vector provide.

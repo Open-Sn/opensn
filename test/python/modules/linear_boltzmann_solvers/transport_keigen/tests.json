@@ -1088,6 +1088,80 @@
     ]
   },
   {
+    "file": "keigenvalue_transport_2d_1g_smm_vacuum_xmin.py",
+    "comment": "2D 1G strip, vacuum at xmin and reflecting elsewhere: power iteration with SMM (pwld, pwlc) matches unaccelerated power iteration and keeps the flux uniform across the strip, which requires the Robin term of each vacuum face on that face",
+    "num_procs": 2,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "SMMStripPIError=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.0001
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SMMStripPWLDError=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.0005
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SMMStripPWLCError=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.0005
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SMMStripPIRowSpread=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SMMStripPWLDRowSpread=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SMMStripPWLCRowSpread=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      }
+    ]
+  },
+  {
+    "file": "keigenvalue_transport_smm_closure_tensor.py",
+    "comment": "2D triangles and quadrilaterals and their 3D extrusion, 2G fuel block in water, all boundaries reflecting: power iteration with SMM (pwld, pwlc) matches unaccelerated power iteration to the discretization error of the low-order equation, which requires every component of the closure-tensor terms",
+    "num_procs": 4,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "SMMTensor2DPWLDError=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.0001
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SMMTensor2DPWLCError=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.0001
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SMMTensor3DPWLDError=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.0002
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "SMMTensor3DPWLCError=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.0002
+      }
+    ]
+  },
+  {
     "file": "keigenvalue_transport_2d_1b_qblock.py",
     "comment": "2D 2G KEigenvalue::Solver test using NonLinearK",
     "num_procs": 4,
