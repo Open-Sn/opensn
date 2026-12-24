@@ -5,7 +5,11 @@
 #include "framework/math/quadratures/spatial/line_quadrature.h"
 #include "framework/math/quadratures/spatial/triangle_quadrature.h"
 #include "framework/math/spatial_discretization/finite_element/finite_element_data.h"
+#include "framework/math/spatial_discretization/cell_mappings/finite_element/piecewise_linear/side_center_weights.h"
 #include "framework/mesh/mesh/mesh.h"
+#include "framework/utils/error.h"
+#include <algorithm>
+#include <string>
 
 namespace opensn
 {
@@ -20,10 +24,42 @@ PieceWiseLinearPolygonMapping::PieceWiseLinearPolygonMapping(
     volume_quadrature_(volume_quadrature),
     surface_quadrature_(surface_quadrature),
     num_of_subtris_(poly_cell.faces.size()),
-    beta_(1.0 / static_cast<double>(num_of_subtris_)),
+    center_weights_(num_of_subtris_, 1.0 / static_cast<double>(num_of_subtris_)),
     // Get raw vertices
     vc_(poly_cell.centroid)
 {
+  // Move the center if the centroid would invert a side triangle.
+  const auto side_measure = [&](const CellFace& face, const Vector3& center)
+  {
+    const auto& v0 = grid_->GlobalVertex(face.vertex_ids[0]);
+    const auto side = grid_->GlobalVertex(face.vertex_ids[1]) - v0;
+    const auto to_center = center - v0;
+    return side.x * to_center.y - to_center.x * side.y;
+  };
+  if (std::any_of(poly_cell.faces.begin(),
+                  poly_cell.faces.end(),
+                  [&](const auto& face)
+                  { return side_measure(face, vc_) <= center_check_tolerance * poly_cell.volume; }))
+  {
+    DenseMatrix<double> measures(num_of_subtris_, num_nodes_);
+    for (size_t side = 0; side < num_of_subtris_; ++side)
+      for (size_t i = 0; i < num_nodes_; ++i)
+        measures(side, i) = side_measure(poly_cell.faces[side], node_locations_[i]);
+    center_weights_ = SideCenterWeights(measures);
+    OpenSnInvalidArgumentIf(center_weights_.empty(),
+                            "PieceWiseLinearPolygonMapping: cell " +
+                              std::to_string(poly_cell.global_id) + " at " +
+                              poly_cell.centroid.PrintStr() +
+                              " is not star-shaped about any interior point, or is too close "
+                              "to such a shape, so it has no usable piecewise linear basis. "
+                              "Split it into smaller cells.");
+    const Vector3& origin = node_locations_.front();
+    Vector3 offset;
+    for (size_t i = 0; i < num_nodes_; ++i)
+      offset += center_weights_[i] * (node_locations_[i] - origin);
+    vc_ = origin + offset;
+  }
+
   // Calculate legs and determinants
   for (std::size_t side = 0; side < num_of_subtris_; ++side)
   {
@@ -135,7 +171,7 @@ PieceWiseLinearPolygonMapping::SideShape(size_t side,
   if (index == 0 or index == 1)
     value = TriShape(index, qpoint, on_surface);
 
-  value += beta_ * TriShape(2, qpoint, on_surface);
+  value += center_weights_[i] * TriShape(2, qpoint, on_surface);
 
   return value;
 }
@@ -156,7 +192,8 @@ PieceWiseLinearPolygonMapping::SideGradShape_x(size_t side, size_t i) const
     value = sides_[side].JTinv.GetIJ(0, 0) * 1.0 + sides_[side].JTinv.GetIJ(0, 1) * 0.0;
   }
 
-  value += beta_ * (sides_[side].JTinv.GetIJ(0, 0) * 0.0 + sides_[side].JTinv.GetIJ(0, 1) * 1.0);
+  value += center_weights_[i] *
+           (sides_[side].JTinv.GetIJ(0, 0) * 0.0 + sides_[side].JTinv.GetIJ(0, 1) * 1.0);
 
   return value;
 }
@@ -177,7 +214,8 @@ PieceWiseLinearPolygonMapping::SideGradShape_y(size_t side, size_t i) const
     value = sides_[side].JTinv.GetIJ(1, 0) * 1.0 + sides_[side].JTinv.GetIJ(1, 1) * 0.0;
   }
 
-  value += beta_ * (sides_[side].JTinv.GetIJ(1, 0) * 0.0 + sides_[side].JTinv.GetIJ(1, 1) * 1.0);
+  value += center_weights_[i] *
+           (sides_[side].JTinv.GetIJ(1, 0) * 0.0 + sides_[side].JTinv.GetIJ(1, 1) * 1.0);
 
   return value;
 }
@@ -210,7 +248,7 @@ PieceWiseLinearPolygonMapping::ShapeValue(size_t i, const Vector3& xyz) const
         value = xi;
       }
 
-      value += beta_ * eta;
+      value += center_weights_[i] * eta;
 
       return value;
     }
@@ -248,7 +286,7 @@ PieceWiseLinearPolygonMapping::ShapeValues(const Vector3& xyz, Vector<double>& s
           value = xi;
         }
 
-        value += beta_ * eta;
+        value += center_weights_[i] * eta;
 
         shape_values(i) = value;
       }
@@ -289,7 +327,7 @@ PieceWiseLinearPolygonMapping::GradShapeValue(size_t i, const Vector3& xyz) cons
         grad_r.y += 0.0;
       }
 
-      grad_r.y += beta_ * 1.0;
+      grad_r.y += center_weights_[i] * 1.0;
 
       grad = sides_[e].JTinv * grad_r;
 

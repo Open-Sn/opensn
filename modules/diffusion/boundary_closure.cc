@@ -68,10 +68,14 @@ FaceOrthogonalLength(const Cell& cell, unsigned int f)
 }
 
 double
-FaceSideLength(const Mesh& grid, const Cell& cell, unsigned int f)
+FaceSideLength(const Mesh& grid,
+               const Cell& cell,
+               unsigned int f,
+               const Vector3& cell_center,
+               const Vector3& face_center)
 {
   const auto& face = cell.faces.at(f);
-  const Vector3& xc = cell.centroid;
+  const Vector3& xc = cell_center;
   switch (cell.GetType())
   {
     case CellType::SLAB:
@@ -84,7 +88,7 @@ FaceSideLength(const Mesh& grid, const Cell& cell, unsigned int f)
       const double edge = (v1 - v0).Norm();
       const double twice_area = std::fabs((v0 - xc).Cross(v1 - xc).z);
       OpenSnLogicalErrorIf(edge <= 0.0 or twice_area <= 0.0,
-                           "FaceSideLength: degenerate face or side triangle (cell centroid on the "
+                           "FaceSideLength: degenerate face or side triangle (cell center on the "
                            "line of a face).");
       return 2.0 * twice_area / edge;
     }
@@ -92,7 +96,7 @@ FaceSideLength(const Mesh& grid, const Cell& cell, unsigned int f)
     {
       // Side tets (v_k, v_k+1, face centroid, cell centroid): height over their face triangle
       // = 3 |S_k| / |T_k|.
-      const Vector3& xf = face.centroid;
+      const Vector3& xf = face_center;
       const size_t nv = face.vertex_ids.size();
       double hmin = std::numeric_limits<double>::max();
       for (size_t k = 0; k < nv; ++k)
@@ -107,7 +111,7 @@ FaceSideLength(const Mesh& grid, const Cell& cell, unsigned int f)
         hmin = std::min(hmin, std::fabs(normal_x2.Dot(xc - xf)) / twice_tri);
       }
       OpenSnLogicalErrorIf(hmin == std::numeric_limits<double>::max() or hmin <= 0.0,
-                           "FaceSideLength: degenerate face or side tetrahedron (cell centroid on "
+                           "FaceSideLength: degenerate face or side tetrahedron (cell center on "
                            "the plane of a face).");
       return 2.0 * hmin;
     }

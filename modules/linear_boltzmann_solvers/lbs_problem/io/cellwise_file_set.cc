@@ -116,11 +116,10 @@ ReadFileMesh(const hid_t file,
  * nullopt if the nodes cannot be matched unambiguously. The coordinates must be finite.
  *
  * A file written from the same mesh stores each node location exactly, so file nodes are first
- * matched to nodes at bitwise the same location. Nodes at the same location, possible only in a
- * cell that touches itself, pair in their stored order, which is the cell's node order on that
- * mesh. Each remaining file node must then have exactly one remaining node within a tolerance of
- * its location, and no two may share one; otherwise the match is ambiguous and rejected. Nodes at
- * distinct locations are therefore matched the same way whatever their order.
+ * matched to nodes at bitwise the same location. Two nodes at one location cannot be told apart, so
+ * they are ambiguous and rejected. Each remaining file node must then have exactly one remaining
+ * node within a tolerance of its location, and no two may share one. Otherwise the match is
+ * ambiguous and rejected. Nodes are therefore matched the same way whatever their order.
  */
 std::optional<std::vector<std::size_t>>
 MatchCellNodes(const double* xyz, const std::size_t num_nodes, const std::vector<Vector3>& nodes)
@@ -138,12 +137,12 @@ MatchCellNodes(const double* xyz, const std::size_t num_nodes, const std::vector
   {
     const auto location = file_node(n);
     for (std::size_t m = 0; m < nodes.size(); ++m)
-      if (taken[m] == 0 and nodes[m].x == location.x and nodes[m].y == location.y and
-          nodes[m].z == location.z)
+      if (nodes[m].x == location.x and nodes[m].y == location.y and nodes[m].z == location.z)
       {
+        if (node_map[n] != unmatched or taken[m] != 0)
+          return std::nullopt;
         node_map[n] = m;
         taken[m] = 1;
-        break;
       }
   }
 
@@ -417,7 +416,9 @@ public:
           records.GetPayload(r), num_nodes, discretization_.GetCellNodeLocations(cell));
         OpenSnLogicalErrorIf(not node_map.has_value(),
                              "The nodes of cell " + std::to_string(cell_id) + " in " +
-                               FileName(file_id) + " do not match the nodes of the mesh.");
+                               FileName(file_id) +
+                               " do not match the nodes of the mesh, or two nodes of the "
+                               "cell share a location.");
         node_maps_[local_id] = std::move(*node_map);
         cell_file_[local_id] = file_id;
         continue;

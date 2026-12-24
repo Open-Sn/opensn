@@ -2,14 +2,18 @@
 // SPDX-License-Identifier: MIT
 
 #include "framework/math/spatial_discretization/cell_mappings/finite_element/piecewise_linear/piecewise_linear_polyhedron_mapping.h"
+#include "framework/math/spatial_discretization/cell_mappings/finite_element/piecewise_linear/side_center_weights.h"
 #include "framework/math/spatial_discretization/finite_element/finite_element_data.h"
 #include "framework/mesh/mesh/mesh.h"
 #include "framework/logging/log.h"
 #include "framework/utils/error.h"
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <limits>
+#include <numeric>
 #include <string>
+#include <utility>
 
 namespace opensn
 {
@@ -95,6 +99,127 @@ TetrahedronValues(const std::vector<Vector3>& nodes,
   return values;
 }
 
+// Sum of w_i (x_i - x_0) over the given nodes, with x_0 the first node of the cell.
+Vector3
+WeightedOffset(const std::vector<Vector3>& node_locations,
+               const std::vector<int>& nodes,
+               const std::vector<double>& weights)
+{
+  Vector3 offset;
+  for (size_t i = 0; i < nodes.size(); ++i)
+    offset += weights[i] * (node_locations[nodes[i]] - node_locations.front());
+  return offset;
+}
+
+// Weights of the face nodes in the face center, or an empty vector if the average of the face
+// vertices inverts no triangle of the face. Both cells of a face must get the same weights, or the
+// fluxes that leave one cell and enter the other would differ. So the weights are computed from the
+// vertices alone, in an order that both cells agree on: from the vertex with the smallest ID
+// towards its neighbor with the smaller ID.
+std::vector<double>
+FaceCenterWeights(const Cell& cell,
+                  size_t f,
+                  const std::vector<Vector3>& node_locations,
+                  const std::vector<int>& face_nodes)
+{
+  const auto& face = cell.faces[f];
+  const size_t n = face_nodes.size();
+  const auto next = [n](size_t i) { return i + 1 < n ? i + 1 : 0; };
+
+  // Keep the average relative to a vertex. Adding a large coordinate to it could round it across an
+  // edge and hide an inverted triangle.
+  const auto& origin = node_locations[face_nodes[0]];
+  Vector3 average;
+  for (const auto node : face_nodes)
+    average += node_locations[node] - origin;
+  average /= static_cast<double>(n);
+  bool check = false;
+  for (size_t e = 0; e < n and not check; ++e)
+  {
+    const auto a = node_locations[face_nodes[e]] - origin - average;
+    const auto b = node_locations[face_nodes[next(e)]] - origin - average;
+    check = a.Cross(b).Dot(face.normal) <= center_check_tolerance * face.area;
+  }
+  if (not check)
+    return {};
+
+  const auto first = static_cast<size_t>(
+    std::min_element(face.vertex_ids.begin(), face.vertex_ids.end()) - face.vertex_ids.begin());
+  const bool forward =
+    face.vertex_ids[next(first)] < face.vertex_ids[first > 0 ? first - 1 : n - 1];
+  std::vector<size_t> order(n);
+  std::vector<Vector3> points(n);
+  for (size_t i = 0; i < n; ++i)
+  {
+    order[i] = (forward ? first + i : first + n - i) % n;
+    points[i] = node_locations[face_nodes[order[i]]] - node_locations[face_nodes[first]];
+  }
+  Vector3 area_vector;
+  for (size_t e = 0; e < n; ++e)
+    area_vector += points[e].Cross(points[next(e)]);
+  DenseMatrix<double> measures(n, n);
+  for (size_t e = 0; e < n; ++e)
+    for (size_t i = 0; i < n; ++i)
+      measures(e, i) = (points[e] - points[i]).Cross(points[next(e)] - points[i]).Dot(area_vector);
+  const auto ordered_weights = SideCenterWeights(measures);
+  OpenSnInvalidArgumentIf(ordered_weights.empty(),
+                          "PieceWiseLinearPolyhedronMapping: face " + std::to_string(f) +
+                            " of cell " + std::to_string(cell.global_id) + " at " +
+                            face.centroid.PrintStr() +
+                            " is not star-shaped about any interior point, or is too close to "
+                            "such a shape, so it has no usable piecewise linear basis. Split it "
+                            "into smaller faces.");
+  std::vector<double> weights(n);
+  for (size_t i = 0; i < n; ++i)
+    weights[order[i]] = ordered_weights[i];
+  return weights;
+}
+
+// Weights of the cell nodes in the cell center, or an empty vector if the average of the vertices
+// inverts no side tetrahedron. The offsets are relative to the first node.
+std::vector<double>
+CellCenterWeights(const Cell& cell,
+                  const std::vector<Vector3>& node_locations,
+                  const std::vector<std::vector<int>>& face_node_mappings,
+                  const std::vector<Vector3>& face_offsets,
+                  const Vector3& cell_offset)
+{
+  const auto& origin = node_locations.front();
+  // The volume of a side is linear in the position of the center. Store its gradient and its
+  // vertex.
+  std::vector<std::pair<Vector3, Vector3>> sides;
+  for (size_t f = 0; f < face_node_mappings.size(); ++f)
+  {
+    const auto& face_nodes = face_node_mappings[f];
+    for (size_t e = 0; e < face_nodes.size(); ++e)
+    {
+      const auto v0 = node_locations[face_nodes[e]] - origin;
+      const auto v1 = node_locations[face_nodes[e + 1 < face_nodes.size() ? e + 1 : 0]] - origin;
+      sides.emplace_back((face_offsets[f] - v0).Cross(v1 - v0), v0);
+    }
+  }
+  const auto measure = [](const auto& side, const Vector3& center)
+  { return side.first.Dot(center - side.second); };
+  if (std::none_of(sides.begin(),
+                   sides.end(),
+                   [&](const auto& side)
+                   { return measure(side, cell_offset) <= center_check_tolerance * cell.volume; }))
+    return {};
+
+  DenseMatrix<double> measures(sides.size(), node_locations.size());
+  for (size_t k = 0; k < sides.size(); ++k)
+    for (size_t i = 0; i < node_locations.size(); ++i)
+      measures(k, i) = measure(sides[k], node_locations[i] - origin);
+  auto weights = SideCenterWeights(measures);
+  OpenSnInvalidArgumentIf(weights.empty(),
+                          "PieceWiseLinearPolyhedronMapping: cell " +
+                            std::to_string(cell.global_id) + " at " + cell.centroid.PrintStr() +
+                            " is not star-shaped about any interior point, or is too close to "
+                            "such a shape, so it has no usable piecewise linear basis. Split it "
+                            "into smaller cells.");
+  return weights;
+}
+
 } // namespace
 
 PieceWiseLinearPolyhedronMapping::PieceWiseLinearPolyhedronMapping(
@@ -104,7 +229,8 @@ PieceWiseLinearPolyhedronMapping::PieceWiseLinearPolyhedronMapping(
   const TriangleQuadrature& surface_quadrature)
   : PieceWiseLinearBaseMapping(
       ref_grid, polyh_cell, polyh_cell.vertex_ids.size(), MakeFaceNodeMapping(polyh_cell)),
-    alphac_(1.0 / static_cast<double>(polyh_cell.vertex_ids.size())),
+    center_weights_(num_nodes_, 1.0 / static_cast<double>(num_nodes_)),
+    cell_center_(polyh_cell.centroid),
     volume_quadrature_(volume_quadrature),
     surface_quadrature_(surface_quadrature)
 {
@@ -126,10 +252,42 @@ PieceWiseLinearPolyhedronMapping::PieceWiseLinearPolyhedronMapping(
     cell_offset += vertex - origin;
   cell_offset /= static_cast<double>(node_locations_.size());
 
+  // Compute the face centers first, because the volumes of the side tetrahedra depend on them.
+  const size_t num_faces = polyh_cell.faces.size();
+  std::vector<std::vector<double>> face_weights(num_faces);
+  std::vector<Vector3> face_offsets(num_faces);
+  face_centers_.reserve(num_faces);
+  for (size_t f = 0; f < num_faces; ++f)
+  {
+    const auto& face_nodes = face_node_mappings_[f];
+    for (const auto node : face_nodes)
+      face_offsets[f] += node_locations_[node] - origin;
+    face_offsets[f] /= static_cast<double>(face_nodes.size());
+    face_centers_.push_back(polyh_cell.faces[f].centroid);
+    face_weights[f] = FaceCenterWeights(polyh_cell, f, node_locations_, face_nodes);
+    if (not face_weights[f].empty())
+    {
+      face_offsets[f] = WeightedOffset(node_locations_, face_nodes, face_weights[f]);
+      face_centers_[f] = origin + face_offsets[f];
+    }
+    else
+      face_weights[f].assign(face_nodes.size(), 1.0 / static_cast<double>(face_nodes.size()));
+  }
+
+  // Move the cell center if the average of the vertices would invert a side tetrahedron.
+  if (const auto weights = CellCenterWeights(
+        polyh_cell, node_locations_, face_node_mappings_, face_offsets, cell_offset);
+      not weights.empty())
+  {
+    std::vector<int> nodes(num_nodes_);
+    std::iota(nodes.begin(), nodes.end(), 0);
+    center_weights_ = weights;
+    cell_offset = WeightedOffset(node_locations_, nodes, weights);
+    cell_center_ = origin + cell_offset;
+  }
+
   // For each face
-  size_t num_faces = polyh_cell.faces.size();
   face_data_.reserve(num_faces);
-  face_betaf_.reserve(num_faces);
   for (size_t f = 0; f < num_faces; ++f)
   {
     const CellFace& face = polyh_cell.faces[f];
@@ -137,13 +295,8 @@ PieceWiseLinearPolyhedronMapping::PieceWiseLinearPolyhedronMapping(
 
     face_f_data.normal = face.normal;
 
-    face_betaf_.push_back(1.0 / static_cast<double>(face.vertex_ids.size()));
-
     const auto& face_nodes = face_node_mappings_[f];
-    Vector3 face_offset;
-    for (const auto node : face_nodes)
-      face_offset += node_locations_[node] - origin;
-    face_offset /= static_cast<double>(face_nodes.size());
+    const auto& face_offset = face_offsets[f];
 
     // For each edge
     const size_t num_edges = face.vertex_ids.size();
@@ -239,6 +392,10 @@ PieceWiseLinearPolyhedronMapping::PieceWiseLinearPolyhedronMapping(
     for (size_t f = 0; f < face_data_.size(); ++f)
     {
       FEnodeFaceMap newFaceMap;
+      const auto& face_nodes = face_node_mappings_[f];
+      const auto it = std::find(face_nodes.begin(), face_nodes.end(), static_cast<int>(i));
+      if (it != face_nodes.end())
+        newFaceMap.center_weight = face_weights[f][it - face_nodes.begin()];
       for (size_t s = 0; s < face_data_[f].sides.size(); ++s)
       {
         FEnodeSideMap newSideMap;
@@ -378,14 +535,14 @@ PieceWiseLinearPolyhedronMapping::FaceSideShape(
 {
   double value = 0.0;
   auto index = node_side_maps_[i].face_map[face_index].side_map[side_index].index;
-  double betaf = face_betaf_[face_index];
+  double betaf = node_side_maps_[i].face_map[face_index].center_weight;
 
   value += TetShape(index, qpoint, on_surface);
   if (node_side_maps_[i].face_map[face_index].side_map[side_index].part_of_face)
   {
     value += betaf * TetShape(1, qpoint, on_surface);
   }
-  value += alphac_ * TetShape(3, qpoint, on_surface);
+  value += center_weights_[i] * TetShape(3, qpoint, on_surface);
 
   return value;
 }
@@ -400,28 +557,28 @@ PieceWiseLinearPolyhedronMapping::FaceSideGradShape_x(size_t face_index,
   double tetdfdy = 0.0;
   double tetdfdz = 0.0;
   auto index = node_side_maps_[i].face_map[face_index].side_map[side_index].index;
-  double betaf = face_betaf_[face_index];
+  double betaf = node_side_maps_[i].face_map[face_index].center_weight;
 
   tetdfdx += TetGradShape_x(index);
   if (node_side_maps_[i].face_map[face_index].side_map[side_index].part_of_face)
   {
     tetdfdx += betaf * TetGradShape_x(1);
   }
-  tetdfdx += alphac_ * TetGradShape_x(3);
+  tetdfdx += center_weights_[i] * TetGradShape_x(3);
 
   tetdfdy += TetGradShape_y(index);
   if (node_side_maps_[i].face_map[face_index].side_map[side_index].part_of_face)
   {
     tetdfdy += betaf * TetGradShape_y(1);
   }
-  tetdfdy += alphac_ * TetGradShape_y(3);
+  tetdfdy += center_weights_[i] * TetGradShape_y(3);
 
   tetdfdz += TetGradShape_z(index);
   if (node_side_maps_[i].face_map[face_index].side_map[side_index].part_of_face)
   {
     tetdfdz += betaf * TetGradShape_z(1);
   }
-  tetdfdz += alphac_ * TetGradShape_z(3);
+  tetdfdz += center_weights_[i] * TetGradShape_z(3);
 
   value += face_data_[face_index].sides[side_index].JTinv.GetIJ(0, 0) * tetdfdx;
   value += face_data_[face_index].sides[side_index].JTinv.GetIJ(0, 1) * tetdfdy;
@@ -440,28 +597,28 @@ PieceWiseLinearPolyhedronMapping::FaceSideGradShape_y(size_t face_index,
   double tetdfdy = 0.0;
   double tetdfdz = 0.0;
   int index = node_side_maps_[i].face_map[face_index].side_map[side_index].index;
-  double betaf = face_betaf_[face_index];
+  double betaf = node_side_maps_[i].face_map[face_index].center_weight;
 
   tetdfdx += TetGradShape_x(index);
   if (node_side_maps_[i].face_map[face_index].side_map[side_index].part_of_face)
   {
     tetdfdx += betaf * TetGradShape_x(1);
   }
-  tetdfdx += alphac_ * TetGradShape_x(3);
+  tetdfdx += center_weights_[i] * TetGradShape_x(3);
 
   tetdfdy += TetGradShape_y(index);
   if (node_side_maps_[i].face_map[face_index].side_map[side_index].part_of_face)
   {
     tetdfdy += betaf * TetGradShape_y(1);
   }
-  tetdfdy += alphac_ * TetGradShape_y(3);
+  tetdfdy += center_weights_[i] * TetGradShape_y(3);
 
   tetdfdz += TetGradShape_z(index);
   if (node_side_maps_[i].face_map[face_index].side_map[side_index].part_of_face)
   {
     tetdfdz += betaf * TetGradShape_z(1);
   }
-  tetdfdz += alphac_ * TetGradShape_z(3);
+  tetdfdz += center_weights_[i] * TetGradShape_z(3);
 
   value += face_data_[face_index].sides[side_index].JTinv.GetIJ(1, 0) * tetdfdx;
   value += face_data_[face_index].sides[side_index].JTinv.GetIJ(1, 1) * tetdfdy;
@@ -480,28 +637,28 @@ PieceWiseLinearPolyhedronMapping::FaceSideGradShape_z(size_t face_index,
   double tetdfdy = 0.0;
   double tetdfdz = 0.0;
   int index = node_side_maps_[i].face_map[face_index].side_map[side_index].index;
-  double betaf = face_betaf_[face_index];
+  double betaf = node_side_maps_[i].face_map[face_index].center_weight;
 
   tetdfdx += TetGradShape_x(index);
   if (node_side_maps_[i].face_map[face_index].side_map[side_index].part_of_face)
   {
     tetdfdx += betaf * TetGradShape_x(1);
   }
-  tetdfdx += alphac_ * TetGradShape_x(3);
+  tetdfdx += center_weights_[i] * TetGradShape_x(3);
 
   tetdfdy += TetGradShape_y(index);
   if (node_side_maps_[i].face_map[face_index].side_map[side_index].part_of_face)
   {
     tetdfdy += betaf * TetGradShape_y(1);
   }
-  tetdfdy += alphac_ * TetGradShape_y(3);
+  tetdfdy += center_weights_[i] * TetGradShape_y(3);
 
   tetdfdz += TetGradShape_z(index);
   if (node_side_maps_[i].face_map[face_index].side_map[side_index].part_of_face)
   {
     tetdfdz += betaf * TetGradShape_z(1);
   }
-  tetdfdz += alphac_ * TetGradShape_z(3);
+  tetdfdz += center_weights_[i] * TetGradShape_z(3);
 
   value += face_data_[face_index].sides[side_index].JTinv.GetIJ(2, 0) * tetdfdx;
   value += face_data_[face_index].sides[side_index].JTinv.GetIJ(2, 1) * tetdfdy;
@@ -536,7 +693,7 @@ PieceWiseLinearPolyhedronMapping::ShapeValue(size_t i, const Vector3& xyz) const
       {
         double Ni = 0.0;
         double Nf = 0.0;
-        double Nc = alphac_ * zeta;
+        double Nc = center_weights_[i] * zeta;
 
         if (node_side_maps_[i].face_map[f].side_map[s].part_of_face)
         {
@@ -549,7 +706,7 @@ PieceWiseLinearPolyhedronMapping::ShapeValue(size_t i, const Vector3& xyz) const
             Ni = eta;
           }
 
-          Nf = face_betaf_[f] * xi;
+          Nf = node_side_maps_[i].face_map[f].center_weight * xi;
         }
 
         return Ni + Nf + Nc;
@@ -595,7 +752,7 @@ PieceWiseLinearPolyhedronMapping::ShapeValues(const Vector3& xyz,
 
           double Ni = 0.0;
           double Nf = 0.0;
-          double Nc = alphac_ * zeta;
+          double Nc = center_weights_[i] * zeta;
 
           if (side_map.part_of_face)
           {
@@ -604,7 +761,7 @@ PieceWiseLinearPolyhedronMapping::ShapeValues(const Vector3& xyz,
             else if (side_map.index == 2)
               Ni = eta;
 
-            Nf = face_betaf_[f] * xi;
+            Nf = node_side_maps_[i].face_map[f].center_weight * xi;
           }
 
           shape_values(i) = Ni + Nf + Nc;
@@ -664,14 +821,14 @@ PieceWiseLinearPolyhedronMapping::GradShapeValue(size_t i, const Vector3& xyz) c
             grad_i.z = 0.0;
           }
 
-          grad_f.x = face_betaf_[f] * 1.0;
-          grad_f.y = face_betaf_[f] * 0.0;
-          grad_f.z = face_betaf_[f] * 0.0;
+          grad_f.x = node_side_maps_[i].face_map[f].center_weight * 1.0;
+          grad_f.y = node_side_maps_[i].face_map[f].center_weight * 0.0;
+          grad_f.z = node_side_maps_[i].face_map[f].center_weight * 0.0;
         }
 
-        grad_c.x = alphac_ * 0.0;
-        grad_c.y = alphac_ * 0.0;
-        grad_c.z = alphac_ * 1.0;
+        grad_c.x = center_weights_[i] * 0.0;
+        grad_c.y = center_weights_[i] * 0.0;
+        grad_c.z = center_weights_[i] * 1.0;
 
         grad = (grad_i + grad_f + grad_c);
         grad = face_data_[f].sides[s].JTinv * grad;
