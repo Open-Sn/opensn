@@ -9,6 +9,7 @@
 #include "framework/logging/log.h"
 #include "framework/mpi/mpi_utils.h"
 #include <cstdint>
+#include <set>
 #include <sstream>
 
 namespace opensn
@@ -150,10 +151,13 @@ PieceWiseLinearDiscontinuous::BuildSparsityPattern(std::vector<int64_t>& nodal_n
       nodal_nnz_in_diag[ir] += static_cast<int64_t>(num_nodes);
     }
 
-    // Local adjacent cell connections
+    // Local adjacent cell connections. Two cells can share several faces, and each neighbor
+    // connects to the row only once.
+    std::set<uint64_t> counted_neighbors;
     for (const auto& face : cell->faces)
     {
-      if (face.has_neighbor and face.IsNeighborLocal(grid_.get()))
+      if (face.has_neighbor and face.IsNeighborLocal(grid_.get()) and
+          counted_neighbors.insert(face.neighbor_id).second)
       {
         const auto& adj_cell = grid_->GetGlobalCell(face.neighbor_id);
         const auto& adj_cell_mapping = GetCellMapping(adj_cell);
@@ -174,10 +178,12 @@ PieceWiseLinearDiscontinuous::BuildSparsityPattern(std::vector<int64_t>& nodal_n
   {
     const auto& cell_mapping = GetCellMapping(*cell);
 
-    // Local adjacent cell connections
-    for (auto& face : cell->faces)
+    // Nonlocal adjacent cell connections, also counted once per neighbor
+    std::set<uint64_t> counted_neighbors;
+    for (const auto& face : cell->faces)
     {
-      if (face.has_neighbor and (not face.IsNeighborLocal(grid_.get())))
+      if (face.has_neighbor and (not face.IsNeighborLocal(grid_.get())) and
+          counted_neighbors.insert(face.neighbor_id).second)
       {
         const auto& adj_cell = grid_->GetGlobalCell(face.neighbor_id);
         const auto& adj_cell_mapping = GetCellMapping(adj_cell);
