@@ -695,10 +695,10 @@ DiscreteOrdinatesProblem::CheckCSDA(std::vector<std::string>& errors) const
     errors.emplace_back("CSDA is not supported for adjoint problems.");
   if (use_gpus_)
     errors.emplace_back("CSDA is not supported on GPUs.");
-  if (sweep_type_ == "CBC")
-    errors.emplace_back("CSDA is not supported with CBC sweeps.");
   if (geometry_type_ == GeometryType::TWOD_CYLINDRICAL)
     errors.emplace_back("CSDA is not supported for RZ problems.");
+  if (geometry_type_ == GeometryType::ONED_SPHERICAL)
+    errors.emplace_back("CSDA is not supported for 1D spherical problems.");
   if (HasUncollidedFlux())
     errors.emplace_back("CSDA is not supported with an uncollided flux file.");
   // The two-grid operator and spectrum come from the total and transfer cross sections, without the

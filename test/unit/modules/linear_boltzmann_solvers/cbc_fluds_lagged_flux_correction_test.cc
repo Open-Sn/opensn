@@ -276,6 +276,85 @@ TEST(CBCFLUDSLaggedFluxCorrection, CorrectionLandsWhereTheSweepReadsIt)
     EXPECT_GT(global_local_read, 0U);
 }
 
+TEST(CBCFLUDSLaggedFluxCorrection, EnergySlopesFollowTheFluxOfEachDirection)
+{
+  const auto problem = MakeProblem();
+  const auto& grid = *problem->GetGrid();
+  const auto& groupset = problem->GetGroupsets().front();
+  // The slope values are negative, so they cannot be mistaken for flux values.
+  const auto Flux = [](auto cell, auto face, auto node, auto group)
+  { return Encode(cell, face, node, group, 0); };
+  const auto Slope = [](auto cell, auto face, auto node, auto group)
+  { return -Encode(cell, face, node, group, 1); };
+
+  std::size_t num_read = 0;
+  std::size_t num_wrong = 0;
+  for (auto& angle_set : *groupset.angle_agg)
+  {
+    auto& flux_only = dynamic_cast<CBC_FLUDS&>(angle_set->GetFLUDS());
+    const auto& common_data = flux_only.GetCommonData();
+    const auto& angles = angle_set->GetAngleIndices();
+    CBC_FLUDS fluds(NUM_GROUPS, angles.size(), common_data, true);
+    EXPECT_EQ(flux_only.GetDirectionStride(), NUM_GROUPS);
+    EXPECT_EQ(fluds.GetDirectionStride(), 2 * NUM_GROUPS);
+    EXPECT_EQ(fluds.GetFaceNodeStride(), 2 * flux_only.GetFaceNodeStride());
+    EXPECT_EQ(fluds.DelayedLocalPsi().size(), 2 * flux_only.DelayedLocalPsi().size());
+
+    // A FLUDS without slopes ignores the slope correction.
+    flux_only.AddToNewDelayedAngularSlope(Slope);
+    for (const double value : flux_only.DelayedLocalPsi())
+      EXPECT_EQ(value, 0.0);
+    for (const auto& values : flux_only.DelayedPrelocIOutgoingPsi())
+      for (const double value : values)
+        EXPECT_EQ(value, 0.0);
+
+    fluds.CorrectNewDelayedAngularFlux(Flux);
+    fluds.AddToNewDelayedAngularSlope(Slope);
+
+    // The current contains only the angular flux, which is the same in every direction here.
+    flux_only.CorrectNewDelayedAngularFlux(Flux);
+    std::vector<double> flux_only_currents;
+    std::vector<double> currents;
+    const auto Collect = [](std::vector<double>& values)
+    { return [&values](auto, auto, auto, auto, double current) { values.push_back(current); }; };
+    flux_only.TallyDelayedIncomingCurrent(
+      *groupset.quadrature, angles, false, Collect(flux_only_currents));
+    fluds.TallyDelayedIncomingCurrent(*groupset.quadrature, angles, false, Collect(currents));
+    EXPECT_EQ(currents, flux_only_currents);
+
+    fluds.SetDelayedLocalPsiNewToOld();
+    fluds.SetDelayedOutgoingPsiNewToOld();
+    for (const auto& cell : grid.GetLocalCells())
+      for (unsigned int f = 0; f < cell->faces.size(); ++f)
+      {
+        const auto id = static_cast<std::uint32_t>(cell->local_id);
+        const bool local = common_data.IsDelayedLocalIncomingFace(id, f);
+        if (not local and not common_data.IsDelayedNonlocalIncomingFace(id, f))
+          continue;
+        const auto& mapping = common_data.GetFaceNodalMapping(id, f).face_node_mapping_;
+        EXPECT_EQ(fluds.GetIncomingNonlocalPsiSize(id, f),
+                  2 * mapping.size() * angles.size() * NUM_GROUPS);
+        for (unsigned int fj = 0; fj < mapping.size(); ++fj)
+          for (std::size_t n = 0; n < angles.size(); ++n)
+          {
+            const double* psi =
+              local ? fluds.DelayedUpwindPsi(id, f, static_cast<unsigned int>(mapping[fj]), n)
+                    : fluds.DelayedNLUpwindPsi(
+                        common_data.GetDelayedNonlocalFaceByLocalFace(id, f), fj, n);
+            for (unsigned int g = 0; g < NUM_GROUPS; ++g)
+            {
+              num_wrong += psi[g] != Flux(id, f, fj, g);
+              num_wrong += psi[NUM_GROUPS + g] != Slope(id, f, fj, g);
+              num_read += 2;
+            }
+          }
+      }
+  }
+  EXPECT_EQ(num_wrong, 0U);
+  mpi_comm.all_reduce(num_read, mpi::op::sum<std::size_t>());
+  EXPECT_GT(num_read, 0U);
+}
+
 TEST(CBCFLUDSLaggedFluxCorrection, RuntimeSplitsDelayedMessages)
 {
   if (mpi_comm.size() != 4)

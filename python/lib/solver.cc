@@ -1838,10 +1838,11 @@ WrapLBS(py::module& slv)
           - max_mpi_outstanding_sends: int, default=0
               Maximum number of sweep MPI sends that each rank may have posted and not yet
               completed. Further messages wait until earlier ones complete, and an angle set
-              whose messages exceed the limit sends them in turn. With CSDA, a psi message and
-              its psiE partner count as 2 sends and are posted together when no other send is
-              outstanding, so a limit of 1 allows 2 posted sends. Set it below the network
-              transmit queue size when MPI runs out of transmit resources, for example below
+              whose messages exceed the limit sends them in turn. In a CSDA AAH sweep, a
+              psi message and its psiE partner count as 2 sends and are posted together when no
+              other send is outstanding, so a limit of 1 allows 2 posted sends. A CSDA CBC sweep
+              sends both in one message. Set the limit below the network transmit queue size when
+              MPI runs out of transmit resources, for example below
               ``FI_CXI_DEFAULT_TX_SIZE`` on Slingshot when MPICH warns about rendezvous message
               resource exhaustion. The solution does not depend on it. 0 means no limit. Must
               be at least 0. Requires ``use_gpus=False`` when positive. Ordinary and delayed
@@ -1916,8 +1917,8 @@ WrapLBS(py::module& slv)
           - csda_enabled: bool, default=False
             Enable CSDA charged-particle transport for CEPXS data loaded with
             ``csda_format=True``. CSDA requires a Cartesian
-            :class:`SteadyStateSourceSolver` solve, ``sweep_type='AAH'``, CPU
-            sweeps, no ``apply_tgdsa`` in any groupset, and charged-particle
+            :class:`SteadyStateSourceSolver` solve, CPU sweeps (AAH or
+            CBC), no ``apply_tgdsa`` in any groupset, and charged-particle
             group ranges that are not split across groupsets. ``apply_wgdsa``
             uses a CSDA diffusion operator in groupsets with charged-particle
             groups. All materials must supply identical per-group energy bounds
@@ -2608,9 +2609,7 @@ WrapLBS(py::module& slv)
           - max_mpi_outstanding_sends: int, default=0
               Maximum number of sweep MPI sends that each rank may have posted and not yet
               completed. Further messages wait until earlier ones complete, and an angle set
-              whose messages exceed the limit sends them in turn. With CSDA, a psi message and
-              its psiE partner count as 2 sends and are posted together when no other send is
-              outstanding, so a limit of 1 allows 2 posted sends. Set it below the network
+              whose messages exceed the limit sends them in turn. Set it below the network
               transmit queue size when MPI runs out of transmit resources, for example below
               ``FI_CXI_DEFAULT_TX_SIZE`` on Slingshot when MPICH warns about rendezvous message
               resource exhaustion. The solution does not depend on it. 0 means no limit. Must

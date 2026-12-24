@@ -4089,6 +4089,21 @@
   },
   {
     "file": "deterministic_sweeps.py",
+    "comment": "deterministic_sweeps: repeated 4-rank CSDA fixed-source solves with the CBC sweep agree bitwise in scalar flux and leakage, match the default mode to round-off, and conserve particles",
+    "weight_class": "short",
+    "args": ["case=\"csda\"", "sweep_type=\"CBC\""],
+    "outfileprefix": "deterministic_sweeps_csda_cbc",
+    "num_procs": 4,
+    "checks": [
+      {"type": "KeyValuePair", "key": "DETERMINISTIC_PHI_REPEAT_MATCH=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "DETERMINISTIC_LEAKAGE_REPEAT_MATCH=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "DETERMINISTIC_VS_DEFAULT_PHI_REL_DIFF=", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "DETERMINISTIC_VS_DEFAULT_LEAKAGE_REL_DIFF=", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "DETERMINISTIC_RELATIVE_BALANCE=", "goldvalue": 0, "abs_tol": 1e-10}
+    ]
+  },
+  {
+    "file": "deterministic_sweeps.py",
     "comment": "deterministic_sweeps: repeated 4-rank adjoint fixed-source solves agree bitwise and match the default mode to round-off; the stored adjoint angular flux is reoriented like that of save_angular_flux",
     "outfileprefix": "deterministic_sweeps_adjoint",
     "num_procs": 4,

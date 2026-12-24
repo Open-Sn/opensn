@@ -20,6 +20,9 @@ the photon groupset first, must then reproduce the reference flux: its photon
 solve uses only the restored annihilation source at each node. Solves converge
 to 1e-12 in GMRES and 1e-10 in the across-groupset iteration, so allow 1e-8
 relative.
+
+``sweep_type`` (console argument) selects the sweep, "AAH" by default or "CBC". The claims above
+hold for both.
 """
 
 import os
@@ -41,6 +44,7 @@ from pyopensn.xs import MultiGroupXS
 
 comm = MPI.COMM_WORLD
 RESTART_STEM = "csda_annihilation_restart/restart"
+SWEEP_TYPE = globals().get("sweep_type", "AAH")
 
 
 def make_xs():
@@ -91,6 +95,7 @@ def make_problem(mesh, xs, options):
         boundary_conditions=[dict(name="zmin", type="reflecting"),
                              dict(name="zmax", type="vacuum")],
         options=dict(csda_enabled=True, verbose_inner_iterations=False, **options),
+        sweep_type=SWEEP_TYPE,
     )
 
 

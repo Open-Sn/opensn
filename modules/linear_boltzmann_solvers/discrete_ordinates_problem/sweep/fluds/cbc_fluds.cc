@@ -23,11 +23,11 @@ CheckedFluxSize(std::size_t nodes, std::size_t stride, const char* error)
 }
 
 std::size_t
-CheckedOrdinarySize(std::size_t nodes, unsigned int groups, std::size_t angles)
+CheckedFaceNodeStride(std::size_t direction_stride, std::size_t angles)
 {
-  if (groups != 0 and angles > std::numeric_limits<std::size_t>::max() / groups)
+  if (direction_stride != 0 and angles > std::numeric_limits<std::size_t>::max() / direction_stride)
     throw std::length_error("CBC groups times directions exceeds the stride limit.");
-  return CheckedFluxSize(nodes, groups * angles, "CBC ordinary flux exceeds the allocation limit.");
+  return direction_stride * angles;
 }
 
 void
@@ -42,11 +42,15 @@ UpdateSpanVector(std::vector<SimdVector<double>>& data, std::vector<std::span<do
 
 CBC_FLUDS::CBC_FLUDS(unsigned int num_groups,
                      std::size_t num_angles,
-                     const CBC_FLUDSCommonData& common_data)
+                     const CBC_FLUDSCommonData& common_data,
+                     const bool csda_enabled)
   : FLUDS(num_groups, num_angles, common_data.GetSPDS()),
     common_data_((common_data.CheckFinalized(), common_data)),
-    ordinary_psi_data_(
-      CheckedOrdinarySize(common_data.GetTotalOrdinaryFaceSlotNodes(), num_groups, num_angles)),
+    direction_stride_((csda_enabled ? 2 : 1) * static_cast<std::size_t>(num_groups)),
+    face_node_stride_(CheckedFaceNodeStride(direction_stride_, num_angles)),
+    ordinary_psi_data_(CheckedFluxSize(common_data.GetTotalOrdinaryFaceSlotNodes(),
+                                       face_node_stride_,
+                                       "CBC ordinary flux exceeds the allocation limit.")),
     incoming_nonlocal_psi_offsets_(common_data.NumIncomingFaces()),
     incoming_psi_epoch_(common_data.NumIncomingFaces(), 0)
 {
@@ -57,7 +61,7 @@ CBC_FLUDS::CBC_FLUDS(unsigned int num_groups,
         const auto slot = common_data_.IncomingFaceSlot(cell->local_id, f);
         if (slot != CBC_FLUDSCommonData::INVALID_FACE_SLOT)
           incoming_nonlocal_psi_offsets_[slot] =
-            common_data_.GetFaceSlotNodeOffset(cell->local_id, f) * num_groups_and_angles_;
+            common_data_.GetFaceSlotNodeOffset(cell->local_id, f) * face_node_stride_;
       }
   CBC_FLUDS::AllocateDelayedLocalPsi();
   CBC_FLUDS::AllocateDelayedPrelocIOutgoingPsi();
@@ -79,7 +83,7 @@ double*
 CBC_FLUDS::GetDelayedRemoteSendFace(std::uint32_t cell, unsigned int face)
 {
   const auto& info = common_data_.GetDelayedNonlocalOutgoingFace(cell, face);
-  return delayed_remote_sends_[info.peer_index].data() + info.node_offset * num_groups_and_angles_;
+  return delayed_remote_sends_[info.peer_index].data() + info.node_offset * face_node_stride_;
 }
 
 void
@@ -88,9 +92,9 @@ CBC_FLUDS::OrderDelayedRemoteSendRange(std::size_t peer)
   auto* values = delayed_remote_sends_[peer].data();
   for (const auto& [first, second] : common_data_.GetDelayedSendSwaps(peer))
   {
-    auto* from = values + first * num_groups_and_angles_;
-    auto* to = values + second * num_groups_and_angles_;
-    std::swap_ranges(from, from + num_groups_and_angles_, to);
+    auto* from = values + first * face_node_stride_;
+    auto* to = values + second * face_node_stride_;
+    std::swap_ranges(from, from + face_node_stride_, to);
   }
 }
 
@@ -110,7 +114,7 @@ void
 CBC_FLUDS::AllocateDelayedLocalPsi()
 {
   const auto size = CheckedFluxSize(common_data_.GetNumDelayedLocalFaceNodes(),
-                                    num_groups_and_angles_,
+                                    face_node_stride_,
                                     "CBC lagged flux exceeds the allocation limit.");
   delayed_local_psi_.assign(size, 0.0);
   delayed_local_psi_old_.assign(size, 0.0);
@@ -129,7 +133,7 @@ CBC_FLUDS::AllocateDelayedPrelocIOutgoingPsi()
   for (std::size_t prelocI = 0; prelocI < num_delayed_dependencies; ++prelocI)
   {
     const auto size = CheckedFluxSize(layout.sources[prelocI].nodes,
-                                      num_groups_and_angles_,
+                                      face_node_stride_,
                                       "CBC lagged flux exceeds the allocation limit.");
     delayed_prelocI_outgoing_psi_[prelocI].assign(size, 0.0);
     delayed_prelocI_outgoing_psi_old_[prelocI].assign(size, 0.0);
@@ -139,7 +143,7 @@ CBC_FLUDS::AllocateDelayedPrelocIOutgoingPsi()
   for (std::size_t peer = 0; peer < layout.destinations.size(); ++peer)
     delayed_remote_sends_[peer].resize(
       CheckedFluxSize(layout.destinations[peer].nodes,
-                      num_groups_and_angles_,
+                      face_node_stride_,
                       "CBC lagged flux exceeds the allocation limit."));
   UpdateSpanVector(delayed_prelocI_outgoing_psi_, delayed_prelocI_outgoing_psi_view_);
   UpdateSpanVector(delayed_prelocI_outgoing_psi_old_, delayed_prelocI_outgoing_psi_old_view_);
@@ -176,6 +180,20 @@ CBC_FLUDS::SetDelayedOutgoingPsiNewToOld()
 void
 CBC_FLUDS::CorrectNewDelayedAngularFlux(const DelayedFluxCorrection& correction)
 {
+  AddToNewDelayedValues(correction, 0);
+}
+
+void
+CBC_FLUDS::AddToNewDelayedAngularSlope(const DelayedFluxCorrection& correction)
+{
+  if (direction_stride_ > num_groups_)
+    AddToNewDelayedValues(correction, num_groups_);
+}
+
+void
+CBC_FLUDS::AddToNewDelayedValues(const DelayedFluxCorrection& correction,
+                                 const std::size_t group_offset)
+{
   if (delayed_local_psi_.empty() and delayed_prelocI_outgoing_psi_.empty())
     return;
 
@@ -195,14 +213,14 @@ CBC_FLUDS::CorrectNewDelayedAngularFlux(const DelayedFluxCorrection& correction)
     {
       const auto node_offset =
         (slot_address + (local ? static_cast<std::size_t>(face_node_mapping[fj]) : fj)) *
-        num_groups_and_angles_;
+        face_node_stride_;
       for (unsigned int g = 0; g < num_groups_; ++g)
       {
         const double delta = correction(cell_local_id, f, fj, g);
         if (delta == 0.0)
           continue;
         for (std::size_t n = 0; n < num_angles_; ++n)
-          delayed_psi[node_offset + n * num_groups_ + g] += delta;
+          delayed_psi[node_offset + n * direction_stride_ + group_offset + g] += delta;
       }
     }
   }
@@ -244,13 +262,13 @@ CBC_FLUDS::TallyDelayedIncomingCurrent(const AngularQuadrature& quadrature,
     {
       const auto node_offset =
         (slot_address + (local ? static_cast<std::size_t>(face_node_mapping[fj]) : fj)) *
-        num_groups_and_angles_;
+        face_node_stride_;
       for (unsigned int g = 0; g < num_groups_; ++g)
       {
         double current = 0.0;
         for (std::size_t n = 0; n < num_angles_; ++n)
         {
-          const auto idx = node_offset + n * num_groups_ + g;
+          const auto idx = node_offset + n * direction_stride_ + g;
           current +=
             inward_weights[n] * (subtract_old ? psi_new[idx] - psi_old[idx] : psi_new[idx]);
         }
@@ -279,7 +297,7 @@ std::size_t
 CBC_FLUDS::GetIncomingNonlocalPsiSize(std::uint32_t cell_local_id, unsigned int face_id) const
 {
   return common_data_.GetFaceNodalMapping(cell_local_id, face_id).face_node_mapping_.size() *
-         num_groups_and_angles_;
+         face_node_stride_;
 }
 
 } // namespace opensn
