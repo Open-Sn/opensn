@@ -1,0 +1,79 @@
+[
+  {
+    "file": "pwld_single_cell.py",
+    "comment": "PWLD on one 2D cell (square and pentagon): mass, gradient, and face matrices built in Python. Checks the mass matrix against GetLocalCellData, the discrete integration by parts G + G^T = sum_f n_f M^f, the equality of the once- and twice-integrated forms, the angular flux against GetPsi with a volumetric source and with an isotropic inflow, and the cell balance per direction.",
+    "num_procs": 1,
+    "checks": [
+      {
+        "type": "ErrorCode",
+        "error_code": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PWLD_SQUARE_MASS_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PWLD_SQUARE_IBP_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PWLD_SQUARE_FORMS_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PWLD_SQUARE_PSI_SOURCE_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PWLD_SQUARE_PSI_INFLOW_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PWLD_PENTAGON_MASS_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PWLD_PENTAGON_IBP_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PWLD_PENTAGON_FORMS_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PWLD_PENTAGON_PSI_SOURCE_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PWLD_PENTAGON_PSI_INFLOW_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PWLD_BALANCE_ERR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      }
+    ]
+  }
+]
