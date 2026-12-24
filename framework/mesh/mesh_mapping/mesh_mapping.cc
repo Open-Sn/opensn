@@ -6,8 +6,8 @@
 #include "framework/logging/log.h"
 #include "framework/mesh/mesh/cell.h"
 #include "framework/mesh/mesh/mesh.h"
-#include "framework/math/spatial_discretization/finite_element/piecewise_linear/piecewise_linear_continuous.h"
 #include <algorithm>
+#include <cmath>
 #include <limits>
 #include <sstream>
 
@@ -89,6 +89,47 @@ PointOnFace(const Mesh& grid, const Cell& cell, const size_t face_i)
   return best_point;
 }
 
+/**
+ * A point inside a cell and away from its faces, used to find the coarse cell that contains a fine
+ * cell.
+ *
+ * This is the cell centroid, the average of the vertices, as long as it is such a point. The
+ * centroid of a cell that is not convex can be outside the cell or on one of its faces. The point
+ * is then found by moving from a point on a face into the cell, with a step that halves until the
+ * point is inside.
+ */
+Vector3
+PointInCell(const Mesh& grid, const Cell& cell)
+{
+  const auto is_interior = [&](const Vector3& point)
+  {
+    if (not grid.CheckPointInsideCell(cell, point))
+      return false;
+    for (size_t f = 0; f < cell.faces.size(); ++f)
+      if (grid.CheckPointInsideCellFace(cell, f, point))
+        return false;
+    return true;
+  };
+  if (is_interior(cell.centroid))
+    return cell.centroid;
+
+  double size = 0.0;
+  for (const auto vid : cell.vertex_ids)
+    size = std::max(size, 2.0 * (grid.GlobalVertex(vid) - cell.centroid).Norm());
+  for (size_t f = 0; f < cell.faces.size(); ++f)
+  {
+    const auto face_point = PointOnFace(grid, cell, f);
+    for (int halvings = 0; halvings < 27; ++halvings)
+    {
+      const auto point = face_point - std::ldexp(size, -halvings) * cell.faces[f].normal;
+      if (is_interior(point))
+        return point;
+    }
+  }
+  // The cell is smaller than the tolerance of Mesh::CheckPointInsideCellFace.
+  return cell.centroid;
+}
+
 } // namespace
 
 const size_t MeshMapping::invalid_face_index = std::numeric_limits<size_t>::max();
@@ -123,12 +164,13 @@ MeshMapping::Build(const std::shared_ptr<Mesh>& fine_grid, const std::shared_ptr
   for (const auto& fine_cell : fine_grid->GetLocalCells())
     fine_to_coarse_.emplace(fine_cell.get(), *fine_cell);
 
-  // Volumetric mapping; find the coarse cell that contains a fine cell centroid
+  // Volumetric mapping; find the coarse cell that contains a point of a fine cell
   for (auto& [fine_cell_ptr, fine_mapping] : fine_to_coarse_)
   {
     const auto& fine_cell = *fine_cell_ptr;
+    const auto fine_cell_point = PointInCell(*fine_grid, fine_cell);
     for (const auto& coarse_cell : coarse_grid->GetLocalCells())
-      if (coarse_grid->CheckPointInsideCell(*coarse_cell, fine_cell.centroid))
+      if (coarse_grid->CheckPointInsideCell(*coarse_cell, fine_cell_point))
       {
         fine_mapping.coarse_cell = coarse_cell.get();
         break;
@@ -143,10 +185,6 @@ MeshMapping::Build(const std::shared_ptr<Mesh>& fine_grid, const std::shared_ptr
   }
 
   // Ensure that coarse cell volume is equal to the sum of the fine cell volumes contained within it
-  auto fine_sdm_ptr = PieceWiseLinearContinuous::New(fine_grid);
-  auto& fine_sdm = *fine_sdm_ptr;
-  auto coarse_sdm_ptr = PieceWiseLinearContinuous::New(coarse_grid);
-  auto& coarse_sdm = *coarse_sdm_ptr;
   for (const auto& [coarse_cell_ptr, coarse_mapping] : coarse_to_fine_)
   {
     const auto& coarse_cell = *coarse_cell_ptr;

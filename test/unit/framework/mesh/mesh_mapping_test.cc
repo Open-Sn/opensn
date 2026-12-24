@@ -191,6 +191,16 @@ TEST(MeshMappingTest, ConcaveFacesCentroidNearEdge)
   TestSelfMapping("l_shaped_polygon_centroid_near_edge.obj", 8);
 }
 
+TEST(MeshMappingTest, CentroidOutsideCell)
+{
+  if (opensn::mpi_comm.size() != 1)
+    GTEST_SKIP() << "This test requires one MPI rank.";
+
+  // The centroid of a U-shaped cell is between its arms, outside the cell, so it cannot be the
+  // point that finds the coarse cell of a fine cell.
+  TestSelfMapping("u_shaped_polygon.obj", 10);
+}
+
 TEST(MeshMappingTest, GetCoarseMappingMissing)
 {
   if (opensn::mpi_comm.size() != 1)
