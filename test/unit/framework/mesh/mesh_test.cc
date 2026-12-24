@@ -7,8 +7,11 @@
 #include "framework/runtime.h"
 #include <cmath>
 #include <filesystem>
+#include <functional>
 #include <limits>
 #include <stdexcept>
+#include <string>
+#include <utility>
 
 using namespace opensn;
 
@@ -162,6 +165,107 @@ TEST(MeshTest, PointOnSharedFace)
   EXPECT_FALSE(grid->CheckPointInsideCell(*below, beyond));
   EXPECT_TRUE(grid->CheckPointInsideCell(*below, short_of));
   EXPECT_FALSE(grid->CheckPointInsideCell(*above, short_of));
+}
+
+namespace
+{
+
+/// Checks a grid of points against the exact shape of a one-cell mesh, a polygon or its prism over
+/// z in [0, 1]. No point is on the boundary, and some are far outside.
+void
+TestPointsAgainstShape(const std::string& file_name,
+                       const std::function<bool(double, double)>& in_polygon)
+{
+  const auto path = std::filesystem::path(OPENSN_TEST_ROOT) / "assets" / "mesh" / file_name;
+  const auto polygon = BuildMeshFromFile(path);
+  const auto prism = BuildExtrudedMeshFromFile(path, 1.0, 1);
+  ASSERT_EQ(polygon->GetLocalCellCount(), 1);
+  ASSERT_EQ(prism->GetLocalCellCount(), 1);
+  const auto& polygon_cell = polygon->GetLocalCell(0);
+  const auto& prism_cell = prism->GetLocalCell(0);
+  for (int i = 0; i < 41; ++i)
+    for (int j = 0; j < 41; ++j)
+    {
+      const double x = -0.47 + 0.1 * i;
+      const double y = -0.47 + 0.1 * j;
+      const bool inside = in_polygon(x, y);
+      EXPECT_EQ(polygon->CheckPointInsideCell(polygon_cell, {x, y, 0.0}), inside)
+        << file_name << " " << x << " " << y;
+      for (const double z : {-0.3, 0.01, 0.5, 0.97, 1.2})
+        EXPECT_EQ(prism->CheckPointInsideCell(prism_cell, {x, y, z}),
+                  inside and z > 0.0 and z < 1.0)
+          << file_name << " " << x << " " << y << " " << z;
+      // Points on the planes of the bottom and top faces are in the cell only if they are on them.
+      for (const double z : {0.0, 1.0})
+        EXPECT_EQ(prism->CheckPointInsideCell(prism_cell, {x, y, z}), inside)
+          << file_name << " " << x << " " << y << " " << z;
+    }
+
+  // Every vertex and every point on an edge is within the cell.
+  for (const auto& [grid, cell] :
+       {std::pair{polygon.get(), &polygon_cell}, std::pair{prism.get(), &prism_cell}})
+    for (const auto& face : cell->faces)
+      for (std::size_t v = 0; v < face.vertex_ids.size(); ++v)
+      {
+        const auto& a = grid->GlobalVertex(face.vertex_ids[v]);
+        const auto& b = grid->GlobalVertex(face.vertex_ids[(v + 1) % face.vertex_ids.size()]);
+        for (const double s : {0.0, 0.1, 1.0 / 3.0, 0.5, 0.9})
+          EXPECT_TRUE(grid->CheckPointInsideCell(*cell, a + s * (b - a)));
+      }
+}
+
+} // namespace
+
+// The average of the vertices of an L-shaped cell is outside the cell, and a U-shaped cell is not
+// star-shaped about any point.
+TEST(MeshTest, PointInsideNonConvexCell)
+{
+  if (opensn::mpi_comm.size() != 1)
+    GTEST_SKIP() << "This test requires one MPI rank.";
+
+  const auto in_l = [](double x, double y)
+  { return x > 0.0 and y > 0.0 and x < 3.0 and y < 3.0 and (x < 1.0 or y < 1.0); };
+  TestPointsAgainstShape("l_shaped_polygon.obj", in_l);
+  TestPointsAgainstShape("l_shaped_polygon_split_edge.obj", in_l);
+  TestPointsAgainstShape(
+    "u_shaped_polygon.obj",
+    [](double x, double y)
+    { return x > 0.0 and y > 0.0 and x < 3.0 and y < 3.0 and (x < 1.0 or x > 2.0 or y < 1.0); });
+}
+
+// The cells of a mesh do not overlap and leave no gap. A point that is on no face is in exactly one
+// cell, and a point on a shared face is in both of its cells. Some cells of the mesh are not
+// convex.
+TEST(MeshTest, PointInsideOneCellOfNonConvexMesh)
+{
+  if (opensn::mpi_comm.size() != 1)
+    GTEST_SKIP() << "This test requires one MPI rank.";
+
+  const auto path =
+    std::filesystem::path(OPENSN_TEST_ROOT) / "assets" / "mesh" / "square2x2_partition_cyclic3.obj";
+  for (const auto& grid : {BuildMeshFromFile(path), BuildExtrudedMeshFromFile(path, 0.8, 1)})
+  {
+    const double z = grid->GetDimension() == 3 ? 0.37 : 0.0;
+    for (int i = 0; i < 60; ++i)
+      for (int j = 0; j < 60; ++j)
+      {
+        const Vector3 point(-0.9871 + 0.0331 * i, -0.9853 + 0.0329 * j, z);
+        int num_cells = 0;
+        for (const auto& cell : grid->GetLocalCells())
+          num_cells += grid->CheckPointInsideCell(*cell, point) ? 1 : 0;
+        EXPECT_EQ(num_cells, 1) << point.PrintStr();
+      }
+    for (const auto& cell : grid->GetLocalCells())
+      for (const auto& face : cell->faces)
+      {
+        if (face.vertex_ids.size() > 4)
+          continue;
+        EXPECT_TRUE(grid->CheckPointInsideCell(*cell, face.centroid));
+        if (face.has_neighbor)
+          EXPECT_TRUE(
+            grid->CheckPointInsideCell(grid->GetGlobalCell(face.neighbor_id), face.centroid));
+      }
+  }
 }
 
 namespace

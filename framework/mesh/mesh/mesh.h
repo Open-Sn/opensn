@@ -230,7 +230,8 @@ public:
   size_t CountCellsInLogicalVolume(const LogicalVolume& log_vol) const;
 
   /**
-   * Checks whether a point is within a cell. A point on the boundary of the cell is within it.
+   * Checks whether a point is within a cell. The cell need not be convex or contain its centroid,
+   * the average of its vertices. A point on the boundary of the cell is within it.
    * The plane tests use a tolerance that grows with the magnitude of the coordinates, so a point
    * on a face shared by two cells is within at least one of them, and may be within both.
    */

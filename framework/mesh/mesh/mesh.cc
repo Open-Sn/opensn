@@ -6,6 +6,7 @@
 #include "framework/mesh/mesh/grid_face_histogram.h"
 #include "framework/mesh/mesh/grid_vtk_utils.h"
 #include "framework/mesh/logical_volume/logical_volume.h"
+#include "framework/mesh/raytrace/material_hull.h"
 #include "framework/mesh/mesh/cell.h"
 #include "framework/data_types/ndarray.h"
 #include "framework/logging/log.h"
@@ -15,6 +16,7 @@
 #include <array>
 #include <cmath>
 #include <limits>
+#include <numbers>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -581,25 +583,164 @@ Mesh::CountCellsInLogicalVolume(const LogicalVolume& log_vol) const
   return count;
 }
 
+namespace
+{
+
+/**
+ * Checks whether the projection of a point on the plane of a polygon is in the polygon. The polygon
+ * is simple, convex or not. The projection is in it when it is within the tolerance of an edge, or
+ * when a half-line from it crosses the edges an odd number of times. Neither test uses the average
+ * of the vertices, which can be outside a concave polygon.
+ */
+bool
+ProjectionInPolygon(const Mesh& grid,
+                    const std::vector<uint64_t>& vertex_ids,
+                    const Vector3& normal,
+                    const Vector3& point,
+                    const double tol)
+{
+  // Two unit vectors that span the plane of the polygon, built from the coordinate axis that is
+  // the furthest from the normal
+  const double nx = std::abs(normal.x);
+  const double ny = std::abs(normal.y);
+  const double nz = std::abs(normal.z);
+  Vector3 axis(0.0, 0.0, 1.0);
+  if (nx <= ny and nx <= nz)
+    axis = Vector3(1.0, 0.0, 0.0);
+  else if (ny <= nz)
+    axis = Vector3(0.0, 1.0, 0.0);
+  const Vector3 tangent_1 = normal.Cross(axis).Normalized();
+  const Vector3 tangent_2 = normal.Cross(tangent_1).Normalized();
+
+  // In-plane coordinates (x, y) of the vertices, with the point at the origin. The edges go from
+  // vertex a to vertex b, starting with the edge that closes the polygon.
+  const Vector3 to_last = grid.GlobalVertex(vertex_ids.back()) - point;
+  // Reuse the closing vertex. Two evaluations of the same dot product can round to
+  // opposite sides of the ray when the compiler contracts different products.
+  const double last_x = to_last.Dot(tangent_1);
+  const double last_y = to_last.Dot(tangent_2);
+  double ax = last_x;
+  double ay = last_y;
+  bool odd_crossings = false;
+  for (std::size_t i = 0; i < vertex_ids.size(); ++i)
+  {
+    double bx = last_x;
+    double by = last_y;
+    if (i + 1 < vertex_ids.size())
+    {
+      const Vector3 to_vertex = grid.GlobalVertex(vertex_ids[i]) - point;
+      bx = to_vertex.Dot(tangent_1);
+      by = to_vertex.Dot(tangent_2);
+    }
+    const double ex = bx - ax;
+    const double ey = by - ay;
+
+    // Distance from the point to the edge
+    const double edge_length_2 = ex * ex + ey * ey;
+    const double s =
+      (edge_length_2 > 0.0) ? std::clamp(-(ax * ex + ay * ey) / edge_length_2, 0.0, 1.0) : 0.0;
+    const double cx = ax + s * ex;
+    const double cy = ay + s * ey;
+    if (cx * cx + cy * cy <= tol * tol)
+      return true;
+
+    // Crossing of the half-line y = 0, x > 0. An edge end on the line y = 0 counts as below it,
+    // so the two edges that share a vertex on the half-line count it consistently: twice when
+    // the boundary only touches the half-line there, once when it crosses it.
+    if ((ay > 0.0) != (by > 0.0) and ax - ay * ex / ey > 0.0)
+      odd_crossings = not odd_crossings;
+
+    ax = bx;
+    ay = by;
+  }
+  return odd_crossings;
+}
+
+/**
+ * Tolerance for the signed distance of a point from a plane through cell vertices. The round-off of
+ * that distance grows with the magnitude of the coordinates, so a point on a face shared by two
+ * cells could otherwise fall outside both of them.
+ */
+double
+PlaneTolerance(const Vector3& point, const Vector3& on_plane)
+{
+  const double scale = std::max({1.0,
+                                 std::abs(point.x),
+                                 std::abs(point.y),
+                                 std::abs(point.z),
+                                 std::abs(on_plane.x),
+                                 std::abs(on_plane.y),
+                                 std::abs(on_plane.z)});
+  return std::max(1.0e-12, 64.0 * std::numeric_limits<double>::epsilon() * scale);
+}
+
+/// Checks whether the centroid of a polyhedron inverts or flattens one of its side tetrahedra.
+bool
+HasInvertedSide(const Mesh& grid, const Cell& cell)
+{
+  for (const auto& face : cell.faces)
+    for (size_t side = 0; side < face.vertex_ids.size(); ++side)
+    {
+      const auto& v0 = grid.GlobalVertex(face.vertex_ids[side]);
+      const auto& v1 = grid.GlobalVertex(face.vertex_ids[(side + 1) % face.vertex_ids.size()]);
+      const auto outward = (v1 - v0).Cross(face.centroid - v0);
+      const auto from_center = v0 - cell.centroid;
+      if (from_center.Dot(outward) <= 1.0e-12 * from_center.Norm() * outward.Norm())
+        return true;
+    }
+  return false;
+}
+
+/**
+ * Checks whether a point is on or inside the surface of a polyhedron of any shape. The surface is
+ * the set of triangles between the edges of each face and the face centroid. It subtends a solid
+ * angle of 4 pi at a point inside it and zero at a point outside it. The centroid of a concave face
+ * can fold the triangles over each other outside the face. The solid angles of the folded parts
+ * cancel.
+ */
+bool
+PointInsideSurface(const Mesh& grid, const Cell& cell, const Vector3& point)
+{
+  double solid_angle = 0.0;
+  for (const auto& face : cell.faces)
+  {
+    const double tolerance = PlaneTolerance(point, face.centroid);
+    const auto c = face.centroid - point;
+    bool on_triangle = false;
+    bool folded = false;
+    for (size_t side = 0; side < face.vertex_ids.size(); ++side)
+    {
+      const auto& v0 = grid.GlobalVertex(face.vertex_ids[side]);
+      const auto& v1 = grid.GlobalVertex(face.vertex_ids[(side + 1) % face.vertex_ids.size()]);
+      const auto a = v0 - point;
+      const auto b = v1 - point;
+      const auto normal = (b - a).Cross(c - a);
+      folded = folded or normal.Dot(face.normal) < 0.0;
+      if ((ClosestPointOnTriangle(point, v0, v1, face.centroid) - point).Norm() <= tolerance)
+        on_triangle = true;
+      // The sign of the solid angle is lost to round-off when the point is on the plane of the
+      // triangle. If the point is not on the face, the triangles on that plane add up to zero.
+      if (std::abs(a.Dot(normal)) <= tolerance * normal.Norm())
+        continue;
+      const double la = a.Norm();
+      const double lb = b.Norm();
+      const double lc = c.Norm();
+      solid_angle += 2.0 * std::atan2(a.Dot(b.Cross(c)),
+                                      la * lb * lc + a.Dot(b) * lc + b.Dot(c) * la + c.Dot(a) * lb);
+    }
+    if (on_triangle and
+        (not folded or ProjectionInPolygon(grid, face.vertex_ids, face.normal, point, tolerance)))
+      return true;
+  }
+  return std::abs(solid_angle) > 2.0 * std::numbers::pi;
+}
+
+} // namespace
+
 bool
 Mesh::CheckPointInsideCell(const Cell& cell, const Vector3& point) const
 {
   const auto& grid_ref = *this;
-
-  // Tolerance for the signed distance of the point from a plane through cell vertices. The
-  // round-off of that distance grows with the magnitude of the coordinates, so a point on a face
-  // shared by two cells could otherwise fall outside both of them.
-  const auto PlaneTolerance = [&point](const Vector3& on_plane)
-  {
-    const double scale = std::max({1.0,
-                                   std::abs(point.x),
-                                   std::abs(point.y),
-                                   std::abs(point.z),
-                                   std::abs(on_plane.x),
-                                   std::abs(on_plane.y),
-                                   std::abs(on_plane.z)});
-    return std::max(1.0e-12, 64.0 * std::numeric_limits<double>::epsilon() * scale);
-  };
 
   // Check each cell edge. A point inside the cell will return a negative value. A point on either
   // edge will return a zero value, and a point outside the cell will return a positive value.
@@ -612,23 +753,33 @@ Mesh::CheckPointInsideCell(const Cell& cell, const Vector3& point) const
 
   // Check each face of the polygon. A point inside the face will give a negative value, a point
   // on the face will give a zero value, and a point outside the face will give a positive value.
-  // If the point is inside all faces, it is inside the polygon.
+  // If the point is inside all faces, it is inside the polygon. A point inside a polygon that is
+  // not convex can be outside some of the faces, so the polygon itself is then checked.
   if (cell.GetType() == CellType::POLYGON)
   {
+    double tolerance = 0.0;
+    bool inside_all_faces = true;
     for (const auto& face : cell.faces)
-      if ((point - face.centroid).Dot(face.normal) > PlaneTolerance(face.centroid))
-        return false;
-    return true;
+    {
+      const double face_tolerance = PlaneTolerance(point, face.centroid);
+      tolerance = std::max(tolerance, face_tolerance);
+      if ((point - face.centroid).Dot(face.normal) > face_tolerance)
+        inside_all_faces = false;
+    }
+    return inside_all_faces or
+           ProjectionInPolygon(grid_ref, cell.vertex_ids, Vector3(0.0, 0.0, 1.0), point, tolerance);
   }
 
-  // Check each tetrahedron within the polyhedron. If the point is contained within one
-  // of the tetrahedra, it is contained within the polyhedron.
+  // Check each tetrahedron within the polyhedron. A point that is in none of the tetrahedra is
+  // outside the polyhedron. A point in one of them is inside, unless the cell centroid is on the
+  // wrong side of a face. The tetrahedra then also cover points outside the polyhedron, so the
+  // surface of the polyhedron is checked.
   if (cell.GetType() == CellType::POLYHEDRON)
   {
     // Helper for returning whether the given point is considered "inside" a plane,
     // where inside will mean on the interior of a tetrahedron (determined by the ordering
     // of the vertices)
-    const auto InsidePlane = [&point, &PlaneTolerance](const std::array<Vector3, 3>& v)
+    const auto InsidePlane = [&point](const std::array<Vector3, 3>& v)
     {
       const auto v01 = v[1] - v[0];
       const auto v02 = v[2] - v[0];
@@ -641,7 +792,7 @@ Mesh::CheckPointInsideCell(const Cell& cell, const Vector3& point) const
         return true;
 
       // Positive is inside, zero is within the plane, negative is outside
-      return pc.Dot(n) >= -PlaneTolerance(c);
+      return pc.Dot(n) >= -PlaneTolerance(point, c);
     };
 
     for (const auto& face : cell.faces)
@@ -662,7 +813,7 @@ Mesh::CheckPointInsideCell(const Cell& cell, const Vector3& point) const
           }
 
         if (within_tet)
-          return true;
+          return not HasInvertedSide(grid_ref, cell) or PointInsideSurface(grid_ref, cell, point);
       }
     }
     return false;
@@ -701,66 +852,7 @@ Mesh::CheckPointInsideCellFace(const Cell& cell,
   if (std::abs((point - face.centroid).Dot(face.normal)) > tol)
     return false;
 
-  // The face is a simple polygon, convex or not, and the point is projected on its plane. The
-  // point is on the face when it is within the tolerance of an edge, or when a half-line from
-  // the point crosses the edges an odd number of times. Neither test uses the face centroid,
-  // which is the average of the vertices and can be outside a concave face.
-
-  // Two unit vectors that span the plane of the face, built from the coordinate axis that is
-  // the furthest from the face normal
-  const double nx = std::abs(face.normal.x);
-  const double ny = std::abs(face.normal.y);
-  const double nz = std::abs(face.normal.z);
-  Vector3 axis(0.0, 0.0, 1.0);
-  if (nx <= ny and nx <= nz)
-    axis = Vector3(1.0, 0.0, 0.0);
-  else if (ny <= nz)
-    axis = Vector3(0.0, 1.0, 0.0);
-  const Vector3 tangent_1 = face.normal.Cross(axis).Normalized();
-  const Vector3 tangent_2 = face.normal.Cross(tangent_1).Normalized();
-
-  // In-plane coordinates (x, y) of the vertices, with the point at the origin. The edges go from
-  // vertex a to vertex b, starting with the edge that closes the polygon.
-  const Vector3 to_last = GlobalVertex(face.vertex_ids.back()) - point;
-  // Reuse the closing vertex. Two evaluations of the same dot product can round to
-  // opposite sides of the ray when the compiler contracts different products.
-  const double last_x = to_last.Dot(tangent_1);
-  const double last_y = to_last.Dot(tangent_2);
-  double ax = last_x;
-  double ay = last_y;
-  bool odd_crossings = false;
-  for (std::size_t i = 0; i < face.vertex_ids.size(); ++i)
-  {
-    double bx = last_x;
-    double by = last_y;
-    if (i + 1 < face.vertex_ids.size())
-    {
-      const Vector3 to_vertex = GlobalVertex(face.vertex_ids[i]) - point;
-      bx = to_vertex.Dot(tangent_1);
-      by = to_vertex.Dot(tangent_2);
-    }
-    const double ex = bx - ax;
-    const double ey = by - ay;
-
-    // Distance from the point to the edge
-    const double edge_length_2 = ex * ex + ey * ey;
-    const double s =
-      (edge_length_2 > 0.0) ? std::clamp(-(ax * ex + ay * ey) / edge_length_2, 0.0, 1.0) : 0.0;
-    const double cx = ax + s * ex;
-    const double cy = ay + s * ey;
-    if (cx * cx + cy * cy <= tol * tol)
-      return true;
-
-    // Crossing of the half-line y = 0, x > 0. An edge end on the line y = 0 counts as below it,
-    // so the two edges that share a vertex on the half-line count it consistently: twice when
-    // the boundary only touches the half-line there, once when it crosses it.
-    if ((ay > 0.0) != (by > 0.0) and ax - ay * ex / ey > 0.0)
-      odd_crossings = not odd_crossings;
-
-    ax = bx;
-    ay = by;
-  }
-  return odd_crossings;
+  return ProjectionInPolygon(*this, face.vertex_ids, face.normal, point, tol);
 }
 
 NDArray<uint64_t, 3>

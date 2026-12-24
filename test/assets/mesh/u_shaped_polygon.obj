@@ -1,0 +1,11 @@
+# One U-shaped polygon. No point inside it sees all of its edges.
+o u_shaped_polygon
+v 0.0 0.0 0.0
+v 3.0 0.0 0.0
+v 3.0 3.0 0.0
+v 2.0 3.0 0.0
+v 2.0 1.0 0.0
+v 1.0 1.0 0.0
+v 1.0 3.0 0.0
+v 0.0 3.0 0.0
+f 1 2 3 4 5 6 7 8
