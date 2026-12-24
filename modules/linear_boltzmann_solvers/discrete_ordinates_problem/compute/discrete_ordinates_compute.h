@@ -11,7 +11,9 @@
 namespace opensn
 {
 
+class Cell;
 class DiscreteOrdinatesProblem;
+class LBSGroupset;
 
 struct BalanceTable
 {
@@ -66,6 +68,29 @@ void LogBalanceTable(const BalanceTable& table, double dt = 0.0);
 
 /// Compute and print the balance table.
 void ComputeBalance(DiscreteOrdinatesProblem& do_problem, double scaling_factor = 1.0);
+
+/**
+ * Integral over boundary face `face` of `cell` of the incoming current of groupset-local group
+ * `gsg` of `groupset`:
+ *   sum over directions n with mu_n = Omega_n . n_f < 0 of w_n mu_n sum_i (int_f b_i dA) psi_in(i),
+ * with n_f the outward normal and b_i the shape functions of the face nodes. It is not positive
+ * when the incoming angular flux is nonnegative. The integral is in the unit measure of the
+ * coordinate system: in curvilinear geometry, multiply it by IntegralMeasureScale for a physical
+ * rate.
+ *
+ * psi_in is the incoming angular flux that the last solve recorded (RecordBoundaryInflow()), which
+ * is what its sweeps used and so matches their outflow tallies. Without a record it is read from
+ * the boundary as it is now, except that with source moments the sweeps apply no boundary source,
+ * so a boundary that is not reflecting contributes zero. The integral is zero if the stored angular
+ * flux of this rank mixes two time levels (DiscreteOrdinatesProblem::IsAngularFluxMixed()), whose
+ * record a failed step may have left incomplete; callers reject that case after their reduction.
+ * Local.
+ */
+double ComputeBoundaryFaceInflow(const DiscreteOrdinatesProblem& do_problem,
+                                 const LBSGroupset& groupset,
+                                 const Cell& cell,
+                                 unsigned int face,
+                                 unsigned int gsg);
 
 /**
  * Computes the angular flux based leakage from boundary surfaces.
