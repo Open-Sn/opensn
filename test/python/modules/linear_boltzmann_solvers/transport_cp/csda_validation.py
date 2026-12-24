@@ -4,15 +4,16 @@
 
 """CSDA restrictions that must hold after construction as well as during it.
 
-Checks that a CSDA problem rejects an uncollided flux file, time-dependent mode, CBC
-sweeps, and two-grid DSA at construction, accepts within-group DSA, rejects a later switch
-to adjoint or time-dependent mode, is rejected by the k-eigenvalue solvers, and rejects
-replacement cross sections whose charged-particle block would be split across groupsets or
-whose group count does not match the problem. An electron block directly above a positron
-block is rejected because the two would form one slowing-down range. Supplied material
-energy structures must agree, and at least one is required. All rejections must be
-ValueErrors. Each rejected call must leave the problem unchanged, so the original problem
-must still solve to a converged particle and energy balance afterward.
+Checks that a CSDA problem rejects an uncollided flux file, time-dependent mode, a 1D
+spherical mesh, and two-grid DSA at construction, accepts within-group DSA, rejects a
+later switch to adjoint or time-dependent mode, is rejected by the k-eigenvalue solvers,
+and rejects replacement cross sections whose charged-particle block would be split
+across groupsets or whose group count does not match the problem. An electron block
+directly above a positron block is rejected because the two would form one slowing-down
+range. Supplied material energy structures must agree, and at least one is required. All
+rejections must be ValueErrors. Each rejected call must leave the problem unchanged, so
+the original problem must still solve to a converged particle and energy balance
+afterward.
 """
 
 import os
@@ -21,9 +22,10 @@ import tempfile
 
 from mpi4py import MPI
 
-from pyopensn.aquad import GLProductQuadrature1DSlab
+from pyopensn.aquad import GLProductQuadrature1DSlab, GLProductQuadrature1DSpherical
 from pyopensn.mesh import OrthogonalMeshGenerator
 from pyopensn.solver import (
+    DiscreteOrdinatesCurvilinearProblem,
     DiscreteOrdinatesProblem,
     NonLinearKEigenSolver,
     PowerIterationKEigenSolver,
@@ -125,13 +127,25 @@ expect_rejected(
     "CSDA is not supported with an uncollided flux file",
     "uncollided flux")
 
-# CSDA is steady-state and AAH only.
+# CSDA is steady-state only.
 expect_rejected(
     lambda: DiscreteOrdinatesProblem(**problem_args(time_dependent=True)),
     "cannot be used in time-dependent mode", "time-dependent construction")
-expect_rejected(
-    lambda: DiscreteOrdinatesProblem(**problem_args(sweep_type="CBC")),
-    "CSDA is not supported with CBC sweeps", "CBC sweeps")
+
+# The curvilinear sweeps do not solve for the energy slope.
+sphere = OrthogonalMeshGenerator(
+    node_sets=[[i / 8 for i in range(9)]], coord_sys="spherical").Execute()
+sphere.SetUniformBlockID(0)
+sphere_quad = GLProductQuadrature1DSpherical(n_polar=4, scattering_order=0)
+for sweep_type in ("AAH", "CBC"):
+    expect_rejected(
+        lambda: DiscreteOrdinatesCurvilinearProblem(**problem_args(
+            mesh=sphere,
+            groupsets=[dict(groupset, angular_quadrature=sphere_quad)
+                       for groupset in problem_args()["groupsets"]],
+            boundary_conditions=[],
+            sweep_type=sweep_type)),
+        "CSDA is not supported for 1D spherical problems", f"spherical {sweep_type}")
 
 # The two-grid operator omits the CSDA slowing-down operator, so TGDSA is rejected. WGDSA builds a
 # CSDA operator and is accepted.
