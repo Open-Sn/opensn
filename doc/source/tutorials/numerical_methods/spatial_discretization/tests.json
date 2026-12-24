@@ -1,7 +1,7 @@
 [
   {
     "file": "pwld_single_cell.py",
-    "comment": "PWLD on one 2D cell (square and pentagon): mass, gradient, and face matrices built in Python. Checks the mass matrix against GetLocalCellData, the discrete integration by parts G + G^T = sum_f n_f M^f, the equality of the once- and twice-integrated forms, the angular flux against GetPsi with a volumetric source and with an isotropic inflow, the cell balance per direction, and the sign of the nodal values at sigma_t h = 1 (positive) and 3 (negative).",
+    "comment": "PWLD on one 2D cell (square and pentagon): mass, gradient, and face matrices built in Python. Checks the mass matrix against GetLocalCellData, the discrete integration by parts G + G^T = sum_f n_f M^f, the equality of the once- and twice-integrated forms, the angular flux against GetPsi with a volumetric source and with an isotropic inflow, and the cell balance per direction.",
     "num_procs": 1,
     "checks": [
       {
