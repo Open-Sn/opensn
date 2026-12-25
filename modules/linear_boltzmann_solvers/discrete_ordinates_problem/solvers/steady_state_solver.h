@@ -15,9 +15,6 @@ class SteadyStateSourceSolver : public DiscreteOrdinatesSolver
 public:
   explicit SteadyStateSourceSolver(const InputParameters& params);
 
-  /// Return true if the transport solve of the last Execute() converged.
-  bool IsConverged() const { return converged_; }
-
   BalanceTable ComputeBalanceTable() const;
 
 protected:
@@ -26,8 +23,6 @@ protected:
   void ExecuteSolver() override;
 
 private:
-  bool converged_ = false;
-
 public:
   static InputParameters GetInputParameters();
 

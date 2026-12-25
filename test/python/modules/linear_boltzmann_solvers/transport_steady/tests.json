@@ -4307,7 +4307,7 @@
   },
   {
     "file": "solver_is_converged.py",
-    "comment": "IsConverged() of the steady-state, transient and nonlinear k-eigenvalue solvers for converged and iteration-limited solves, and NLKE GetNumSweeps()",
+    "comment": "IsConverged() of the steady-state, transient and k-eigenvalue solvers for converged, iteration-limited and reinitialized solves, and NLKE GetNumSweeps()",
     "num_procs": 2,
     "checks": [
       {
@@ -4373,6 +4373,36 @@
       {
         "type": "KeyValuePair",
         "key": "NLKE_SWEEPS_COUNTED=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "STEADY_RESET_BY_INITIALIZE=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "NLKE_RESET_BY_INITIALIZE=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PI_CONVERGED=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PI_RESET_BY_INITIALIZE=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PI_LIMIT_NOT_CONVERGED=",
         "goldvalue": 1,
         "abs_tol": 0
       },

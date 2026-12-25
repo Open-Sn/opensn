@@ -2,8 +2,8 @@
 # -*- coding: utf-8 -*-
 
 """
-IsConverged() of the steady-state, transient and nonlinear k-eigenvalue solvers, and
-GetNumSweeps() of the nonlinear k-eigenvalue solver.
+IsConverged() of the steady-state, transient and k-eigenvalue solvers, and GetNumSweeps()
+of the nonlinear k-eigenvalue solver.
 
 Medium: one group, sigma_t = 1, sigma_s = 0.9, on a 1D slab of length 10 cm with 20 cells,
 vacuum faces and GL S8. A uniform source drives the fixed-source and transient problems; the
@@ -22,6 +22,10 @@ that cannot be met:
              large one, then a small one; Initialize() is then called again before one more
              small step.
   NLKE:      nl_max_its = 1.
+  PI:        max_iters = 2, with a k_tol below round-off.
+
+The steady-state and k-eigenvalue solvers are also initialized again after a converged solve. The
+new solve has not run yet, so they must not report the convergence of the old one.
 
 Checks (1 = expected outcome, 0 = not):
   STEADY_CONVERGED, STEADY_LIMIT_NOT_CONVERGED, STEADY_NOT_CONVERGED_BEFORE_EXECUTE,
@@ -31,6 +35,8 @@ Checks (1 = expected outcome, 0 = not):
   TRANSIENT_NOT_CONVERGED_BEFORE_STEP (after the second Initialize()),
   TRANSIENT_RESET_BY_INITIALIZE (after the last small step)
   NLKE_CONVERGED, NLKE_LIMIT_NOT_CONVERGED
+  PI_CONVERGED, PI_LIMIT_NOT_CONVERGED
+  STEADY_RESET_BY_INITIALIZE, NLKE_RESET_BY_INITIALIZE, PI_RESET_BY_INITIALIZE
   NLKE_SWEEPS_COUNTED: GetNumSweeps() is positive and grows with a second Execute().
 """
 
@@ -48,7 +54,7 @@ from pyopensn.xs import MultiGroupXS
 from pyopensn.source import VolumetricSource
 from pyopensn.aquad import GLProductQuadrature1DSlab
 from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
-from pyopensn.solver import TransientSolver, NonLinearKEigenSolver
+from pyopensn.solver import TransientSolver, NonLinearKEigenSolver, PowerIterationKEigenSolver
 
 
 def load_xs(fission):
@@ -113,6 +119,13 @@ if __name__ == "__main__":
         "STEADY_SINGLE_SWEEP_NOT_CONVERGED": not steady(grid, 1, method="petsc_richardson"),
     }
 
+    solver = SteadyStateSourceSolver(problem=make_problem(grid, False, 1000))
+    solver.Initialize()
+    solver.Execute()
+    converged = solver.IsConverged()
+    solver.Initialize()
+    results["STEADY_RESET_BY_INITIALIZE"] = converged and not solver.IsConverged()
+
     problem = make_problem(grid, False, 30)
     problem.SetTimeDependentMode()
     solver = TransientSolver(problem=problem, dt=1.0e-4, stop_time=1.0e9, theta=1.0,
@@ -141,11 +154,28 @@ if __name__ == "__main__":
     nlke.Execute()
     results["NLKE_SWEEPS_COUNTED"] = sweeps > 0 and nlke.GetNumSweeps() > sweeps
 
+    converged = nlke.IsConverged()
+    nlke.Initialize()
+    results["NLKE_RESET_BY_INITIALIZE"] = converged and not nlke.IsConverged()
+
     nlke_limited = NonLinearKEigenSolver(problem=make_problem(grid, True, 1000),
                                          nl_abs_tol=1.0e-14, nl_max_its=1)
     nlke_limited.Initialize()
     nlke_limited.Execute()
     results["NLKE_LIMIT_NOT_CONVERGED"] = not nlke_limited.IsConverged()
+
+    pi = PowerIterationKEigenSolver(problem=make_problem(grid, True, 1000), k_tol=1.0e-8)
+    pi.Initialize()
+    pi.Execute()
+    results["PI_CONVERGED"] = pi.IsConverged()
+    pi.Initialize()
+    results["PI_RESET_BY_INITIALIZE"] = results["PI_CONVERGED"] and not pi.IsConverged()
+
+    pi_limited = PowerIterationKEigenSolver(problem=make_problem(grid, True, 1000),
+                                            k_tol=1.0e-17, max_iters=2)
+    pi_limited.Initialize()
+    pi_limited.Execute()
+    results["PI_LIMIT_NOT_CONVERGED"] = not pi_limited.IsConverged()
 
     if rank == 0:
         for key, value in results.items():
