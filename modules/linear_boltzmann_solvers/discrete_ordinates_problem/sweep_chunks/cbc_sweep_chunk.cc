@@ -29,7 +29,7 @@ CBCSweepChunk::CBCSweepChunk(DiscreteOrdinatesProblem& problem, LBSGroupset& gro
     sweep_impl_(min_num_cell_dofs_ == max_num_cell_dofs_ ? SelectSweepKernel(min_num_cell_dofs_)
                                                          : &CBCSweepChunk::Sweep_Unified)
 {
-  EnableCompactGroupsetMoments(problem.GetFluxMomentLayout());
+  CheckFluxMomentLayout(problem.GetFluxMomentLayout());
   EnableMassWeightedSource(problem.GetMassWeightedSourceStorage());
 }
 

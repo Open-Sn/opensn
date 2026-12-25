@@ -40,7 +40,7 @@ CBCSweepChunkTD::CBCSweepChunkTD(DiscreteOrdinatesProblem& problem, LBSGroupset&
     deterministic_psi_ = problem.CreateAngularFluxStorage(groupset.id);
 
   group_block_size_ = ComputeGroupBlockSize(groupset_.GetNumGroups());
-  EnableCompactGroupsetMoments(problem.GetFluxMomentLayout());
+  CheckFluxMomentLayout(problem.GetFluxMomentLayout());
   EnableMassWeightedSource(problem.GetMassWeightedSourceStorage());
 }
 

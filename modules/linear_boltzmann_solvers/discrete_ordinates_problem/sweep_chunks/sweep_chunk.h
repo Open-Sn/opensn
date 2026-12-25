@@ -4,7 +4,6 @@
 #pragma once
 
 #include "framework/simd/simd.h"
-#include "framework/simd/simd_allocator.h"
 
 #include "framework/math/spatial_discretization/finite_element/unit_cell_matrices.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_aggregation/angle_aggregation.h"
@@ -179,15 +178,13 @@ public:
    * Prepares the chunk for a sweep.
    * The sweep scheduler calls this before the first angle set of a sweep, after the destination
    * flux moments of the groupset are zeroed. A chunk with the mass-weighted source computes it
-   * here from the current source moments. Otherwise a chunk with compact groupset moments copies
-   * the groupset's source moments here.
+   * here from the current source moments.
    */
   virtual void BeginSweep();
 
   /**
    * Finishes a sweep of the chunk.
-   * The sweep scheduler calls this after the last angle set of a sweep. A chunk with compact
-   * groupset moments copies the groupset's flux moments to the destination here. A chunk with the
+   * The sweep scheduler calls this after the last angle set of a sweep. A chunk with the
    * mass-weighted source releases its storage here.
    */
   virtual void EndSweep();
@@ -272,16 +269,14 @@ protected:
   };
 
   /**
-   * Makes the sweeps of this chunk use contiguous copies of the groupset's moments.
-   * When `layout` does not store the groupset's moments of a node together, that is, when the
-   * moment stride of the groupset exceeds its group count, a sweep reads the groupset's source
-   * moments from, and adds its flux moments to, contiguous copies of the groupset's part of the
-   * moments. The moments of a node then lie together, so a kernel reads them in fewer memory
-   * accesses. The copies exist only during a sweep. A chunk enables this only if every kernel it
-   * runs reads the moments through GetGroupsetMoments(). `layout` is the layout of the
-   * flux-moment vectors whose groupset block the chunk sweeps.
+   * Checks that `layout` stores the groupset's moments as GetGroupsetMoments() describes them: the
+   * moments of a node lie together in the groupset's block, and each has one value per group of the
+   * groupset. `layout` is the layout of the flux-moment vectors whose groupset block the chunk
+   * sweeps. Every chunk whose kernels use GetGroupsetMoments() calls it when it is built.
+   *
+   * \throw std::logic_error If the layout or the vectors differ from this.
    */
-  void EnableCompactGroupsetMoments(const FluxMomentLayout& layout);
+  void CheckFluxMomentLayout(const FluxMomentLayout& layout) const;
 
   /**
    * Where the current sweep reads the source moments and adds the flux moments, within the
@@ -378,15 +373,6 @@ protected:
 private:
   /// See OmitAngularStore().
   bool omit_angular_store_ = false;
-  /// Number of (node, moment) pairs of the moments; zero until EnableCompactGroupsetMoments.
-  std::size_t num_node_moments_ = 0;
-  /// Index of node 0, moment 0 of the groupset's first group in the groupset's block.
-  std::size_t groupset_base_ = 0;
-  /// Distance between consecutive moments of one group, from the flux-moment layout.
-  std::size_t moment_stride_ = 0;
-  bool compact_groupset_moments_ = false;
-  SimdVector<double> compact_source_;
-  SimdVector<double> compact_phi_;
   /// Shared storage of the mass-weighted source, or nullptr if the chunk does not use it.
   std::shared_ptr<MassWeightedSourceStorage> mass_source_storage_;
   /// Number of values of the mass-weighted source of the groupset.
