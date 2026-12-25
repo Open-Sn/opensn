@@ -1098,11 +1098,9 @@ MeshIO::ToExodusII(const std::shared_ptr<Mesh>& grid,
     block_id_list->SetName("BlockID");
 
     // Load vertices
-    std::vector<uint64_t> vertex_map(grid->GetGlobalVertexCount(), 0);
     const size_t num_verts = grid->GetGlobalVertexCount();
     for (size_t v = 0; v < num_verts; ++v)
     {
-      vertex_map[v] = v;
       const auto& vertex = grid->GlobalVertex(v);
       points->InsertNextPoint(vertex.x, vertex.y, vertex.z);
 
@@ -1116,7 +1114,8 @@ MeshIO::ToExodusII(const std::shared_ptr<Mesh>& grid,
       if (cell->GetSubType() == CellType::POLYGON or cell->GetSubType() == CellType::POLYHEDRON)
         throw std::logic_error(fname + ": Cell-subtype \"" + CellTypeName(cell->GetSubType()) +
                                "\" encountered that is not supported by ExodusII.");
-      UploadCellGeometryContinuous(*cell, vertex_map, ugrid);
+      // Every vertex is a point, in the order of the vertex IDs.
+      UploadCellGeometryContinuous(*cell, cell->vertex_ids, ugrid);
       block_id_list->InsertNextValue(static_cast<int>(cell->block_id));
       max_dimension = std::max(max_dimension, Mesh::GetCellDimension(*cell));
 
