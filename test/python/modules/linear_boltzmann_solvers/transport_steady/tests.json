@@ -270,6 +270,35 @@
     ]
   },
   {
+    "file": "set_xs_map_exact.py",
+    "comment": "Steady and k-eigenvalue solves after SetXSMap, and transients with a swap between steps, without and with delayed neutrons, with AAH and CBC sweeps, WGDSA, TGDSA and CMFD, give the exact infinite-medium solution of the new cross sections",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "XSMAP_FLUX_ERROR=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "XSMAP_STEP_ERROR=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "XSMAP_DELAYED_ERROR=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "XSMAP_K_ERROR=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "XSMAP_CHANGE=", "goldvalue": 0.3300782, "abs_tol": 1e-06}
+    ]
+  },
+  {
+    "file": "set_xs_map_exact.py",
+    "outfileprefix": "set_xs_map_exact_gpu",
+    "args": ["use_gpus=True"],
+    "comment": "On GPUs, steady and k-eigenvalue solves after SetXSMap, and transients with a swap between steps, without and with delayed neutrons, with AAH and CBC sweeps, WGDSA, TGDSA and CMFD, give the exact infinite-medium solution of the new cross sections",
+    "num_procs": 2,
+    "requires_gpu": true,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "XSMAP_FLUX_ERROR=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "XSMAP_STEP_ERROR=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "XSMAP_DELAYED_ERROR=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "XSMAP_K_ERROR=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "XSMAP_CHANGE=", "goldvalue": 0.3300782, "abs_tol": 1e-06}
+    ]
+  },
+  {
     "file": "scale_xs_gpu.py",
     "comment": "GPU sweeps use cross sections that were scaled in place: the flux is the uniform infinite-medium solution of the scaled material",
     "num_procs": 1,
