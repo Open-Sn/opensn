@@ -432,9 +432,17 @@ WGDSA::Apply(DiscreteOrdinatesProblem& do_problem,
              const bool subtract_old_delayed_psi,
              std::span<double> phi_new)
 {
+  // The lagged boundary fluxes no longer hold the sweep's change after this, so it comes last.
+  const auto correct_boundary_fluxes = [&]
+  {
+    if (groupset.angle_agg)
+      groupset.angle_agg->AddCurrentToNewDelayedBoundaryFlux(subtract_old_delayed_psi);
+  };
+
   if (not groupset.wgdsa_group_solvers.empty())
   {
     ApplyEnergyOrdered(do_problem, groupset, phi_change, subtract_old_delayed_psi, phi_new);
+    correct_boundary_fluxes();
     return;
   }
 
@@ -455,6 +463,7 @@ WGDSA::Apply(DiscreteOrdinatesProblem& do_problem,
   }
   groupset.wgdsa_solver->Solve(delta_phi_local);
   DisassembleDeltaPhiVector(do_problem, groupset, delta_phi_local, phi_new);
+  correct_boundary_fluxes();
 }
 
 void

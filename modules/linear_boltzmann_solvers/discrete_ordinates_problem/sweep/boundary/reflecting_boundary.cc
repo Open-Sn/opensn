@@ -540,45 +540,83 @@ ReflectingBoundary::TallyDelayedIncomingCurrent(int groupset_id,
   if (not opposing_reflected_)
     return;
 
-  const auto& extra_data = extra_data_[groupset_id];
-  const auto node_stride = extra_data.node_stride;
   const auto groupset_size = bank_[groupset_id].groupset_size;
-  const double* psi_new = GetBoundaryFlux(groupset_id);
-  const double* psi_old = GetBoundaryFlux(groupset_id, extra_data.old_stride);
+  const auto incoming = GetIncomingSlots(groupset_id, quadrature);
+  for (const auto& [face_node, facenode_idx] : facenode_to_index_)
+    for (unsigned int g = 0; g < groupset_size; ++g)
+      tally(static_cast<std::uint32_t>(face_node.GetCellIndex()),
+            face_node.GetFaceIndex(),
+            face_node.GetFaceNodeIndex(),
+            g,
+            ComputeDelayedCurrent(groupset_id, incoming, facenode_idx, g, subtract_old));
+}
 
-  // Slot and weight w_n |Omega_n . n| of every incoming direction. An incoming direction shares the
-  // slot of its mirror image, whose outgoing flux the next sweep reads as its incoming flux.
+void
+ReflectingBoundary::AddCurrentToNewDelayedAngularFlux(int groupset_id,
+                                                      const AngularQuadrature& quadrature,
+                                                      const bool subtract_old)
+{
+  if (not opposing_reflected_)
+    return;
+
+  const auto node_stride = extra_data_[groupset_id].node_stride;
+  const auto groupset_size = bank_[groupset_id].groupset_size;
+  double* psi_new = GetBoundaryFlux(groupset_id);
+  const auto incoming = GetIncomingSlots(groupset_id, quadrature);
+  for (const auto& [face_node, facenode_idx] : facenode_to_index_)
+    for (unsigned int g = 0; g < groupset_size; ++g)
+    {
+      const double current =
+        ComputeDelayedCurrent(groupset_id, incoming, facenode_idx, g, subtract_old);
+      if (current == 0.0)
+        continue;
+      for (const auto& direction : incoming)
+        psi_new[(facenode_idx * node_stride + direction.slot) * groupset_size + g] -=
+          1.5 * direction.mu * current;
+    }
+}
+
+std::vector<ReflectingBoundary::IncomingSlot>
+ReflectingBoundary::GetIncomingSlots(int groupset_id, const AngularQuadrature& quadrature) const
+{
+  const auto& extra_data = extra_data_[groupset_id];
   const auto& omegas = quadrature.GetOmegas();
   const auto& weights = quadrature.GetWeights();
-  std::vector<std::pair<std::uint64_t, double>> incoming;
+  std::vector<IncomingSlot> incoming;
   for (std::uint32_t n = 0; n < omegas.size(); ++n)
   {
     const double mu = omegas[n].Dot(normal_);
     if (mu >= 0.0)
       continue;
     const auto slot = extra_data.map_dirnum[n];
-    OpenSnLogicalErrorIf(slot >= node_stride,
+    OpenSnLogicalErrorIf(slot >= extra_data.node_stride,
                          "ReflectingBoundary: incoming direction " + std::to_string(n) +
                            " has no delayed angular flux slot.");
-    incoming.emplace_back(slot, -mu * weights[n]);
+    incoming.push_back({slot, -mu, weights[n]});
   }
+  return incoming;
+}
 
-  for (const auto& [face_node, facenode_idx] : facenode_to_index_)
+double
+ReflectingBoundary::ComputeDelayedCurrent(int groupset_id,
+                                          const std::vector<IncomingSlot>& incoming,
+                                          const std::uint64_t facenode_idx,
+                                          const unsigned int group_idx,
+                                          const bool subtract_old) const
+{
+  const auto& extra_data = extra_data_[groupset_id];
+  const auto groupset_size = bank_[groupset_id].groupset_size;
+  const double* psi_new = GetBoundaryFlux(groupset_id);
+  const double* psi_old = GetBoundaryFlux(groupset_id, extra_data.old_stride);
+  double current = 0.0;
+  for (const auto& direction : incoming)
   {
-    const auto cell_local_id = static_cast<std::uint32_t>(face_node.GetCellIndex());
-    const auto face = face_node.GetFaceIndex();
-    const auto fnode = face_node.GetFaceNodeIndex();
-    for (unsigned int g = 0; g < groupset_size; ++g)
-    {
-      double current = 0.0;
-      for (const auto& [slot, weight] : incoming)
-      {
-        const auto idx = (facenode_idx * node_stride + slot) * groupset_size + g;
-        current += weight * (subtract_old ? psi_new[idx] - psi_old[idx] : psi_new[idx]);
-      }
-      tally(cell_local_id, face, fnode, g, current);
-    }
+    const auto idx =
+      (facenode_idx * extra_data.node_stride + direction.slot) * groupset_size + group_idx;
+    current +=
+      direction.mu * direction.weight * (subtract_old ? psi_new[idx] - psi_old[idx] : psi_new[idx]);
   }
+  return current;
 }
 
 void

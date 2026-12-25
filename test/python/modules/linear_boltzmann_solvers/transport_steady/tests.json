@@ -3082,6 +3082,28 @@
     ]
   },
   {
+    "file": "transport_dsa_reflecting_rate.py",
+    "outfileprefix": "transport_dsa_reflecting_rate_aah",
+    "args": ["sweep_type=\"AAH\""],
+    "comment": "Classic Richardson with WGDSA between opposing reflecting boundaries: error after 12 iterations against an unaccelerated GMRES solve, AAH sweeps",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "DSA_REFLECTING_RATE_ERROR=", "goldvalue": 0, "abs_tol": 1.5e-07}
+    ]
+  },
+  {
+    "file": "transport_dsa_reflecting_rate.py",
+    "outfileprefix": "transport_dsa_reflecting_rate_cbc",
+    "args": ["sweep_type=\"CBC\""],
+    "comment": "Classic Richardson with WGDSA between opposing reflecting boundaries: error after 12 iterations against an unaccelerated GMRES solve, CBC sweeps",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "DSA_REFLECTING_RATE_ERROR=", "goldvalue": 0, "abs_tol": 1.5e-07}
+    ]
+  },
+  {
     "file": "transport_dsa_reflecting_residual.py",
     "comment": "WGDSA inward-current residual on lagged reflecting boundaries. A thin (0.1 mfp) infinite medium with c=0.9999 is solved on a 1D slab, a 2D square and a 1D sphere with classic/PETSc Richardson and GMRES limited to 4 iterations. The exact solution is phi = Q/sigma_a. Without the residual the error is 23-59%.",
     "num_procs": 2,
