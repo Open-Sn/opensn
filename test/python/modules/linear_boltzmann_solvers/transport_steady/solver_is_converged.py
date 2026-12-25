@@ -20,7 +20,8 @@ that cannot be met:
              step converges in a few iterations. A step of dt = 1e3 leaves it at about 0.9,
              and 0.9^30 = 0.04 is far from 1e-12. The solver takes two small steps, then a
              large one, then a small one; Initialize() is then called again before one more
-             small step.
+             small step. The source callback then raises an error in the next step, and a last
+             step succeeds.
   NLKE:      nl_max_its = 1.
   PI:        max_iters = 2, with a k_tol below round-off.
 
@@ -33,7 +34,8 @@ Checks (1 = expected outcome, 0 = not):
   TRANSIENT_CONVERGED (after the two small steps), TRANSIENT_LIMIT_NOT_CONVERGED (after the
   large step), TRANSIENT_FAILURE_PERSISTS (after the next small step),
   TRANSIENT_NOT_CONVERGED_BEFORE_STEP (after the second Initialize()),
-  TRANSIENT_RESET_BY_INITIALIZE (after the last small step)
+  TRANSIENT_RESET_BY_INITIALIZE (after the small step that follows it),
+  TRANSIENT_ERROR_NOT_CONVERGED (after the step that raises an error, and after the last step)
   NLKE_CONVERGED, NLKE_LIMIT_NOT_CONVERGED
   PI_CONVERGED, PI_LIMIT_NOT_CONVERGED
   STEADY_RESET_BY_INITIALIZE, NLKE_RESET_BY_INITIALIZE, PI_RESET_BY_INITIALIZE
@@ -73,7 +75,23 @@ def load_xs(fission):
     return xs
 
 
-def make_problem(grid, fission, l_max_its, method="classic_richardson"):
+class SourceFailure(Exception):
+    pass
+
+
+class UnitSource:
+    """Unit source strength that raises an error while fail is set."""
+
+    fail = False
+
+    def __call__(self, group, time):
+        if self.fail:
+            raise SourceFailure("source callback failed on purpose")
+        return 1.0
+
+
+def make_problem(grid, fission, l_max_its, method="classic_richardson", source=None):
+    strength = {"strength_function": source} if source else {"group_strength": [1.0]}
     return DiscreteOrdinatesProblem(
         mesh=grid,
         num_groups=1,
@@ -88,7 +106,7 @@ def make_problem(grid, fission, l_max_its, method="classic_richardson"):
         ],
         xs_map=[{"block_ids": [0], "xs": load_xs(fission)}],
         volumetric_sources=[] if fission else [
-            VolumetricSource(block_ids=[0], group_strength=[1.0])
+            VolumetricSource(block_ids=[0], **strength)
         ],
         options={
             "save_angular_flux": True,
@@ -126,7 +144,8 @@ if __name__ == "__main__":
     solver.Initialize()
     results["STEADY_RESET_BY_INITIALIZE"] = converged and not solver.IsConverged()
 
-    problem = make_problem(grid, False, 30)
+    source = UnitSource()
+    problem = make_problem(grid, False, 30, source=source)
     problem.SetTimeDependentMode()
     solver = TransientSolver(problem=problem, dt=1.0e-4, stop_time=1.0e9, theta=1.0,
                              initial_state="zero", verbose=False)
@@ -144,6 +163,17 @@ if __name__ == "__main__":
     results["TRANSIENT_NOT_CONVERGED_BEFORE_STEP"] = not solver.IsConverged()
     solver.Advance()
     results["TRANSIENT_RESET_BY_INITIALIZE"] = solver.IsConverged()
+    source.fail = True
+    raised = False
+    try:
+        solver.Advance()
+    except SourceFailure:
+        raised = True
+    source.fail = False
+    not_converged = not solver.IsConverged()
+    solver.Advance()
+    results["TRANSIENT_ERROR_NOT_CONVERGED"] = (raised and not_converged
+                                                and not solver.IsConverged())
 
     keigen_problem = make_problem(grid, True, 1000)
     nlke = NonLinearKEigenSolver(problem=keigen_problem, nl_abs_tol=1.0e-10, nl_max_its=50)

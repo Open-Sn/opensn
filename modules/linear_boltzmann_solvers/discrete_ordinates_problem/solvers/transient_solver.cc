@@ -736,6 +736,7 @@ TransientSolver::AdvanceSolver()
     // phi_prev_local_ now holds the start of the failed step, not of the last completed step, so
     // that step can no longer be balanced.
     last_dt_ = 0.0;
+    converged_ = false;
     throw;
   }
 
