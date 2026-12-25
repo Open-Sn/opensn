@@ -16,25 +16,25 @@ template <bool time_dependent, std::size_t... launch_class>
 auto
 RowSweepLaunches(CellType shape, bool packed, std::index_sequence<launch_class...> /*indices*/)
 {
-  return DispatchPackedRow(shape,
-                           packed,
-                           []<CellType type, bool packed_rows>()
-                           {
-                             return std::array{
-                               &LaunchCBCDFusedSweepAs<launch_class,
-                                                       GetRowShapeTraits<type>().nodes,
-                                                       type,
-                                                       packed_rows,
-                                                       LBSProblem::max_dofs_gpu,
-                                                       time_dependent>...};
-                           });
+  return DispatchPackedRow(
+    shape,
+    packed,
+    []<CellType type, bool packed_rows>(RowShape<type>, std::bool_constant<packed_rows>)
+    {
+      return std::array{&LaunchCBCDFusedSweepAs<launch_class,
+                                                GetRowShapeTraits<type>().nodes,
+                                                type,
+                                                packed_rows,
+                                                LBSProblem::max_dofs_gpu,
+                                                time_dependent>...};
+    });
 }
 
 template <bool time_dependent, std::size_t... launch_class>
 auto
 FixedSweepLaunches(std::uint32_t ndofs, std::index_sequence<launch_class...> /*indices*/)
 {
-  const auto Launches = []<std::uint32_t cell_dofs>()
+  const auto Launches = []<std::uint32_t cell_dofs>(DOFCount<cell_dofs>)
   {
     return std::array{&LaunchCBCDFusedSweepAs<launch_class,
                                               cell_dofs,
@@ -60,7 +60,7 @@ FixedResidentBlocks(std::uint32_t ndofs)
 {
   constexpr auto indices = std::make_index_sequence<CBCD_NUM_LAUNCH_CLASSES>{};
   return DispatchFixedDOFs(ndofs,
-                           [indices]<std::uint32_t dofs>()
+                           [indices]<std::uint32_t dofs>(DOFCount<dofs>)
                            { return FixedResidentBlocks<dofs, time_dependent>(indices); });
 }
 
@@ -71,7 +71,7 @@ RowResidentBlocks(CellType shape,
                   std::index_sequence<launch_class...> /*indices*/)
 {
   return DispatchRowShape(shape,
-                          [tile_width]<CellType type>()
+                          [tile_width]<CellType type>(RowShape<type>)
                           {
                             const auto bytes = GetRowSharedBytes<type, true>(tile_width);
                             return std::array{

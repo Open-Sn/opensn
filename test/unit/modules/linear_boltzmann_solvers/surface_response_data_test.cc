@@ -579,7 +579,7 @@ TEST_F(SurfaceResponseDataTest, RejectsPartitionWithOtherTagsOrGroupsets)
   // groupset keeps file 1's data from being read as plane_u and plane_d in two groupsets.
   SetSpec first;
   first.groups_per_groupset = {1, 1};
-  first.first_groups = std::vector<std::uint64_t>{0, 0};
+  first.first_groups.emplace(2, 0);
   first.tags = {
     {"plane_u", 0.5, 1.0, 'u', {{0, 1, 2}, {}}},
     {"plane_d", 0.5, -1.0, 'd', {{0, 1, 2}, {}}},

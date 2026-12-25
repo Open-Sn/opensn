@@ -443,7 +443,9 @@ TEST(DeviceSourceTest, NonzeroHostBaseAccumulatesInSweep)
     EXPECT_NEAR(actual[g0], expected[g0], 1.0e-14);
     EXPECT_EQ(q[layout.MapDOF(node, 0, 1)], 3.0);
     if (problem->UseGPUs())
+    {
       EXPECT_EQ(q[g0], 0.75);
+    }
   }
 }
 

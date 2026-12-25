@@ -106,7 +106,9 @@ TEST(SweepPreparationTest, RecoversFromPreparationFailure)
     EXPECT_THROW(scheduler.PrepareForSolve(), std::logic_error);
     // With several ranks, a failed preparation in Sweep() aborts the job instead of throwing.
     if (mpi_comm.size() == 1)
+    {
       EXPECT_THROW(scheduler.Sweep(), std::logic_error);
+    }
     redirect.reset();
     EXPECT_NO_THROW(scheduler.PrepareForSolve());
     EXPECT_NO_THROW(scheduler.Sweep());

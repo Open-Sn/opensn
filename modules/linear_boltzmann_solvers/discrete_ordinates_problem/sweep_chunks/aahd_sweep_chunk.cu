@@ -190,9 +190,10 @@ AAHDSweepChunk::SweepAngleSet(AngleSet& angle_set)
   unsigned int grid_size_x = (stride_size + gpu_kernel::threshold - 1) / gpu_kernel::threshold;
   auto launch = &LaunchUnfusedLevel<0, time_dependent>;
   if (min_num_cell_dofs_ == max_num_cell_dofs_)
-    if (const auto fixed = gpu_kernel::DispatchFixedDOFs(
-          static_cast<std::uint32_t>(max_num_cell_dofs_),
-          []<std::uint32_t ndofs>() { return &LaunchUnfusedLevel<ndofs, time_dependent>; }))
+    if (const auto fixed =
+          gpu_kernel::DispatchFixedDOFs(static_cast<std::uint32_t>(max_num_cell_dofs_),
+                                        []<std::uint32_t ndofs>(gpu_kernel::DOFCount<ndofs>)
+                                        { return &LaunchUnfusedLevel<ndofs, time_dependent>; }))
       launch = fixed;
   problem_.WaitForDeviceSource(stream, source_waits_.at(angle_set.GetID()));
   for (std::uint32_t level = 0; level < levelized_spls.size(); ++level)
@@ -378,8 +379,10 @@ AAHDSweepChunk::SubmitFusedBatchRun(std::size_t lane, const std::vector<AAHD_Ang
                                 tile_width);
       continue;
     }
-    const auto launch = gpu_kernel::DispatchFixedDOFs(
-      fixed_ndofs, []<std::uint32_t n>() { return &LaunchFusedLevel<n, time_dependent>; });
+    const auto launch =
+      gpu_kernel::DispatchFixedDOFs(fixed_ndofs,
+                                    []<std::uint32_t n>(gpu_kernel::DOFCount<n>)
+                                    { return &LaunchFusedLevel<n, time_dependent>; });
     (launch ? launch : &LaunchFusedLevel<0, time_dependent>)(run_lane.stream,
                                                              shared_args,
                                                              level_slots_ptr,

@@ -121,7 +121,9 @@ TEST(DeviceSourcePlanTest, ProductionFactorIsExactRankOne)
       const auto entry = matrix[g * groups + gp];
       EXPECT_LE(std::abs(entry - a[g] * b[gp]), 16.0 * unit_roundoff * std::abs(entry));
       if (entry == 0.0)
+      {
         EXPECT_EQ(a[g] * b[gp], 0.0);
+      }
     }
 
   // A prompt part plus a delayed part with another spectrum has rank two.
