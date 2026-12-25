@@ -481,6 +481,26 @@ TEST(GroupsetSolveFluxViewsTestGPU, MatrixActionCallsTheCustomSource)
   EXPECT_LT(MaxRelativeFluxError(*problem), kAcceptance);
 }
 
+/*
+ * The within-groupset solver keeps PETSc vectors that view the flux storage. Here only rank 0 has
+ * to reallocate that storage. Every rank must still rebuild the solver, because creating and
+ * destroying PETSc objects is collective.
+ */
+TEST(GroupsetSolveStorageTest, RebuildsOnAllRanksWhenOneRankReallocates)
+{
+  auto problem = MakeProblem({{0, 2}}, "petsc_gmres", true);
+  SolveGroupsets(*problem, false);
+
+  for (auto* phi : {&problem->GetPhiOldLocal(), &problem->GetPhiNewLocal()})
+  {
+    const auto capacity = phi->GetTailCapacity();
+    phi->ReserveTail(mpi_comm.rank() == 0 ? 2 * capacity + 1000 : capacity);
+    phi->Fill(0.0);
+  }
+  SolveGroupsets(*problem, false);
+  EXPECT_LT(MaxRelativeFluxError(*problem), kAcceptance);
+}
+
 TEST(GroupsetSolveFluxViewsReferenceTest, ExactFluxSolvesTheBalance)
 {
   // Independent check of the reference, by hand: group 0 has no inscatter, so
