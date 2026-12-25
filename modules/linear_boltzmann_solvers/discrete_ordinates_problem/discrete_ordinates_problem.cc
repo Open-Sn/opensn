@@ -626,6 +626,8 @@ DiscreteOrdinatesProblem::CheckConfigurationErrors(std::vector<std::string>& err
       }
   }
 
+  CheckQuadratureAliasing(errors);
+
   // The fused scheduler is only for GPU AAH sweeps.
   if (options_.fused_aao_sweep and (not use_gpus_ or sweep_type_ != "AAH"))
     errors.emplace_back("fused_aao_sweep requires sweep_type=\"AAH\" and use_gpus=True.");
@@ -637,6 +639,71 @@ DiscreteOrdinatesProblem::CheckConfigurationErrors(std::vector<std::string>& err
 
   // Collective. Check all ranks before any sweep can propagate NaNs.
   CheckNonStreamingDirections(errors);
+}
+
+void
+DiscreteOrdinatesProblem::CheckQuadratureAliasing(std::vector<std::string>& errors) const
+{
+  if (options_.allow_quadrature_aliasing)
+    return;
+  for (const auto& groupset : groupsets_)
+  {
+    if (not groupset.quadrature)
+      continue;
+    // Every moment phi_ell of the flux is at most phi_0 in magnitude. A quadrature that aliases a
+    // unit source moment of degree ell by a_ell therefore puts at most
+    // a_ell sum_g' |sigma_s,ell(g -> g')| phi_0(g) in the wrong place, while the collision rate is
+    // sigma_t(g) phi_0(g). The ratio is the misplaced scattering source per collision.
+    double max_ratio = 0.0;
+    unsigned int max_ratio_ell = 0;
+    unsigned int max_ratio_group = 0;
+    unsigned int max_ratio_block = 0;
+    for (unsigned int ell = 0; ell <= groupset.quadrature->GetScatteringOrder(); ++ell)
+    {
+      const double aliasing = groupset.quadrature->MomentAliasing(ell);
+      if (aliasing <= AngularQuadrature::moment_operator_tolerance)
+        continue;
+      for (const auto& [block_id, xs] : block_id_to_xs_map_)
+      {
+        const auto& transfer_matrices = xs->GetTransferMatrices(false);
+        if (ell >= transfer_matrices.size())
+          continue;
+        const auto& transfer = transfer_matrices[ell];
+        const auto& sigma_t = xs->GetSigmaTotal();
+        // Row g' holds the transfers into group g' from the groups in rowI_indices.
+        std::vector<double> scattering(sigma_t.size(), 0.0);
+        for (std::size_t row = 0; row < transfer.rowI_values.size(); ++row)
+          for (std::size_t k = 0; k < transfer.rowI_values[row].size(); ++k)
+            scattering[transfer.rowI_indices[row][k]] += std::abs(transfer.rowI_values[row][k]);
+        for (unsigned int g = groupset.first_group;
+             g <= groupset.last_group and g < scattering.size();
+             ++g)
+        {
+          const double ratio = sigma_t[g] > 0.0 ? aliasing * scattering[g] / sigma_t[g] : 0.0;
+          if (ratio > max_ratio)
+          {
+            max_ratio = ratio;
+            max_ratio_ell = ell;
+            max_ratio_group = g;
+            max_ratio_block = block_id;
+          }
+        }
+      }
+    }
+    if (max_ratio <= kMaxAliasedScattering)
+      continue;
+    std::ostringstream message;
+    message << "Groupset " << groupset.id << ": its quadrature does not represent the scattering "
+            << "source. It aliases the source moments of degree " << max_ratio_ell << " by "
+            << groupset.quadrature->MomentAliasing(max_ratio_ell)
+            << " (largest |D^T M - I|), which misplaces a scattering source of up to " << max_ratio
+            << " per collision in group " << max_ratio_group << " of block " << max_ratio_block
+            << ". The limit is " << kMaxAliasedScattering
+            << ". The solution can be wrong and the iteration can diverge. Refine the quadrature, "
+               "reduce its scattering order, use a Galerkin operator_method, or set "
+               "options.allow_quadrature_aliasing=True to solve with it anyway.";
+    errors.push_back(message.str());
+  }
 }
 
 void

@@ -767,6 +767,36 @@ TEST(QuadratureTest, MapOppositeDirectionsRejectsAsymmetricSLDFERefinement)
   }
 }
 
+TEST(QuadratureTest, MomentAliasing)
+{
+  // Two polar cosines +-1/sqrt(3) and four azimuthal angles pi/4 + k pi/2. The harmonics of
+  // degrees 0 and 1 are integrated exactly. The harmonics (2, 0), proportional to P_2(mu), and
+  // (2, 2), proportional to cos(2 phi), vanish at every direction, so those moments are lost and
+  // the diagonal of D^T M is zero instead of one.
+  const GLCProductQuadrature3DXYZ coarse(2, 4, 2);
+  EXPECT_LT(coarse.MomentAliasing(0), 1.0e-12);
+  EXPECT_LT(coarse.MomentAliasing(1), 1.0e-12);
+  EXPECT_NEAR(coarse.MomentAliasing(2), 1.0, 1.0e-12);
+  EXPECT_EQ(coarse.MomentAliasing(3), 0.0);
+
+  // The value of a degree does not depend on the higher moments of the quadrature.
+  const GLCProductQuadrature3DXYZ coarse_p5(2, 4, 5);
+  for (unsigned int ell = 0; ell <= 2; ++ell)
+    EXPECT_NEAR(coarse_p5.MomentAliasing(ell), coarse.MomentAliasing(ell), 1.0e-12);
+
+  // With P_4(1/sqrt(3)) = -7/18, moment (4, 0) puts 9 * (-7/18) = -3.5 in the zeroth moment.
+  EXPECT_GE(coarse_p5.MomentAliasing(4), 3.5 - 1.0e-12);
+
+  // Four polar and eight azimuthal angles integrate the products of harmonics through degree 7.
+  const GLCProductQuadrature3DXYZ exact(4, 8, 3);
+  for (unsigned int ell = 0; ell <= 3; ++ell)
+    EXPECT_LT(exact.MomentAliasing(ell), 1.0e-12);
+
+  const GLCProductQuadrature3DXYZ galerkin(
+    2, 4, 2, false, OperatorConstructionMethod::GALERKIN_ONE);
+  EXPECT_EQ(galerkin.MomentAliasing(2), 0.0);
+}
+
 TEST(QuadratureTest, ZerothMomentAliasing)
 {
   // One polar level per hemisphere puts every direction at mu = 1/sqrt(3), where P_2 vanishes but

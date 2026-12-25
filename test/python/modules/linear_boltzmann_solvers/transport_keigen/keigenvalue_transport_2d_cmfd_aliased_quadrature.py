@@ -24,6 +24,9 @@ cross-section and quadrature orders. The one-polar-level quadrature with scatter
 integrates P_l(mu) through degree 3 exactly, and transport truncates the P4 data to P3, so setup
 must accept it, and CMFD must again reproduce the unaccelerated eigenvalue of that problem.
 
+The problems set allow_quadrature_aliasing, because the problem's own check would otherwise reject
+the first quadrature before CMFD does.
+
 The one-group cross section is written into the working directory: a fissile medium with
 k_inf = 1 and P4 scattering with the Henyey-Greenstein moments sigma_s,l = 0.6 * 0.5^l.
 """
@@ -96,7 +99,8 @@ def make_problem(n_polar, scattering_order=SCATTERING_ORDER):
         xs_map=[dict(block_ids=[0], xs=xs)],
         boundary_conditions=[dict(name="xmin", type="reflecting"),
                              dict(name="ymin", type="reflecting")],
-        options=dict(verbose_inner_iterations=False, verbose_outer_iterations=False))
+        options=dict(verbose_inner_iterations=False, verbose_outer_iterations=False,
+                     allow_quadrature_aliasing=True))
 
 
 def solve(n_polar, cmfd, scattering_order=SCATTERING_ORDER):

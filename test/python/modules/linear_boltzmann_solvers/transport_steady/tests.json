@@ -97,6 +97,19 @@
     ]
   },
   {
+    "file": "quadrature_aliasing_check.py",
+    "comment": "A problem rejects a quadrature that aliases a large part of the anisotropic scattering source, unless allow_quadrature_aliasing is set, and accepts weak or isotropic scattering, a finer quadrature and Galerkin operators (reference: infinite-medium flux)",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "ALIASING_REJECTED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "ALIASING_RATIO=", "goldvalue": 0.3, "abs_tol": 1e-05},
+      {"type": "KeyValuePair", "key": "ALIASING_XS_REJECTED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "ALIASING_ACCEPTED=", "goldvalue": 5, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "ALIASING_MAX_REL_ERROR=", "goldvalue": 0, "abs_tol": 1e-08}
+    ]
+  },
+  {
     "file": "groupset_moment_layout.py",
     "comment": "Reject groupsets whose quadratures list different harmonics or order them differently",
     "num_procs": 2,
