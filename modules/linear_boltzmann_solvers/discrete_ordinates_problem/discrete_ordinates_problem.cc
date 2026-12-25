@@ -699,7 +699,10 @@ DiscreteOrdinatesProblem::CheckQuadratureAliasing(std::vector<std::string>& erro
         }
       for (unsigned int g = 0; g < num_groups_ and g < sigma_t.size(); ++g)
       {
-        const double ratio = sigma_t[g] > 0.0 ? misplaced[g] / sigma_t[g] : 0.0;
+        if (misplaced[g] == 0.0)
+          continue;
+        const double ratio =
+          sigma_t[g] > 0.0 ? misplaced[g] / sigma_t[g] : std::numeric_limits<double>::infinity();
         if (ratio > max_ratio)
         {
           max_ratio = ratio;

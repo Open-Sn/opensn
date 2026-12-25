@@ -23,6 +23,8 @@ P2 transfer is 0.3 from group 1 to group 0:
              and 0 if only group 1 does.
   extra      a problem with group 0 only, sigma_t = 1, 1, and the transfer from group 0 to group 1
              instead. The transfer leaves the problem, so the ratio is 0.
+  zero total the adjoint case with sigma_t = 0, 10. Group 0 has no collisions, so the adjoint ratio
+             is infinite and is rejected.
 
 Reference for the solutions: a cube with reflecting faces and a uniform isotropic source Q = 2 is an
 infinite medium, phi = Q / (sigma_t - sigma_s,0) = 5. The flux is isotropic, and GLC(2, 4)
@@ -44,6 +46,8 @@ Checks:
                           the groupsets case with GLC(2, 4) for group 0 and for group 1
   ALIASING_EXTRA_GROUP_RATIO
                           the extra case
+  ALIASING_ZERO_TOTAL_REJECTED
+                          the zero total case has an infinite ratio
                           These ratios are read from the error, and are 0 without an error.
 """
 
@@ -105,7 +109,7 @@ def rejected_ratio(function):
     try:
         function()
     except ValueError as error:
-        match = re.search(r"up to ([0-9.eE+-]+) per collision", str(error))
+        match = re.search(r"up to ([0-9.eE+-]+|inf) per collision", str(error))
         return float(match.group(1)) if match else -1.0
     return 0.0
 
@@ -189,7 +193,11 @@ if __name__ == "__main__":
             lambda: make_transfer_problem(grid, [1.0, 1.0], down, [2])),
     }
 
+    zero_total = rejected_ratio(
+        lambda: make_transfer_problem(grid, [0.0, 10.0], up, [2, 2], adjoint=True))
+
     if rank == 0:
+        print(f"ALIASING_ZERO_TOTAL_REJECTED={int(zero_total == float('inf'))}")
         for name, value in ratios.items():
             print(f"ALIASING_{name}_RATIO={value:.6f}")
         print(f"ALIASING_REJECTED={rejected}")
