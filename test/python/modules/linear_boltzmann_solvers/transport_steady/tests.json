@@ -98,7 +98,7 @@
   },
   {
     "file": "quadrature_aliasing_check.py",
-    "comment": "A problem rejects a quadrature that aliases a large part of the anisotropic scattering source, unless allow_quadrature_aliasing is set, and accepts weak or isotropic scattering, a finer quadrature and Galerkin operators (reference: infinite-medium flux)",
+    "comment": "A problem rejects a quadrature that aliases a large part of the anisotropic scattering source, unless allow_quadrature_aliasing is set, and accepts weak or isotropic scattering, a finer quadrature and Galerkin operators (reference: infinite-medium flux). The bound uses the quadrature of the group that receives the scattering, the transposed transfers in adjoint mode, and the groups of the problem only",
     "num_procs": 2,
     "weight_class": "short",
     "checks": [
@@ -106,7 +106,13 @@
       {"type": "KeyValuePair", "key": "ALIASING_RATIO=", "goldvalue": 0.3, "abs_tol": 1e-05},
       {"type": "KeyValuePair", "key": "ALIASING_XS_REJECTED=", "goldvalue": 1, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "ALIASING_ACCEPTED=", "goldvalue": 5, "abs_tol": 0},
-      {"type": "KeyValuePair", "key": "ALIASING_MAX_REL_ERROR=", "goldvalue": 0, "abs_tol": 1e-08}
+      {"type": "KeyValuePair", "key": "ALIASING_MAX_REL_ERROR=", "goldvalue": 0, "abs_tol": 1e-08},
+      {"type": "KeyValuePair", "key": "ALIASING_FORWARD_RATIO=", "goldvalue": 0, "abs_tol": 1e-05},
+      {"type": "KeyValuePair", "key": "ALIASING_ADJOINT_RATIO=", "goldvalue": 0.3, "abs_tol": 1e-05},
+      {"type": "KeyValuePair", "key": "ALIASING_SET_ADJOINT_RATIO=", "goldvalue": 0.3, "abs_tol": 1e-05},
+      {"type": "KeyValuePair", "key": "ALIASING_COARSE_TARGET_RATIO=", "goldvalue": 0.3, "abs_tol": 1e-05},
+      {"type": "KeyValuePair", "key": "ALIASING_COARSE_SOURCE_RATIO=", "goldvalue": 0, "abs_tol": 1e-05},
+      {"type": "KeyValuePair", "key": "ALIASING_EXTRA_GROUP_RATIO=", "goldvalue": 0, "abs_tol": 1e-05}
     ]
   },
   {
@@ -4371,7 +4377,7 @@
   },
   {
     "file": "solver_is_converged.py",
-    "comment": "IsConverged() of the steady-state, transient and k-eigenvalue solvers for converged, iteration-limited and reinitialized solves, and NLKE GetNumSweeps()",
+    "comment": "IsConverged() of the steady-state, transient and k-eigenvalue solvers for converged, iteration-limited, failed and reinitialized solves, and NLKE GetNumSweeps()",
     "num_procs": 2,
     "checks": [
       {
@@ -4425,6 +4431,12 @@
       {
         "type": "KeyValuePair",
         "key": "TRANSIENT_RESET_BY_INITIALIZE=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "TRANSIENT_ERROR_NOT_CONVERGED=",
         "goldvalue": 1,
         "abs_tol": 0
       },

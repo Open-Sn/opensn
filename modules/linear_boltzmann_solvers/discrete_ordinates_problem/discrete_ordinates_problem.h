@@ -659,8 +659,8 @@ protected:
    */
   static constexpr double kMaxAliasedScattering = 0.1;
 
-  /// Rejects a quadrature that aliases a large part of the scattering source of its groupset,
-  /// unless options.allow_quadrature_aliasing is set.
+  /// Rejects quadratures that alias a large part of the scattering source, unless
+  /// options.allow_quadrature_aliasing is set.
   void CheckQuadratureAliasing(std::vector<std::string>& errors) const;
 
   /// Rejects sigma_t <= 0 where an XY quadrature has a direction with no in-plane component.

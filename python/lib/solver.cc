@@ -1916,9 +1916,8 @@ WrapLBS(py::module& slv)
           - allow_quadrature_aliasing: bool, default=False
             Accept an angular quadrature that aliases a large part of the anisotropic scattering
             source. By default the problem raises ``ValueError`` when the aliased part can exceed
-            0.1 per collision in a group of the groupset: the solution can then be wrong and the
-            iteration can diverge. The angular quadrature section of the user guide defines the
-            aliasing.
+            0.1 per collision in a group: the solution can then be wrong and the iteration can
+            diverge. The angular quadrature section of the user guide defines the aliasing.
           - csda_enabled: bool, default=False
             Enable CSDA charged-particle transport for CEPXS data loaded with
             ``csda_format=True``. CSDA requires a Cartesian
@@ -2685,9 +2684,8 @@ WrapLBS(py::module& slv)
           - allow_quadrature_aliasing: bool, default=False
             Accept an angular quadrature that aliases a large part of the anisotropic scattering
             source. By default the problem raises ``ValueError`` when the aliased part can exceed
-            0.1 per collision in a group of the groupset: the solution can then be wrong and the
-            iteration can diverge. The angular quadrature section of the user guide defines the
-            aliasing.
+            0.1 per collision in a group: the solution can then be wrong and the iteration can
+            diverge. The angular quadrature section of the user guide defines the aliasing.
           - csda_enabled: bool, default=False
             Enable CSDA charged-particle transport for CEPXS data loaded with
             ``csda_format=True``. CSDA is not supported for this curvilinear

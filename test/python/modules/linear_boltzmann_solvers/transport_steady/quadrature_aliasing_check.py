@@ -7,11 +7,22 @@
 The quadrature GLC(2, 4) has the polar cosines +-1/sqrt(3) and the azimuthal angles
 pi/4 + k pi/2. The harmonics (2, 0) and (2, 2), proportional to P_2(mu) and cos(2 phi), vanish at
 all of its directions, so those moments of a source are lost: the largest |D^T M - I| of degree 2
-is 1. GLC(4, 8) integrates all products of harmonics through degree 7 and does not alias.
+is 1. GLC(4, 8) is exact for polynomials through degree 7, which include all products of two
+harmonics of degree 3 or less, so it does not alias.
 
 One group with sigma_t = 1 and P2 scattering, sigma_s,l = 0.6, 0.4, 0.3, can misplace
 1 * 0.3 / 1 = 0.3 scattered particles per collision with GLC(2, 4), which is above the limit of
 0.1. With sigma_s,2 = 0.05 it is 0.05, below the limit.
+
+Two groups without isotropic scattering show which transfers count. Group g' builds its source with
+the quadrature of its own groupset, and the adjoint source uses the transposed transfers. The only
+P2 transfer is 0.3 from group 1 to group 0:
+  adjoint    sigma_t = 1, 10 and GLC(2, 4). The forward ratio is 0.3 / 10 = 0.03 and is accepted.
+             The adjoint ratio is 0.3 / 1 = 0.3 and is rejected.
+  groupsets  sigma_t = 1, 1 and one groupset per group. The ratio is 0.3 if group 0 uses GLC(2, 4),
+             and 0 if only group 1 does.
+  extra      a problem with group 0 only, sigma_t = 1, 1, and the transfer from group 0 to group 1
+             instead. The transfer leaves the problem, so the ratio is 0.
 
 Reference for the solutions: a cube with reflecting faces and a uniform isotropic source Q = 2 is an
 infinite medium, phi = Q / (sigma_t - sigma_s,0) = 5. The flux is isotropic, and GLC(2, 4)
@@ -26,6 +37,14 @@ Checks:
                           option allow_quadrature_aliasing, a finer quadrature, and Galerkin
                           operators
   ALIASING_MAX_REL_ERROR  largest relative error of phi over the accepted cases
+  ALIASING_FORWARD_RATIO, ALIASING_ADJOINT_RATIO, ALIASING_SET_ADJOINT_RATIO
+                          the adjoint case in forward mode, in adjoint mode, and in forward mode
+                          followed by SetAdjoint(True)
+  ALIASING_COARSE_TARGET_RATIO, ALIASING_COARSE_SOURCE_RATIO
+                          the groupsets case with GLC(2, 4) for group 0 and for group 1
+  ALIASING_EXTRA_GROUP_RATIO
+                          the extra case
+                          These ratios are read from the error, and are 0 without an error.
 """
 
 import os
@@ -81,6 +100,40 @@ def make_problem(grid, moments, n_polar=2, method="standard", **options):
     )
 
 
+def rejected_ratio(function):
+    """Misplaced source per collision in the aliasing error of function, or 0 without an error."""
+    try:
+        function()
+    except ValueError as error:
+        match = re.search(r"up to ([0-9.eE+-]+) per collision", str(error))
+        return float(match.group(1)) if match else -1.0
+    return 0.0
+
+
+def make_transfer_problem(grid, sigma_t, transfer, n_polar, adjoint=False):
+    """Problem with one P2 transfer (from, to), and a groupset with GLC(n, 2 n) for each group."""
+    path = f"quadrature_aliasing_transfer_r{rank}.xs"
+    with open(path, "w") as f:
+        f.write(f"NUM_GROUPS {len(sigma_t)}\nNUM_MOMENTS 3\nSIGMA_T_BEGIN\n")
+        for g, value in enumerate(sigma_t):
+            f.write(f"{g} {value}\n")
+        f.write("SIGMA_T_END\nTRANSFER_MOMENTS_BEGIN\n"
+                f"M_GFROM_GTO_VAL 2 {transfer[0]} {transfer[1]} 0.3\nTRANSFER_MOMENTS_END\n")
+    xs = MultiGroupXS()
+    xs.LoadFromOpenSn(path)
+    os.remove(path)
+    return DiscreteOrdinatesProblem(
+        mesh=grid,
+        num_groups=len(n_polar),
+        groupsets=[{"groups_from_to": [g, g],
+                    "angular_quadrature": GLCProductQuadrature3DXYZ(
+                        n_polar=n, n_azimuthal=2 * n, scattering_order=2)}
+                   for g, n in enumerate(n_polar)],
+        xs_map=[{"block_ids": [0], "xs": xs}],
+        options={"adjoint": adjoint},
+    )
+
+
 def flux_error(problem):
     """Largest relative error of phi over the domain."""
     solver = SteadyStateSourceSolver(problem=problem)
@@ -102,15 +155,8 @@ if __name__ == "__main__":
     grid = OrthogonalMeshGenerator(node_sets=[[0.0, 1.0, 2.0]] * 3).Execute()
     grid.SetUniformBlockID(0)
 
-    rejected = 0
-    ratio = -1.0
-    try:
-        make_problem(grid, STRONG)
-    except ValueError as error:
-        match = re.search(r"up to ([0-9.eE+-]+) per collision", str(error))
-        if match:
-            rejected = 1
-            ratio = float(match.group(1))
+    ratio = rejected_ratio(lambda: make_problem(grid, STRONG))
+    rejected = int(ratio > 0.0)
 
     cases = [
         dict(moments=WEAK),
@@ -128,7 +174,24 @@ if __name__ == "__main__":
     except ValueError as error:
         xs_rejected = int("allow_quadrature_aliasing" in str(error))
 
+    down, up = (0, 1), (1, 0)
+    ratios = {
+        "FORWARD": rejected_ratio(lambda: make_transfer_problem(grid, [1.0, 10.0], up, [2, 2])),
+        "ADJOINT": rejected_ratio(
+            lambda: make_transfer_problem(grid, [1.0, 10.0], up, [2, 2], adjoint=True)),
+        "SET_ADJOINT": rejected_ratio(
+            lambda: make_transfer_problem(grid, [1.0, 10.0], up, [2, 2]).SetAdjoint(True)),
+        "COARSE_TARGET": rejected_ratio(
+            lambda: make_transfer_problem(grid, [1.0, 1.0], up, [2, 4])),
+        "COARSE_SOURCE": rejected_ratio(
+            lambda: make_transfer_problem(grid, [1.0, 1.0], up, [4, 2])),
+        "EXTRA_GROUP": rejected_ratio(
+            lambda: make_transfer_problem(grid, [1.0, 1.0], down, [2])),
+    }
+
     if rank == 0:
+        for name, value in ratios.items():
+            print(f"ALIASING_{name}_RATIO={value:.6f}")
         print(f"ALIASING_REJECTED={rejected}")
         print(f"ALIASING_RATIO={ratio:.6f}")
         print(f"ALIASING_XS_REJECTED={xs_rejected}")
