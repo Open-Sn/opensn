@@ -30,6 +30,8 @@ public:
 
   bool IsConverged() const { return converged_; }
 
+  /// Set up the nonlinear solver. If this throws, the solver holds no PETSc objects and can be set
+  /// up again.
   void Setup() override;
 
   void Solve() override;
@@ -63,6 +65,9 @@ protected:
   PETScNonLinearSolverOptions options_;
 
 private:
+  /// Destroys the SNES, the operator, and the solution and residual vectors.
+  void DestroySystem();
+
   bool system_set_;
   bool converged_;
 };

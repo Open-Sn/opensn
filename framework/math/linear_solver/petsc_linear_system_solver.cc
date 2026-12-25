@@ -69,7 +69,7 @@ PETScLinearSolver::SetSolverContext()
 void
 PETScLinearSolver::SetConvergenceTest()
 {
-  OpenSnPETScCall(KSPSetConvergenceTest(ksp_, &KSPConvergedDefault, nullptr, nullptr));
+  // A new KSP already uses PETSc's default test, with the context that this test needs.
 }
 
 void
@@ -93,28 +93,37 @@ PETScLinearSolver::Setup()
   if (IsSystemSet())
     return;
 
-  PreSetupCallback();
-  OpenSnPETScCall(KSPCreate(opensn::mpi_comm, &ksp_));
-  const auto petsc_iterative_method = PETScIterativeMethodName();
-  OpenSnPETScCall(KSPSetType(ksp_, petsc_iterative_method.c_str()));
-  ApplyToleranceOptions();
-  if (method_ == IterativeMethod::PETSC_GMRES)
+  try
   {
-    OpenSnPETScCall(KSPGMRESSetRestart(ksp_, tolerance_options.gmres_restart_interval));
-    OpenSnPETScCall(
-      KSPGMRESSetBreakdownTolerance(ksp_, tolerance_options.gmres_breakdown_tolerance));
+    PreSetupCallback();
+    OpenSnPETScCall(KSPCreate(opensn::mpi_comm, &ksp_));
+    const auto petsc_iterative_method = PETScIterativeMethodName();
+    OpenSnPETScCall(KSPSetType(ksp_, petsc_iterative_method.c_str()));
+    ApplyToleranceOptions();
+    if (method_ == IterativeMethod::PETSC_GMRES)
+    {
+      OpenSnPETScCall(KSPGMRESSetRestart(ksp_, tolerance_options.gmres_restart_interval));
+      OpenSnPETScCall(
+        KSPGMRESSetBreakdownTolerance(ksp_, tolerance_options.gmres_breakdown_tolerance));
+    }
+    else if (method_ == IterativeMethod::PETSC_FGMRES)
+      OpenSnPETScCall(KSPGMRESSetRestart(ksp_, tolerance_options.gmres_restart_interval));
+    OpenSnPETScCall(KSPSetInitialGuessNonzero(ksp_, PETSC_FALSE));
+    SetOptions();
+    SetSolverContext();
+    SetConvergenceTest();
+    SetMonitor();
+    SetSystemSize();
+    SetSystem();
+    SetPreconditioner();
+    PostSetupCallback();
   }
-  else if (method_ == IterativeMethod::PETSC_FGMRES)
-    OpenSnPETScCall(KSPGMRESSetRestart(ksp_, tolerance_options.gmres_restart_interval));
-  OpenSnPETScCall(KSPSetInitialGuessNonzero(ksp_, PETSC_FALSE));
-  SetOptions();
-  SetSolverContext();
-  SetConvergenceTest();
-  SetMonitor();
-  SetSystemSize();
-  SetSystem();
-  SetPreconditioner();
-  PostSetupCallback();
+  catch (...)
+  {
+    // Free what this setup built, so that a later Setup() does not create new objects over it.
+    ReleaseWorkspace();
+    throw;
+  }
 
   system_set_ = true;
 }
