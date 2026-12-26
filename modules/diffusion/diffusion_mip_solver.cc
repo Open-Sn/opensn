@@ -1254,7 +1254,10 @@ DiffusionMIPSolver::HPerpendicular(const Cell& cell, unsigned int f)
   // faces with a skinny side simplex get the penalty their trace inequality requires.
   if (options.h_perp_convention == "face_side" and
       (cell.GetType() == CellType::POLYGON or cell.GetType() == CellType::POLYHEDRON))
-    return std::min(FaceOrthogonalLength(cell, f), 2.0 * FaceSideLength(*grid_, cell, f));
+    return std::min(
+      FaceOrthogonalLength(cell, f),
+      2.0 * FaceSideLength(
+              *grid_, cell, f, cell_mapping.GetSideCenter(), cell_mapping.GetFaceSideCenter(f)));
 
   if (cell.GetType() == CellType::SLAB)
   {

@@ -211,6 +211,8 @@ CellFace::ComputeGeometricInfo(const Mesh* grid, const Cell& cell)
     area = 0.0;
     normal = Vector3(0.0, 0.0, 0.0);
     const auto num_verts = vertex_ids.size();
+    std::vector<Vector3> subnormals;
+    subnormals.reserve(num_verts);
     for (uint64_t v = 0; v < num_verts; ++v)
     {
       const auto vid0 = vertex_ids[v];
@@ -219,6 +221,7 @@ CellFace::ComputeGeometricInfo(const Mesh* grid, const Cell& cell)
       const auto& v1 = grid->GlobalVertex(vid1);
 
       const auto subnormal = (v0 - centroid).Cross(v1 - centroid);
+      subnormals.push_back(subnormal);
 
       // TODO This keeps the old behavior of always computing the Cartesian
       //      face area. This should be extended to be correct for other
@@ -238,6 +241,11 @@ CellFace::ComputeGeometricInfo(const Mesh* grid, const Cell& cell)
     }
     normal /= area;
     normal.Normalize();
+
+    // A centroid outside an edge of the face gives an inverted triangle, whose area is negative.
+    for (const auto& subnormal : subnormals)
+      if (subnormal.Dot(normal) < 0.0)
+        area -= subnormal.Norm();
   }
 }
 
@@ -364,8 +372,10 @@ Cell::ComputeGeometricInfo(const Mesh* grid)
 
         const auto e0 = v1 - v0;
         const auto e1 = centroid - v0;
-        volume += 0.5 * std::fabs(e0.x * e1.y - e0.y * e1.x);
+        // The sum of the signed areas is exact wherever the centroid is.
+        volume += 0.5 * (e0.x * e1.y - e0.y * e1.x);
       }
+      volume = std::fabs(volume);
       break;
     }
 

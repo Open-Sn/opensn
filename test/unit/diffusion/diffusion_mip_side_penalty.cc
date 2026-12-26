@@ -6,8 +6,12 @@
 
 #include "modules/diffusion/boundary_closure.h"
 #include "modules/diffusion/diffusion_mip_solver.h"
+#include "modules/diffusion/diffusion_pwlc_solver.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/acceleration.h"
 
+#include "framework/math/quadratures/angular/product_quadrature.h"
+#include "framework/math/spatial_discretization/cell_mappings/cell_mapping.h"
+#include "framework/math/spatial_discretization/finite_element/piecewise_linear/piecewise_linear_continuous.h"
 #include "framework/math/spatial_discretization/finite_element/piecewise_linear/piecewise_linear_discontinuous.h"
 #include "framework/math/spatial_discretization/finite_element/unit_cell_matrices.h"
 #include "framework/mesh/mesh/mesh.h"
@@ -26,6 +30,13 @@ using namespace opensn;
 
 namespace
 {
+
+/// Side length of a face of a cell whose sides share the centroids.
+double
+SideLength(const Mesh& grid, const Cell& cell, unsigned int f)
+{
+  return FaceSideLength(grid, cell, f, cell.centroid, cell.faces[f].centroid);
+}
 
 /// Dense copy of an assembled PETSc matrix (single rank), row-major.
 std::vector<double>
@@ -93,6 +104,11 @@ MIPMatrix(const std::shared_ptr<Mesh>& grid,
     "SidePenalty", sdm, sdm.UNITARY_UNKNOWN_MANAGER, bcs, xs, unit_cell_matrices, false, false);
   solver.options.h_perp_convention = convention;
   solver.options.solver_policy = "direct";
+  if (bc.type == BCType::CLOSURE_R)
+  {
+    const GLCProductQuadrature3DXYZ quad(2, 4, 0);
+    solver.SetBoundaryClosureQuadrature(quad.GetOmegas(), quad.GetWeights());
+  }
   solver.Initialize();
   std::vector<double> q(sdm.GetNumLocalDOFs(sdm.UNITARY_UNKNOWN_MANAGER), 0.0);
   solver.AssembleAand_b(q);
@@ -111,7 +127,7 @@ TEST(DiffusionMIPSidePenalty, SideLengthIsWidthOnOrthogonalCells)
     auto grid = BuildOrthogonalMesh(node_sets);
     for (const auto& cell : grid->GetLocalCells())
       for (unsigned int f = 0; f < cell->faces.size(); ++f)
-        EXPECT_NEAR(FaceSideLength(*grid, *cell, f), cell->volume / cell->faces[f].area, 1.0e-12);
+        EXPECT_NEAR(SideLength(*grid, *cell, f), cell->volume / cell->faces[f].area, 1.0e-12);
   }
 }
 
@@ -126,8 +142,8 @@ TEST(DiffusionMIPSidePenalty, DegenerateSideSimplexThrows)
     const auto& cell = *grid->GetLocalCells().front();
     Cell flat = cell;
     flat.centroid = flat.faces[0].centroid;
-    EXPECT_NO_THROW(FaceSideLength(*grid, cell, 0));
-    EXPECT_THROW(FaceSideLength(*grid, flat, 0), std::logic_error);
+    EXPECT_NO_THROW(SideLength(*grid, cell, 0));
+    EXPECT_THROW(SideLength(*grid, flat, 0), std::logic_error);
   }
 }
 
@@ -187,8 +203,62 @@ TEST(DiffusionMIPSidePenalty, PositiveDefiniteOnDistortedQuads)
   for (const auto& cell : grid->GetLocalCells())
     for (unsigned int f = 0; f < cell->faces.size(); ++f)
       min_ratio =
-        std::min(min_ratio, 2.0 * FaceSideLength(*grid, *cell, f) / FaceOrthogonalLength(*cell, f));
+        std::min(min_ratio, 2.0 * SideLength(*grid, *cell, f) / FaceOrthogonalLength(*cell, f));
   EXPECT_LT(min_ratio, 0.1);
+}
+
+// The vertex average of three non-convex pentagons of the mesh lies outside one of their edges. The
+// basis then moves its center, so the unit cell matrices of these cells are positive semidefinite
+// like those of the other cells, and the diffusion operators are positive definite with every
+// boundary form.
+TEST(DiffusionMIPSidePenalty, PositiveDefiniteOnMovedCenters)
+{
+  if (opensn::mpi_comm.size() != 1)
+    GTEST_SKIP() << "This test requires one MPI rank.";
+  const auto mfile =
+    std::filesystem::path(OPENSN_TEST_ROOT) / "assets" / "mesh" / "square2x2_partition_cyclic3.obj";
+  for (const auto& grid : {BuildMeshFromFile(mfile), BuildExtrudedMeshFromFile(mfile, 0.8, 1)})
+  {
+    grid->SetUniformBlockID(0);
+    // The boundary conditions below apply to named boundaries.
+    grid->SetOrthogonalBoundaries();
+    ASSERT_FALSE(grid->GetBoundaryIDMap().empty());
+
+    std::shared_ptr<SpatialDiscretization> pwlc_ptr = PieceWiseLinearContinuous::New(grid);
+    const auto& pwlc = *pwlc_ptr;
+    size_t num_moved = 0;
+    std::vector<UnitCellMatrices> unit_cell_matrices(grid->GetLocalCellCount());
+    for (const auto& cell : grid->GetLocalCells())
+    {
+      const auto& center = pwlc.GetCellMapping(*cell).GetSideCenter();
+      num_moved += (center - cell->centroid).Norm() > 1.0e-6 ? 1 : 0;
+      unit_cell_matrices[cell->local_id] = ComputeUnitCellIntegrals(pwlc, *cell);
+    }
+    EXPECT_EQ(num_moved, 3);
+
+    for (const auto& bc : std::vector<BoundaryCondition>{{BCType::DIRICHLET, {0, 0, 0}},
+                                                         {BCType::ROBIN, {0.25, 0.5, 0}},
+                                                         {BCType::CLOSURE_R, {0, 0, 0}}})
+    {
+      PetscInt n = 0;
+      const auto A = MIPMatrix(grid, "face_side", bc, n);
+      ASSERT_GT(n, 0);
+      EXPECT_TRUE(IsPositiveDefinite(A, n));
+    }
+
+    std::map<unsigned int, Multigroup_D_and_sigR> xs;
+    xs.insert(std::make_pair(0, Multigroup_D_and_sigR{{100.0}, {1.0e-3}}));
+    DiffusionPWLCSolver solver(
+      "MovedCenters", pwlc, pwlc.UNITARY_UNKNOWN_MANAGER, {}, xs, unit_cell_matrices, true, false);
+    solver.options.solver_policy = "direct";
+    solver.Initialize();
+    solver.AssembleAand_b(
+      std::vector<double>(pwlc.GetNumLocalAndGhostDOFs(pwlc.UNITARY_UNKNOWN_MANAGER), 0.0));
+    PetscInt n = 0;
+    const auto A = DenseCopy(solver.GetSystemMatrix(), n);
+    ASSERT_GT(n, 0);
+    EXPECT_TRUE(IsPositiveDefinite(A, n));
+  }
 }
 
 // On every tetrahedron the cell centroid is a quarter of the height above each face, so the side
@@ -217,7 +287,7 @@ TEST(DiffusionMIPSidePenalty, FaceSideIsFaceLengthOnTetsAndCubes)
         EXPECT_NEAR(solver.HPerpendicular(*cell, f), h_face, 1.0e-10 * h_face);
         if (cell->faces.size() == 4)
         {
-          EXPECT_NEAR(FaceSideLength(*grid, *cell, f), 0.5 * h_face, 1.0e-10 * h_face);
+          EXPECT_NEAR(SideLength(*grid, *cell, f), 0.5 * h_face, 1.0e-10 * h_face);
         }
       }
   }

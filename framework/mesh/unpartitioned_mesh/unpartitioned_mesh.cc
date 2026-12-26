@@ -672,8 +672,9 @@ UnpartitionedMesh::CheckQuality()
   if (num_negative_volume_elements > 0)
     log.LogAllWarning() << "Cell quality checks detected " << num_negative_volume_elements
                         << " negative volume sub-elements (sub-triangle or sub-tetrahedron)."
-                        << " This issue could result in incorrect quantities"
-                        << " under some circumstances.";
+                        << " A cell that has one is not star-shaped about the average of its"
+                        << " vertices. The piecewise linear basis of such a cell uses another"
+                        << " center, and a cell without a valid center is rejected.";
   log.Log() << "Done checking cell-center-to-face orientations";
 
   // An inverted cell has its faces ordered inward, so its face normals point into it. A degenerate

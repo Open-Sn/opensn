@@ -16,9 +16,7 @@ PieceWiseLinearContinuous::PieceWiseLinearContinuous(const std::shared_ptr<Mesh>
                                                      QuadratureOrder q_order)
   : PieceWiseLinearBase(grid, q_order, SpatialDiscretizationType::PIECEWISE_LINEAR_CONTINUOUS)
 {
-  CreateCellMappings();
-
-  OrderNodes();
+  OrderNodes(CreateCellMappings());
 }
 
 std::shared_ptr<PieceWiseLinearContinuous>
@@ -28,7 +26,7 @@ PieceWiseLinearContinuous::New(const std::shared_ptr<Mesh> grid, QuadratureOrder
 }
 
 void
-PieceWiseLinearContinuous::OrderNodes()
+PieceWiseLinearContinuous::OrderNodes(const std::optional<std::string>& mapping_error)
 {
   // Build set of local scope nodes
   // ls_node_id = local scope node id
@@ -75,7 +73,7 @@ PieceWiseLinearContinuous::OrderNodes()
 
   // Communicate node counts
   const uint64_t local_num_nodes = local_node_ids.size();
-  mpi_comm.all_gather(local_num_nodes, locJ_block_size_);
+  GatherNodeCounts(local_num_nodes, mapping_error);
 
   // Build block addresses
   locJ_block_address_.assign(opensn::mpi_comm.size(), 0);

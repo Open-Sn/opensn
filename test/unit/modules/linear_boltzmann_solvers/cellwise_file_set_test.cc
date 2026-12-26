@@ -9,7 +9,6 @@
 #include "modules/linear_boltzmann_solvers/lbs_problem/io/moment_order.h"
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
 #include "framework/math/quadratures/angular/product_quadrature.h"
-#include "framework/math/spatial_discretization/finite_element/piecewise_linear/piecewise_linear_discontinuous.h"
 #include "framework/math/spatial_discretization/spatial_discretization.h"
 #include "framework/mpi/mpi_utils.h"
 #include "framework/mpi/record_exchange.h"
@@ -143,22 +142,6 @@ std::vector<CellNodes>
 GatherCells(const DiscreteOrdinatesProblem& problem)
 {
   return GatherCells(*problem.GetGrid(), problem.GetSpatialDiscretization());
-}
-
-/// The indices of the nodes of `nodes` that share their exact location with another node.
-std::vector<std::size_t>
-CoincidentNodes(const std::vector<Vector3>& nodes)
-{
-  std::vector<std::size_t> coincident;
-  for (std::size_t i = 0; i < nodes.size(); ++i)
-    for (std::size_t j = 0; j < nodes.size(); ++j)
-      if (i != j and nodes[i].x == nodes[j].x and nodes[i].y == nodes[j].y and
-          nodes[i].z == nodes[j].z)
-      {
-        coincident.push_back(i);
-        break;
-      }
-  return coincident;
 }
 
 /**
@@ -843,178 +826,6 @@ TEST_F(CellwiseFileSetTest, MatchesNodesWithinTheTolerance)
   std::vector<double> phi;
   LBSSolverIO::ReadFluxMoments(*problem_, Write("near_node_", spec), false, phi);
   ExpectFluxMoments(phi);
-}
-
-TEST_F(CellwiseFileSetTest, PairsNodesAtOneLocationInStoredOrder)
-{
-  // The mesh checks reject faces shorter than 1e-12, so two nodes of a cell share a location only
-  // if the cell touches itself. Cell c here is a hexagon made of the triangles (0, 2c), (2, 2c),
-  // (1.5, 2c + 1) and (1.5, 2c + 1), (2, 2c + 2), (0, 2c + 2), which touch at (1.5, 2c + 1), where
-  // the cell has two vertices. Four cells, stacked so that each shares its top face with the next
-  // one's bottom face. There are at least four, and at least one per rank, since the mesh
-  // generator rejects a partition without cells.
-  const auto mesh_file = directory_ / "self_touching.obj";
-  RunWithCollectiveErrors(
-    [&]
-    {
-      if (mpi_comm.rank() != 0)
-        return;
-      const int num_cells = std::max(4, mpi_comm.size());
-      std::ofstream out(mesh_file);
-      out << "o self_touching\n";
-      // Vertices 2k + 1 and 2k + 2 are (0, 2k) and (2, 2k); then two vertices at each pinch.
-      for (int k = 0; k <= num_cells; ++k)
-        out << "v 0.0 " << 2 * k << " 0.0\nv 2.0 " << 2 * k << " 0.0\n";
-      for (int c = 0; c < num_cells; ++c)
-        out << "v 1.5 " << 2 * c + 1 << " 0.0\nv 1.5 " << 2 * c + 1 << " 0.0\n";
-      const int first_pinch = 2 * (num_cells + 1) + 1;
-      for (int c = 0; c < num_cells; ++c)
-        out << "f " << 2 * c + 1 << " " << 2 * c + 2 << " " << first_pinch + 2 * c << " "
-            << 2 * c + 4 << " " << 2 * c + 3 << " " << first_pinch + 2 * c + 1 << "\n";
-      out.close();
-      if (out.fail())
-        throw std::runtime_error("Failed to write " + mesh_file.string() + ".");
-    });
-  const auto grid = BuildMeshFromFile(mesh_file);
-  const auto discretization = PieceWiseLinearDiscontinuous::New(grid);
-  // Checked on every rank together, so a mismatch on one rank stops every rank before the
-  // collectives below, whose callbacks index both coincident nodes.
-  RunWithCollectiveErrors(
-    [&]
-    {
-      for (const auto& cell : grid->GetLocalCells())
-        if (CoincidentNodes(discretization->GetCellNodeLocations(*cell)).size() != 2)
-          throw std::runtime_error("Cell " + std::to_string(cell->global_id) +
-                                   " does not have exactly two coincident nodes.");
-    });
-
-  // Write a single file whose cells store their nodes in the order `order_of` gives, with the value
-  // 16 id + i at mesh node i, read it, and return the value each local node received.
-  const auto cells = GatherCells(*grid, *discretization);
-  const auto WriteAndRead =
-    [&](const std::string& name,
-        const std::function<std::vector<std::size_t>(const CellNodes&)>& order_of)
-  {
-    const auto base = (directory_ / name).string();
-    RunWithCollectiveErrors(
-      [&]
-      {
-        if (mpi_comm.rank() != 0)
-          return;
-        std::vector<std::uint64_t> cell_ids, num_cell_nodes;
-        std::vector<double> nodes_x, nodes_y, nodes_z, values;
-        for (const auto& cell : cells)
-        {
-          cell_ids.push_back(cell.id);
-          num_cell_nodes.push_back(cell.nodes.size());
-          for (const auto i : order_of(cell))
-          {
-            nodes_x.push_back(cell.nodes[i].x);
-            nodes_y.push_back(cell.nodes[i].y);
-            nodes_z.push_back(cell.nodes[i].z);
-            values.push_back(16.0 * static_cast<double>(cell.id) + static_cast<double>(i));
-          }
-        }
-        const auto require = [](const bool written)
-        {
-          if (not written)
-            throw std::runtime_error("Failed to write a test file.");
-        };
-        H5FileHandle file(
-          H5Fcreate((base + ".h5").c_str(), H5F_ACC_TRUNC, H5P_DEFAULT, H5P_DEFAULT));
-        require(file.Id() >= 0);
-        const auto id = file.Id();
-        require(H5CreateAttribute(id, "num_partitions", std::uint64_t{1}));
-        require(H5CreateAttribute(id, "file_set_id", std::uint64_t{7}));
-        require(H5CreateGroup(id, "mesh"));
-        require(H5CreateAttribute(id, "mesh/num_local_cells", std::uint64_t{cell_ids.size()}));
-        require(H5CreateAttribute(id, "mesh/num_local_nodes", std::uint64_t{nodes_x.size()}));
-        require(H5WriteDataset1D(id, "mesh/cell_ids", cell_ids));
-        require(H5WriteDataset1D(id, "mesh/num_cell_nodes", num_cell_nodes));
-        require(H5WriteDataset1D(id, "mesh/nodes_x", nodes_x));
-        require(H5WriteDataset1D(id, "mesh/nodes_y", nodes_y));
-        require(H5WriteDataset1D(id, "mesh/nodes_z", nodes_z));
-        require(H5WriteDataset1D(id, "values", values));
-        // Buffered data may fail to reach the file only when it is flushed or closed. On an
-        // earlier failure the handle closes the file.
-        require(H5Fflush(id, H5F_SCOPE_LOCAL) >= 0);
-        require(file.Close());
-      });
-    std::vector<std::vector<double>> received(grid->GetLocalCellCount());
-    for (const auto& cell : grid->GetLocalCells())
-      received[cell->local_id].assign(discretization->GetCellNumNodes(*cell), -1.0);
-    ReadCellwiseFileSet(
-      base,
-      true,
-      {{"values", 1}},
-      *grid,
-      *discretization,
-      [](hid_t, const std::string&) {},
-      [&](std::size_t, const Cell& cell, std::size_t node, const double* values)
-      { received[cell.local_id][node] = values[0]; },
-      mpi_comm,
-      "Reading test values");
-    return received;
-  };
-
-  // Expect each local node to hold the value of its mesh node, or, with `swapped`, the two
-  // coincident nodes to hold each other's.
-  const auto Expect = [&](const std::vector<std::vector<double>>& received, const bool swapped)
-  {
-    for (const auto& cell : grid->GetLocalCells())
-    {
-      const auto coincident = CoincidentNodes(discretization->GetCellNodeLocations(*cell));
-      for (std::size_t i = 0; i < received[cell->local_id].size(); ++i)
-      {
-        auto source = i;
-        if (swapped and i == coincident[0])
-          source = coincident[1];
-        else if (swapped and i == coincident[1])
-          source = coincident[0];
-        EXPECT_EQ(received[cell->local_id][i],
-                  16.0 * static_cast<double>(cell->global_id) + static_cast<double>(source))
-          << "cell " << cell->global_id << " node " << i;
-      }
-    }
-  };
-  const auto MeshOrder = [](const CellNodes& cell)
-  {
-    std::vector<std::size_t> order(cell.nodes.size());
-    std::iota(order.begin(), order.end(), std::size_t{0});
-    return order;
-  };
-  const auto SwapCoincident = [](const CellNodes& cell, std::vector<std::size_t>& order)
-  {
-    const auto coincident = CoincidentNodes(cell.nodes);
-    std::iter_swap(std::find(order.begin(), order.end(), coincident[0]),
-                   std::find(order.begin(), order.end(), coincident[1]));
-  };
-
-  // Nodes stored in mesh order, as a file written from the same mesh stores them, read exactly.
-  Expect(WriteAndRead("mesh_order", MeshOrder), false);
-
-  // The other nodes are matched by location, whatever their order: reversed, with the coincident
-  // nodes still in their mesh order, every node reads exactly.
-  Expect(WriteAndRead("reversed",
-                      [&](const CellNodes& cell)
-                      {
-                        auto order = MeshOrder(cell);
-                        std::reverse(order.begin(), order.end());
-                        SwapCoincident(cell, order);
-                        return order;
-                      }),
-         false);
-
-  // Nodes at one location pair in their stored order, so swapping them in the file swaps their
-  // values.
-  Expect(WriteAndRead("swapped",
-                      [&](const CellNodes& cell)
-                      {
-                        auto order = MeshOrder(cell);
-                        SwapCoincident(cell, order);
-                        return order;
-                      }),
-         true);
 }
 
 TEST_F(CellwiseFileSetTest, RejectsAnImpossibleFileCountUnread)

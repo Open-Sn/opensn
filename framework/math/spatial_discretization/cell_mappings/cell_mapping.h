@@ -4,6 +4,7 @@
 #pragma once
 
 #include "framework/data_types/vector.h"
+#include "framework/mesh/mesh/cell.h"
 #include <cassert>
 #include <memory>
 #include <utility>
@@ -14,8 +15,6 @@ namespace opensn
 {
 
 class Mesh;
-struct Vector3;
-class Cell;
 class VolumetricFiniteElementData;
 class SurfaceFiniteElementData;
 
@@ -83,6 +82,21 @@ public:
 
   /// Makes the surface finite element data for this element, at the specified face.
   virtual SurfaceFiniteElementData MakeSurfaceFiniteElementData(size_t face_index) const = 0;
+
+  /**
+   * Returns the point that the side simplices of the element share. It is the cell centroid, except
+   * for a piecewise linear mapping of a cell in which the centroid would invert a side.
+   */
+  virtual const Vector3& GetSideCenter() const { return cell_.centroid; }
+
+  /**
+   * Returns the point that the side triangles of a polyhedron face share. It is the face centroid,
+   * except for a piecewise linear mapping of a face in which the centroid would invert a triangle.
+   */
+  virtual const Vector3& GetFaceSideCenter(size_t face_index) const
+  {
+    return cell_.faces[face_index].centroid;
+  }
 
   virtual ~CellMapping() = default;
 

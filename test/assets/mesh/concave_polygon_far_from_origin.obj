@@ -1,0 +1,10 @@
+# A concave polygon far from the origin. The average of its vertices is outside the edge from
+# vertex 3 to vertex 4 by less than the rounding of the coordinates.
+o concave_polygon_far_from_origin
+v 1073741824.0 1073741824.0 0.0
+v 1073741826.0 1073741824.0 0.0
+v 1073741828.0000007 1073741825.0000002 0.0
+v 1073741827.0 1073741825.0 0.0
+v 1073741828.0 1073741825.5 0.0
+v 1073741827.0 1073741825.5 0.0
+f 1 2 3 4 5 6
