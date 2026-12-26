@@ -27,6 +27,12 @@ PETScNonLinearSolver::PETScNonLinearSolver(std::shared_ptr<NonLinearSolverContex
 
 PETScNonLinearSolver::~PETScNonLinearSolver()
 {
+  DestroySystem();
+}
+
+void
+PETScNonLinearSolver::DestroySystem()
+{
   OpenSnPETScCall(SNESDestroy(&nl_solver_));
   OpenSnPETScCall(VecDestroy(&x_));
   OpenSnPETScCall(VecDestroy(&r_));
@@ -101,41 +107,52 @@ PETScNonLinearSolver::Setup()
 {
   if (IsSystemSet())
     return;
-  this->PreSetupCallback();
 
-  OpenSnPETScCall(SNESCreate(mpi_comm, &nl_solver_));
+  try
+  {
+    this->PreSetupCallback();
 
-  OpenSnPETScCall(SNESSetOptionsPrefix(nl_solver_, solver_name_.c_str()));
+    OpenSnPETScCall(SNESCreate(mpi_comm, &nl_solver_));
 
-  OpenSnPETScCall(SNESSetType(nl_solver_, options_.petsc_snes_type.c_str()));
-  if (options_.nl_method == "LINEAR")
-    OpenSnPETScCall(SNESSetType(nl_solver_, SNESKSPONLY));
-  SNESLineSearch linesearch = nullptr;
-  OpenSnPETScCall(SNESGetLineSearch(nl_solver_, &linesearch));
-  OpenSnPETScCall(SNESLineSearchSetType(linesearch, SNESLINESEARCHBT));
+    OpenSnPETScCall(SNESSetOptionsPrefix(nl_solver_, solver_name_.c_str()));
 
-  KSP ksp = nullptr;
-  OpenSnPETScCall(SNESGetKSP(nl_solver_, &ksp));
-  OpenSnPETScCall(KSPSetType(ksp, options_.l_method.c_str()));
+    OpenSnPETScCall(SNESSetType(nl_solver_, options_.petsc_snes_type.c_str()));
+    if (options_.nl_method == "LINEAR")
+      OpenSnPETScCall(SNESSetType(nl_solver_, SNESKSPONLY));
+    SNESLineSearch linesearch = nullptr;
+    OpenSnPETScCall(SNESGetLineSearch(nl_solver_, &linesearch));
+    OpenSnPETScCall(SNESLineSearchSetType(linesearch, SNESLINESEARCHBT));
 
-  OpenSnPETScCall(KSPSetOptionsPrefix(ksp, solver_name_.c_str()));
+    KSP ksp = nullptr;
+    OpenSnPETScCall(SNESGetKSP(nl_solver_, &ksp));
+    OpenSnPETScCall(KSPSetType(ksp, options_.l_method.c_str()));
 
-  ApplyToleranceOptions();
+    OpenSnPETScCall(KSPSetOptionsPrefix(ksp, solver_name_.c_str()));
 
-  SetOptions();
-  SetSolverContext();
-  SetConvergenceTest();
-  SetMonitor();
+    ApplyToleranceOptions();
 
-  SetSystemSize();
-  SetSystem();
+    SetOptions();
+    SetSolverContext();
+    SetConvergenceTest();
+    SetMonitor();
 
-  SetFunction();
-  SetJacobian();
+    SetSystemSize();
+    SetSystem();
 
-  SetPreconditioner();
+    SetFunction();
+    SetJacobian();
 
-  PostSetupCallback();
+    SetPreconditioner();
+
+    PostSetupCallback();
+  }
+  catch (...)
+  {
+    // Free what this setup built, so that a later Setup() does not create new objects over it.
+    DestroySystem();
+    throw;
+  }
+
   system_set_ = true;
 }
 

@@ -27,8 +27,6 @@ public:
   double GetKTolerance() const { return k_tolerance_; }
   /// Return the number of completed power iterations.
   unsigned int GetNumPowerIterations() const { return num_power_iterations_; }
-  /// Return true if the last Execute() met its convergence criteria before max_iters.
-  bool IsConverged() const { return converged_; }
   /// Return the fission-source tolerance. Zero means the fission-source test is disabled.
   double GetFissionSourceTolerance() const { return fission_source_tolerance_; }
   /// Return the flux tolerance of the CMFD flux test. Zero means the test is disabled.
@@ -85,7 +83,6 @@ protected:
   double F_prev_;
   bool reset_phi0_;
   unsigned int num_power_iterations_ = 0;
-  bool converged_ = false;
   /// Rate of the last Execute() that returned. NaN before the first, or if it measured none.
   double convergence_rate_ = std::numeric_limits<double>::quiet_NaN();
 

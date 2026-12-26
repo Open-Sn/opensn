@@ -409,7 +409,6 @@ public:
 
   void BeginStream(const std::size_t stream)
   {
-    faces_.reset();
     faces_.emplace(file_fluxes_, stream, surface_tags_.size(), header_.quadratures);
   }
 

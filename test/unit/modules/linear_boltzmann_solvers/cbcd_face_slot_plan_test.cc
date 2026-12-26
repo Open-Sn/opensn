@@ -92,7 +92,9 @@ CheckPlan(const CBCDFaceSlotPlan& plan,
         earlier.private_node_offset < std::uint64_t{slot.private_node_offset} + face.nodes and
         slot.private_node_offset < std::uint64_t{earlier.private_node_offset} + a.nodes;
       if (same_receive or overlap)
+      {
         EXPECT_TRUE(reach[a.reader][face.producer]) << "Overlapping faces " << j << " and " << i;
+      }
     }
   }
   EXPECT_TRUE(std::ranges::all_of(has_writer, [](bool writer) { return writer; }));

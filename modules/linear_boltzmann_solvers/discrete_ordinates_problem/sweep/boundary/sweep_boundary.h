@@ -175,6 +175,19 @@ public:
   {
   }
 
+  /**
+   * Adds the anisotropic part of the WGDSA correction to every new delayed angular flux of this
+   * boundary: \f$ -\tfrac{3}{2} \mu J \f$, with \f$J\f$ the current that
+   * TallyDelayedIncomingCurrent passes for the same `subtract_old` and \f$\mu = |\Omega_n \cdot
+   * \hat{n}|\f$. Call it after that tally and before any other correction of the new delayed
+   * fluxes, from which it computes \f$J\f$. No-op for boundaries without lagged incoming fluxes.
+   */
+  virtual void AddCurrentToNewDelayedAngularFlux(int groupset_id,
+                                                 const AngularQuadrature& quadrature,
+                                                 bool subtract_old)
+  {
+  }
+
   virtual const Vector3* GetNormalForReflection() const { return nullptr; }
 
   virtual void GetReflectedMap(int groupset_id,

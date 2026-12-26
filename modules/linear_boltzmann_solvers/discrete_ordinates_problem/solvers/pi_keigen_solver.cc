@@ -172,6 +172,7 @@ PowerIterationKEigenSolver::PrepareProblem()
 void
 PowerIterationKEigenSolver::InitializeSolver()
 {
+  converged_.reset();
   CaliperPhaseScope cali_solve_phase("Solve", CaliperSolvePhaseDepth());
   CaliperRegionScope cali_pi("PI", CaliperPIScopeDepth());
   CALI_CXX_MARK_SCOPE("Initialize");
@@ -193,6 +194,7 @@ PowerIterationKEigenSolver::InitializeSolver()
 void
 PowerIterationKEigenSolver::ExecuteSolver()
 {
+  converged_.reset();
   do_problem_->RestoreAdjointSolutionOrientation();
 
   CaliperPhaseScope cali_solve_phase("Solve", CaliperSolvePhaseDepth());
@@ -283,7 +285,6 @@ PowerIterationKEigenSolver::ExecuteSolver()
   // Start power iterations
   unsigned int nit = 0;
   num_power_iterations_ = 0;
-  converged_ = false;
   bool converged = false;
   bool broke_down = false;
   // Set when an invalid update discarded the stored angular flux, which then has no boundary inflow

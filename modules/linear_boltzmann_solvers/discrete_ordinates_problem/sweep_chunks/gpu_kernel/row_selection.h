@@ -75,7 +75,8 @@ HasRowShape(const DiscreteOrdinatesProblem& problem, const RowShapeTraits& shape
 inline std::size_t
 GetRowTileBytes(CellType shape)
 {
-  return DispatchRowShape(shape, []<CellType type>() { return sizeof(WaveMatrices<type>); });
+  return DispatchRowShape(shape,
+                          []<CellType type>(RowShape<type>) { return sizeof(WaveMatrices<type>); });
 }
 
 /**

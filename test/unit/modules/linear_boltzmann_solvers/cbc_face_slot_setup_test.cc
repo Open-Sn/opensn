@@ -158,7 +158,9 @@ CheckOrdinarySlotChains(const CBC_FLUDSCommonData& common)
     offsets.insert(x.offset);
     for (const auto& y : faces)
       if (&x != &y and x.offset == y.offset)
+      {
         EXPECT_TRUE(reach[x.reader][y.writer] or reach[y.reader][x.writer]);
+      }
   }
   EXPECT_EQ(offsets.size(), common.GetTotalOrdinaryFaceSlotNodes());
 }
@@ -191,7 +193,9 @@ TEST(CBCFaceSlotSetup, MixedSuccessorIndicesAndRebuiltCommonData)
       EXPECT_EQ(common->IsDelayedNonlocalOutgoingFace(0, 1), cut_outgoing);
       EXPECT_EQ(common->IsDelayedNonlocalIncomingFace(0, 2), not cut_outgoing);
       if (cut_outgoing)
+      {
         EXPECT_EQ(common->GetDelayedNonlocalOutgoingFace(0, 1).peer_index, 0U);
+      }
     }
   }
 }
@@ -374,7 +378,9 @@ TEST(CBCBreakCycles, KeepsEarlierRemoteCuts)
   auto root_cut = later_cut;
   mpi_comm.broadcast(root_cut, 0);
   if (has_cells)
+  {
     EXPECT_EQ(later_cut, root_cut);
+  }
   CBC_SPDS::BreakCycles(orderings, *info, owners);
   EXPECT_TRUE(std::ranges::equal(spds->GetRemoteCycleFaces(), cuts));
 }

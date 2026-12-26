@@ -714,6 +714,11 @@ LBSProblem::GetOptionsBlock()
     "timing and GPU thread scheduling. Requires host memory for the angular flux; GPU sweeps also "
     "copy it to the host after every sweep.");
   params.AddOptionalParameter(
+    "allow_quadrature_aliasing",
+    false,
+    "Flag for accepting an angular quadrature that aliases a large part of the anisotropic "
+    "scattering source. By default such a quadrature is an error.");
+  params.AddOptionalParameter(
     "adjoint", false, "Flag for enabling adjoint mode on Cartesian geometries.");
   params.AddOptionalParameter(
     "verbose_inner_iterations",
@@ -860,6 +865,9 @@ LBSProblem::ParseOptions(const InputParameters& input)
      [this](const ParameterBlock& spec) { options_.use_src_moments = spec.GetValue<bool>(); }},
     {"save_angular_flux",
      [this](const ParameterBlock& spec) { options_.save_angular_flux = spec.GetValue<bool>(); }},
+    {"allow_quadrature_aliasing",
+     [this](const ParameterBlock& spec)
+     { options_.allow_quadrature_aliasing = spec.GetValue<bool>(); }},
     {"deterministic_sweeps",
      [this](const ParameterBlock& spec) { options_.deterministic_sweeps = spec.GetValue<bool>(); }},
     {"verbose_inner_iterations",

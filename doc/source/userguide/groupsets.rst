@@ -730,7 +730,9 @@ with DSA can diverge in highly scattering media; with it, WGDSA and TGDSA remain
 effective for both Richardson and Krylov inner solvers. WGDSA also takes the
 change of every lagged angular flux over the sweep as a source of its
 correction (the inward partial current on the face that reads it), which keeps
-it effective in optically thin problems with sweep cycles. TGDSA does not.
+it effective in optically thin problems with sweep cycles. TGDSA does not. On
+reflecting boundaries, WGDSA also corrects the lagged flux with a term
+proportional to that current (see :doc:`../theory/iterative`).
 
 In time-dependent problems the diffusion operators include the time
 absorption :math:`1/(v\theta\Delta t)` of the transport operator and are rebuilt

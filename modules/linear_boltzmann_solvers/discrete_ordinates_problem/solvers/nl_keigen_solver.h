@@ -21,9 +21,6 @@ public:
   /// Return the current k-eigenvalue
   double GetEigenvalue() const;
 
-  /// Return true if the nonlinear solve of the last Execute() converged.
-  bool IsConverged() const { return converged_; }
-
   BalanceTable ComputeBalanceTable() const;
 
 protected:
@@ -37,7 +34,6 @@ private:
 
   bool reset_phi0_;
   unsigned int num_initial_power_its_;
-  bool converged_ = false;
   /// True from a restart read in Initialize until the next Execute uses it as the initial guess.
   bool restart_pending_ = false;
   /// Eigenvalue read from the restart file, 1 if the file has none.

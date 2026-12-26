@@ -344,8 +344,10 @@ TEST(GPUCBCSweepWorkers, IgnoredWithoutGPUCBC)
   int gpu_ranks = 0;
   mpi_comm.all_reduce(HasGPU() ? 1 : 0, gpu_ranks, mpi::op::sum<int>());
   if (gpu_ranks == mpi_comm.size())
+  {
     EXPECT_NO_THROW(
       MakeProblem(grid, {.sweep_type = "AAH", .use_gpus = true, .gpu_cbc_sweep_workers = workers}));
+  }
 }
 
 #ifdef __linux__

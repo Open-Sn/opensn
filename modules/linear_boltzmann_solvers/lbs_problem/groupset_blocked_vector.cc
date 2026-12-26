@@ -31,10 +31,8 @@ GroupsetBlockedVector::Resize(const std::vector<std::size_t>& block_sizes)
   auto next_sizes = block_sizes;
   std::vector<Redirect> next_redirects(block_sizes.size());
   auto next_revisions = std::make_unique<std::atomic<std::uint64_t>[]>(block_sizes.size());
-  const double* old_address = data_.data();
   data_.assign(block_offset.back() + GetTailCapacity(), 0.0);
-  if (block_offset != block_offset_ or block_sizes != block_size_ or data_.data() != old_address)
-    ++generation_;
+  ++generation_;
   block_offset_ = std::move(block_offset);
   block_size_ = std::move(next_sizes);
   redirect_ = std::move(next_redirects);
@@ -47,17 +45,17 @@ GroupsetBlockedVector::ReserveTail(std::size_t num_entries)
 {
   if (IsRedirected())
     ThrowRedirected("ReserveTail");
-  if (num_entries <= GetTailCapacity())
-    return;
   if (num_entries > data_.max_size() - Size())
     throw std::length_error("GroupsetBlockedVector: Blocks and tail exceed the vector size limit.");
-  const double* old_address = data_.data();
+  // Count the call even if this rank's capacity suffices, so that the generation is the same on
+  // every rank.
+  ++generation_;
+  if (num_entries <= GetTailCapacity())
+    return;
   // Reallocate explicitly rather than through resize, whose growth policy may reserve more.
   SimdVector<double> data(Size() + num_entries, 0.0);
   std::copy_n(data_.begin(), Size(), data.begin());
   data_ = std::move(data);
-  if (data_.data() != old_address)
-    ++generation_;
   TouchAll();
 }
 

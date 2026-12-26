@@ -33,12 +33,6 @@ public:
   void SetPostAdvanceCallback(std::nullptr_t);
   double GetCurrentTime() const { return current_time_; }
   unsigned int GetStep() const { return step_; }
-  /**
-   * Return true if a time step was taken since the last Initialize() and the transport solve of
-   * every such step converged. A step whose solve did not converge makes this false until the next
-   * Initialize().
-   */
-  bool IsConverged() const { return converged_.value_or(false); }
   BalanceTable ComputeBalanceTable() const;
 
 protected:
@@ -71,12 +65,10 @@ private:
   /**
    * Throws on every rank if a failed step, of this or another solver, left the problem's stored
    * angular flux mixing two time levels (DiscreteOrdinatesProblem::IsAngularFluxMixed()) on any
-   * rank, and then marks it on every rank. Collective.
+   * rank. Before it throws, it marks the angular flux as mixed and this solver as not converged on
+   * every rank. Collective.
    */
-  void CheckAngularFluxValid() const;
-
-  /// Unset until a step is taken after Initialize(), then whether every step converged.
-  std::optional<bool> converged_;
+  void CheckAngularFluxValid();
 
   /// Scalar flux and precursors that the last step started from: the state at t^n for the theta
   /// scheme and the BDF2 starting state (1 + w) y^n - w y^{n-1} for BDF2.

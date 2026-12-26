@@ -72,7 +72,7 @@ TEST(GroupsetBlockedVectorTest, ResizeSetsBlocksAndZeroes)
   EXPECT_FALSE(vector.IsRedirected());
 }
 
-TEST(GroupsetBlockedVectorTest, GenerationChangesOnlyWithTheBlocks)
+TEST(GroupsetBlockedVectorTest, ResizeCountsAsAGeneration)
 {
   GroupsetBlockedVector vector;
   EXPECT_EQ(vector.GetNumBlocks(), 0U);
@@ -82,17 +82,17 @@ TEST(GroupsetBlockedVectorTest, GenerationChangesOnlyWithTheBlocks)
   const auto generation = vector.GetGeneration();
   const double* address = vector.Data().data();
 
-  // The same block sizes keep the buffer and the generation, and zero the entries.
+  // The same block sizes keep the buffer and zero the entries. The generation still changes, so
+  // that it does not depend on whether this rank reallocated.
   FillWithIndices(vector);
   vector.Resize(kBlockSizes);
-  EXPECT_EQ(vector.GetGeneration(), generation);
+  EXPECT_EQ(vector.GetGeneration(), generation + 1);
   EXPECT_EQ(vector.Data().data(), address);
   for (const double value : std::as_const(vector).Data())
     EXPECT_EQ(value, 0.0);
 
-  // Moving entries between blocks changes the generation even at the same total size.
   vector.Resize({5, 0, 3});
-  EXPECT_NE(vector.GetGeneration(), generation);
+  EXPECT_EQ(vector.GetGeneration(), generation + 2);
 }
 
 TEST(GroupsetBlockedVectorTest, WholeVectorOperationsKeepTheBuffer)
@@ -251,7 +251,7 @@ TEST(GroupsetBlockedVectorTest, ReserveTailKeepsTheBlocks)
 
   vector.ReserveTail(4);
   EXPECT_EQ(vector.GetTailCapacity(), 4U);
-  EXPECT_NE(vector.GetGeneration(), generation);
+  EXPECT_EQ(vector.GetGeneration(), generation + 1);
   EXPECT_EQ(std::vector<double>(vector.Data().begin(), vector.Data().end()), values);
   for (std::size_t b = 0; b < kBlockSizes.size(); ++b)
     EXPECT_EQ(vector.OwnedBlock(b).data(), vector.Data().data() + vector.GetBlockOffset(b));
@@ -261,7 +261,8 @@ TEST(GroupsetBlockedVectorTest, ReserveTailKeepsTheBlocks)
   for (std::size_t i = kBlockSizes[2]; i < with_tail.size(); ++i)
     EXPECT_EQ(with_tail[i], 0.0);
 
-  // A capacity that suffices keeps the buffer, the generation, and the tail contents.
+  // A capacity that suffices keeps the buffer and the tail contents. Each call still changes the
+  // generation, because another rank may have had to reallocate.
   with_tail.back() = 7.0;
   const auto reserved_generation = vector.GetGeneration();
   const double* address = vector.Data().data();
@@ -269,7 +270,7 @@ TEST(GroupsetBlockedVectorTest, ReserveTailKeepsTheBlocks)
   vector.ReserveTail(2);
   vector.ReserveTail(0);
   EXPECT_EQ(vector.GetTailCapacity(), 4U);
-  EXPECT_EQ(vector.GetGeneration(), reserved_generation);
+  EXPECT_EQ(vector.GetGeneration(), reserved_generation + 3);
   EXPECT_EQ(vector.Data().data(), address);
   EXPECT_EQ(vector.OwnedBlockWithTail(2, 4).back(), 7.0);
 }

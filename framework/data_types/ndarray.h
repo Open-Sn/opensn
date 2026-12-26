@@ -450,7 +450,7 @@ private:
   void ValueInitialize(T value)
   {
     Initialize();
-    std::fill_n(storage_.get(), size_, value);
+    std::fill(storage_.get(), storage_.get() + size_, value);
   }
 
   template <typename... Args>

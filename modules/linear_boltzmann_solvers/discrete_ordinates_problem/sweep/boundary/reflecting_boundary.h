@@ -126,6 +126,17 @@ public:
                                    bool subtract_old,
                                    const DelayedCurrentTally& tally) const override;
 
+  /**
+   * WGDSA imposes D n.grad(delta phi) = J on this boundary. The P1 flux of its correction that
+   * leaves the domain, which the boundary reflects into its lagged incoming flux, is then
+   * delta phi - 3 mu J, while CorrectNewDelayedAngularFlux adds delta phi. P1 overestimates the
+   * anisotropy of errors that vary along the boundary within a mean free path, so half of the term
+   * is added.
+   */
+  void AddCurrentToNewDelayedAngularFlux(int groupset_id,
+                                         const AngularQuadrature& quadrature,
+                                         bool subtract_old) override;
+
   void GetReflectedMap(int groupset_id,
                        std::vector<std::vector<std::uint32_t>>& reflected_maps) override
   {
@@ -231,6 +242,26 @@ private:
   void AddToNewDelayedValues(int groupset_id,
                              const DelayedFluxCorrection& correction,
                              std::uint64_t offset);
+
+  /// An incoming direction of the quadrature. It shares the delayed-flux slot of its mirror image,
+  /// whose outgoing flux the next sweep reads as its incoming flux.
+  struct IncomingSlot
+  {
+    std::uint64_t slot;
+    /// |Omega_n . n|
+    double mu;
+    double weight;
+  };
+
+  std::vector<IncomingSlot> GetIncomingSlots(int groupset_id,
+                                             const AngularQuadrature& quadrature) const;
+
+  /// Inward partial current of the delayed fluxes at a face node. See TallyDelayedIncomingCurrent.
+  double ComputeDelayedCurrent(int groupset_id,
+                               const std::vector<IncomingSlot>& incoming,
+                               std::uint64_t facenode_idx,
+                               unsigned int group_idx,
+                               bool subtract_old) const;
 
   static constexpr double epsilon_ = 1.0e-8;
 };

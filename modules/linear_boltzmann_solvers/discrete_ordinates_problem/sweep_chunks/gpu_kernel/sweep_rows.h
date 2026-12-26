@@ -10,6 +10,7 @@
 #include "framework/mesh/mesh/cell.h"
 #include <array>
 #include <cstddef>
+#include <type_traits>
 
 namespace opensn::gpu_kernel
 {
@@ -67,12 +68,16 @@ GetRowShapeTraits()
   return row_shapes[index];
 }
 
+/// Cell shape that DispatchRowShape and DispatchPackedRow pass as a compile-time constant.
+template <CellType shape>
+using RowShape = std::integral_constant<CellType, shape>;
+
 /**
- * Call select with the cell shape as its template argument.
+ * Call select with the cell shape as a compile-time constant.
  *
  * \tparam shape_index First entry of row_shapes to compare with the shape.
  * \param type Cell shape.
- * \param select Callable object with a CellType template parameter.
+ * \param select Callable object that takes the shape as a RowShape.
  * \return Result of select.
  * \throw std::logic_error If the shape has no row kernel.
  */
@@ -82,7 +87,7 @@ DispatchRowShape(CellType type, const Select& select)
 {
   constexpr auto shape = row_shapes[shape_index];
   if (type == shape.type)
-    return select.template operator()<shape.type>();
+    return select(RowShape<shape.type>{});
   if constexpr (shape_index + 1 < row_shapes.size())
     return DispatchRowShape<shape_index + 1>(type, select);
   else
@@ -94,7 +99,8 @@ DispatchRowShape(CellType type, const Select& select)
  *
  * \param shape Cell shape.
  * \param packed True for packed rows (see SweepRows).
- * \param select Callable object with a CellType and a bool template parameter.
+ * \param select Callable object that takes the shape as a RowShape and the packing mode as a
+ *               std::bool_constant.
  * \return Result of select.
  * \throw std::logic_error If the shape has no row kernel.
  */
@@ -102,12 +108,10 @@ template <typename Select>
 auto
 DispatchPackedRow(CellType shape, bool packed, Select select)
 {
-  return DispatchRowShape(shape,
-                          [&]<CellType type>()
-                          {
-                            return packed ? select.template operator()<type, true>()
-                                          : select.template operator()<type, false>();
-                          });
+  return DispatchRowShape(
+    shape,
+    [&](auto type)
+    { return packed ? select(type, std::true_type{}) : select(type, std::false_type{}); });
 }
 
 /**

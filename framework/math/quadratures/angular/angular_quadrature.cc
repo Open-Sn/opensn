@@ -454,11 +454,12 @@ AngularQuadrature::BuildMomentToDiscreteOperator()
 }
 
 void
-AngularQuadrature::CheckMomentOperatorConsistency() const
+AngularQuadrature::CheckMomentOperatorConsistency()
 {
   // With the standard construction, D and M are inverse on the moment space only if the
   // quadrature integrates the products of the retained harmonics exactly. Otherwise the
   // higher scattering moments are aliased.
+  moment_aliasing_.clear();
   const size_t num_angles = GetNumAngles();
   const auto num_moms = m_to_ell_em_map_.size();
   const auto has_shape = [num_angles, num_moms](const NDArray<double, 2>& op)
@@ -467,15 +468,25 @@ AngularQuadrature::CheckMomentOperatorConsistency() const
       not has_shape(m2d_op_))
     return;
 
-  double max_deviation = 0.0;
-  for (size_t i = 0; i < num_moms; ++i)
-    for (size_t j = 0; j < num_moms; ++j)
+  for (size_t j = 0; j < num_moms; ++j)
+  {
+    const auto ell = m_to_ell_em_map_[j].ell;
+    if (ell >= moment_aliasing_.size())
+      moment_aliasing_.resize(ell + 1, 0.0);
+    for (size_t i = 0; i < num_moms; ++i)
     {
+      if (m_to_ell_em_map_[i].ell > ell)
+        continue;
       double value = 0.0;
       for (size_t n = 0; n < num_angles; ++n)
         value += d2m_op_(n, i) * m2d_op_(n, j);
-      max_deviation = std::max(max_deviation, std::fabs(value - (i == j ? 1.0 : 0.0)));
+      moment_aliasing_[ell] =
+        std::max(moment_aliasing_[ell], std::fabs(value - (i == j ? 1.0 : 0.0)));
     }
+  }
+  // The deviations left out are smaller than those of the transposed pairs. See MomentAliasing().
+  const double max_deviation =
+    moment_aliasing_.empty() ? 0.0 : *std::ranges::max_element(moment_aliasing_);
   if (max_deviation > moment_operator_tolerance)
     log.Log0Warning() << "Angular quadrature with " << num_angles
                       << " directions does not integrate the spherical-harmonic products "

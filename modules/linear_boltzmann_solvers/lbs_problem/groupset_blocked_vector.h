@@ -46,7 +46,7 @@ class GroupsetBlockedSpan;
  * Scale and Assign cover the blocks and the pad entries between them only.
  *
  * Fill, Scale and Assign keep the buffer address. Only Resize and ReserveTail can reallocate the
- * buffer, and they then increment GetGeneration, so holders of pointers into the owned storage can
+ * buffer, and each call increments GetGeneration, so holders of pointers into the owned storage can
  * detect that they are stale.
  *
  * Installing and releasing overrides is not thread safe: do it outside threaded regions.
@@ -79,8 +79,7 @@ public:
    * Resize the blocks and zero the storage.
    *
    * Use the offsets from FluxMomentLayout::ComputeBlockOffsets and retain the tail capacity.
-   * Zero the block entries, padding, and tail. The generation changes when the layout or address
-   * changes.
+   * Zero the block entries, padding, and tail. The generation changes.
    *
    * \param block_sizes New entry count of each groupset block.
    * \throw std::logic_error If any block has an active override.
@@ -90,9 +89,9 @@ public:
 
   /**
    * Ensures that at least `num_entries` owned entries follow the last block. When the capacity
-   * grows, the buffer is reallocated with the block contents kept and the whole tail zero, and the
-   * generation changes; otherwise nothing changes. Throws std::logic_error while a block is
-   * redirected.
+   * grows, the buffer is reallocated with the block contents kept and the whole tail zero.
+   * Otherwise the buffer does not change. The generation changes in both cases. Throws
+   * std::logic_error while a block is redirected.
    */
   void ReserveTail(std::size_t num_entries);
 
@@ -130,8 +129,14 @@ public:
 
   bool Empty() const { return Size() == 0; }
 
-  /// Changes whenever Resize changes the block sizes or Resize or ReserveTail reallocates the
-  /// buffer.
+  /**
+   * Counts the calls of Resize and ReserveTail, the only functions that can reallocate the buffer.
+   *
+   * It counts calls rather than reallocations because a reallocation is local to a rank: only the
+   * ranks whose tail must grow reallocate. When every rank makes the same calls, as for the flux
+   * vectors of a problem, the generation is the same on every rank. A solver can then compare it
+   * without communication before it rebuilds distributed objects that view the storage.
+   */
   std::uint64_t GetGeneration() const { return generation_; }
 
   /// True while any block is redirected.

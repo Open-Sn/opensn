@@ -278,22 +278,15 @@ SweepChunk::ComputeTimeDependentDestinationsFromAngularFlux(const AngleAggregati
 }
 
 void
-SweepChunk::EnableCompactGroupsetMoments(const FluxMomentLayout& layout)
+SweepChunk::CheckFluxMomentLayout(const FluxMomentLayout& layout) const
 {
   const auto first_group = groupset_.first_group;
   OpenSnLogicalErrorIf(
     layout.GetGroupBlock(first_group) != flux_block_ or layout.GetNumMoments() != num_moments_ or
+      layout.GetMomentStride(first_group) != groupset_.GetNumGroups() or
       destination_phi_owner_.GetBlockSize(flux_block_) != layout.GetBlockSize(flux_block_) or
       source_moments_owner_.GetBlockSize(flux_block_) != layout.GetBlockSize(flux_block_),
     "SweepChunk: the flux moments do not follow the flux-moment layout.");
-  num_node_moments_ = static_cast<std::size_t>(layout.GetNumLocalNodes()) * num_moments_;
-  groupset_base_ = layout.GetNumLocalNodes() > 0 ? layout.MapBlockDOF(0, 0, first_group) : 0;
-  moment_stride_ = layout.GetMomentStride(first_group);
-  // In the groupset's block, moment k = node * num_moments + moment of the groupset starts at
-  // groupset_base_ + k * moment_stride_, and the layout keeps a groupset's groups consecutive
-  // there. When the stride is the group count, the groupset's moments of a node are already
-  // together.
-  compact_groupset_moments_ = moment_stride_ > groupset_.GetNumGroups();
 }
 
 SweepChunk::~SweepChunk()
@@ -340,13 +333,6 @@ SweepChunk::ReserveSweepBuffers()
     mass_source_storage_->Acquire(this, mass_source_size_);
     mass_source_storage_->Release(this);
   }
-  if (compact_groupset_moments_)
-  {
-    const auto size = num_node_moments_ * groupset_.GetNumGroups();
-    if (not mass_source_storage_)
-      compact_source_.reserve(size);
-    compact_phi_.reserve(size);
-  }
 }
 
 void
@@ -354,8 +340,6 @@ SweepChunk::FreeSweepBuffers()
 {
   if (mass_source_storage_)
     mass_source_storage_->FreeUnused();
-  SimdVector<double>().swap(compact_source_);
-  SimdVector<double>().swap(compact_phi_);
 }
 
 void
@@ -377,19 +361,6 @@ SweepChunk::BeginSweep()
                               &mass_source_storage_->GetWorkers());
     mass_source_ = values.data();
   }
-
-  if (not compact_groupset_moments_)
-    return;
-  if (not mass_source_storage_)
-  {
-    compact_source_.resize(num_node_moments_ * gs_size);
-    for (std::size_t k = 0; k < num_node_moments_; ++k)
-      std::copy_n(&source_moments_[groupset_base_ + k * moment_stride_],
-                  gs_size,
-                  &compact_source_[k * gs_size]);
-  }
-  // The destination is zeroed before the sweep, so the copy starts from zero as well.
-  compact_phi_.assign(num_node_moments_ * gs_size, 0.0);
 }
 
 void
@@ -404,36 +375,13 @@ void
 SweepChunk::EndSweep()
 {
   ReleaseMassWeightedSource();
-
-  if (not compact_groupset_moments_)
-    return;
-  const std::size_t gs_size = groupset_.GetNumGroups();
-  for (std::size_t k = 0; k < num_node_moments_; ++k)
-    std::copy_n(
-      &compact_phi_[k * gs_size], gs_size, &destination_phi_[groupset_base_ + k * moment_stride_]);
-  compact_source_.clear();
-  compact_phi_.clear();
 }
 
 SweepChunk::GroupsetMoments
 SweepChunk::GetGroupsetMoments()
 {
-  OpenSnLogicalErrorIf(moment_stride_ == 0,
-                       "SweepChunk: EnableCompactGroupsetMoments must be called before "
-                       "GetGroupsetMoments.");
-  if (compact_groupset_moments_)
-  {
-    OpenSnLogicalErrorIf(compact_phi_.empty(),
-                         "SweepChunk: compact groupset moments used outside a sweep.");
-    const std::size_t gs_size = groupset_.GetNumGroups();
-    return {compact_source_.data(), compact_phi_.data(), num_moments_ * gs_size, gs_size, 0};
-  }
-  // Without compaction the moments are read where the flux-moment layout puts them.
-  return {source_moments_.data(),
-          destination_phi_.data(),
-          num_moments_ * moment_stride_,
-          moment_stride_,
-          groupset_base_};
+  const std::size_t gs_size = groupset_.GetNumGroups();
+  return {source_moments_.data(), destination_phi_.data(), num_moments_ * gs_size, gs_size, 0};
 }
 
 } // namespace opensn

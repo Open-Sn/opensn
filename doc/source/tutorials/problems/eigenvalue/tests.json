@@ -10,7 +10,7 @@
       {
         "type": "KeyValuePair",
         "key": "Eigenvalue =",
-        "goldvalue": 1.171551,
+        "goldvalue": 1.1733016,
         "abs_tol": 1e-6
       }
     ]

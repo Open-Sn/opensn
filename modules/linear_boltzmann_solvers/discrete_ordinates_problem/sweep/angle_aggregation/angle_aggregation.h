@@ -211,6 +211,13 @@ public:
                                    const FLUDS::DelayedCurrentTally& tally) const;
 
   /**
+   * Adds the anisotropic part of the WGDSA correction to the new lagged fluxes of the opposing
+   * reflecting boundaries (SweepBoundary::AddCurrentToNewDelayedAngularFlux). Call it before
+   * CorrectNewDelayedAngularFlux. Not collective.
+   */
+  void AddCurrentToNewDelayedBoundaryFlux(bool subtract_old);
+
+  /**
    * Returns a vector laid out like GetNewDelayedAngularDOFsAsSTLVector() that holds, for every
    * delayed angular flux and CSDA energy slope, the nodal value at the face node of the cell that
    * reads it, for its group. Not collective. The delayed angular fluxes are unchanged on return.

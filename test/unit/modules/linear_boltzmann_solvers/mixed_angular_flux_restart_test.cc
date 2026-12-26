@@ -3,6 +3,7 @@
 
 #include "test/unit/common/mesh_builders.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/solvers/transient_solver.h"
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
 #include "framework/math/quadratures/angular/product_quadrature.h"
 #include "framework/parameters/parameter_block.h"
@@ -230,4 +231,40 @@ TEST(MixedAngularFluxRestartTest, RestartWithoutAngularFluxClearsIt)
 
   mpi_comm.barrier();
   std::filesystem::remove(path);
+}
+
+// A solver whose steps converged refuses to step after another failure mixes the angular flux on
+// rank 0 only. IsConverged() must then be false on every rank, because the problem no longer holds
+// a converged state. A step after Initialize() makes it true again.
+TEST(MixedAngularFluxTransientTest, RefusedStepIsNotConvergedOnAnyRank)
+{
+  auto problem = MakeProblem("");
+  problem->SetTimeDependentMode();
+
+  ParameterBlock params;
+  params.AddParameter("problem", std::shared_ptr<Problem>(problem));
+  params.AddParameter("dt", 0.1);
+  params.AddParameter("stop_time", 0.2);
+  params.AddParameter("initial_state", "zero");
+  params.AddParameter("verbose", false);
+  auto solver = TransientSolver::Create(params);
+
+  solver->Initialize();
+  EXPECT_FALSE(solver->IsConverged());
+  solver->Advance();
+  ASSERT_TRUE(solver->IsConverged());
+
+  if (mpi_comm.rank() == 0)
+    problem->MarkAngularFluxMixed();
+  EXPECT_THROW(solver->Advance(), std::logic_error);
+  EXPECT_FALSE(solver->IsConverged());
+
+  solver->Initialize();
+  solver->Advance();
+  ASSERT_TRUE(solver->IsConverged());
+
+  if (mpi_comm.rank() == 0)
+    problem->MarkAngularFluxMixed();
+  EXPECT_THROW(solver->Execute(), std::logic_error);
+  EXPECT_FALSE(solver->IsConverged());
 }

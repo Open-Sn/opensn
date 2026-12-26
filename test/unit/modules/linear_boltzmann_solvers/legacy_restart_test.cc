@@ -157,7 +157,9 @@ ExpectLegacyOrder(const DiscreteOrdinatesProblem& problem,
       }
   for (std::size_t i = 0; i < stored.size(); ++i)
     if (not is_mapped[i])
+    {
       EXPECT_EQ(stored[i], 0.0) << "pad entry " << i;
+    }
 }
 
 } // namespace

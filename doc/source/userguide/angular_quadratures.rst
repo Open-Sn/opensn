@@ -514,6 +514,29 @@ are refined. OpenSn checks :math:`D^T M` when a quadrature is built and logs a
 warning with the maximum deviation when it exceeds :math:`10^{-6}`; increase the
 quadrature resolution or reduce ``scattering_order`` when that warning appears.
 
+Aliasing is harmless as long as the cross sections do not scatter in the aliased
+moments. When they do, it misplaces part of the scattering source. For forward-peaked
+scattering the discrete operator can then scatter more than it removes, and the
+iteration diverges. A problem therefore raises an error when a material has a
+group :math:`g` and a degree :math:`\ell` with
+
+.. math::
+
+   \frac{\sum_{g'} a_\ell^{g'} \, |\sigma_{s,\ell}^{g \to g'}|}{\sigma_t^g} > 0.1,
+
+where the sum is over the groups of the problem, and :math:`a_\ell^{g'}` is the
+largest deviation of :math:`D^T M` from :math:`I` among the source moments of
+degree :math:`\ell` and the resulting moments of the same or a lower degree, for
+the quadrature of the groupset that contains :math:`g'`. In adjoint mode the
+sum contains :math:`\sigma_{s,\ell}^{g' \to g}` instead, as the adjoint source
+does. Because no flux moment exceeds the scalar flux, the left
+side bounds the misplaced scattering source per collision. Refine the
+quadrature, reduce ``scattering_order``, or use a Galerkin ``operator_method``
+when this error appears. To solve with the quadrature anyway, for example in a
+quadrature study, set ``options={"allow_quadrature_aliasing": True}``. The
+warning of the quadrature remains, and CMFD keeps its own requirement on the
+scalar-flux balance.
+
 Operator construction methods
 -----------------------------
 

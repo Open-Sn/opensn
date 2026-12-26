@@ -37,7 +37,7 @@ AAHSweepChunk::AAHSweepChunk(DiscreteOrdinatesProblem& problem, LBSGroupset& gro
                                                      []<unsigned int N>
                                                      { return &AAHSweepChunk::Sweep_FixedN<N>; });
   group_block_size_ = ComputeGroupBlockSize(groupset_.GetNumGroups());
-  EnableCompactGroupsetMoments(problem.GetFluxMomentLayout());
+  CheckFluxMomentLayout(problem.GetFluxMomentLayout());
   EnableMassWeightedSource(problem.GetMassWeightedSourceStorage());
 }
 

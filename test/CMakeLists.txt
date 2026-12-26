@@ -55,6 +55,11 @@ if(OPENSN_WITH_GPU)
       LANGUAGE CXX COMPILE_OPTIONS "${OPENSN_SYCL_COMPILE_OPTIONS}")
     target_link_options(opensn-unit PRIVATE ${OPENSN_SYCL_LINK_OPTIONS})
   endif()
+  if(OPENSN_WITH_CUDA OR HIP_ON_NVIDIA)
+    # The device headers call constexpr standard library functions, as in libopensngpu.
+    target_compile_options(opensn-unit PRIVATE
+      $<$<COMPILE_LANGUAGE:CUDA,HIP>:--expt-relaxed-constexpr>)
+  endif()
 endif()
 
 if(OPENSN_WITH_PRECICE)

@@ -230,7 +230,9 @@ TEST_F(CBCAsyncComm, OrdinaryAndDelayedMessagesUseSeparateLimits)
       WaitForSweepProgress("ordinary receive probe",
                            [&] { return comm.iprobe(producer, tag, ordinary); });
       if (not send_delayed)
+      {
         EXPECT_GT(ordinary.count<char>(), limit);
+      }
       EXPECT_EQ(ordinary.count<char>(), faces * Record(Whole()).size());
 
       std::vector<std::uint32_t> batch;
@@ -376,7 +378,9 @@ TEST_F(CBCAsyncComm, TransportWholeAndFragmentedRepeatedSweeps)
         std::ranges::copy(values, fluds_->GetDelayedRemoteSendFace(0, 1));
 
       if (not Active())
+      {
         EXPECT_TRUE(comm_->ReceiveDelayedData());
+      }
       bool normal_received = not Active();
       std::size_t notifications = 0;
       const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(30);
@@ -583,9 +587,11 @@ TEST(CBCAsyncCommJointBank, ReceivesFragmentedFacesBeforeAReuse)
               const auto* input = bank.NLUpwindPsi(first, mapped, angle);
               EXPECT_NE(input, nullptr);
               if (input)
+              {
                 for (unsigned int group = 0; group < GROUPS; ++group)
                   EXPECT_EQ(input[group],
                             Value(set, 0, (mapped * angles + angle) * GROUPS + group));
+              }
             }
             for (unsigned int node = 0; node < nodes; ++node)
             {
@@ -605,7 +611,9 @@ TEST(CBCAsyncCommJointBank, ReceivesFragmentedFacesBeforeAReuse)
                 const auto index = (node * angles + angle) * GROUPS + group;
                 EXPECT_EQ(local[group], -Value(set, 0, index));
                 if (other)
+                {
                   EXPECT_EQ(other[group], Value(set, 1, index));
+                }
               }
             }
         }
@@ -615,7 +623,9 @@ TEST(CBCAsyncCommJointBank, ReceivesFragmentedFacesBeforeAReuse)
         comm[set]->Reset();
         flux[set]->ClearLocalAndReceivePsi();
         if (rank == 1)
+        {
           EXPECT_EQ(flux[set]->NLUpwindPsi(common->IncomingFaceSlot(0, 0), 0, 0), nullptr);
+        }
       }
       mpi_comm.barrier();
     }

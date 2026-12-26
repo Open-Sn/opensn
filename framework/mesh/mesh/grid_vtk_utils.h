@@ -32,10 +32,11 @@ void UploadCellGeometryDiscontinuous(std::shared_ptr<Mesh> grid,
                                      vtkNew<vtkUnstructuredGrid>& ugrid);
 
 /**
- * Uploads vertices and cells to an unstructured grid.
+ * Uploads a cell to an unstructured grid that already holds its points. `point_ids` holds the
+ * grid's point ID of each vertex of the cell, in the order of the cell's vertices.
  */
 void UploadCellGeometryContinuous(const Cell& cell,
-                                  const std::vector<uint64_t>& vertex_map,
+                                  const std::vector<uint64_t>& point_ids,
                                   vtkNew<vtkUnstructuredGrid>& ugrid);
 /**
  * Uploads vertices and cells to an unstructured grid.

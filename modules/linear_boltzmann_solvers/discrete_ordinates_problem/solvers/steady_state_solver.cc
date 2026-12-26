@@ -48,6 +48,7 @@ SteadyStateSourceSolver::CheckRequirements(std::vector<std::string>& errors) con
 void
 SteadyStateSourceSolver::InitializeSolver()
 {
+  converged_.reset();
   CaliperPhaseScope cali_solve_phase("Solve", CaliperSolvePhaseDepth());
   CaliperRegionScope cali_steady_state("SteadyState", CaliperSteadyStateScopeDepth());
   CALI_CXX_MARK_SCOPE("Initialize");
@@ -60,10 +61,10 @@ SteadyStateSourceSolver::InitializeSolver()
 void
 SteadyStateSourceSolver::ExecuteSolver()
 {
+  converged_.reset();
   CaliperPhaseScope cali_solve_phase("Solve", CaliperSolvePhaseDepth());
   CaliperRegionScope cali_steady_state("SteadyState", CaliperSteadyStateScopeDepth());
   log.Log() << "Starting solver execution " << GetName();
-  converged_ = false;
 
   const auto& options = do_problem_->GetOptions();
 

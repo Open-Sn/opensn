@@ -20,6 +20,7 @@
 #include <limits>
 #include <sstream>
 #include <stdexcept>
+#include <unordered_map>
 
 namespace opensn
 {
@@ -132,14 +133,14 @@ UploadCellGeometryDiscontinuous(const std::shared_ptr<Mesh> grid,
 
 void
 UploadCellGeometryContinuous(const Cell& cell,
-                             const std::vector<uint64_t>& vertex_map,
+                             const std::vector<uint64_t>& point_ids,
                              vtkNew<vtkUnstructuredGrid>& ugrid)
 {
   size_t num_verts = cell.vertex_ids.size();
 
   std::vector<vtkIdType> cell_vids(num_verts);
   for (size_t v = 0; v < num_verts; ++v)
-    cell_vids[v] = static_cast<vtkIdType>(vertex_map[cell.vertex_ids[v]]);
+    cell_vids[v] = static_cast<vtkIdType>(point_ids[v]);
 
   if (cell.GetType() == CellType::SLAB)
   {
@@ -471,10 +472,10 @@ PrepareVtkUnstructuredGrid(const std::shared_ptr<Mesh> grid, bool discontinuous)
   block_array->SetName("Block");
   partition_id_array->SetName("Partition");
 
-  constexpr auto not_written = std::numeric_limits<uint64_t>::max();
-  std::vector<uint64_t> vertex_map;
-  if (not discontinuous)
-    vertex_map.assign(grid->GetGlobalVertexCount(), not_written);
+  // The point of each vertex written so far. It holds only vertices of local cells, so its size
+  // does not grow with the global mesh.
+  std::unordered_map<uint64_t, uint64_t> vertex_to_point;
+  std::vector<uint64_t> point_ids;
 
   // Populate cell information
   int64_t node_count = 0;
@@ -484,13 +485,18 @@ PrepareVtkUnstructuredGrid(const std::shared_ptr<Mesh> grid, bool discontinuous)
       UploadCellGeometryDiscontinuous(grid, *cell, node_count, points, ugrid);
     else
     {
+      point_ids.clear();
       for (const uint64_t vid : cell->vertex_ids)
-        if (vertex_map[vid] == not_written)
+      {
+        const auto [entry, inserted] = vertex_to_point.try_emplace(vid, vertex_to_point.size());
+        if (inserted)
         {
           const auto& vertex = grid->GlobalVertex(vid);
-          vertex_map[vid] = points->InsertNextPoint(vertex.x, vertex.y, vertex.z);
+          points->InsertNextPoint(vertex.x, vertex.y, vertex.z);
         }
-      UploadCellGeometryContinuous(*cell, vertex_map, ugrid);
+        point_ids.push_back(entry->second);
+      }
+      UploadCellGeometryContinuous(*cell, point_ids, ugrid);
     }
 
     block_array->InsertNextValue(static_cast<int>(cell->block_id));

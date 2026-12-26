@@ -18,7 +18,9 @@ TEST(FluxMomentLayoutTest, RejectsOverflowInBlockOffsets)
   const auto alignment = FluxMomentLayout::GetBlockAlignment();
   const std::vector<std::size_t> offset_overflow{max, 0};
   if (alignment > 1)
+  {
     EXPECT_THROW(FluxMomentLayout::ComputeBlockOffsets(offset_overflow), std::length_error);
+  }
 
   const std::vector<std::size_t> end_overflow{max - max % alignment, alignment};
   EXPECT_THROW(FluxMomentLayout::ComputeBlockOffsets(end_overflow), std::length_error);
@@ -287,7 +289,9 @@ TEST(FluxMomentLayoutTest, OrderConversionsSkipAndZeroThePads)
       is_mapped[layout.MapDOF(n, 0, g)] = true;
   for (std::size_t i = 0; i < mapped.size(); ++i)
     if (not is_mapped[i])
+    {
       EXPECT_EQ(mapped[i], 0.0) << "pad entry " << i;
+    }
 
   auto with_pads = mapped;
   for (std::size_t i = 0; i < with_pads.size(); ++i)
