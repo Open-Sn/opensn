@@ -28,7 +28,11 @@ PieceWiseLinearPolygonMapping::PieceWiseLinearPolygonMapping(
     // Get raw vertices
     vc_(poly_cell.centroid)
 {
-  // Move the center if the centroid would invert a side triangle.
+  // Move the center if the centroid would invert a side triangle. Keep the moved center relative to
+  // a vertex. Adding a large coordinate to it could round it onto an edge.
+  const Vector3& origin = node_locations_.front();
+  Vector3 center_offset;
+  bool center_moved = false;
   const auto side_measure = [&](const CellFace& face, const Vector3& center)
   {
     const auto& v0 = grid_->GlobalVertex(face.vertex_ids[0]);
@@ -53,11 +57,10 @@ PieceWiseLinearPolygonMapping::PieceWiseLinearPolygonMapping(
                               " is not star-shaped about any interior point, or is too close "
                               "to such a shape, so it has no usable piecewise linear basis. "
                               "Split it into smaller cells.");
-    const Vector3& origin = node_locations_.front();
-    Vector3 offset;
     for (size_t i = 0; i < num_nodes_; ++i)
-      offset += center_weights_[i] * (node_locations_[i] - origin);
-    vc_ = origin + offset;
+      center_offset += center_weights_[i] * (node_locations_[i] - origin);
+    center_moved = true;
+    vc_ = origin + center_offset;
   }
 
   // Calculate legs and determinants
@@ -67,10 +70,9 @@ PieceWiseLinearPolygonMapping::PieceWiseLinearPolygonMapping(
 
     const auto& v0 = grid_->GlobalVertex(face.vertex_ids[0]);
     const auto& v1 = grid_->GlobalVertex(face.vertex_ids[1]);
-    Vector3 v2 = vc_;
 
     Vector3 sidev01 = v1 - v0;
-    Vector3 sidev02 = v2 - v0;
+    Vector3 sidev02 = center_moved ? center_offset - (v0 - origin) : vc_ - v0;
 
     double sidedetJ = ((sidev01.x) * (sidev02.y) - (sidev02.x) * (sidev01.y));
 

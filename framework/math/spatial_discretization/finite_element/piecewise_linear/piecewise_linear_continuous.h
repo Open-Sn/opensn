@@ -50,7 +50,7 @@ public:
 
 protected:
   /// Reorders the nodes for parallel computation in a Continuous Finite Element calculation.
-  void OrderNodes();
+  void OrderNodes(const std::optional<std::string>& mapping_error);
 
   std::map<uint64_t, int64_t> node_mapping_;
   std::map<uint64_t, int64_t> ghost_node_mapping_;

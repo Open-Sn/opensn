@@ -72,7 +72,10 @@ def solve(grid, quadrature, sigma_t, source, boundary_conditions):
     if not np.all(np.isfinite(phi)):
         raise RuntimeError("The flux is not finite.")
     mass = np.array(problem.GetLocalCellData()["mass_matrices"][0])
-    return phi, mass.sum(axis=0) @ phi[:len(mass)] / mass.sum()
+    average = mass.sum(axis=0) @ phi[:len(mass)] / mass.sum()
+    if not np.isfinite(average):
+        raise RuntimeError("The average flux is not finite.")
+    return phi, average
 
 
 def exact_l_averages(quadrature, sigmas):

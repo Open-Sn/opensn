@@ -7,6 +7,9 @@
 #include "framework/math/quadratures/spatial/line_quadrature.h"
 #include "framework/math/quadratures/spatial/triangle_quadrature.h"
 #include "framework/math/quadratures/spatial/tetrahedra_quadrature.h"
+#include <cstdint>
+#include <optional>
+#include <string>
 
 namespace opensn
 {
@@ -28,7 +31,20 @@ protected:
   TriangleQuadrature tri_quad_order_arbitrary_;
   TetrahedraQuadrature tet_quad_order_arbitrary_;
 
-  void CreateCellMappings();
+  /**
+   * Creates the mappings of the local and ghost cells. Returns the message of the error if a cell
+   * has no valid mapping. Only the ranks that own or ghost the cell find the error, so pass it to
+   * GatherNodeCounts, which raises it on every rank. Makes no MPI calls.
+   */
+  std::optional<std::string> CreateCellMappings();
+
+  /**
+   * Gathers the number of nodes on each rank into locJ_block_size_. If `mapping_error` has a value
+   * on any rank, every rank throws std::invalid_argument with the error of the lowest such rank.
+   * The gathered counts carry the failure, so the check adds no communication when no rank fails.
+   * Collective.
+   */
+  void GatherNodeCounts(uint64_t local_node_count, const std::optional<std::string>& mapping_error);
 };
 
 } // namespace opensn

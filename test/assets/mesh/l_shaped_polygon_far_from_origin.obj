@@ -1,0 +1,10 @@
+# An L-shaped polygon at 2^52, where the coordinates are integers. Every point inside the unit
+# square that sees all edges rounds to a corner of the square, which is on an edge.
+o l_shaped_polygon_far_from_origin
+v 4503599627370496.0 4503599627370496.0 0.0
+v 4503599627370502.0 4503599627370496.0 0.0
+v 4503599627370502.0 4503599627370497.0 0.0
+v 4503599627370497.0 4503599627370497.0 0.0
+v 4503599627370497.0 4503599627370502.0 0.0
+v 4503599627370496.0 4503599627370502.0 0.0
+f 1 2 3 4 5 6

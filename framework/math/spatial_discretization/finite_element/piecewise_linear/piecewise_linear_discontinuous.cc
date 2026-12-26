@@ -19,8 +19,7 @@ PieceWiseLinearDiscontinuous::PieceWiseLinearDiscontinuous(const std::shared_ptr
                                                            QuadratureOrder q_order)
   : PieceWiseLinearBase(grid, q_order, SpatialDiscretizationType::PIECEWISE_LINEAR_DISCONTINUOUS)
 {
-  CreateCellMappings();
-  OrderNodes();
+  OrderNodes(CreateCellMappings());
 }
 
 std::shared_ptr<PieceWiseLinearDiscontinuous>
@@ -31,7 +30,7 @@ PieceWiseLinearDiscontinuous::New(const std::shared_ptr<Mesh>& grid, QuadratureO
 }
 
 void
-PieceWiseLinearDiscontinuous::OrderNodes()
+PieceWiseLinearDiscontinuous::OrderNodes(const std::optional<std::string>& mapping_error)
 {
   Timer t_stage[6];
 
@@ -42,16 +41,17 @@ PieceWiseLinearDiscontinuous::OrderNodes()
   // Get local DOF count and set cell_local_block_address
   cell_local_block_address_.resize(num_loc_cells, 0);
 
+  // Some cells have no mapping if this rank failed. GatherNodeCounts then throws.
   uint64_t local_node_count = 0;
-  for (const auto& cell : grid_->GetLocalCells())
-  {
-    const auto& cell_mapping = GetCellMapping(*cell);
-    cell_local_block_address_[cell->local_id] = local_node_count;
-    local_node_count += cell_mapping.GetNumNodes();
-  }
+  if (not mapping_error.has_value())
+    for (const auto& cell : grid_->GetLocalCells())
+    {
+      const auto& cell_mapping = GetCellMapping(*cell);
+      cell_local_block_address_[cell->local_id] = local_node_count;
+      local_node_count += cell_mapping.GetNumNodes();
+    }
 
-  // Allgather node_counts
-  mpi_comm.all_gather(local_node_count, locJ_block_size_);
+  GatherNodeCounts(local_node_count, mapping_error);
 
   // Assign
   // local_block_address

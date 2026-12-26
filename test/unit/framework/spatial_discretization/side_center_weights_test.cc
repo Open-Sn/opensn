@@ -5,6 +5,7 @@
 #include "test/unit/common/mesh_builders.h"
 
 #include "framework/math/spatial_discretization/cell_mappings/finite_element/piecewise_linear/side_center_weights.h"
+#include "framework/math/spatial_discretization/finite_element/piecewise_linear/piecewise_linear_continuous.h"
 #include "framework/math/spatial_discretization/finite_element/piecewise_linear/piecewise_linear_discontinuous.h"
 #include "framework/math/spatial_discretization/finite_element/unit_cell_matrices.h"
 #include "framework/mesh/mesh/mesh.h"
@@ -46,7 +47,7 @@ MeshFile(const std::string& name)
 }
 
 /// Smallest pivot of the Cholesky factorization of a symmetric matrix relative to its diagonal, or
-/// -1 if a pivot is not positive.
+/// -1 if a pivot is not positive and finite.
 double
 SmallestPivot(DenseMatrix<double> a)
 {
@@ -56,8 +57,8 @@ SmallestPivot(DenseMatrix<double> a)
     const double diagonal = a(k, k);
     for (size_t p = 0; p < k; ++p)
       a(k, k) -= a(k, p) * a(k, p);
-    // The negated comparison also catches a NaN, which std::min would drop.
-    if (not(a(k, k) > 0.0))
+    // std::min would drop a NaN.
+    if (not std::isfinite(a(k, k)) or a(k, k) <= 0.0)
       return -1.0;
     smallest = std::min(smallest, a(k, k) / diagonal);
     a(k, k) = std::sqrt(a(k, k));
@@ -138,7 +139,8 @@ TEST(SideCenterWeights, IndependentOfOrderAndCoordinates)
 }
 
 // An arrowhead whose reflex vertex almost reaches the tip has a small set of valid centers. No
-// point sees every edge of a U-shape.
+// point sees every edge of a U-shape, or of two triangles that touch at a point where the polygon
+// has two vertices. A cell that has a basis therefore never touches itself.
 TEST(SideCenterWeights, SmallAndEmptyKernels)
 {
   for (const double depth : {0.9, 0.99, 0.999})
@@ -157,6 +159,10 @@ TEST(SideCenterWeights, SmallAndEmptyKernels)
     SideCenterWeights(
       PolygonMeasures(
         {{0, 0, 0}, {3, 0, 0}, {3, 3, 0}, {2, 3, 0}, {2, 1, 0}, {1, 1, 0}, {1, 3, 0}, {0, 3, 0}}))
+      .empty());
+  EXPECT_TRUE(
+    SideCenterWeights(
+      PolygonMeasures({{0, 0, 0}, {2, 0, 0}, {1.5, 1, 0}, {2, 2, 0}, {0, 2, 0}, {1.5, 1, 0}}))
       .empty());
 }
 
@@ -240,6 +246,39 @@ TEST(MovedSideCenter, RejectsCellsThatAreNotStarShaped)
     EXPECT_NEAR(grid->GetLocalCells().front()->volume, 7.0, 1.0e-13);
     EXPECT_THROW(PieceWiseLinearDiscontinuous::New(grid), std::invalid_argument);
   }
+}
+
+// Only the ranks that own or ghost the U-shaped cell at the end of the row find the error, but
+// every rank must throw it. Otherwise the other ranks would wait in the next collective call.
+TEST(MovedSideCenter, RejectsACellOnEveryRank)
+{
+  const auto grid = BuildMeshFromFile(MeshFile("u_shaped_polygon_row.obj"));
+  ASSERT_EQ(grid->GetGlobalNumberOfCells(), 12);
+  EXPECT_THROW(PieceWiseLinearDiscontinuous::New(grid), std::invalid_argument);
+  EXPECT_THROW(PieceWiseLinearContinuous::New(grid), std::invalid_argument);
+}
+
+// The moved center of the polygon rounds onto an edge if it is added to the coordinates, which are
+// near 2^52. The basis must use the center relative to a vertex.
+TEST(MovedSideCenter, PolygonFarFromOrigin)
+{
+  if (opensn::mpi_comm.size() != 1)
+    GTEST_SKIP() << "This test requires one MPI rank.";
+  const auto grid = BuildMeshFromFile(MeshFile("l_shaped_polygon_far_from_origin.obj"));
+  const std::shared_ptr<SpatialDiscretization> sdm = PieceWiseLinearDiscontinuous::New(grid);
+  const auto& cell = *grid->GetLocalCells().front();
+  const auto matrices = ComputeUnitCellIntegrals(*sdm, cell);
+  EXPECT_GT(SmallestPivot(matrices.intV_shapeI_shapeJ), 1.0e-3);
+  // The gradients divide by the areas of the sides. The integral of |grad u|^2 for u = x - 2 y is
+  // five times the area, which is 11.
+  const auto& nodes = sdm->GetCellMapping(cell).GetNodeLocations();
+  const auto u = [&](size_t i)
+  { return (nodes[i].x - nodes[0].x) - 2.0 * (nodes[i].y - nodes[0].y); };
+  double energy = 0.0;
+  for (size_t i = 0; i < nodes.size(); ++i)
+    for (size_t j = 0; j < nodes.size(); ++j)
+      energy += u(i) * matrices.intV_gradshapeI_gradshapeJ(i, j) * u(j);
+  EXPECT_NEAR(energy, 55.0, 1.0e-11);
 }
 
 // The vertex average of the polygon is outside one of its edges by less than the rounding of its
