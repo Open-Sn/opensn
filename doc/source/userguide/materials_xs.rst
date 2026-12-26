@@ -552,11 +552,12 @@ transfers out of :math:`g` into groups of the same species only. A transfer to
 a group of another species is not subtracted as scattering: the receiving
 species gains a source, and the loss of group :math:`g` stays in its
 absorption. Groups whose species is unknown form one species of their own
-and match only each other. A given ``SIGMA_A`` is used as it is: OpenSn does
-not replace it and does not test it against the transfers. In the file above,
-omitting ``SIGMA_A`` gives 0.5 for the neutron group (1.0 - 0.5; the 0.3
-photon yield is not subtracted as scattering, so it stays in the absorption)
-and 0.08 for the photon group (0.1 - 0.02).
+and match only each other. A given ``SIGMA_A`` is used as it is. OpenSn logs one
+warning for the file when a value differs from this inference by more than 1e-4
+of the group's total cross section, about what rounding to five significant
+digits can cause. In the file above, omitting ``SIGMA_A`` gives 0.5 for the
+neutron group (1.0 - 0.5; the 0.3 photon yield is not subtracted as scattering,
+so it stays in the absorption) and 0.08 for the photon group (0.1 - 0.02).
 
 A file with the section is checked for one thing: fission data must vanish
 outside the neutron groups. This covers ``SIGMA_F``, ``NU_SIGMA_F``, ``NU``,
@@ -565,21 +566,10 @@ the ``PRODUCTION_MATRIX`` entries whose destination or source group is not a
 neutron group. Photofission and photons born in fission are not supported. The
 error names the section and the group or entry. ``BETA`` is not checked.
 
-The exporter writes the section as well. The native-format export
-(``ExportToOpenSnXSFile``) writes ``PARTICLE_TYPES`` after ``NUM_PRECURSORS``
-when every group has a known species. It is omitted when any group is unknown,
-since the native format has no name for an unknown species, and the exported
-file then reads back untyped. The ``particle_types`` property of
-:py:class:`pyopensn.xs.MultiGroupXS` lists the species of the groups as names
-(``"neutron"``, ``"photon"``, ``"electron"``, ``"positron"``, or ``"unknown"``),
-and is empty when the cross sections have no particle types.
-
-The format takes only a nonnegative ``SIGMA_A``, so an absorption with a
-negative entry is not written, and the reader infers it again with the written
-particle types. The export raises an error when that inference does not give the
-absorption back, within 1e-12 of the largest of the total, the absorption, and
-the inferred value in each group (for example for a mixture of inferred and
-given absorption).
+The ``particle_types`` property of :py:class:`pyopensn.xs.MultiGroupXS` lists
+the species of the groups as names (``"neutron"``, ``"photon"``,
+``"electron"``, ``"positron"``, or ``"unknown"``), and is empty when the cross
+sections have no particle types.
 
 An all-unknown list is the same as no list. The following are refused:
 
@@ -611,22 +601,25 @@ An all-unknown list is the same as no list. The following are refused:
   material, and the species of the extra groups are ignored.
 * CSDA transport with a material whose particle types do not have exactly as
   many entries as the problem has groups.
+* Materials that give a group different species on different MPI ranks, or a
+  species on some ranks only. Every rank raises the error, which names the
+  group. Every rank must load the same cross sections.
 
 A problem fixes the species of its groups when it is initialized. If the
 particle types of a material change afterwards, for example when its cross
-sections are reloaded in place, the balance tables and the CSDA
-charge-deposition field functions of the problem raise an error when the
-species of the groups, resolved again from the materials, differ from those the
-problem fixed; the error names the first group that changed and its old and new
-species, and when a material without particle types has fission data outside
-the neutron groups or a transfer between groups of different species, which a
-new problem refuses too. They also raise when the materials no longer resolve
-to a map of species, for example because two materials now assign different
-species to a group; the error then reports the problem found in the materials.
-Every rank raises it when any rank fails. Re-initialize the problem, for
-example by setting its cross-section map again with
-:py:meth:`pyopensn.solver.LBSProblem.SetXSMap`. A reload that keeps the species
-of every group is accepted.
+sections are reloaded in place, the steady-state, transient, and k-eigenvalue
+solvers, the balance tables, and the CSDA charge-deposition field functions of
+the problem raise an error when the species of the groups, resolved again from
+the materials, differ from those the problem fixed; the error names the first
+group that changed and its old and new species, and when a material without
+particle types has fission data outside the neutron groups or a transfer
+between groups of different species, which a new problem refuses too. They also
+raise when the materials no longer resolve to a map of species, for example
+because two materials now assign different species to a group; the error then
+reports the problem found in the materials. Every rank raises it when any rank
+fails. Re-initialize the problem, for example by setting its cross-section map
+again with :py:meth:`pyopensn.solver.LBSProblem.SetXSMap`. A reload that keeps
+the species of every group is accepted.
 
 The section changes nothing else. The treatment of a file without the section
 is unchanged. The importer for CEPXS files differs only in the absorption of
@@ -635,8 +628,10 @@ labeled libraries (see "Loading CEPXS-BFP Files").
 .. note::
 
    Transfers between species are production terms, not scattering. A given
-   ``SIGMA_A`` states the absorption directly, and OpenSn does not test it
-   against the transfers, so check that it is the absorption you intend.
+   ``SIGMA_A`` states the absorption directly. If you add ``PARTICLE_TYPES`` to
+   a file whose ``SIGMA_A`` is net of all transfers, also those to other
+   species, the particle balance is wrong and OpenSn logs the warning described
+   above. Omit ``SIGMA_A`` or correct it.
 
 Loading OpenMC MGXS Files
 =========================

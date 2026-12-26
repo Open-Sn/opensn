@@ -228,6 +228,8 @@ MultiGroupXS::LoadFromOpenSn(const std::string& filename)
 
   if (mgxs.sigma_a_.empty())
     mgxs.ComputeAbsorption();
+  else if (not mgxs.particle_types_.empty())
+    mgxs.WarnAbsorptionMismatch(filename);
   mgxs.ComputeDiffusionParameters();
 
   return mgxs;

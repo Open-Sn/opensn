@@ -421,6 +421,13 @@ private:
   /// The absorption that ComputeAbsorption infers with the given particle types (empty for none).
   std::vector<double> InferAbsorption(const std::vector<ParticleType>& particle_types) const;
 
+  /**
+   * Logs one warning if the absorption read from file_name, whose groups have particle types,
+   * differs from the inferred one by more than 1e-4 of the total cross section in any group. It
+   * gives the largest difference. The file's values are kept.
+   */
+  void WarnAbsorptionMismatch(const std::string& file_name) const;
+
   void ComputeDiffusionParameters();
 
   void TransposeTransferAndProduction();

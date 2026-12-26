@@ -121,6 +121,9 @@ DiscreteOrdinatesSolver::ValidateState() const
 {
   OpenSnLogicalErrorIf(not do_problem_->IsBuilt(), GetName() + ": The problem has not been built.");
   do_problem_->ValidateConfiguration();
+  // Materials reloaded with other particle species are refused here, not by the balance table
+  // after the whole solve.
+  do_problem_->CheckParticleTypesCurrent();
 
   std::vector<std::string> errors;
   CheckRequirements(errors);

@@ -271,7 +271,8 @@ public:
    * resolution, or when a material without particle types breaks the rules of
    * CheckUntypedMaterials for the map. It also throws when the problem's map does not have one
    * entry per group, which is the case before the map is built from the problem's materials.
-   * Every reader of the problem's map after initialization calls it first.
+   * Every reader of the problem's map after initialization calls it first, and a discrete ordinates
+   * solver calls it before each solve.
    * Collective: a failure on any rank is raised on every rank with the error of the lowest failing
    * rank (see RunWithCollectiveErrors); it costs one reduction when no rank fails.
    */

@@ -747,6 +747,36 @@ MultiGroupXS::InferAbsorption(const std::vector<ParticleType>& particle_types) c
 }
 
 void
+MultiGroupXS::WarnAbsorptionMismatch(const std::string& file_name) const
+{
+  // Files carry rounded numbers. With five significant digits, each value is off by at most 5e-5
+  // of itself, so the absorption and the total minus the transfers, which add up to twice the
+  // total, differ by at most 1e-4 of the total.
+  constexpr double tolerance = 1.0e-4;
+
+  const auto inferred = InferAbsorption(particle_types_);
+  const auto difference = [&](const unsigned int g) { return std::abs(sigma_a_[g] - inferred[g]); };
+  unsigned int num_mismatches = 0, worst = 0;
+  for (unsigned int g = 0; g < num_groups_; ++g)
+    if (difference(g) > tolerance * std::abs(sigma_t_[g]))
+    {
+      if (num_mismatches == 0 or difference(g) > difference(worst))
+        worst = g;
+      ++num_mismatches;
+    }
+  if (num_mismatches > 0)
+    log.Log0Warning()
+      << "SIGMA_A in \"" << file_name
+      << "\" differs from the total minus the transfers to groups of the same "
+         "species in "
+      << num_mismatches << " of " << num_groups_ << " groups, the most in group " << worst << ": "
+      << sigma_a_[worst] << " is given and " << inferred[worst]
+      << " is inferred. The given values are used. If they are also net of transfers "
+         "to other species, the particle balance will be wrong; omit SIGMA_A to "
+         "use the inferred values.";
+}
+
+void
 MultiGroupXS::ComputeDiffusionParameters()
 {
   if (diffusion_initialized_)

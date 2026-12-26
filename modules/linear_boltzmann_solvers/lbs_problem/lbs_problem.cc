@@ -8,6 +8,7 @@
 #include "framework/field_functions/field_function_grid_based.h"
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
 #include "framework/mesh/mesh/mesh.h"
+#include "framework/mpi/mpi_utils.h"
 #include "framework/mpi/sweep_communicator.h"
 #include "framework/utils/hdf_utils.h"
 #include "framework/logging/log.h"
@@ -1018,6 +1019,50 @@ ThrowConfigurationErrors(const std::string& name, const std::vector<std::string>
   throw std::invalid_argument(message);
 }
 
+namespace
+{
+
+/**
+ * Compares this rank's particle-species map with that of rank 0. Returns on every rank the
+ * difference found by the lowest rank whose map differs, or nullopt on every rank if the map is
+ * the same everywhere. Collective.
+ */
+std::optional<std::string>
+CompareParticleTypesWithRankZero(const std::vector<ParticleType>& particle_types)
+{
+  std::vector<int> root_types(particle_types.size());
+  std::transform(particle_types.begin(),
+                 particle_types.end(),
+                 root_types.begin(),
+                 [](const ParticleType type) { return static_cast<int>(type); });
+  BroadcastVector(mpi_comm, root_types, 0);
+
+  const auto describe = [](const ParticleType type)
+  {
+    return type == ParticleType::UNKNOWN ? std::string("no species")
+                                         : "the species " + ParticleTypeName(type);
+  };
+  const auto error = CaptureError(
+    [&]
+    {
+      if (particle_types.size() != root_types.size())
+        throw std::invalid_argument("the problem has " + std::to_string(particle_types.size()) +
+                                    " groups on this rank but " +
+                                    std::to_string(root_types.size()) + " on rank 0.");
+      for (size_t g = 0; g < particle_types.size(); ++g)
+        if (const auto root_type = static_cast<ParticleType>(root_types[g]);
+            particle_types[g] != root_type)
+          throw std::invalid_argument("the materials give group " + std::to_string(g) + " " +
+                                      describe(particle_types[g]) + " on this rank but " +
+                                      describe(root_type) +
+                                      " on rank 0. Every rank must load the same cross sections.");
+    });
+  const auto failure = FindFirstRankError(mpi_comm, error);
+  return failure ? std::optional(DescribeRankError(*failure)) : std::nullopt;
+}
+
+} // namespace
+
 void
 LBSProblem::CheckConfigurationErrors(std::vector<std::string>& errors) const
 {
@@ -1116,10 +1161,15 @@ LBSProblem::CheckConfigurationErrors(std::vector<std::string>& errors) const
   // objects, so a reload can make them disagree on some ranks only: the check is made on each rank
   // without MPI calls, and a failure on any rank is reported on every rank, with the error of the
   // lowest failing rank, so that every rank reaches the same verdict.
+  std::vector<ParticleType> particle_types(num_groups_, ParticleType::UNKNOWN);
   std::optional<std::string> species_error;
   if (not has_fewer_groups)
     species_error = CaptureLocalError(
-      [&] { CheckUntypedMaterials(xs_map, ResolveParticleTypes(xs_map, num_groups_)); });
+      [&]
+      {
+        particle_types = ResolveParticleTypes(xs_map, num_groups_);
+        CheckUntypedMaterials(xs_map, particle_types);
+      });
   bool species_failed = species_error.has_value();
   mpi_comm.all_reduce(species_failed, mpi::op::logical_or<bool>());
   if (species_failed)
@@ -1133,6 +1183,10 @@ LBSProblem::CheckConfigurationErrors(std::vector<std::string>& errors) const
       errors.emplace_back(error.what());
     }
   }
+  // The map must also be the same on every rank, which it is not if the ranks loaded different
+  // files: the particle balance reduces one set of rates per species.
+  else if (const auto mismatch = CompareParticleTypesWithRankZero(particle_types))
+    errors.push_back(*mismatch);
 
   // The groups of a library beyond num_groups are not transported, so their flux is zero. That is
   // exact, in forward and adjoint mode, only if no omitted group scatters or produces particles
@@ -1545,7 +1599,8 @@ LBSProblem::InitializeMaterials()
     for (const auto& [blk_id, mat] : block_id_to_xs_map_)
       mat->SetAdjointMode(true);
 
-  // The particle species of the groups. The map has been validated with the materials.
+  // The particle species of the groups. The map has been validated with the materials and is the
+  // same on every rank (see CheckConfigurationErrors).
   particle_types_ = ResolveParticleTypes(block_id_to_xs_map_, num_groups_);
 
   // Initialize precursor properties

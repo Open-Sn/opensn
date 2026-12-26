@@ -1041,16 +1041,16 @@ species table, which report ``csda_particle_balance`` instead (see
 :doc:`csda`); the example then raises ``KeyError``. Read
 ``table.get("balance")`` or the CSDA keys in that case.
 
-The problem resolves the species of its groups once, when it is initialized.
-If the materials change afterwards, for example by reloading cross sections in
-place, :py:meth:`ComputeBalanceTable` resolves the species again and raises an
-error (on every rank) when the resolved map differs from the one the problem
-fixed, or when the materials no longer resolve to a map; in the second case the
-error reports the problem found in the materials. Re-initialize the problem,
-for example by calling :py:meth:`SetXSMap` again. A reload that leaves the
-resolved map unchanged is accepted, unless it leaves a material without
-particle types with fission data outside the neutron groups or a transfer
-between groups of different species, which a new problem refuses too.
+The problem resolves the species of its groups once, when it is initialized. If
+the materials change afterwards, for example by reloading cross sections in
+place, the solvers and :py:meth:`ComputeBalanceTable` resolve the species again
+and raise an error (on every rank) when the resolved map differs from the one
+the problem fixed, or when the materials no longer resolve to a map; in the
+second case the error reports the problem found in the materials. Re-initialize
+the problem, for example by calling :py:meth:`SetXSMap` again. A reload that
+leaves the resolved map unchanged is accepted, unless it leaves a material
+without particle types with fission data outside the neutron groups or a
+transfer between groups of different species, which a new problem refuses too.
 
 With ``compute_balance`` set, the log is printed at the end of :meth:`Execute`
 (and after each step of a transient). It shows the total block as before,
