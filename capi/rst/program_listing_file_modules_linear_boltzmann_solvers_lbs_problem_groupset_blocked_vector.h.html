@@ -133,7 +133,7 @@
 <span class="cm"> * Scale and Assign cover the blocks and the pad entries between them only.</span>
 <span class="cm"> *</span>
 <span class="cm"> * Fill, Scale and Assign keep the buffer address. Only Resize and ReserveTail can reallocate the</span>
-<span class="cm"> * buffer, and they then increment GetGeneration, so holders of pointers into the owned storage can</span>
+<span class="cm"> * buffer, and each call increments GetGeneration, so holders of pointers into the owned storage can</span>
 <span class="cm"> * detect that they are stale.</span>
 <span class="cm"> *</span>
 <span class="cm"> * Installing and releasing overrides is not thread safe: do it outside threaded regions.</span>
@@ -166,8 +166,7 @@
 <span class="cm">   * Resize the blocks and zero the storage.</span>
 <span class="cm">   *</span>
 <span class="cm">   * Use the offsets from FluxMomentLayout::ComputeBlockOffsets and retain the tail capacity.</span>
-<span class="cm">   * Zero the block entries, padding, and tail. The generation changes when the layout or address</span>
-<span class="cm">   * changes.</span>
+<span class="cm">   * Zero the block entries, padding, and tail. The generation changes.</span>
 <span class="cm">   *</span>
 <span class="cm">   * \param block_sizes New entry count of each groupset block.</span>
 <span class="cm">   * \throw std::logic_error If any block has an active override.</span>
@@ -177,9 +176,9 @@
 
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Ensures that at least `num_entries` owned entries follow the last block. When the capacity</span>
-<span class="cm">   * grows, the buffer is reallocated with the block contents kept and the whole tail zero, and the</span>
-<span class="cm">   * generation changes; otherwise nothing changes. Throws std::logic_error while a block is</span>
-<span class="cm">   * redirected.</span>
+<span class="cm">   * grows, the buffer is reallocated with the block contents kept and the whole tail zero.</span>
+<span class="cm">   * Otherwise the buffer does not change. The generation changes in both cases. Throws</span>
+<span class="cm">   * std::logic_error while a block is redirected.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">ReserveTail</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_entries</span><span class="p">);</span>
 
@@ -217,8 +216,14 @@
 
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">Empty</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">Size</span><span class="p">()</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
-<span class="w">  </span><span class="c1">/// Changes whenever Resize changes the block sizes or Resize or ReserveTail reallocates the</span>
-<span class="w">  </span><span class="c1">/// buffer.</span>
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Counts the calls of Resize and ReserveTail, the only functions that can reallocate the buffer.</span>
+<span class="cm">   *</span>
+<span class="cm">   * It counts calls rather than reallocations because a reallocation is local to a rank: only the</span>
+<span class="cm">   * ranks whose tail must grow reallocate. When every rank makes the same calls, as for the flux</span>
+<span class="cm">   * vectors of a problem, the generation is the same on every rank. A solver can then compare it</span>
+<span class="cm">   * without communication before it rebuilds distributed objects that view the storage.</span>
+<span class="cm">   */</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="nf">GetGeneration</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">generation_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
 <span class="w">  </span><span class="c1">/// True while any block is redirected.</span>

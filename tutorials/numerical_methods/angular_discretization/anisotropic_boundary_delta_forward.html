@@ -266,7 +266,9 @@ GMRES solve used here stalls without converging.</p>
             <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"ymin"</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"vacuum"</span><span class="p">},</span>
             <span class="p">{</span><span class="s2">"name"</span><span class="p">:</span> <span class="s2">"ymax"</span><span class="p">,</span> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"vacuum"</span><span class="p">},</span>
         <span class="p">],</span>
-        <span class="n">options</span><span class="o">=</span><span class="p">{</span><span class="s2">"verbose_inner_iterations"</span><span class="p">:</span> <span class="kc">False</span><span class="p">},</span>
+        <span class="c1"># The standard operators alias this scattering source. The comparison needs them.</span>
+        <span class="n">options</span><span class="o">=</span><span class="p">{</span><span class="s2">"verbose_inner_iterations"</span><span class="p">:</span> <span class="kc">False</span><span class="p">,</span>
+                 <span class="s2">"allow_quadrature_aliasing"</span><span class="p">:</span> <span class="kc">True</span><span class="p">},</span>
     <span class="p">)</span>
     <span class="n">solver</span> <span class="o">=</span> <span class="n">SteadyStateSourceSolver</span><span class="p">(</span><span class="n">problem</span><span class="o">=</span><span class="n">problem</span><span class="p">)</span>
     <span class="n">solver</span><span class="o">.</span><span class="n">Initialize</span><span class="p">()</span>

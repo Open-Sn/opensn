@@ -127,7 +127,8 @@
 
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">GetKSPSolveSuppressionFlag</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">suppress_kspsolve_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
-<span class="w">  </span><span class="c1">/// Set up the linaer solver</span>
+<span class="w">  </span><span class="c1">/// Set up the linear solver. If this throws, the solver holds no workspace and can be set up</span>
+<span class="w">  </span><span class="c1">/// again.</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Setup</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 
 <span class="w">  </span><span class="c1">/// Solve the system</span>

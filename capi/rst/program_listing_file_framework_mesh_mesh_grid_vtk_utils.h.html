@@ -119,10 +119,11 @@
 <span class="w">                                     </span><span class="n">vtkNew</span><span class="o">&lt;</span><span class="n">vtkUnstructuredGrid</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">ugrid</span><span class="p">);</span>
 
 <span class="cm">/**</span>
-<span class="cm"> * Uploads vertices and cells to an unstructured grid.</span>
+<span class="cm"> * Uploads a cell to an unstructured grid that already holds its points. `point_ids` holds the</span>
+<span class="cm"> * grid's point ID of each vertex of the cell, in the order of the cell's vertices.</span>
 <span class="cm"> */</span>
 <span class="kt">void</span><span class="w"> </span><span class="nf">UploadCellGeometryContinuous</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">Cell</span><span class="o">&amp;</span><span class="w"> </span><span class="n">cell</span><span class="p">,</span>
-<span class="w">                                  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">uint64_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">vertex_map</span><span class="p">,</span>
+<span class="w">                                  </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">uint64_t</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">point_ids</span><span class="p">,</span>
 <span class="w">                                  </span><span class="n">vtkNew</span><span class="o">&lt;</span><span class="n">vtkUnstructuredGrid</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">ugrid</span><span class="p">);</span>
 <span class="cm">/**</span>
 <span class="cm"> * Uploads vertices and cells to an unstructured grid.</span>

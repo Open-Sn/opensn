@@ -252,7 +252,9 @@ again clears the previous initialized state first.</p>
 <p>A time step whose solve reaches its iteration limit, fails, or applies no convergence test
 (a single sweep, <code class="docutils literal notranslate"><span class="pre">petsc_richardson</span></code> with <code class="docutils literal notranslate"><span class="pre">l_max_its</span> <span class="pre">=</span> <span class="pre">1</span></code>) makes this False until the
 next <a class="reference internal" href="#pyopensn.solver.TransientSolver.Initialize" title="pyopensn.solver.TransientSolver.Initialize"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Initialize()</span></code></a>, so checking it after each <a class="reference internal" href="#pyopensn.solver.TransientSolver.Advance" title="pyopensn.solver.TransientSolver.Advance"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Advance()</span></code></a> identifies the first
-such step. Returns False before the first time step.</p>
+such step. It also becomes False if a step is refused because an earlier step, of this or
+another solver, failed while it overwrote the stored angular flux. Returns False before the
+first time step.</p>
 </dd></dl>
 
 <dl class="py method">

@@ -404,6 +404,8 @@ the groups. <span class="math notranslate nohighlight">\(\delta\phi_g\)</span> i
 angular fluxes (opposing reflecting boundaries and broken sweep cycles),
 <span class="math notranslate nohighlight">\(\delta\phi_g\)</span> is also added to them as the isotropic correction
 <span class="math notranslate nohighlight">\(\delta\psi_g = \delta\phi_g\)</span>, since the quadrature weights sum to one.
+Lagged fluxes of reflecting boundaries also receive an anisotropic term, given
+below.
 The groupset option <code class="docutils literal notranslate"><span class="pre">wgdsa_energy_coupling</span></code> couples the correction in energy
 (see <a class="reference internal" href="#theory-wgdsa-energy-coupling"><span class="std std-ref">Energy-Coupled Within-group Acceleration</span></a>). Groupsets with charged-particle
 groups use the operator of <a class="reference internal" href="csda.html#theory-csda-wgdsa"><span class="std std-ref">Within-group diffusion synthetic acceleration</span></a> instead.</p>
@@ -420,6 +422,24 @@ J_g = \sum_{\Omega_d \cdot n &lt; 0} w_d \, |\Omega_d \cdot n| \,
 <p>with <span class="math notranslate nohighlight">\(n\)</span> the outward normal and <span class="math notranslate nohighlight">\(\psi^{\text{new}}\)</span> and
 <span class="math notranslate nohighlight">\(\psi^{\text{old}}\)</span> the lagged incoming fluxes after and before the
 sweep. <span class="math notranslate nohighlight">\(J_g\)</span> is the inward partial current of that change.</p>
+<p>The error that leaves the domain through this boundary returns as the error of
+the lagged incoming flux, so the correction of that flux must match the
+correction of the outgoing flux. In the P1 approximation the angular flux of the
+correction is <span class="math notranslate nohighlight">\(\delta\phi_g - 3 D_g\, \Omega \cdot \nabla\delta\phi_g\)</span>.
+With the boundary condition above, its part normal to the boundary is
+<span class="math notranslate nohighlight">\(\delta\phi_g - 3 \mu J_g\)</span> in an outgoing direction with
+<span class="math notranslate nohighlight">\(\mu = \Omega \cdot n\)</span>, and the mirror image of that direction receives the
+same value. P1 overestimates this anisotropy for errors that vary along the
+boundary within about a mean free path, because the streaming of such errors
+averages the current over the paths of the particles. On a lagged reflecting
+boundary, OpenSn therefore adds half of the anisotropic term:</p>
+<div class="math notranslate nohighlight">
+\[\delta\psi_{g,d} = \delta\phi_g - \tfrac{3}{2}\, |\Omega_d \cdot n|\, J_g \,.\]</div>
+<p>The factor one half is empirical. With the isotropic correction alone, errors
+that are smooth along the boundary converge slowly in classic Richardson. With
+the full P1 term, errors that vary rapidly along the boundary do. The term changes
+only the convergence, since <span class="math notranslate nohighlight">\(J_g\)</span> vanishes at convergence. The part of the
+correction that comes from TGDSA has no boundary current and stays isotropic.</p>
 <p>The sweep also lags the upwind angular flux on the faces where it breaks a
 cyclic dependency, within a partition or between partitions. The cell <span class="math notranslate nohighlight">\(K\)</span>
 that reads the lagged flux through such a face <span class="math notranslate nohighlight">\(f\)</span> is swept with the
@@ -445,7 +465,7 @@ preconditioner. Applied to a vector <span class="math notranslate nohighlight">\
 returns <span class="math notranslate nohighlight">\(v + \delta\phi(v)\)</span>, where <span class="math notranslate nohighlight">\(\delta\phi(v)\)</span> solves the
 diffusion problem above with <span class="math notranslate nohighlight">\(v\)</span> in place of the change of the scalar
 flux, and with the lagged incoming fluxes of <span class="math notranslate nohighlight">\(v\)</span> in place of their change
-in <span class="math notranslate nohighlight">\(J_g\)</span>. <code class="docutils literal notranslate"><span class="pre">petsc_fgmres</span></code> applies it on the right, the other methods on
+in <span class="math notranslate nohighlight">\(J_g\)</span>, and corrects the lagged fluxes of <span class="math notranslate nohighlight">\(v\)</span> as above. <code class="docutils literal notranslate"><span class="pre">petsc_fgmres</span></code> applies it on the right, the other methods on
 the left.
 The diffusion systems are solved directly with LU, or with conjugate gradients
 preconditioned by BoomerAMG to a tolerance relative to the norm of their

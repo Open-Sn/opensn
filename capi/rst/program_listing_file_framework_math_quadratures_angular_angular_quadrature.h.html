@@ -221,11 +221,15 @@
 <span class="w">  </span><span class="c1">/// Quadrature point direction vectors in Cartesian coordinates.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">Vector3</span><span class="o">&gt;</span><span class="w"> </span><span class="n">omegas_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{};</span>
 
+<span class="w">  </span><span class="c1">/// Values of MomentAliasing() by degree.</span>
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">moment_aliasing_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{};</span>
+
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Warns if the standard D2M and M2D operators are not inverse on the moment space. Does nothing</span>
-<span class="cm">   * for Galerkin construction or until both operators are built for the current moments.</span>
+<span class="cm">   * Computes MomentAliasing() of every degree, and warns if the standard D2M and M2D operators are</span>
+<span class="cm">   * not inverse on the moment space. The aliasing is zero for Galerkin construction and until both</span>
+<span class="cm">   * operators are built for the current moments.</span>
 <span class="cm">   */</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CheckMomentOperatorConsistency</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CheckMomentOperatorConsistency</span><span class="p">();</span>
 
 <span class="k">public</span><span class="o">:</span>
 <span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="o">~</span><span class="n">AngularQuadrature</span><span class="p">()</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">default</span><span class="p">;</span>
@@ -270,6 +274,22 @@
 <span class="cm">   * both operators are built for the current moments.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="nf">ZerothMomentAliasing</span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">max_ell</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Largest |(D^T M - I)_{ij}| over the moments j of degree `ell` and the moments i of at most that</span>
+<span class="cm">   * degree. The discrete source built from a source moment j has the moments (D^T M)_{ij} instead</span>
+<span class="cm">   * of only moment j, so this is the largest error that a unit source moment of degree `ell` makes</span>
+<span class="cm">   * in a moment of its own or a lower degree. Moments i of higher degree are left out because they</span>
+<span class="cm">   * matter only if the source has that degree, and its column then shows the same error: the</span>
+<span class="cm">   * standard operators satisfy (2 ell_i + 1) (D^T M)_{ij} = (2 ell_j + 1) (D^T M)_{ji}. The value</span>
+<span class="cm">   * for a degree therefore does not depend on the scattering order of the quadrature. It is zero</span>
+<span class="cm">   * to rounding when the quadrature is exact, zero for Galerkin quadratures, and zero for a degree</span>
+<span class="cm">   * the quadrature does not have.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="nf">MomentAliasing</span><span class="p">(</span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">ell</span><span class="p">)</span><span class="w"> </span><span class="k">const</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">ell</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">moment_aliasing_</span><span class="p">.</span><span class="n">size</span><span class="p">()</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">moment_aliasing_</span><span class="p">[</span><span class="n">ell</span><span class="p">]</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="mf">0.0</span><span class="p">;</span>
+<span class="w">  </span><span class="p">}</span>
 
 <span class="w">  </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">GetDimension</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">dimension_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 

@@ -119,6 +119,96 @@
 <dd><p>Base class for discrete ordinates solvers. </p>
 <p>Subclassed by <a class="reference internal" href="classopensn_1_1_discrete_ordinates_curvilinear_problem.html#classopensn_1_1_discrete_ordinates_curvilinear_problem"><span class="std std-ref">opensn::DiscreteOrdinatesCurvilinearProblem</span></a></p>
 <div class="breathe-sectiondef docutils container">
+<p class="breathe-sectiondef-title rubric" id="breathe-section-title-construction-and-setup">Construction and setup</p>
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem21kMaxAliasedScatteringE">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a5971cb56f54f6d708d338139dadc3b9a"></span><span class="k"><span class="pre">static</span></span><span class="w"> </span><span class="k"><span class="pre">constexpr</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">kMaxAliasedScattering</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="m"><span class="pre">0.1</span></span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem21kMaxAliasedScatteringE" title="Link to this definition"></a><br /></dt>
+<dd><p>Largest accepted aliased scattering source per collision (see CheckQuadratureAliasing). </p>
+<p>Product and Lebedev quadratures are either exact for a scattering order or alias it by about half a unit moment or more. The error of triangular and SLDFE quadratures falls gradually with refinement. The value separates the first kind for scattering that is not nearly isotropic, and accepts the second kind once it is moderately refined. It is a choice, not an error bound, so the quadrature still warns about any aliasing, and an option accepts more. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem24DiscreteOrdinatesProblemERK15InputParameters">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1aa150662ee7e5f06bc3ec3cb95c2c17f5"></span><span class="k"><span class="pre">explicit</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">DiscreteOrdinatesProblem</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_input_parameters.html#_CPPv4N6opensn15InputParametersE" title="opensn::InputParameters"><span class="n"><span class="pre">InputParameters</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">params</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem24DiscreteOrdinatesProblemERK15InputParameters" title="Link to this definition"></a><br /></dt>
+<dd><p>Factory-only constructor. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem21SuppliesSourceMomentsEv">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a66cf24460aa6c62809c5f6699eb93037"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">SuppliesSourceMoments</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem21SuppliesSourceMomentsEv" title="Link to this definition"></a><br /></dt>
+<dd><p>The first-collision source of an uncollided flux is passed in the source moments. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem31InitializeSpatialDiscretizationEv">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a8676389d45f3f4e317880519e85de1f9"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">InitializeSpatialDiscretization</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem31InitializeSpatialDiscretizationEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Creates the piecewise-linear discontinuous discretization. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem16BuildRuntimeDataEv">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a55ed2615a2f6488fa4d2e5f7abbafffb"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">BuildRuntimeData</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem16BuildRuntimeDataEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Builds the sweep, acceleration, and solver data once the base runtime data is available. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem21RebuildRuntimeObjectsEv">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a00a031f8bf1d80d2a8df2cd60a0a3b7e"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">RebuildRuntimeObjects</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem21RebuildRuntimeObjectsEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Also rebuilds the angular-flux storage, source function, boundaries, acceleration, and solver schemes. </p>
+<p>Construction-fixed data (discretization, sweep orderings, <a class="reference internal" href="classopensn_1_1_f_l_u_d_s.html#classopensn_1_1_f_l_u_d_s"><span class="std std-ref">FLUDS</span></a>) is kept. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem24InitializeSourceFunctionEv">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a3e346042c09de18ba4bc094522ca1968"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">InitializeSourceFunction</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem24InitializeSourceFunctionEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Sets the source function of the current (steady-state or time-dependent) mode. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem20InitializeBoundariesEv">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a838087294f60b0ecba481e8033001ac5"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">InitializeBoundaries</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem20InitializeBoundariesEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Largest accepted aliased scattering source per collision (see CheckQuadratureAliasing). </p>
+<p>Product and Lebedev quadratures are either exact for a scattering order or alias it by about half a unit moment or more. The error of triangular and SLDFE quadratures falls gradually with refinement. The value separates the first kind for scattering that is not nearly isotropic, and accepts the second kind once it is moderately refined. It is a choice, not an error bound, so the quadrature still warns about any aliasing, and an option accepts more. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem25SupportsTimeDependentModeEv">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a5b4e64e70d8ae24bd77c24380865dc5f"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">SupportsTimeDependentMode</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem25SupportsTimeDependentModeEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Returns false if this geometry does not support time-dependent mode. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem13IsCurvilinearEv">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1ab23ec02f1cf04601d2f89d3e37213ca9"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">IsCurvilinear</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem13IsCurvilinearEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Returns true for problem types that discretize the curvilinear angular-derivative terms and therefore accept cylindrical and spherical meshes. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem24CheckConfigurationErrorsERNSt6vectorINSt6stringEEE">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a9eb13dd1d4a127727e8cb048cfdaefba"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CheckConfigurationErrors</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">string</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">errors</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem24CheckConfigurationErrorsERNSt6vectorINSt6stringEEE" title="Link to this definition"></a><br /></dt>
+<dd><p>Discrete-ordinates rules. See <a class="reference internal" href="classopensn_1_1_l_b_s_problem.html#classopensn_1_1_l_b_s_problem_1a230072b1f97d61d6c2472f0607aff579"><span class="std std-ref">LBSProblem::CheckConfigurationErrors</span></a>. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem9CheckCSDAERNSt6vectorINSt6stringEEE">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a1c6e2e891f34921d18dcd26e6a681a58"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CheckCSDA</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">string</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">errors</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem9CheckCSDAERNSt6vectorINSt6stringEEE" title="Link to this definition"></a><br /></dt>
+<dd><p>CSDA rules; does nothing for problems without CSDA. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem23CheckQuadratureAliasingERNSt6vectorINSt6stringEEE">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1aa4f2d995bc64d306ca43fdc1966eabb2"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CheckQuadratureAliasing</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">string</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">errors</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem23CheckQuadratureAliasingERNSt6vectorINSt6stringEEE" title="Link to this definition"></a><br /></dt>
+<dd><p>Rejects quadratures that alias a large part of the scattering source, unless options.allow_quadrature_aliasing is set. </p>
+</dd></dl>
+
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem27CheckNonStreamingDirectionsERNSt6vectorINSt6stringEEE">
+<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1afb8cfea47b42cf80e571f9ee6333f061"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CheckNonStreamingDirections</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">string</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">errors</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem27CheckNonStreamingDirectionsERNSt6vectorINSt6stringEEE" title="Link to this definition"></a><br /></dt>
+<dd><p>Rejects sigma_t &lt;= 0 where an XY quadrature has a direction with no in-plane component. </p>
+</dd></dl>
+
+</div>
+<div class="breathe-sectiondef docutils container">
 <p class="breathe-sectiondef-title rubric" id="breathe-section-title-sweep-dependency-data">Sweep dependency data</p>
 <dl class="cpp var">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem31quadrature_unq_so_grouping_map_E">
@@ -709,82 +799,6 @@
 <span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a4fcf8824b9140e12a4e3066c58342774"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">shared_ptr</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="classopensn_1_1_field_function_grid_based.html#_CPPv4N6opensn22FieldFunctionGridBasedE" title="opensn::FieldFunctionGridBased"><span class="n"><span class="pre">FieldFunctionGridBased</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CreateAngularFluxFieldFunctionList</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">groups</span></span>, <span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">size_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">angles</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem34CreateAngularFluxFieldFunctionListERKNSt6vectorIjEERKNSt6vectorI6size_tEE" title="Link to this definition"></a><br /></dt>
 <dd><p>Create angular flux field functions for the given groups and angles. </p>
 <p>Angles are indices into the groupset quadrature associated with each group. </p>
-</dd></dl>
-
-</div>
-<div class="breathe-sectiondef docutils container">
-<p class="breathe-sectiondef-title rubric" id="breathe-section-title-construction-and-setup">Construction and setup</p>
-<dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem24DiscreteOrdinatesProblemERK15InputParameters">
-<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1aa150662ee7e5f06bc3ec3cb95c2c17f5"></span><span class="k"><span class="pre">explicit</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">DiscreteOrdinatesProblem</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_input_parameters.html#_CPPv4N6opensn15InputParametersE" title="opensn::InputParameters"><span class="n"><span class="pre">InputParameters</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">params</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem24DiscreteOrdinatesProblemERK15InputParameters" title="Link to this definition"></a><br /></dt>
-<dd><p>Factory-only constructor. </p>
-</dd></dl>
-
-<dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem21SuppliesSourceMomentsEv">
-<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a66cf24460aa6c62809c5f6699eb93037"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">SuppliesSourceMoments</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem21SuppliesSourceMomentsEv" title="Link to this definition"></a><br /></dt>
-<dd><p>The first-collision source of an uncollided flux is passed in the source moments. </p>
-</dd></dl>
-
-<dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem31InitializeSpatialDiscretizationEv">
-<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a8676389d45f3f4e317880519e85de1f9"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">InitializeSpatialDiscretization</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem31InitializeSpatialDiscretizationEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Creates the piecewise-linear discontinuous discretization. </p>
-</dd></dl>
-
-<dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem16BuildRuntimeDataEv">
-<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a55ed2615a2f6488fa4d2e5f7abbafffb"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">BuildRuntimeData</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem16BuildRuntimeDataEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Builds the sweep, acceleration, and solver data once the base runtime data is available. </p>
-</dd></dl>
-
-<dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem21RebuildRuntimeObjectsEv">
-<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a00a031f8bf1d80d2a8df2cd60a0a3b7e"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">RebuildRuntimeObjects</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem21RebuildRuntimeObjectsEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Also rebuilds the angular-flux storage, source function, boundaries, acceleration, and solver schemes. </p>
-<p>Construction-fixed data (discretization, sweep orderings, <a class="reference internal" href="classopensn_1_1_f_l_u_d_s.html#classopensn_1_1_f_l_u_d_s"><span class="std std-ref">FLUDS</span></a>) is kept. </p>
-</dd></dl>
-
-<dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem24InitializeSourceFunctionEv">
-<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a3e346042c09de18ba4bc094522ca1968"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">InitializeSourceFunction</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem24InitializeSourceFunctionEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Sets the source function of the current (steady-state or time-dependent) mode. </p>
-</dd></dl>
-
-<dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn24DiscreteOrdinatesProblem20InitializeBoundariesEv">
-<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a838087294f60b0ecba481e8033001ac5"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">InitializeBoundaries</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn24DiscreteOrdinatesProblem20InitializeBoundariesEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Factory-only constructor. </p>
-</dd></dl>
-
-<dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem25SupportsTimeDependentModeEv">
-<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a5b4e64e70d8ae24bd77c24380865dc5f"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">SupportsTimeDependentMode</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem25SupportsTimeDependentModeEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Returns false if this geometry does not support time-dependent mode. </p>
-</dd></dl>
-
-<dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem13IsCurvilinearEv">
-<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1ab23ec02f1cf04601d2f89d3e37213ca9"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">IsCurvilinear</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem13IsCurvilinearEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Returns true for problem types that discretize the curvilinear angular-derivative terms and therefore accept cylindrical and spherical meshes. </p>
-</dd></dl>
-
-<dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem24CheckConfigurationErrorsERNSt6vectorINSt6stringEEE">
-<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a9eb13dd1d4a127727e8cb048cfdaefba"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CheckConfigurationErrors</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">string</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">errors</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem24CheckConfigurationErrorsERNSt6vectorINSt6stringEEE" title="Link to this definition"></a><br /></dt>
-<dd><p>Discrete-ordinates rules. See <a class="reference internal" href="classopensn_1_1_l_b_s_problem.html#classopensn_1_1_l_b_s_problem_1a230072b1f97d61d6c2472f0607aff579"><span class="std std-ref">LBSProblem::CheckConfigurationErrors</span></a>. </p>
-</dd></dl>
-
-<dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem9CheckCSDAERNSt6vectorINSt6stringEEE">
-<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1a1c6e2e891f34921d18dcd26e6a681a58"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CheckCSDA</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">string</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">errors</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem9CheckCSDAERNSt6vectorINSt6stringEEE" title="Link to this definition"></a><br /></dt>
-<dd><p>CSDA rules; does nothing for problems without CSDA. </p>
-</dd></dl>
-
-<dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4NK6opensn24DiscreteOrdinatesProblem27CheckNonStreamingDirectionsERNSt6vectorINSt6stringEEE">
-<span class="target" id="classopensn_1_1_discrete_ordinates_problem_1afb8cfea47b42cf80e571f9ee6333f061"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CheckNonStreamingDirections</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">string</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">errors</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn24DiscreteOrdinatesProblem27CheckNonStreamingDirectionsERNSt6vectorINSt6stringEEE" title="Link to this definition"></a><br /></dt>
-<dd><p>Rejects sigma_t &lt;= 0 where an XY quadrature has a direction with no in-plane component. </p>
 </dd></dl>
 
 </div>

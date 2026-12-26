@@ -91,7 +91,6 @@
 <span class="cp">#pragma once</span>
 
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/simd/simd.h"</span>
-<span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/simd/simd_allocator.h"</span>
 
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/math/spatial_discretization/finite_element/unit_cell_matrices.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep/angle_aggregation/angle_aggregation.h"</span>
@@ -266,15 +265,13 @@
 <span class="cm">   * Prepares the chunk for a sweep.</span>
 <span class="cm">   * The sweep scheduler calls this before the first angle set of a sweep, after the destination</span>
 <span class="cm">   * flux moments of the groupset are zeroed. A chunk with the mass-weighted source computes it</span>
-<span class="cm">   * here from the current source moments. Otherwise a chunk with compact groupset moments copies</span>
-<span class="cm">   * the groupset's source moments here.</span>
+<span class="cm">   * here from the current source moments.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">BeginSweep</span><span class="p">();</span>
 
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Finishes a sweep of the chunk.</span>
-<span class="cm">   * The sweep scheduler calls this after the last angle set of a sweep. A chunk with compact</span>
-<span class="cm">   * groupset moments copies the groupset's flux moments to the destination here. A chunk with the</span>
+<span class="cm">   * The sweep scheduler calls this after the last angle set of a sweep. A chunk with the</span>
 <span class="cm">   * mass-weighted source releases its storage here.</span>
 <span class="cm">   */</span>
 <span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">EndSweep</span><span class="p">();</span>
@@ -359,16 +356,14 @@
 <span class="w">  </span><span class="p">};</span>
 
 <span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Makes the sweeps of this chunk use contiguous copies of the groupset's moments.</span>
-<span class="cm">   * When `layout` does not store the groupset's moments of a node together, that is, when the</span>
-<span class="cm">   * moment stride of the groupset exceeds its group count, a sweep reads the groupset's source</span>
-<span class="cm">   * moments from, and adds its flux moments to, contiguous copies of the groupset's part of the</span>
-<span class="cm">   * moments. The moments of a node then lie together, so a kernel reads them in fewer memory</span>
-<span class="cm">   * accesses. The copies exist only during a sweep. A chunk enables this only if every kernel it</span>
-<span class="cm">   * runs reads the moments through GetGroupsetMoments(). `layout` is the layout of the</span>
-<span class="cm">   * flux-moment vectors whose groupset block the chunk sweeps.</span>
+<span class="cm">   * Checks that `layout` stores the groupset's moments as GetGroupsetMoments() describes them: the</span>
+<span class="cm">   * moments of a node lie together in the groupset's block, and each has one value per group of the</span>
+<span class="cm">   * groupset. `layout` is the layout of the flux-moment vectors whose groupset block the chunk</span>
+<span class="cm">   * sweeps. Every chunk whose kernels use GetGroupsetMoments() calls it when it is built.</span>
+<span class="cm">   *</span>
+<span class="cm">   * \throw std::logic_error If the layout or the vectors differ from this.</span>
 <span class="cm">   */</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">EnableCompactGroupsetMoments</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">FluxMomentLayout</span><span class="o">&amp;</span><span class="w"> </span><span class="n">layout</span><span class="p">);</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CheckFluxMomentLayout</span><span class="p">(</span><span class="k">const</span><span class="w"> </span><span class="n">FluxMomentLayout</span><span class="o">&amp;</span><span class="w"> </span><span class="n">layout</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Where the current sweep reads the source moments and adds the flux moments, within the</span>
@@ -465,15 +460,6 @@
 <span class="k">private</span><span class="o">:</span>
 <span class="w">  </span><span class="c1">/// See OmitAngularStore().</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">omit_angular_store_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Number of (node, moment) pairs of the moments; zero until EnableCompactGroupsetMoments.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">num_node_moments_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Index of node 0, moment 0 of the groupset's first group in the groupset's block.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">groupset_base_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
-<span class="w">  </span><span class="c1">/// Distance between consecutive moments of one group, from the flux-moment layout.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="kt">size_t</span><span class="w"> </span><span class="n">moment_stride_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">0</span><span class="p">;</span>
-<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">compact_groupset_moments_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="nb">false</span><span class="p">;</span>
-<span class="w">  </span><span class="n">SimdVector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">compact_source_</span><span class="p">;</span>
-<span class="w">  </span><span class="n">SimdVector</span><span class="o">&lt;</span><span class="kt">double</span><span class="o">&gt;</span><span class="w"> </span><span class="n">compact_phi_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Shared storage of the mass-weighted source, or nullptr if the chunk does not use it.</span>
 <span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">shared_ptr</span><span class="o">&lt;</span><span class="n">MassWeightedSourceStorage</span><span class="o">&gt;</span><span class="w"> </span><span class="n">mass_source_storage_</span><span class="p">;</span>
 <span class="w">  </span><span class="c1">/// Number of values of the mass-weighted source of the groupset.</span>

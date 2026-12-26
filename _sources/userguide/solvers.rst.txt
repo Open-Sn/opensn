@@ -480,8 +480,9 @@ At a high level, the steady-state solver:
 
 If the transport solve stops at its iteration limit, the solver logs a warning
 and keeps the unconverged result. :py:meth:`IsConverged` returns whether the
-last :py:meth:`Execute` converged, and :py:meth:`GetNumSweeps` returns the
-cumulative number of sweeps.
+last :py:meth:`Execute` converged. It is ``False`` again after
+:py:meth:`Initialize`. :py:meth:`GetNumSweeps` returns the cumulative number of
+sweeps.
 
 The corresponding balance summary is available from
 :py:meth:`ComputeBalanceTable`.

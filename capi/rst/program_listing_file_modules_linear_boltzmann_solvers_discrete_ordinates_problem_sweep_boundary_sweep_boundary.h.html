@@ -262,6 +262,19 @@
 <span class="w">  </span><span class="p">{</span>
 <span class="w">  </span><span class="p">}</span>
 
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Adds the anisotropic part of the WGDSA correction to every new delayed angular flux of this</span>
+<span class="cm">   * boundary: \f$ -\tfrac{3}{2} \mu J \f$, with \f$J\f$ the current that</span>
+<span class="cm">   * TallyDelayedIncomingCurrent passes for the same `subtract_old` and \f$\mu = |\Omega_n \cdot</span>
+<span class="cm">   * \hat{n}|\f$. Call it after that tally and before any other correction of the new delayed</span>
+<span class="cm">   * fluxes, from which it computes \f$J\f$. No-op for boundaries without lagged incoming fluxes.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">AddCurrentToNewDelayedAngularFlux</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">,</span>
+<span class="w">                                                 </span><span class="k">const</span><span class="w"> </span><span class="n">AngularQuadrature</span><span class="o">&amp;</span><span class="w"> </span><span class="n">quadrature</span><span class="p">,</span>
+<span class="w">                                                 </span><span class="kt">bool</span><span class="w"> </span><span class="n">subtract_old</span><span class="p">)</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">  </span><span class="p">}</span>
+
 <span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="n">Vector3</span><span class="o">*</span><span class="w"> </span><span class="nf">GetNormalForReflection</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="nb">nullptr</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
 <span class="w">  </span><span class="k">virtual</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="nf">GetReflectedMap</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">,</span>

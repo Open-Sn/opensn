@@ -120,12 +120,6 @@
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">SetPostAdvanceCallback</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">nullptr_t</span><span class="p">);</span>
 <span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="nf">GetCurrentTime</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">current_time_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 <span class="w">  </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="nf">GetStep</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">step_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
-<span class="w">  </span><span class="cm">/**</span>
-<span class="cm">   * Return true if a time step was taken since the last Initialize() and the transport solve of</span>
-<span class="cm">   * every such step converged. A step whose solve did not converge makes this false until the next</span>
-<span class="cm">   * Initialize().</span>
-<span class="cm">   */</span>
-<span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">IsConverged</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">converged_</span><span class="p">.</span><span class="n">value_or</span><span class="p">(</span><span class="nb">false</span><span class="p">);</span><span class="w"> </span><span class="p">}</span>
 <span class="w">  </span><span class="n">BalanceTable</span><span class="w"> </span><span class="nf">ComputeBalanceTable</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
 <span class="k">protected</span><span class="o">:</span>
@@ -158,12 +152,10 @@
 <span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Throws on every rank if a failed step, of this or another solver, left the problem's stored</span>
 <span class="cm">   * angular flux mixing two time levels (DiscreteOrdinatesProblem::IsAngularFluxMixed()) on any</span>
-<span class="cm">   * rank, and then marks it on every rank. Collective.</span>
+<span class="cm">   * rank. Before it throws, it marks the angular flux as mixed and this solver as not converged on</span>
+<span class="cm">   * every rank. Collective.</span>
 <span class="cm">   */</span>
-<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CheckAngularFluxValid</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
-
-<span class="w">  </span><span class="c1">/// Unset until a step is taken after Initialize(), then whether every step converged.</span>
-<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">optional</span><span class="o">&lt;</span><span class="kt">bool</span><span class="o">&gt;</span><span class="w"> </span><span class="n">converged_</span><span class="p">;</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CheckAngularFluxValid</span><span class="p">();</span>
 
 <span class="w">  </span><span class="c1">/// Scalar flux and precursors that the last step started from: the state at t^n for the theta</span>
 <span class="w">  </span><span class="c1">/// scheme and the BDF2 starting state (1 + w) y^n - w y^{n-1} for BDF2.</span>

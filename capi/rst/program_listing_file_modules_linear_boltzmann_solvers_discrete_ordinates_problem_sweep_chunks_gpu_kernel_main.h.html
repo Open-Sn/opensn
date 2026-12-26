@@ -105,6 +105,10 @@
 <span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span><span class="o">::</span><span class="nn">gpu_kernel</span>
 <span class="p">{</span>
 
+<span class="c1">/// Cell DOF count that DispatchFixedDOFs passes as a compile-time constant.</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">ndofs</span><span class="o">&gt;</span>
+<span class="k">using</span><span class="w"> </span><span class="n">DOFCount</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">integral_constant</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="p">,</span><span class="w"> </span><span class="n">ndofs</span><span class="o">&gt;</span><span class="p">;</span>
+
 <span class="cm">/**</span>
 <span class="cm"> * Select a compiled fixed-count specialization or return an empty result.</span>
 <span class="cm"> * The counts are those of the standard linear cells: slab (2), triangle (3), quadrilateral and</span>
@@ -112,27 +116,27 @@
 <span class="cm"> * kernels for a range of counts.</span>
 <span class="cm"> *</span>
 <span class="cm"> * \param ndofs Cell DOF count.</span>
-<span class="cm"> * \param select Callable object with a DOF count template parameter.</span>
+<span class="cm"> * \param select Callable object that takes the count as a DOFCount.</span>
 <span class="cm"> * \return Result of select, or a value-initialized result if the count has no specialization.</span>
 <span class="cm"> */</span>
 <span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="k">typename</span><span class="w"> </span><span class="nc">Select</span><span class="o">&gt;</span>
 <span class="k">auto</span>
-<span class="n">DispatchFixedDOFs</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">ndofs</span><span class="p">,</span><span class="w"> </span><span class="n">Select</span><span class="w"> </span><span class="n">select</span><span class="p">)</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="k">decltype</span><span class="p">(</span><span class="n">select</span><span class="p">.</span><span class="k">template</span><span class="w"> </span><span class="k">operator</span><span class="p">()</span><span class="o">&lt;</span><span class="mi">2</span><span class="o">&gt;</span><span class="p">())</span>
+<span class="n">DispatchFixedDOFs</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="w"> </span><span class="n">ndofs</span><span class="p">,</span><span class="w"> </span><span class="n">Select</span><span class="w"> </span><span class="n">select</span><span class="p">)</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="k">decltype</span><span class="p">(</span><span class="n">select</span><span class="p">(</span><span class="n">DOFCount</span><span class="o">&lt;</span><span class="mi">2</span><span class="o">&gt;</span><span class="p">{}))</span>
 <span class="p">{</span>
 <span class="w">  </span><span class="k">switch</span><span class="w"> </span><span class="p">(</span><span class="n">ndofs</span><span class="p">)</span>
 <span class="w">  </span><span class="p">{</span>
 <span class="w">    </span><span class="k">case</span><span class="w"> </span><span class="mi">2</span><span class="p">:</span>
-<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">select</span><span class="p">.</span><span class="k">template</span><span class="w"> </span><span class="k">operator</span><span class="p">()</span><span class="o">&lt;</span><span class="mi">2</span><span class="o">&gt;</span><span class="p">();</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">select</span><span class="p">(</span><span class="n">DOFCount</span><span class="o">&lt;</span><span class="mi">2</span><span class="o">&gt;</span><span class="p">{});</span>
 <span class="w">    </span><span class="k">case</span><span class="w"> </span><span class="mi">3</span><span class="p">:</span>
-<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">select</span><span class="p">.</span><span class="k">template</span><span class="w"> </span><span class="k">operator</span><span class="p">()</span><span class="o">&lt;</span><span class="mi">3</span><span class="o">&gt;</span><span class="p">();</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">select</span><span class="p">(</span><span class="n">DOFCount</span><span class="o">&lt;</span><span class="mi">3</span><span class="o">&gt;</span><span class="p">{});</span>
 <span class="w">    </span><span class="k">case</span><span class="w"> </span><span class="mi">4</span><span class="p">:</span>
-<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">select</span><span class="p">.</span><span class="k">template</span><span class="w"> </span><span class="k">operator</span><span class="p">()</span><span class="o">&lt;</span><span class="mi">4</span><span class="o">&gt;</span><span class="p">();</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">select</span><span class="p">(</span><span class="n">DOFCount</span><span class="o">&lt;</span><span class="mi">4</span><span class="o">&gt;</span><span class="p">{});</span>
 <span class="w">    </span><span class="k">case</span><span class="w"> </span><span class="mi">5</span><span class="p">:</span>
-<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">select</span><span class="p">.</span><span class="k">template</span><span class="w"> </span><span class="k">operator</span><span class="p">()</span><span class="o">&lt;</span><span class="mi">5</span><span class="o">&gt;</span><span class="p">();</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">select</span><span class="p">(</span><span class="n">DOFCount</span><span class="o">&lt;</span><span class="mi">5</span><span class="o">&gt;</span><span class="p">{});</span>
 <span class="w">    </span><span class="k">case</span><span class="w"> </span><span class="mi">6</span><span class="p">:</span>
-<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">select</span><span class="p">.</span><span class="k">template</span><span class="w"> </span><span class="k">operator</span><span class="p">()</span><span class="o">&lt;</span><span class="mi">6</span><span class="o">&gt;</span><span class="p">();</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">select</span><span class="p">(</span><span class="n">DOFCount</span><span class="o">&lt;</span><span class="mi">6</span><span class="o">&gt;</span><span class="p">{});</span>
 <span class="w">    </span><span class="k">case</span><span class="w"> </span><span class="mi">8</span><span class="p">:</span>
-<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">select</span><span class="p">.</span><span class="k">template</span><span class="w"> </span><span class="k">operator</span><span class="p">()</span><span class="o">&lt;</span><span class="mi">8</span><span class="o">&gt;</span><span class="p">();</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="n">select</span><span class="p">(</span><span class="n">DOFCount</span><span class="o">&lt;</span><span class="mi">8</span><span class="o">&gt;</span><span class="p">{});</span>
 <span class="w">    </span><span class="k">default</span><span class="o">:</span>
 <span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="p">{};</span>
 <span class="w">  </span><span class="p">}</span>

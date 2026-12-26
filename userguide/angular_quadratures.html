@@ -604,6 +604,25 @@ abruptly. The triangular and SLDFE sets are not exact for
 are refined. OpenSn checks <span class="math notranslate nohighlight">\(D^T M\)</span> when a quadrature is built and logs a
 warning with the maximum deviation when it exceeds <span class="math notranslate nohighlight">\(10^{-6}\)</span>; increase the
 quadrature resolution or reduce <code class="docutils literal notranslate"><span class="pre">scattering_order</span></code> when that warning appears.</p>
+<p>Aliasing is harmless as long as the cross sections do not scatter in the aliased
+moments. When they do, it misplaces part of the scattering source. For forward-peaked
+scattering the discrete operator can then scatter more than it removes, and the
+iteration diverges. A problem therefore raises an error when a material has a
+group <span class="math notranslate nohighlight">\(g\)</span> and a degree <span class="math notranslate nohighlight">\(\ell\)</span> with</p>
+<div class="math notranslate nohighlight">
+\[\frac{\sum_{g'} a_\ell^{g'} \, |\sigma_{s,\ell}^{g \to g'}|}{\sigma_t^g} &gt; 0.1,\]</div>
+<p>where the sum is over the groups of the problem, and <span class="math notranslate nohighlight">\(a_\ell^{g'}\)</span> is the
+largest deviation of <span class="math notranslate nohighlight">\(D^T M\)</span> from <span class="math notranslate nohighlight">\(I\)</span> among the source moments of
+degree <span class="math notranslate nohighlight">\(\ell\)</span> and the resulting moments of the same or a lower degree, for
+the quadrature of the groupset that contains <span class="math notranslate nohighlight">\(g'\)</span>. In adjoint mode the
+sum contains <span class="math notranslate nohighlight">\(\sigma_{s,\ell}^{g' \to g}\)</span> instead, as the adjoint source
+does. Because no flux moment exceeds the scalar flux, the left
+side bounds the misplaced scattering source per collision. Refine the
+quadrature, reduce <code class="docutils literal notranslate"><span class="pre">scattering_order</span></code>, or use a Galerkin <code class="docutils literal notranslate"><span class="pre">operator_method</span></code>
+when this error appears. To solve with the quadrature anyway, for example in a
+quadrature study, set <code class="docutils literal notranslate"><span class="pre">options={&quot;allow_quadrature_aliasing&quot;:</span> <span class="pre">True}</span></code>. The
+warning of the quadrature remains, and CMFD keeps its own requirement on the
+scalar-flux balance.</p>
 <section id="operator-construction-methods">
 <h3><span class="section-number">6.4.1. </span>Operator construction methods<a class="headerlink" href="#operator-construction-methods" title="Link to this heading"></a></h3>
 <p>Each quadrature constructor accepts <code class="docutils literal notranslate"><span class="pre">operator_method</span></code>:</p>

@@ -117,6 +117,8 @@
 
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="nf">IsConverged</span><span class="p">()</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">converged_</span><span class="p">;</span><span class="w"> </span><span class="p">}</span>
 
+<span class="w">  </span><span class="c1">/// Set up the nonlinear solver. If this throws, the solver holds no PETSc objects and can be set</span>
+<span class="w">  </span><span class="c1">/// up again.</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Setup</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">Solve</span><span class="p">()</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
@@ -150,6 +152,9 @@
 <span class="w">  </span><span class="n">PETScNonLinearSolverOptions</span><span class="w"> </span><span class="n">options_</span><span class="p">;</span>
 
 <span class="k">private</span><span class="o">:</span>
+<span class="w">  </span><span class="c1">/// Destroys the SNES, the operator, and the solution and residual vectors.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="n">DestroySystem</span><span class="p">();</span>
+
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">system_set_</span><span class="p">;</span>
 <span class="w">  </span><span class="kt">bool</span><span class="w"> </span><span class="n">converged_</span><span class="p">;</span>
 <span class="p">};</span>

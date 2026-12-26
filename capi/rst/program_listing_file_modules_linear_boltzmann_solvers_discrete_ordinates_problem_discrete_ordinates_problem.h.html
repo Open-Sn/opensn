@@ -736,6 +736,20 @@
 <span class="w">  </span><span class="c1">/// CSDA rules; does nothing for problems without CSDA.</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CheckCSDA</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">errors</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Largest accepted aliased scattering source per collision (see CheckQuadratureAliasing). Product</span>
+<span class="cm">   * and Lebedev quadratures are either exact for a scattering order or alias it by about half a</span>
+<span class="cm">   * unit moment or more. The error of triangular and SLDFE quadratures falls gradually with</span>
+<span class="cm">   * refinement. The value separates the first kind for scattering that is not nearly isotropic, and</span>
+<span class="cm">   * accepts the second kind once it is moderately refined. It is a choice, not an error bound, so</span>
+<span class="cm">   * the quadrature still warns about any aliasing, and an option accepts more.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">kMaxAliasedScattering</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.1</span><span class="p">;</span>
+
+<span class="w">  </span><span class="c1">/// Rejects quadratures that alias a large part of the scattering source, unless</span>
+<span class="w">  </span><span class="c1">/// options.allow_quadrature_aliasing is set.</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CheckQuadratureAliasing</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">errors</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
 <span class="w">  </span><span class="c1">/// Rejects sigma_t &lt;= 0 where an XY quadrature has a direction with no in-plane component.</span>
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">CheckNonStreamingDirections</span><span class="p">(</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">string</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">errors</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 <span class="w">  </span><span class="cm">/** @} */</span>

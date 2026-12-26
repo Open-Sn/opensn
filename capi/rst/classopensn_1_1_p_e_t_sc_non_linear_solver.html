@@ -95,10 +95,9 @@
 <li><p><code class="docutils literal notranslate"><span class="pre">public</span> <span class="pre">opensn::NonLinearSolver</span></code> (<a class="reference internal" href="classopensn_1_1_non_linear_solver.html#exhale-class-classopensn-1-1-non-linear-solver"><span class="std std-ref">Class NonLinearSolver</span></a>)</p></li>
 </ul>
 </section>
-<section id="derived-types">
-<h3>Derived Types<a class="headerlink" href="#derived-types" title="Link to this heading"></a></h3>
+<section id="derived-type">
+<h3>Derived Type<a class="headerlink" href="#derived-type" title="Link to this heading"></a></h3>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">public</span> <span class="pre">opensn::NLKEigenDiffSolver</span></code> (<a class="reference internal" href="classopensn_1_1_n_l_k_eigen_diff_solver.html#exhale-class-classopensn-1-1-n-l-k-eigen-diff-solver"><span class="std std-ref">Class NLKEigenDiffSolver</span></a>)</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">public</span> <span class="pre">opensn::NLKEigenvalueAGSSolver</span></code> (<a class="reference internal" href="classopensn_1_1_n_l_k_eigenvalue_a_g_s_solver.html#exhale-class-classopensn-1-1-n-l-k-eigenvalue-a-g-s-solver"><span class="std std-ref">Class NLKEigenvalueAGSSolver</span></a>)</p></li>
 </ul>
 </section>
@@ -109,7 +108,7 @@
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn20PETScNonLinearSolverE">
 <span class="target" id="classopensn_1_1_p_e_t_sc_non_linear_solver"></span><span class="k"><span class="pre">class</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">PETScNonLinearSolver</span></span></span><span class="w"> </span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="k"><span class="pre">public</span></span><span class="w"> </span><span class="n"><span class="pre">opensn</span></span><span class="p"><span class="pre">::</span></span><a class="reference internal" href="classopensn_1_1_non_linear_solver.html#_CPPv4N6opensn15NonLinearSolverE" title="opensn::NonLinearSolver"><span class="n"><span class="pre">NonLinearSolver</span></span></a><a class="headerlink" href="#_CPPv4N6opensn20PETScNonLinearSolverE" title="Link to this definition"></a><br /></dt>
 <dd><p>Implementation of a PETSc non-linear solver. </p>
-<p>Subclassed by <a class="reference internal" href="classopensn_1_1_n_l_k_eigen_diff_solver.html#classopensn_1_1_n_l_k_eigen_diff_solver"><span class="std std-ref">opensn::NLKEigenDiffSolver</span></a>, <a class="reference internal" href="classopensn_1_1_n_l_k_eigenvalue_a_g_s_solver.html#classopensn_1_1_n_l_k_eigenvalue_a_g_s_solver"><span class="std std-ref">opensn::NLKEigenvalueAGSSolver</span></a></p>
+<p>Subclassed by <a class="reference internal" href="classopensn_1_1_n_l_k_eigenvalue_a_g_s_solver.html#classopensn_1_1_n_l_k_eigenvalue_a_g_s_solver"><span class="std std-ref">opensn::NLKEigenvalueAGSSolver</span></a></p>
 <div class="breathe-sectiondef docutils container">
 <p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-functions">Public Functions</p>
 <dl class="cpp function">
@@ -140,7 +139,9 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn20PETScNonLinearSolver5SetupEv">
 <span class="target" id="classopensn_1_1_p_e_t_sc_non_linear_solver_1a7b04de183ffc859de226795846ace2e4"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">Setup</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">override</span></span><a class="headerlink" href="#_CPPv4N6opensn20PETScNonLinearSolver5SetupEv" title="Link to this definition"></a><br /></dt>
-<dd></dd></dl>
+<dd><p>Set up the nonlinear solver. </p>
+<p>If this throws, the solver holds no PETSc objects and can be set up again. </p>
+</dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn20PETScNonLinearSolver5SolveEv">

@@ -255,7 +255,8 @@ the across-groupset iteration, otherwise the within-group solve of the single gr
 first pass of a problem with annihilation never converges its lagged annihilation source, so
 with <code class="docutils literal notranslate"><span class="pre">max_ags_iterations</span> <span class="pre">=</span> <span class="pre">1</span></code> this returns False. Returns False if the iteration limit was
 reached or the solve failed, if the solve applied no convergence test (a single sweep,
-<code class="docutils literal notranslate"><span class="pre">petsc_richardson</span></code> with <code class="docutils literal notranslate"><span class="pre">l_max_its</span> <span class="pre">=</span> <span class="pre">1</span></code>), and before the first <a class="reference internal" href="#pyopensn.solver.SteadyStateSourceSolver.Execute" title="pyopensn.solver.SteadyStateSourceSolver.Execute"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Execute()</span></code></a>.</p>
+<code class="docutils literal notranslate"><span class="pre">petsc_richardson</span></code> with <code class="docutils literal notranslate"><span class="pre">l_max_its</span> <span class="pre">=</span> <span class="pre">1</span></code>), if the solve raised an exception, and before
+the first <a class="reference internal" href="#pyopensn.solver.SteadyStateSourceSolver.Execute" title="pyopensn.solver.SteadyStateSourceSolver.Execute"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Execute()</span></code></a> after <a class="reference internal" href="#pyopensn.solver.SteadyStateSourceSolver.Initialize" title="pyopensn.solver.SteadyStateSourceSolver.Initialize"><code class="xref py py-meth docutils literal notranslate"><span class="pre">Initialize()</span></code></a>.</p>
 </dd></dl>
 
 <dl class="py method">

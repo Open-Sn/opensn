@@ -15,10 +15,9 @@ Base Type
 - ``public opensn::NonLinearSolver`` (:ref:`exhale_class_classopensn_1_1_non_linear_solver`)
 
 
-Derived Types
-*************
+Derived Type
+************
 
-- ``public opensn::NLKEigenDiffSolver`` (:ref:`exhale_class_classopensn_1_1_n_l_k_eigen_diff_solver`)
 - ``public opensn::NLKEigenvalueAGSSolver`` (:ref:`exhale_class_classopensn_1_1_n_l_k_eigenvalue_a_g_s_solver`)
 
 

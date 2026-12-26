@@ -1546,6 +1546,11 @@ factorization does not. Set both its Krylov method and its preconditioner with t
 <code class="docutils literal notranslate"><span class="pre">petsc_options</span></code> of <a class="reference internal" href="pyopensn.solver.CMFDAcceleration.html#pyopensn.solver.CMFDAcceleration" title="pyopensn.solver.CMFDAcceleration"><code class="xref py py-class docutils literal notranslate"><span class="pre">pyopensn.solver.CMFDAcceleration</span></code></a>, for example
 <code class="docutils literal notranslate"><span class="pre">&quot;-ksp_type</span> <span class="pre">fgmres</span> <span class="pre">-pc_type</span> <span class="pre">asm&quot;</span></code>. Setting only the Krylov method keeps the
 SuperLU_DIST factorization as its preconditioner.</p></li>
+<li><p>allow_quadrature_aliasing: bool, default=False
+Accept an angular quadrature that aliases a large part of the anisotropic scattering
+source. By default the problem raises <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> when the aliased part can exceed
+0.1 per collision in a group: the solution can then be wrong and the iteration can
+diverge. The angular quadrature section of the user guide defines the aliasing.</p></li>
 <li><p>csda_enabled: bool, default=False
 Enable CSDA charged-particle transport for CEPXS data loaded with
 <code class="docutils literal notranslate"><span class="pre">csda_format=True</span></code>. CSDA is not supported for this curvilinear

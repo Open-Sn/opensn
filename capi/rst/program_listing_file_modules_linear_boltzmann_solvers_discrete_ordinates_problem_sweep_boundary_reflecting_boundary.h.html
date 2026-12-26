@@ -213,6 +213,17 @@
 <span class="w">                                   </span><span class="kt">bool</span><span class="w"> </span><span class="n">subtract_old</span><span class="p">,</span>
 <span class="w">                                   </span><span class="k">const</span><span class="w"> </span><span class="n">DelayedCurrentTally</span><span class="o">&amp;</span><span class="w"> </span><span class="n">tally</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
 
+<span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * WGDSA imposes D n.grad(delta phi) = J on this boundary. The P1 flux of its correction that</span>
+<span class="cm">   * leaves the domain, which the boundary reflects into its lagged incoming flux, is then</span>
+<span class="cm">   * delta phi - 3 mu J, while CorrectNewDelayedAngularFlux adds delta phi. P1 overestimates the</span>
+<span class="cm">   * anisotropy of errors that vary along the boundary within a mean free path, so half of the term</span>
+<span class="cm">   * is added.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">AddCurrentToNewDelayedAngularFlux</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">,</span>
+<span class="w">                                         </span><span class="k">const</span><span class="w"> </span><span class="n">AngularQuadrature</span><span class="o">&amp;</span><span class="w"> </span><span class="n">quadrature</span><span class="p">,</span>
+<span class="w">                                         </span><span class="kt">bool</span><span class="w"> </span><span class="n">subtract_old</span><span class="p">)</span><span class="w"> </span><span class="k">override</span><span class="p">;</span>
+
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">GetReflectedMap</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">,</span>
 <span class="w">                       </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">std</span><span class="o">::</span><span class="kt">uint32_t</span><span class="o">&gt;&gt;&amp;</span><span class="w"> </span><span class="n">reflected_maps</span><span class="p">)</span><span class="w"> </span><span class="k">override</span>
 <span class="w">  </span><span class="p">{</span>
@@ -318,6 +329,26 @@
 <span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="n">AddToNewDelayedValues</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">,</span>
 <span class="w">                             </span><span class="k">const</span><span class="w"> </span><span class="n">DelayedFluxCorrection</span><span class="o">&amp;</span><span class="w"> </span><span class="n">correction</span><span class="p">,</span>
 <span class="w">                             </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">offset</span><span class="p">);</span>
+
+<span class="w">  </span><span class="c1">/// An incoming direction of the quadrature. It shares the delayed-flux slot of its mirror image,</span>
+<span class="w">  </span><span class="c1">/// whose outgoing flux the next sweep reads as its incoming flux.</span>
+<span class="w">  </span><span class="k">struct</span><span class="w"> </span><span class="nc">IncomingSlot</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">slot</span><span class="p">;</span>
+<span class="w">    </span><span class="c1">/// |Omega_n . n|</span>
+<span class="w">    </span><span class="kt">double</span><span class="w"> </span><span class="n">mu</span><span class="p">;</span>
+<span class="w">    </span><span class="kt">double</span><span class="w"> </span><span class="n">weight</span><span class="p">;</span>
+<span class="w">  </span><span class="p">};</span>
+
+<span class="w">  </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">IncomingSlot</span><span class="o">&gt;</span><span class="w"> </span><span class="n">GetIncomingSlots</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">,</span>
+<span class="w">                                             </span><span class="k">const</span><span class="w"> </span><span class="n">AngularQuadrature</span><span class="o">&amp;</span><span class="w"> </span><span class="n">quadrature</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
+
+<span class="w">  </span><span class="c1">/// Inward partial current of the delayed fluxes at a face node. See TallyDelayedIncomingCurrent.</span>
+<span class="w">  </span><span class="kt">double</span><span class="w"> </span><span class="nf">ComputeDelayedCurrent</span><span class="p">(</span><span class="kt">int</span><span class="w"> </span><span class="n">groupset_id</span><span class="p">,</span>
+<span class="w">                               </span><span class="k">const</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">vector</span><span class="o">&lt;</span><span class="n">IncomingSlot</span><span class="o">&gt;&amp;</span><span class="w"> </span><span class="n">incoming</span><span class="p">,</span>
+<span class="w">                               </span><span class="n">std</span><span class="o">::</span><span class="kt">uint64_t</span><span class="w"> </span><span class="n">facenode_idx</span><span class="p">,</span>
+<span class="w">                               </span><span class="kt">unsigned</span><span class="w"> </span><span class="kt">int</span><span class="w"> </span><span class="n">group_idx</span><span class="p">,</span>
+<span class="w">                               </span><span class="kt">bool</span><span class="w"> </span><span class="n">subtract_old</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
 <span class="w">  </span><span class="k">static</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="kt">double</span><span class="w"> </span><span class="n">epsilon_</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">1.0e-8</span><span class="p">;</span>
 <span class="p">};</span>

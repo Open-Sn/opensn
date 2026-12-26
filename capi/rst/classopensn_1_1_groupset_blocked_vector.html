@@ -107,7 +107,7 @@
 <p>Block(b) returns the current storage of block b. That is the owned storage, unless a <a class="reference internal" href="classopensn_1_1_groupset_blocked_vector_1_1_scoped_block_override.html#classopensn_1_1_groupset_blocked_vector_1_1_scoped_block_override"><span class="std std-ref">ScopedBlockOverride</span></a> redirects the block to other memory of the same size for the guard’s lifetime, for example to let a transport sweep write directly into a solver’s vector. Code that can run while a block is redirected must fetch the block with Block when it uses it and must not keep the span across calls. A read-only override makes the mutable Block throw, so code that only reads a block must use the const overload.</p>
 <p>Whole-vector access (Data, Fill, Scale, Assign) requires that no block is redirected and throws std::logic_error otherwise, so it cannot silently read or write stale owned storage.</p>
 <p>The buffer can also hold a tail: spare entries directly after the last block, which a solver can use to extend the last block’s storage with unknowns that are not flux moments (see ReserveTail and OwnedBlockWithTail). The tail is not part of the vector: Size, Empty, Data, Fill, Scale and Assign cover the blocks and the pad entries between them only.</p>
-<p>Fill, Scale and Assign keep the buffer address. Only Resize and ReserveTail can reallocate the buffer, and they then increment GetGeneration, so holders of pointers into the owned storage can detect that they are stale.</p>
+<p>Fill, Scale and Assign keep the buffer address. Only Resize and ReserveTail can reallocate the buffer, and each call increments GetGeneration, so holders of pointers into the owned storage can detect that they are stale.</p>
 <p>Installing and releasing overrides is not thread safe: do it outside threaded regions. </p>
 <div class="breathe-sectiondef docutils container">
 <p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-functions">Public Functions</p>
@@ -160,7 +160,7 @@
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn21GroupsetBlockedVector6ResizeERKNSt6vectorINSt6size_tEEE">
 <span class="target" id="classopensn_1_1_groupset_blocked_vector_1a0a214c14964ab780003ef00f46c0fb97"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">Resize</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">block_sizes</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn21GroupsetBlockedVector6ResizeERKNSt6vectorINSt6size_tEEE" title="Link to this definition"></a><br /></dt>
 <dd><p>Resize the blocks and zero the storage. </p>
-<p>Use the offsets from <a class="reference internal" href="classopensn_1_1_flux_moment_layout.html#classopensn_1_1_flux_moment_layout_1a385bed8365d05ae13fcf967ba445ab41"><span class="std std-ref">FluxMomentLayout::ComputeBlockOffsets</span></a> and retain the tail capacity. Zero the block entries, padding, and tail. The generation changes when the layout or address changes.</p>
+<p>Use the offsets from <a class="reference internal" href="classopensn_1_1_flux_moment_layout.html#classopensn_1_1_flux_moment_layout_1a385bed8365d05ae13fcf967ba445ab41"><span class="std std-ref">FluxMomentLayout::ComputeBlockOffsets</span></a> and retain the tail capacity. Zero the block entries, padding, and tail. The generation changes.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>block_sizes</strong> – New entry count of each groupset block. </p>
@@ -178,7 +178,7 @@
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn21GroupsetBlockedVector11ReserveTailENSt6size_tE">
 <span class="target" id="classopensn_1_1_groupset_blocked_vector_1a025f1683330ad84a811187ec3560a464"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">ReserveTail</span></span></span><span class="sig-paren">(</span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">size_t</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">num_entries</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn21GroupsetBlockedVector11ReserveTailENSt6size_tE" title="Link to this definition"></a><br /></dt>
 <dd><p>Ensures that at least <code class="docutils literal notranslate"><span class="pre">num_entries</span></code> owned entries follow the last block. </p>
-<p>When the capacity grows, the buffer is reallocated with the block contents kept and the whole tail zero, and the generation changes; otherwise nothing changes. Throws std::logic_error while a block is redirected. </p>
+<p>When the capacity grows, the buffer is reallocated with the block contents kept and the whole tail zero. Otherwise the buffer does not change. The generation changes in both cases. Throws std::logic_error while a block is redirected. </p>
 </dd></dl>
 
 <dl class="cpp function">
@@ -227,7 +227,8 @@
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn21GroupsetBlockedVector13GetGenerationEv">
 <span class="target" id="classopensn_1_1_groupset_blocked_vector_1a834287669bc482d69ea615cff90796ff"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">uint64_t</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetGeneration</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn21GroupsetBlockedVector13GetGenerationEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Changes whenever Resize changes the block sizes or Resize or ReserveTail reallocates the buffer. </p>
+<dd><p>Counts the calls of Resize and ReserveTail, the only functions that can reallocate the buffer. </p>
+<p>It counts calls rather than reallocations because a reallocation is local to a rank: only the ranks whose tail must grow reallocate. When every rank makes the same calls, as for the flux vectors of a problem, the generation is the same on every rank. A solver can then compare it without communication before it rebuilds distributed objects that view the storage. </p>
 </dd></dl>
 
 <dl class="cpp function">

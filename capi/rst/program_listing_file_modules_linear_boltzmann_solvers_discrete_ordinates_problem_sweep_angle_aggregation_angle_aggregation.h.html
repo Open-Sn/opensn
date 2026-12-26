@@ -298,6 +298,13 @@
 <span class="w">                                   </span><span class="k">const</span><span class="w"> </span><span class="n">FLUDS</span><span class="o">::</span><span class="n">DelayedCurrentTally</span><span class="o">&amp;</span><span class="w"> </span><span class="n">tally</span><span class="p">)</span><span class="w"> </span><span class="k">const</span><span class="p">;</span>
 
 <span class="w">  </span><span class="cm">/**</span>
+<span class="cm">   * Adds the anisotropic part of the WGDSA correction to the new lagged fluxes of the opposing</span>
+<span class="cm">   * reflecting boundaries (SweepBoundary::AddCurrentToNewDelayedAngularFlux). Call it before</span>
+<span class="cm">   * CorrectNewDelayedAngularFlux. Not collective.</span>
+<span class="cm">   */</span>
+<span class="w">  </span><span class="kt">void</span><span class="w"> </span><span class="nf">AddCurrentToNewDelayedBoundaryFlux</span><span class="p">(</span><span class="kt">bool</span><span class="w"> </span><span class="n">subtract_old</span><span class="p">);</span>
+
+<span class="w">  </span><span class="cm">/**</span>
 <span class="cm">   * Returns a vector laid out like GetNewDelayedAngularDOFsAsSTLVector() that holds, for every</span>
 <span class="cm">   * delayed angular flux and CSDA energy slope, the nodal value at the face node of the cell that</span>
 <span class="cm">   * reads it, for its group. Not collective. The delayed angular fluxes are unchanged on return.</span>

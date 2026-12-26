@@ -58,6 +58,8 @@ Classes
 
 - :ref:`exhale_struct_structopensn_1_1_reflecting_boundary_1_1_extra_data`
 
+- :ref:`exhale_struct_structopensn_1_1_reflecting_boundary_1_1_incoming_slot`
+
 - :ref:`exhale_struct_structopensn_1_1_reflecting_boundary_1_1_stride`
 
 - :ref:`exhale_class_classopensn_1_1_reflecting_boundary`

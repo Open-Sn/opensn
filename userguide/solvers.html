@@ -611,8 +611,9 @@ degree <span class="math notranslate nohighlight">\(\ell\)</span> by <span class
 </ol>
 <p>If the transport solve stops at its iteration limit, the solver logs a warning
 and keeps the unconverged result. <code class="xref py py-meth docutils literal notranslate"><span class="pre">IsConverged()</span></code> returns whether the
-last <code class="xref py py-meth docutils literal notranslate"><span class="pre">Execute()</span></code> converged, and <code class="xref py py-meth docutils literal notranslate"><span class="pre">GetNumSweeps()</span></code> returns the
-cumulative number of sweeps.</p>
+last <code class="xref py py-meth docutils literal notranslate"><span class="pre">Execute()</span></code> converged. It is <code class="docutils literal notranslate"><span class="pre">False</span></code> again after
+<code class="xref py py-meth docutils literal notranslate"><span class="pre">Initialize()</span></code>. <code class="xref py py-meth docutils literal notranslate"><span class="pre">GetNumSweeps()</span></code> returns the cumulative number of
+sweeps.</p>
 <p>The corresponding balance summary is available from
 <code class="xref py py-meth docutils literal notranslate"><span class="pre">ComputeBalanceTable()</span></code>.</p>
 <p>When CSDA is enabled, the balance table replaces <code class="docutils literal notranslate"><span class="pre">balance</span></code> with

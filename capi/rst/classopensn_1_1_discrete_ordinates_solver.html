@@ -121,6 +121,13 @@
 <dd><p>Return the cumulative number of transport sweeps applied by all WGS solvers of the problem. </p>
 </dd></dl>
 
+<dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn23DiscreteOrdinatesSolver11IsConvergedEv">
+<span class="target" id="classopensn_1_1_discrete_ordinates_solver_1abcb7fe13a11d182360a2dc17fffaf458"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">bool</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">IsConverged</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn23DiscreteOrdinatesSolver11IsConvergedEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Returns whether the solution of this solver since the last <a class="reference internal" href="classopensn_1_1_solver.html#classopensn_1_1_solver_1a52e2995d6ed81007a92745d34cb3c2e9"><span class="std std-ref">Initialize()</span></a> is converged. </p>
+<p>For the steady-state and k-eigenvalue solvers it describes the last <a class="reference internal" href="classopensn_1_1_solver.html#classopensn_1_1_solver_1abc2b51f52e99085df8c0382476eb5ce4"><span class="std std-ref">Execute()</span></a>. For the transient solver it is true if every time step since <a class="reference internal" href="classopensn_1_1_solver.html#classopensn_1_1_solver_1a52e2995d6ed81007a92745d34cb3c2e9"><span class="std std-ref">Initialize()</span></a> converged. It is false when there has been no such solve, and after a solve that threw. It is also false after the transient solver refuses to step because an earlier failed step left the angular flux invalid. The value is the same on every rank. </p>
+</dd></dl>
+
 </div>
 <div class="breathe-sectiondef docutils container">
 <p class="breathe-sectiondef-title rubric" id="breathe-section-title-public-static-functions">Public Static Functions</p>
@@ -208,6 +215,13 @@
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn23DiscreteOrdinatesSolver11do_problem_E">
 <span class="target" id="classopensn_1_1_discrete_ordinates_solver_1afea6ce98df806048f5f5b4d0ff1917ae"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">shared_ptr</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="classopensn_1_1_discrete_ordinates_problem.html#_CPPv4N6opensn24DiscreteOrdinatesProblemE" title="opensn::DiscreteOrdinatesProblem"><span class="n"><span class="pre">DiscreteOrdinatesProblem</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">do_problem_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn23DiscreteOrdinatesSolver11do_problem_E" title="Link to this definition"></a><br /></dt>
 <dd></dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn23DiscreteOrdinatesSolver10converged_E">
+<span class="target" id="classopensn_1_1_discrete_ordinates_solver_1af4e24f3b40426b33124cf216f62be1ed"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">optional</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">bool</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">converged_</span></span></span><a class="headerlink" href="#_CPPv4N6opensn23DiscreteOrdinatesSolver10converged_E" title="Link to this definition"></a><br /></dt>
+<dd><p>Result of the convergence test that <a class="reference internal" href="#classopensn_1_1_discrete_ordinates_solver_1abcb7fe13a11d182360a2dc17fffaf458"><span class="std std-ref">IsConverged()</span></a> reports, or unset without one. </p>
+<p>Every solver unsets it when it initializes. A solver whose <a class="reference internal" href="classopensn_1_1_solver.html#classopensn_1_1_solver_1abc2b51f52e99085df8c0382476eb5ce4"><span class="std std-ref">Execute()</span></a> is one solve also unsets it when that starts, before anything that can throw. </p>
+</dd></dl>
 
 </div>
 <div class="breathe-sectiondef docutils container">

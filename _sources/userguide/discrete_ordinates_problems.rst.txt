@@ -290,6 +290,7 @@ The most important options for everyday use are:
 * ``adjoint``
 * ``save_angular_flux``
 * ``deterministic_sweeps``
+* ``allow_quadrature_aliasing``
 * ``verbose_inner_iterations``
 * ``verbose_outer_iterations``
 * ``verbose_ags_iterations``

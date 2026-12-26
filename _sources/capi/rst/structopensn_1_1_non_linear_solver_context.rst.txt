@@ -9,11 +9,10 @@ Struct NonLinearSolverContext
 Inheritance Relationships
 -------------------------
 
-Derived Types
-*************
+Derived Type
+************
 
 - ``public opensn::NLKEigenAGSContext`` (:ref:`exhale_struct_structopensn_1_1_n_l_k_eigen_a_g_s_context`)
-- ``public opensn::NLKEigenDiffContext`` (:ref:`exhale_struct_structopensn_1_1_n_l_k_eigen_diff_context`)
 
 
 Struct Documentation

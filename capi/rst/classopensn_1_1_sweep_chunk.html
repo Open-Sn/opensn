@@ -278,14 +278,14 @@
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn10SweepChunk10BeginSweepEv">
 <span class="target" id="classopensn_1_1_sweep_chunk_1a532cd6dc5a5a09543767a550d932726c"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">BeginSweep</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn10SweepChunk10BeginSweepEv" title="Link to this definition"></a><br /></dt>
 <dd><p>Prepares the chunk for a sweep. </p>
-<p>The sweep scheduler calls this before the first angle set of a sweep, after the destination flux moments of the groupset are zeroed. A chunk with the mass-weighted source computes it here from the current source moments. Otherwise a chunk with compact groupset moments copies the groupset’s source moments here. </p>
+<p>The sweep scheduler calls this before the first angle set of a sweep, after the destination flux moments of the groupset are zeroed. A chunk with the mass-weighted source computes it here from the current source moments. </p>
 </dd></dl>
 
 <dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn10SweepChunk8EndSweepEv">
 <span class="target" id="classopensn_1_1_sweep_chunk_1af180a78ae99ed25d8ac502167994d212"></span><span class="k"><span class="pre">virtual</span></span><span class="w"> </span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">EndSweep</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn10SweepChunk8EndSweepEv" title="Link to this definition"></a><br /></dt>
 <dd><p>Finishes a sweep of the chunk. </p>
-<p>The sweep scheduler calls this after the last angle set of a sweep. A chunk with compact groupset moments copies the groupset’s flux moments to the destination here. A chunk with the mass-weighted source releases its storage here. </p>
+<p>The sweep scheduler calls this after the last angle set of a sweep. A chunk with the mass-weighted source releases its storage here. </p>
 </dd></dl>
 
 <dl class="cpp function">
@@ -313,10 +313,15 @@
 <div class="breathe-sectiondef docutils container">
 <p class="breathe-sectiondef-title rubric" id="breathe-section-title-protected-functions">Protected Functions</p>
 <dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4N6opensn10SweepChunk28EnableCompactGroupsetMomentsERK16FluxMomentLayout">
-<span class="target" id="classopensn_1_1_sweep_chunk_1a8bd776d397c2e6e24a1e6de28f09abd0"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">EnableCompactGroupsetMoments</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_flux_moment_layout.html#_CPPv4N6opensn16FluxMomentLayoutE" title="opensn::FluxMomentLayout"><span class="n"><span class="pre">FluxMomentLayout</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">layout</span></span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn10SweepChunk28EnableCompactGroupsetMomentsERK16FluxMomentLayout" title="Link to this definition"></a><br /></dt>
-<dd><p>Makes the sweeps of this chunk use contiguous copies of the groupset’s moments. </p>
-<p>When <code class="docutils literal notranslate"><span class="pre">layout</span></code> does not store the groupset’s moments of a node together, that is, when the moment stride of the groupset exceeds its group count, a sweep reads the groupset’s source moments from, and adds its flux moments to, contiguous copies of the groupset’s part of the moments. The moments of a node then lie together, so a kernel reads them in fewer memory accesses. The copies exist only during a sweep. A chunk enables this only if every kernel it runs reads the moments through <a class="reference internal" href="#classopensn_1_1_sweep_chunk_1ab8ba20f277fa67635c3f98502ad3024a"><span class="std std-ref">GetGroupsetMoments()</span></a>. <code class="docutils literal notranslate"><span class="pre">layout</span></code> is the layout of the flux-moment vectors whose groupset block the chunk sweeps. </p>
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn10SweepChunk21CheckFluxMomentLayoutERK16FluxMomentLayout">
+<span class="target" id="classopensn_1_1_sweep_chunk_1a72617284cdd366bf02ba1968a1da3156"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CheckFluxMomentLayout</span></span></span><span class="sig-paren">(</span><span class="k"><span class="pre">const</span></span><span class="w"> </span><a class="reference internal" href="classopensn_1_1_flux_moment_layout.html#_CPPv4N6opensn16FluxMomentLayoutE" title="opensn::FluxMomentLayout"><span class="n"><span class="pre">FluxMomentLayout</span></span></a><span class="w"> </span><span class="p"><span class="pre">&amp;</span></span><span class="n sig-param"><span class="pre">layout</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn10SweepChunk21CheckFluxMomentLayoutERK16FluxMomentLayout" title="Link to this definition"></a><br /></dt>
+<dd><p>Checks that <code class="docutils literal notranslate"><span class="pre">layout</span></code> stores the groupset’s moments as <a class="reference internal" href="#classopensn_1_1_sweep_chunk_1ab8ba20f277fa67635c3f98502ad3024a"><span class="std std-ref">GetGroupsetMoments()</span></a> describes them: the moments of a node lie together in the groupset’s block, and each has one value per group of the groupset. </p>
+<p><code class="docutils literal notranslate"><span class="pre">layout</span></code> is the layout of the flux-moment vectors whose groupset block the chunk sweeps. Every chunk whose kernels use <a class="reference internal" href="#classopensn_1_1_sweep_chunk_1ab8ba20f277fa67635c3f98502ad3024a"><span class="std std-ref">GetGroupsetMoments()</span></a> calls it when it is built.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Throws<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span><span class="cpp-expr sig sig-inline cpp"><span class="n">std</span><span class="p">::</span><span class="n">logic_error</span></span></span> – If the layout or the vectors differ from this. </p>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="cpp function">

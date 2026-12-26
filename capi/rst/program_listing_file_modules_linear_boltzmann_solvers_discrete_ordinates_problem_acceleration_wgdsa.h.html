@@ -139,6 +139,10 @@
 <span class="cm">   * lagged flux: the face source J of the change of that flux. The CSDA energy slopes of the lagged</span>
 <span class="cm">   * fluxes add no residual.</span>
 <span class="cm">   *</span>
+<span class="cm">   * The new lagged fluxes of such a reflecting boundary also receive -3/2 mu J, the anisotropic</span>
+<span class="cm">   * part of their correction. The caller adds the isotropic part afterwards, with</span>
+<span class="cm">   * ApplyDSACorrectionToDelayedAngularFlux.</span>
+<span class="cm">   *</span>
 <span class="cm">   * In a CSDA groupset with charged-particle groups, the diffusion operator of each group also</span>
 <span class="cm">   * removes S_g/dE_g, and the groups are solved in energy order. The source of each group is the</span>
 <span class="cm">   * scattering residual of all groupset groups plus the in-groupset scattering and CSDA</span>

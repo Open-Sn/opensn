@@ -27,9 +27,6 @@ Program Listing for File steady_state_solver.h
    public:
      explicit SteadyStateSourceSolver(const InputParameters& params);
    
-     /// Return true if the transport solve of the last Execute() converged.
-     bool IsConverged() const { return converged_; }
-   
      BalanceTable ComputeBalanceTable() const;
    
    protected:
@@ -38,8 +35,6 @@ Program Listing for File steady_state_solver.h
      void ExecuteSolver() override;
    
    private:
-     bool converged_ = false;
-   
    public:
      static InputParameters GetInputParameters();
    

@@ -76,8 +76,6 @@ Included By
 
 - :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_curvilinear_problem_discrete_ordinates_curvilinear_problem.h`
 
-- :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_acceleration_nl_keigen_acc_context.h`
-
 - :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_iterative_methods_sweep_wgs_context.h`
 
 - :ref:`file_modules_linear_boltzmann_solvers_discrete_ordinates_problem_solvers_nl_keigen_solver.h`

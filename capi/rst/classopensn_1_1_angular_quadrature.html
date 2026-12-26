@@ -189,6 +189,13 @@
 </dd></dl>
 
 <dl class="cpp function">
+<dt class="sig sig-object cpp" id="_CPPv4NK6opensn17AngularQuadrature14MomentAliasingEj">
+<span class="target" id="classopensn_1_1_angular_quadrature_1af5af0bbb16f0e73e3a9ed822b4cb518a"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">double</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">MomentAliasing</span></span></span><span class="sig-paren">(</span><span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="n sig-param"><span class="pre">ell</span></span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn17AngularQuadrature14MomentAliasingEj" title="Link to this definition"></a><br /></dt>
+<dd><p>Largest |(D^T M - I)_{ij}| over the moments j of degree <code class="docutils literal notranslate"><span class="pre">ell</span></code> and the moments i of at most that degree. </p>
+<p>The discrete source built from a source moment j has the moments (D^T M)_{ij} instead of only moment j, so this is the largest error that a unit source moment of degree <code class="docutils literal notranslate"><span class="pre">ell</span></code> makes in a moment of its own or a lower degree. Moments i of higher degree are left out because they matter only if the source has that degree, and its column then shows the same error: the standard operators satisfy (2 ell_i + 1) (D^T M)_{ij} = (2 ell_j + 1) (D^T M)_{ji}. The value for a degree therefore does not depend on the scattering order of the quadrature. It is zero to rounding when the quadrature is exact, zero for Galerkin quadratures, and zero for a degree the quadrature does not have. </p>
+</dd></dl>
+
+<dl class="cpp function">
 <dt class="sig sig-object cpp" id="_CPPv4NK6opensn17AngularQuadrature12GetDimensionEv">
 <span class="target" id="classopensn_1_1_angular_quadrature_1a9d1974b2bb05c9737d48744b62ad063e"></span><span class="k"><span class="pre">inline</span></span><span class="w"> </span><span class="kt"><span class="pre">unsigned</span></span><span class="w"> </span><span class="kt"><span class="pre">int</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">GetDimension</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn17AngularQuadrature12GetDimensionEv" title="Link to this definition"></a><br /></dt>
 <dd></dd></dl>
@@ -311,10 +318,10 @@
 </dd></dl>
 
 <dl class="cpp function">
-<dt class="sig sig-object cpp" id="_CPPv4NK6opensn17AngularQuadrature30CheckMomentOperatorConsistencyEv">
-<span class="target" id="classopensn_1_1_angular_quadrature_1a2c871972c8783f21dafe3f281e994ba5"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CheckMomentOperatorConsistency</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><span class="w"> </span><span class="k"><span class="pre">const</span></span><a class="headerlink" href="#_CPPv4NK6opensn17AngularQuadrature30CheckMomentOperatorConsistencyEv" title="Link to this definition"></a><br /></dt>
-<dd><p>Warns if the standard D2M and M2D operators are not inverse on the moment space. </p>
-<p>Does nothing for Galerkin construction or until both operators are built for the current moments. </p>
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn17AngularQuadrature30CheckMomentOperatorConsistencyEv">
+<span class="target" id="classopensn_1_1_angular_quadrature_1ac8a330343ce666d1331adcefbecbce24"></span><span class="kt"><span class="pre">void</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">CheckMomentOperatorConsistency</span></span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#_CPPv4N6opensn17AngularQuadrature30CheckMomentOperatorConsistencyEv" title="Link to this definition"></a><br /></dt>
+<dd><p>Computes <a class="reference internal" href="#classopensn_1_1_angular_quadrature_1af5af0bbb16f0e73e3a9ed822b4cb518a"><span class="std std-ref">MomentAliasing()</span></a> of every degree, and warns if the standard D2M and M2D operators are not inverse on the moment space. </p>
+<p>The aliasing is zero for Galerkin construction and until both operators are built for the current moments. </p>
 </dd></dl>
 
 </div>
@@ -379,6 +386,12 @@
 <dt class="sig sig-object cpp" id="_CPPv4N6opensn17AngularQuadrature7omegas_E">
 <span class="target" id="classopensn_1_1_angular_quadrature_1a5f98b400667de64a1b2368e1164a8831"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><a class="reference internal" href="structopensn_1_1_vector3.html#_CPPv4N6opensn7Vector3E" title="opensn::Vector3"><span class="n"><span class="pre">Vector3</span></span></a><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">omegas_</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="p"><span class="pre">{</span></span><span class="p"><span class="pre">}</span></span><a class="headerlink" href="#_CPPv4N6opensn17AngularQuadrature7omegas_E" title="Link to this definition"></a><br /></dt>
 <dd><p>Quadrature point direction vectors in Cartesian coordinates. </p>
+</dd></dl>
+
+<dl class="cpp var">
+<dt class="sig sig-object cpp" id="_CPPv4N6opensn17AngularQuadrature16moment_aliasing_E">
+<span class="target" id="classopensn_1_1_angular_quadrature_1afaa4da1e6c7d920474dcc6a1f3084752"></span><span class="n"><span class="pre">std</span></span><span class="p"><span class="pre">::</span></span><span class="n"><span class="pre">vector</span></span><span class="p"><span class="pre">&lt;</span></span><span class="kt"><span class="pre">double</span></span><span class="p"><span class="pre">&gt;</span></span><span class="w"> </span><span class="sig-name descname"><span class="n"><span class="pre">moment_aliasing_</span></span></span><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="p"><span class="pre">{</span></span><span class="p"><span class="pre">}</span></span><a class="headerlink" href="#_CPPv4N6opensn17AngularQuadrature16moment_aliasing_E" title="Link to this definition"></a><br /></dt>
+<dd><p>Values of <a class="reference internal" href="#classopensn_1_1_angular_quadrature_1af5af0bbb16f0e73e3a9ed822b4cb518a"><span class="std std-ref">MomentAliasing()</span></a> by degree. </p>
 </dd></dl>
 
 </div>

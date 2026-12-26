@@ -97,6 +97,7 @@
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">"framework/mesh/mesh/cell.h"</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;array&gt;</span>
 <span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;cstddef&gt;</span>
+<span class="cp">#include</span><span class="w"> </span><span class="cpf">&lt;type_traits&gt;</span>
 
 <span class="k">namespace</span><span class="w"> </span><span class="nn">opensn</span><span class="o">::</span><span class="nn">gpu_kernel</span>
 <span class="p">{</span>
@@ -154,12 +155,16 @@
 <span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">row_shapes</span><span class="p">[</span><span class="n">index</span><span class="p">];</span>
 <span class="p">}</span>
 
+<span class="c1">/// Cell shape that DispatchRowShape and DispatchPackedRow pass as a compile-time constant.</span>
+<span class="k">template</span><span class="w"> </span><span class="o">&lt;</span><span class="n">CellType</span><span class="w"> </span><span class="n">shape</span><span class="o">&gt;</span>
+<span class="k">using</span><span class="w"> </span><span class="n">RowShape</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">integral_constant</span><span class="o">&lt;</span><span class="n">CellType</span><span class="p">,</span><span class="w"> </span><span class="n">shape</span><span class="o">&gt;</span><span class="p">;</span>
+
 <span class="cm">/**</span>
-<span class="cm"> * Call select with the cell shape as its template argument.</span>
+<span class="cm"> * Call select with the cell shape as a compile-time constant.</span>
 <span class="cm"> *</span>
 <span class="cm"> * \tparam shape_index First entry of row_shapes to compare with the shape.</span>
 <span class="cm"> * \param type Cell shape.</span>
-<span class="cm"> * \param select Callable object with a CellType template parameter.</span>
+<span class="cm"> * \param select Callable object that takes the shape as a RowShape.</span>
 <span class="cm"> * \return Result of select.</span>
 <span class="cm"> * \throw std::logic_error If the shape has no row kernel.</span>
 <span class="cm"> */</span>
@@ -169,7 +174,7 @@
 <span class="p">{</span>
 <span class="w">  </span><span class="k">constexpr</span><span class="w"> </span><span class="k">auto</span><span class="w"> </span><span class="n">shape</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">row_shapes</span><span class="p">[</span><span class="n">shape_index</span><span class="p">];</span>
 <span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="p">(</span><span class="n">type</span><span class="w"> </span><span class="o">==</span><span class="w"> </span><span class="n">shape</span><span class="p">.</span><span class="n">type</span><span class="p">)</span>
-<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">select</span><span class="p">.</span><span class="k">template</span><span class="w"> </span><span class="k">operator</span><span class="p">()</span><span class="o">&lt;</span><span class="n">shape</span><span class="p">.</span><span class="n">type</span><span class="o">&gt;</span><span class="p">();</span>
+<span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">select</span><span class="p">(</span><span class="n">RowShape</span><span class="o">&lt;</span><span class="n">shape</span><span class="p">.</span><span class="n">type</span><span class="o">&gt;</span><span class="p">{});</span>
 <span class="w">  </span><span class="k">if</span><span class="w"> </span><span class="k">constexpr</span><span class="w"> </span><span class="p">(</span><span class="n">shape_index</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="o">&lt;</span><span class="w"> </span><span class="n">row_shapes</span><span class="p">.</span><span class="n">size</span><span class="p">())</span>
 <span class="w">    </span><span class="k">return</span><span class="w"> </span><span class="n">DispatchRowShape</span><span class="o">&lt;</span><span class="n">shape_index</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="o">&gt;</span><span class="p">(</span><span class="n">type</span><span class="p">,</span><span class="w"> </span><span class="n">select</span><span class="p">);</span>
 <span class="w">  </span><span class="k">else</span>
@@ -181,7 +186,8 @@
 <span class="cm"> *</span>
 <span class="cm"> * \param shape Cell shape.</span>
 <span class="cm"> * \param packed True for packed rows (see SweepRows).</span>
-<span class="cm"> * \param select Callable object with a CellType and a bool template parameter.</span>
+<span class="cm"> * \param select Callable object that takes the shape as a RowShape and the packing mode as a</span>
+<span class="cm"> *               std::bool_constant.</span>
 <span class="cm"> * \return Result of select.</span>
 <span class="cm"> * \throw std::logic_error If the shape has no row kernel.</span>
 <span class="cm"> */</span>
@@ -189,12 +195,10 @@
 <span class="k">auto</span>
 <span class="n">DispatchPackedRow</span><span class="p">(</span><span class="n">CellType</span><span class="w"> </span><span class="n">shape</span><span class="p">,</span><span class="w"> </span><span class="kt">bool</span><span class="w"> </span><span class="n">packed</span><span class="p">,</span><span class="w"> </span><span class="n">Select</span><span class="w"> </span><span class="n">select</span><span class="p">)</span>
 <span class="p">{</span>
-<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">DispatchRowShape</span><span class="p">(</span><span class="n">shape</span><span class="p">,</span>
-<span class="w">                          </span><span class="p">[</span><span class="o">&amp;</span><span class="p">]</span><span class="o">&lt;</span><span class="n">CellType</span><span class="w"> </span><span class="n">type</span><span class="o">&gt;</span><span class="p">()</span>
-<span class="w">                          </span><span class="p">{</span>
-<span class="w">                            </span><span class="k">return</span><span class="w"> </span><span class="n">packed</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">select</span><span class="p">.</span><span class="k">template</span><span class="w"> </span><span class="k">operator</span><span class="p">()</span><span class="o">&lt;</span><span class="n">type</span><span class="p">,</span><span class="w"> </span><span class="nb">true</span><span class="o">&gt;</span><span class="p">()</span>
-<span class="w">                                          </span><span class="o">:</span><span class="w"> </span><span class="n">select</span><span class="p">.</span><span class="k">template</span><span class="w"> </span><span class="k">operator</span><span class="p">()</span><span class="o">&lt;</span><span class="n">type</span><span class="p">,</span><span class="w"> </span><span class="nb">false</span><span class="o">&gt;</span><span class="p">();</span>
-<span class="w">                          </span><span class="p">});</span>
+<span class="w">  </span><span class="k">return</span><span class="w"> </span><span class="n">DispatchRowShape</span><span class="p">(</span>
+<span class="w">    </span><span class="n">shape</span><span class="p">,</span>
+<span class="w">    </span><span class="p">[</span><span class="o">&amp;</span><span class="p">](</span><span class="k">auto</span><span class="w"> </span><span class="n">type</span><span class="p">)</span>
+<span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="k">return</span><span class="w"> </span><span class="n">packed</span><span class="w"> </span><span class="o">?</span><span class="w"> </span><span class="n">select</span><span class="p">(</span><span class="n">type</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">true_type</span><span class="p">{})</span><span class="w"> </span><span class="o">:</span><span class="w"> </span><span class="n">select</span><span class="p">(</span><span class="n">type</span><span class="p">,</span><span class="w"> </span><span class="n">std</span><span class="o">::</span><span class="n">false_type</span><span class="p">{});</span><span class="w"> </span><span class="p">});</span>
 <span class="p">}</span>
 
 <span class="cm">/**</span>

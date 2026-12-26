@@ -83,7 +83,7 @@ Functions
 
 - :ref:`exhale_function_namespaceopensn_1a8fa43a9fc19c5746a332686cd872ab64`
 
-- :ref:`exhale_function_namespaceopensn_1a6c0ed6c651dd58f8d684435e40c94d95`
+- :ref:`exhale_function_namespaceopensn_1ac5d62866e6044a771286892dc3de64bd`
 
 - :ref:`exhale_function_namespaceopensn_1a66ea235d7244e06c921f8226a3c98364`
 

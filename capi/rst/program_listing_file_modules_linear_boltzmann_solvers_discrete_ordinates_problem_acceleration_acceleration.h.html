@@ -229,7 +229,8 @@
 <span class="cm"> * fluxes of a groupset, as the isotropic angular correction delta psi = delta phi (quadrature</span>
 <span class="cm"> * weights sum to one). Lagged fluxes are those of opposing reflecting boundaries and those where</span>
 <span class="cm"> * the sweep broke a cyclic dependency, within a location or between locations. Each is corrected</span>
-<span class="cm"> * with delta phi at the face node of the downwind cell that reads it.</span>
+<span class="cm"> * with delta phi at the face node of the downwind cell that reads it. WGDSA::Apply has already</span>
+<span class="cm"> * added the anisotropic part of its correction to the fluxes of the reflecting boundaries.</span>
 <span class="cm"> *</span>
 <span class="cm"> * The iteration carries the lagged angular fluxes as unknowns alongside phi. An acceleration</span>
 <span class="cm"> * update that corrects phi but not these fluxes leaves their error to re-enter on the next sweep,</span>
