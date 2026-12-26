@@ -37,6 +37,17 @@ class CellMapping;
  * faces of the cell carrying the closure and \f$s_0 = 1 + p/2\f$. The second condition is the
  * coercivity bound of the cell form with a safety factor 2, so the operator is SPD for every cell
  * thickness.
+ *
+ * "Closure RJ" subtracts the gradient term of Nitsche's method for Robin conditions (Juntunen and
+ * Stenberg, Math. Comp. 78, 2009),
+ * \f[
+ *   \tilde b_\theta(\delta, v) = b_\theta(\delta, v)
+ *     - \frac{1 - \theta_f}{4 \beta_f} \int_f D \partial_n \delta\, D \partial_n v ,
+ * \f]
+ * which makes the form consistent with the Marshak condition \f$D \partial_n \delta = -2 \beta_f
+ * \delta\f$ for every \f$\theta_f\f$. The added term is negative, and the coercivity floor becomes
+ * \f$(1 - \theta_{coer})/(1 + \theta_{coer}) = \min(1, 3 \beta_f \tau_f / (C_{grad}\,n_f))\f$
+ * (exact bound with 6, safety factor 2).
  */
 
 /**
@@ -78,6 +89,16 @@ double FaceSideLength(const Mesh& grid, const Cell& cell, unsigned int f);
 double MaxEigenvalueOnStiffnessRange(const DenseMatrix<double>& N, const DenseMatrix<double>& K);
 
 /**
+ * Face matrix \f$N_{ij} = \int_f \partial_n b_i \partial_n b_j\f$ of the basis of `cell_mapping` on
+ * face `f` of `cell` (all cell nodes), with the spatial weight of `coord_sys` (r in RZ).
+ */
+DenseMatrix<double>
+FaceNormalDerivativeMatrix(const CellMapping& cell_mapping,
+                           const Cell& cell,
+                           unsigned int f,
+                           CoordinateSystemType coord_sys = CoordinateSystemType::CARTESIAN);
+
+/**
  * Trace constant \f$C_{grad} = h_f \max_v \|\partial_n v\|_f^2 / \|\nabla v\|_K^2\f$ of the basis
  * of `cell_mapping` on face `f` of `cell`, from the cell stiffness matrix `stiffness`
  * (\f$\int_K \nabla b_i \cdot \nabla b_j\f$) and the face's normal-derivative mass matrix, with
@@ -93,9 +114,15 @@ double FaceTraceConstant(const CellMapping& cell_mapping,
 
 /**
  * Blend \f$\theta_f\f$ of closure R from \f$\beta_f\f$, \f$\tau_f\f$, \f$C_{grad}\f$, the
- * number of closure faces of the cell and \f$s_0\f$ (see above). Returns a value in [0, 1].
+ * number of closure faces of the cell and \f$s_0\f$ (see above). With `consistent`, the blend of
+ * closure RJ (same switch, the coercivity floor of the form with the gradient term). Returns a
+ * value in [0, 1].
  */
-double ClosureRTheta(
-  double beta, double sigma_t_h, double c_grad, unsigned int num_closure_faces, double s0);
+double ClosureRTheta(double beta,
+                     double sigma_t_h,
+                     double c_grad,
+                     unsigned int num_closure_faces,
+                     double s0,
+                     bool consistent = false);
 
 } // namespace opensn

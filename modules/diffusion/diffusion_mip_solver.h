@@ -5,6 +5,7 @@
 
 #include "modules/diffusion/diffusion.h"
 #include "framework/math/functions/function.h"
+#include "framework/data_types/dense_matrix.h"
 #include "framework/data_types/vector3.h"
 #include <utility>
 #include <vector>
@@ -110,11 +111,13 @@ private:
     double h = 0.0;
     /// Trace constant C_grad of the face.
     double c_grad = 0.0;
+    /// Face matrix int_f d_n b_i d_n b_j over the cell nodes (CLOSURE_RJ faces only).
+    DenseMatrix<double> normal_gram;
   };
 
   /**
-   * CLOSURE_R data of every face of `cell` (filled for CLOSURE_R boundary faces only) and the
-   * number of such faces.
+   * CLOSURE_R data of every face of `cell` (filled for CLOSURE_R and CLOSURE_RJ boundary faces
+   * only) and the number of such faces.
    */
   std::pair<std::vector<ClosureFaceData>, unsigned int>
   ComputeClosureFaceData(const Cell& cell) const;

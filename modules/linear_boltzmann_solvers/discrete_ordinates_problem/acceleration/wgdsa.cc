@@ -25,8 +25,8 @@ SetSolverOptions(DiffusionMIPSolver& solver, const LBSGroupset& groupset)
   solver.options.verbose = groupset.wgdsa_verbose;
   solver.options.additional_options_string = groupset.wgdsa_string;
   solver.options.h_perp_convention = groupset.wgdsa_h_perp_convention;
-  if (DSABoundaryClosureFromString(groupset.wgdsa_boundary_closure) ==
-      DSABoundaryClosure::CLOSURE_R)
+  const auto closure = DSABoundaryClosureFromString(groupset.wgdsa_boundary_closure);
+  if (closure == DSABoundaryClosure::CLOSURE_R or closure == DSABoundaryClosure::CLOSURE_RJ)
     solver.SetBoundaryClosureQuadrature(groupset.quadrature->GetOmegas(),
                                         groupset.quadrature->GetWeights());
 }

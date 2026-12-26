@@ -84,7 +84,7 @@ public:
   unsigned int wgdsa_direct_solve_threshold;
   unsigned int tgdsa_direct_solve_threshold;
   /// Boundary closure of the DSA correction on vacuum, isotropic and arbitrary boundaries:
-  /// "closure_r" (default), "marshak" or "dirichlet" (OpenSn's original).
+  /// "closure_r" (default), "closure_rj", "marshak" or "dirichlet" (OpenSn's original).
   std::string wgdsa_boundary_closure;
   std::string tgdsa_boundary_closure;
   /// MIP penalty length convention: "face_side" (default) or "cell" (OpenSn's original).
