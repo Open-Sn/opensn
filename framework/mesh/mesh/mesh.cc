@@ -674,6 +674,25 @@ PlaneTolerance(const Vector3& point, const Vector3& on_plane)
   return std::max(1.0e-12, 64.0 * std::numeric_limits<double>::epsilon() * scale);
 }
 
+/**
+ * Checks whether a polygon is convex. The polygon is simple, so it is convex if its outward normals
+ * never turn clockwise from one face to the next. This needs no vertex coordinates, which are slow
+ * to look up. If the faces are not stored counterclockwise, the polygon is reported as not convex.
+ */
+bool
+IsConvexPolygon(const Cell& cell)
+{
+  for (std::size_t f = 0; f < cell.faces.size(); ++f)
+  {
+    const auto& face = cell.faces[f];
+    const auto& next = cell.faces[f + 1 < cell.faces.size() ? f + 1 : 0];
+    if (face.vertex_ids[1] != next.vertex_ids[0] or
+        face.normal.x * next.normal.y - face.normal.y * next.normal.x < 0.0)
+      return false;
+  }
+  return true;
+}
+
 /// Checks whether the centroid of a polyhedron inverts or flattens one of its side tetrahedra.
 bool
 HasInvertedSide(const Mesh& grid, const Cell& cell)
@@ -753,8 +772,9 @@ Mesh::CheckPointInsideCell(const Cell& cell, const Vector3& point) const
 
   // Check each face of the polygon. A point inside the face will give a negative value, a point
   // on the face will give a zero value, and a point outside the face will give a positive value.
-  // If the point is inside all faces, it is inside the polygon. A point inside a polygon that is
-  // not convex can be outside some of the faces, so the polygon itself is then checked.
+  // If the point is inside all faces, it is inside the polygon. If it is outside a face, it is
+  // outside a convex polygon. A point inside a polygon that is not convex can be outside some of
+  // the faces, so the polygon itself is then checked.
   if (cell.GetType() == CellType::POLYGON)
   {
     double tolerance = 0.0;
@@ -763,8 +783,12 @@ Mesh::CheckPointInsideCell(const Cell& cell, const Vector3& point) const
     {
       const double face_tolerance = PlaneTolerance(point, face.centroid);
       tolerance = std::max(tolerance, face_tolerance);
-      if ((point - face.centroid).Dot(face.normal) > face_tolerance)
+      if (inside_all_faces and (point - face.centroid).Dot(face.normal) > face_tolerance)
+      {
+        if (IsConvexPolygon(cell))
+          return false;
         inside_all_faces = false;
+      }
     }
     return inside_all_faces or
            ProjectionInPolygon(grid_ref, cell.vertex_ids, Vector3(0.0, 0.0, 1.0), point, tolerance);

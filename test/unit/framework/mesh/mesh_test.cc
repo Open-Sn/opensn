@@ -262,8 +262,10 @@ TEST(MeshTest, PointInsideOneCellOfNonConvexMesh)
           continue;
         EXPECT_TRUE(grid->CheckPointInsideCell(*cell, face.centroid));
         if (face.has_neighbor)
+        {
           EXPECT_TRUE(
             grid->CheckPointInsideCell(grid->GetGlobalCell(face.neighbor_id), face.centroid));
+        }
       }
   }
 }
