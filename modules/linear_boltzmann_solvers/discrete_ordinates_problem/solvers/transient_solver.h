@@ -65,9 +65,10 @@ private:
   /**
    * Throws on every rank if a failed step, of this or another solver, left the problem's stored
    * angular flux mixing two time levels (DiscreteOrdinatesProblem::IsAngularFluxMixed()) on any
-   * rank, and then marks it on every rank. Collective.
+   * rank. Before it throws, it marks the angular flux as mixed and this solver as not converged on
+   * every rank. Collective.
    */
-  void CheckAngularFluxValid() const;
+  void CheckAngularFluxValid();
 
   /// Scalar flux and precursors that the last step started from: the state at t^n for the theta
   /// scheme and the BDF2 starting state (1 + w) y^n - w y^{n-1} for BDF2.

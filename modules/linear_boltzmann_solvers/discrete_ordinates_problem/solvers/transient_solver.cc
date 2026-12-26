@@ -767,14 +767,17 @@ TransientSolver::AdvanceSolver()
 }
 
 void
-TransientSolver::CheckAngularFluxValid() const
+TransientSolver::CheckAngularFluxValid()
 {
   // A step can fail on some ranks only, and the other ranks then complete it. The ranks agree, so
   // that all of them refuse to step, and the marker is set on every rank, so that the problem is
   // in the same state on all of them until the angular flux is replaced.
   const bool mixed = do_problem_->IsAngularFluxMixedOnAnyRank();
   if (mixed)
+  {
     do_problem_->MarkAngularFluxMixed();
+    converged_ = false;
+  }
   OpenSnLogicalErrorIf(
     mixed,
     GetName() + ": a previous time step on this problem failed, on this or another rank, while it "

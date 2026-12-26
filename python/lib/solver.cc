@@ -3242,7 +3242,9 @@ WrapTransient(py::module& slv)
     A time step whose solve reaches its iteration limit, fails, or applies no convergence test
     (a single sweep, ``petsc_richardson`` with ``l_max_its = 1``) makes this False until the
     next :meth:`Initialize`, so checking it after each :meth:`Advance` identifies the first
-    such step. Returns False before the first time step.
+    such step. It also becomes False if a step is refused because an earlier step, of this or
+    another solver, failed while it overwrote the stored angular flux. Returns False before the
+    first time step.
     )"
   );
   transient_solver.def(

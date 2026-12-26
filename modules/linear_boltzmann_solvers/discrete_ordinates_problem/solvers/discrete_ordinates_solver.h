@@ -34,8 +34,9 @@ public:
    *
    * For the steady-state and k-eigenvalue solvers it describes the last Execute(). For the
    * transient solver it is true if every time step since Initialize() converged. It is false when
-   * there has been no such solve, and after a solve that threw. The value is the same on every
-   * rank.
+   * there has been no such solve, and after a solve that threw. It is also false after the
+   * transient solver refuses to step because an earlier failed step left the angular flux invalid.
+   * The value is the same on every rank.
    */
   bool IsConverged() const { return converged_.value_or(false); }
 
