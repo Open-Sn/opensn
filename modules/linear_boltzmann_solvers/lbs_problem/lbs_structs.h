@@ -87,6 +87,9 @@ struct LBSOptions
   bool save_angular_flux = false;
   /// Flag for rebuilding flux moments and outflows from stored angular fluxes in a fixed order.
   bool deterministic_sweeps = false;
+  /// Accept a quadrature that aliases a large part of the scattering source
+  /// (DiscreteOrdinatesProblem only).
+  bool allow_quadrature_aliasing = false;
 
   bool adjoint = false;
 

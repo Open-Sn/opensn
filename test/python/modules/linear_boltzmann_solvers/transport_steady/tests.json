@@ -97,6 +97,26 @@
     ]
   },
   {
+    "file": "quadrature_aliasing_check.py",
+    "comment": "A problem rejects a quadrature that aliases a large part of the anisotropic scattering source, unless allow_quadrature_aliasing is set, and accepts weak or isotropic scattering, a finer quadrature and Galerkin operators (reference: infinite-medium flux). The bound uses the quadrature of the group that receives the scattering, the transposed transfers in adjoint mode, and the groups of the problem only",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "ALIASING_REJECTED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "ALIASING_RATIO=", "goldvalue": 0.3, "abs_tol": 1e-05},
+      {"type": "KeyValuePair", "key": "ALIASING_XS_REJECTED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "ALIASING_ACCEPTED=", "goldvalue": 5, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "ALIASING_MAX_REL_ERROR=", "goldvalue": 0, "abs_tol": 1e-08},
+      {"type": "KeyValuePair", "key": "ALIASING_ZERO_TOTAL_REJECTED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "ALIASING_FORWARD_RATIO=", "goldvalue": 0, "abs_tol": 1e-05},
+      {"type": "KeyValuePair", "key": "ALIASING_ADJOINT_RATIO=", "goldvalue": 0.3, "abs_tol": 1e-05},
+      {"type": "KeyValuePair", "key": "ALIASING_SET_ADJOINT_RATIO=", "goldvalue": 0.3, "abs_tol": 1e-05},
+      {"type": "KeyValuePair", "key": "ALIASING_COARSE_TARGET_RATIO=", "goldvalue": 0.3, "abs_tol": 1e-05},
+      {"type": "KeyValuePair", "key": "ALIASING_COARSE_SOURCE_RATIO=", "goldvalue": 0, "abs_tol": 1e-05},
+      {"type": "KeyValuePair", "key": "ALIASING_EXTRA_GROUP_RATIO=", "goldvalue": 0, "abs_tol": 1e-05}
+    ]
+  },
+  {
     "file": "groupset_moment_layout.py",
     "comment": "Reject groupsets whose quadratures list different harmonics or order them differently",
     "num_procs": 2,
@@ -254,6 +274,35 @@
         "goldvalue": 0.000718243,
         "abs_tol": 1e-08
       }
+    ]
+  },
+  {
+    "file": "set_xs_map_exact.py",
+    "comment": "Steady and k-eigenvalue solves after SetXSMap, and transients with a swap between steps, without and with delayed neutrons, with AAH and CBC sweeps, WGDSA, TGDSA and CMFD, give the exact infinite-medium solution of the new cross sections",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "XSMAP_FLUX_ERROR=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "XSMAP_STEP_ERROR=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "XSMAP_DELAYED_ERROR=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "XSMAP_K_ERROR=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "XSMAP_CHANGE=", "goldvalue": 0.3300782, "abs_tol": 1e-06}
+    ]
+  },
+  {
+    "file": "set_xs_map_exact.py",
+    "outfileprefix": "set_xs_map_exact_gpu",
+    "args": ["use_gpus=True"],
+    "comment": "On GPUs, steady and k-eigenvalue solves after SetXSMap, and transients with a swap between steps, without and with delayed neutrons, with AAH and CBC sweeps, WGDSA, TGDSA and CMFD, give the exact infinite-medium solution of the new cross sections",
+    "num_procs": 2,
+    "requires_gpu": true,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "XSMAP_FLUX_ERROR=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "XSMAP_STEP_ERROR=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "XSMAP_DELAYED_ERROR=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "XSMAP_K_ERROR=", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "XSMAP_CHANGE=", "goldvalue": 0.3300782, "abs_tol": 1e-06}
     ]
   },
   {
@@ -3069,6 +3118,28 @@
     ]
   },
   {
+    "file": "transport_dsa_reflecting_rate.py",
+    "outfileprefix": "transport_dsa_reflecting_rate_aah",
+    "args": ["sweep_type=\"AAH\""],
+    "comment": "Classic Richardson with WGDSA between opposing reflecting boundaries: error after 12 iterations against an unaccelerated GMRES solve, AAH sweeps",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "DSA_REFLECTING_RATE_ERROR=", "goldvalue": 0, "abs_tol": 1.5e-07}
+    ]
+  },
+  {
+    "file": "transport_dsa_reflecting_rate.py",
+    "outfileprefix": "transport_dsa_reflecting_rate_cbc",
+    "args": ["sweep_type=\"CBC\""],
+    "comment": "Classic Richardson with WGDSA between opposing reflecting boundaries: error after 12 iterations against an unaccelerated GMRES solve, CBC sweeps",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "DSA_REFLECTING_RATE_ERROR=", "goldvalue": 0, "abs_tol": 1.5e-07}
+    ]
+  },
+  {
     "file": "transport_dsa_reflecting_residual.py",
     "comment": "WGDSA inward-current residual on lagged reflecting boundaries. A thin (0.1 mfp) infinite medium with c=0.9999 is solved on a 1D slab, a 2D square and a 1D sphere with classic/PETSc Richardson and GMRES limited to 4 iterations. The exact solution is phi = Q/sigma_a. Without the residual the error is 23-59%.",
     "num_procs": 2,
@@ -4307,7 +4378,7 @@
   },
   {
     "file": "solver_is_converged.py",
-    "comment": "IsConverged() of the steady-state, transient and nonlinear k-eigenvalue solvers for converged and iteration-limited solves, and NLKE GetNumSweeps()",
+    "comment": "IsConverged() of the steady-state, transient and k-eigenvalue solvers for converged, iteration-limited, failed and reinitialized solves, and NLKE GetNumSweeps()",
     "num_procs": 2,
     "checks": [
       {
@@ -4366,6 +4437,12 @@
       },
       {
         "type": "KeyValuePair",
+        "key": "TRANSIENT_ERROR_NOT_CONVERGED=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
         "key": "NLKE_CONVERGED=",
         "goldvalue": 1,
         "abs_tol": 0
@@ -4373,6 +4450,36 @@
       {
         "type": "KeyValuePair",
         "key": "NLKE_SWEEPS_COUNTED=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "STEADY_RESET_BY_INITIALIZE=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "NLKE_RESET_BY_INITIALIZE=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PI_CONVERGED=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PI_RESET_BY_INITIALIZE=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PI_LIMIT_NOT_CONVERGED=",
         "goldvalue": 1,
         "abs_tol": 0
       },

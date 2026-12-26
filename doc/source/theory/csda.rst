@@ -273,8 +273,8 @@ sweep breaks a cyclic dependency, each group's correction also receives the
 inward partial current of the change of the lagged flux, as in the standard
 WGDSA operator (see :doc:`iterative`).
 
-The correction is added to the scalar flux and, as an isotropic correction, to
-the lagged angular fluxes. The energy slope is not corrected. The correction
+The correction is added to the scalar flux and to the lagged angular fluxes, as in
+the standard WGDSA operator. The energy slope is not corrected. The correction
 vanishes when the iteration converges, so it does not change the converged
 solution.
 

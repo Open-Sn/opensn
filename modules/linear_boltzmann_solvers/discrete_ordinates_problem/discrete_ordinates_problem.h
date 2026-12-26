@@ -649,6 +649,20 @@ protected:
   /// CSDA rules; does nothing for problems without CSDA.
   void CheckCSDA(std::vector<std::string>& errors) const;
 
+  /**
+   * Largest accepted aliased scattering source per collision (see CheckQuadratureAliasing). Product
+   * and Lebedev quadratures are either exact for a scattering order or alias it by about half a
+   * unit moment or more. The error of triangular and SLDFE quadratures falls gradually with
+   * refinement. The value separates the first kind for scattering that is not nearly isotropic, and
+   * accepts the second kind once it is moderately refined. It is a choice, not an error bound, so
+   * the quadrature still warns about any aliasing, and an option accepts more.
+   */
+  static constexpr double kMaxAliasedScattering = 0.1;
+
+  /// Rejects quadratures that alias a large part of the scattering source, unless
+  /// options.allow_quadrature_aliasing is set.
+  void CheckQuadratureAliasing(std::vector<std::string>& errors) const;
+
   /// Rejects sigma_t <= 0 where an XY quadrature has a direction with no in-plane component.
   void CheckNonStreamingDirections(std::vector<std::string>& errors) const;
   /** @} */

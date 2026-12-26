@@ -134,11 +134,15 @@ protected:
   /// Quadrature point direction vectors in Cartesian coordinates.
   std::vector<Vector3> omegas_ = {};
 
+  /// Values of MomentAliasing() by degree.
+  std::vector<double> moment_aliasing_ = {};
+
   /**
-   * Warns if the standard D2M and M2D operators are not inverse on the moment space. Does nothing
-   * for Galerkin construction or until both operators are built for the current moments.
+   * Computes MomentAliasing() of every degree, and warns if the standard D2M and M2D operators are
+   * not inverse on the moment space. The aliasing is zero for Galerkin construction and until both
+   * operators are built for the current moments.
    */
-  void CheckMomentOperatorConsistency() const;
+  void CheckMomentOperatorConsistency();
 
 public:
   virtual ~AngularQuadrature() = default;
@@ -183,6 +187,22 @@ public:
    * both operators are built for the current moments.
    */
   double ZerothMomentAliasing(unsigned int max_ell) const;
+
+  /**
+   * Largest |(D^T M - I)_{ij}| over the moments j of degree `ell` and the moments i of at most that
+   * degree. The discrete source built from a source moment j has the moments (D^T M)_{ij} instead
+   * of only moment j, so this is the largest error that a unit source moment of degree `ell` makes
+   * in a moment of its own or a lower degree. Moments i of higher degree are left out because they
+   * matter only if the source has that degree, and its column then shows the same error: the
+   * standard operators satisfy (2 ell_i + 1) (D^T M)_{ij} = (2 ell_j + 1) (D^T M)_{ji}. The value
+   * for a degree therefore does not depend on the scattering order of the quadrature. It is zero
+   * to rounding when the quadrature is exact, zero for Galerkin quadratures, and zero for a degree
+   * the quadrature does not have.
+   */
+  double MomentAliasing(unsigned int ell) const
+  {
+    return ell < moment_aliasing_.size() ? moment_aliasing_[ell] : 0.0;
+  }
 
   unsigned int GetDimension() const { return dimension_; }
 

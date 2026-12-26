@@ -103,6 +103,7 @@ NonLinearKEigenSolver::CheckRequirements(std::vector<std::string>& errors) const
 void
 NonLinearKEigenSolver::InitializeSolver()
 {
+  converged_.reset();
   CaliperPhaseScope cali_solve_phase("Solve", CaliperSolvePhaseDepth());
   CaliperRegionScope cali_nlke("NLKE", CaliperNLKEScopeDepth());
   CALI_CXX_MARK_SCOPE("Initialize");
@@ -132,13 +133,13 @@ NonLinearKEigenSolver::InitializeSolver()
 void
 NonLinearKEigenSolver::ExecuteSolver()
 {
+  converged_.reset();
   do_problem_->RestoreAdjointSolutionOrientation();
 
   CaliperPhaseScope cali_solve_phase("Solve", CaliperSolvePhaseDepth());
   CaliperRegionScope cali_nlke("NLKE", CaliperNLKEScopeDepth());
 
   log.Log() << "Starting solver execution " << GetName();
-  converged_ = false;
 
   // A reset of the problem's flux after the read, such as SetAdjoint(), discards the restart.
   const bool from_restart =
@@ -175,12 +176,12 @@ NonLinearKEigenSolver::ExecuteSolver()
   }
   nl_solver_.Solve();
   converged_ = nl_solver_.IsConverged();
-  if (not converged_)
+  if (not IsConverged())
     log.Log0Warning() << GetName() << ": Nonlinear solve failed to converge";
   // Newton's method converges to the eigenpair nearest its start, which can be a higher mode.
   else
     converged_ = CheckFundamentalMode(do_problem_->GetPhiNewLocal().ConstBlocks());
-  log.Log() << GetName() << " status = " << (converged_ ? "converged" : "not_converged");
+  log.Log() << GetName() << " status = " << (IsConverged() ? "converged" : "not_converged");
 
   const auto& options = do_problem_->GetOptions();
   const double k_eff = nl_context_->kresid_func_context.k_eff;

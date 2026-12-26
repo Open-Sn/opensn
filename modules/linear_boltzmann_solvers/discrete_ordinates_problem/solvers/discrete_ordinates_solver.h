@@ -7,6 +7,7 @@
 #include "modules/linear_boltzmann_solvers/lbs_problem/lbs_structs.h"
 #include "modules/solver.h"
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -27,6 +28,17 @@ class DiscreteOrdinatesSolver : public Solver
 public:
   /// Return the cumulative number of transport sweeps applied by all WGS solvers of the problem.
   std::size_t GetNumSweeps() const;
+
+  /**
+   * Returns whether the solution of this solver since the last Initialize() is converged.
+   *
+   * For the steady-state and k-eigenvalue solvers it describes the last Execute(). For the
+   * transient solver it is true if every time step since Initialize() converged. It is false when
+   * there has been no such solve, and after a solve that threw. It is also false after the
+   * transient solver refuses to step because an earlier failed step left the angular flux invalid.
+   * The value is the same on every rank.
+   */
+  bool IsConverged() const { return converged_.value_or(false); }
 
 protected:
   explicit DiscreteOrdinatesSolver(const InputParameters& params);
@@ -98,6 +110,13 @@ protected:
   static constexpr double kFundamentalModeTolerance = 1.0e-3;
 
   std::shared_ptr<DiscreteOrdinatesProblem> do_problem_;
+
+  /**
+   * Result of the convergence test that IsConverged() reports, or unset without one. Every solver
+   * unsets it when it initializes. A solver whose Execute() is one solve also unsets it when that
+   * starts, before anything that can throw.
+   */
+  std::optional<bool> converged_;
 
 private:
   unsigned int max_ags_iterations_;

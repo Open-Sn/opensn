@@ -58,13 +58,14 @@ RowLaunches()
 AAHD_RowLaunches
 AAHDRowSweepLaunches(CellType shape, bool packed_rows, bool time_dependent)
 {
-  return DispatchPackedRow(shape,
-                           packed_rows,
-                           [time_dependent]<CellType type, bool packed>()
-                           {
-                             return time_dependent ? RowLaunches<true, type, packed>()
-                                                   : RowLaunches<false, type, packed>();
-                           });
+  return DispatchPackedRow(
+    shape,
+    packed_rows,
+    [time_dependent]<CellType type, bool packed>(RowShape<type>, std::bool_constant<packed>)
+    {
+      return time_dependent ? RowLaunches<true, type, packed>()
+                            : RowLaunches<false, type, packed>();
+    });
 }
 
 unsigned int
@@ -83,7 +84,7 @@ AAHDRowResidentBlocks([[maybe_unused]] CellType shape,
              : crb::get_resident_blocks<&RowSweepKernel<type, true, transient>>(threshold, bytes);
   };
   return DispatchRowShape(shape,
-                          [&]<CellType type>()
+                          [&]<CellType type>(RowShape<type>)
                           {
                             return time_dependent ? Query.template operator()<type, true>()
                                                   : Query.template operator()<type, false>();

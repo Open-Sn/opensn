@@ -18,6 +18,10 @@ namespace crb = caribou;
 namespace opensn::gpu_kernel
 {
 
+/// Cell DOF count that DispatchFixedDOFs passes as a compile-time constant.
+template <std::uint32_t ndofs>
+using DOFCount = std::integral_constant<std::uint32_t, ndofs>;
+
 /**
  * Select a compiled fixed-count specialization or return an empty result.
  * The counts are those of the standard linear cells: slab (2), triangle (3), quadrilateral and
@@ -25,27 +29,27 @@ namespace opensn::gpu_kernel
  * kernels for a range of counts.
  *
  * \param ndofs Cell DOF count.
- * \param select Callable object with a DOF count template parameter.
+ * \param select Callable object that takes the count as a DOFCount.
  * \return Result of select, or a value-initialized result if the count has no specialization.
  */
 template <typename Select>
 auto
-DispatchFixedDOFs(std::uint32_t ndofs, Select select) -> decltype(select.template operator()<2>())
+DispatchFixedDOFs(std::uint32_t ndofs, Select select) -> decltype(select(DOFCount<2>{}))
 {
   switch (ndofs)
   {
     case 2:
-      return select.template operator()<2>();
+      return select(DOFCount<2>{});
     case 3:
-      return select.template operator()<3>();
+      return select(DOFCount<3>{});
     case 4:
-      return select.template operator()<4>();
+      return select(DOFCount<4>{});
     case 5:
-      return select.template operator()<5>();
+      return select(DOFCount<5>{});
     case 6:
-      return select.template operator()<6>();
+      return select(DOFCount<6>{});
     case 8:
-      return select.template operator()<8>();
+      return select(DOFCount<8>{});
     default:
       return {};
   }

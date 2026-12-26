@@ -1913,6 +1913,11 @@ WrapLBS(py::module& slv)
             ``"-ksp_type fgmres -pc_type asm"``. Setting only the Krylov method keeps the
             SuperLU_DIST factorization as its preconditioner.
           - adjoint: bool, default=False
+          - allow_quadrature_aliasing: bool, default=False
+            Accept an angular quadrature that aliases a large part of the anisotropic scattering
+            source. By default the problem raises ``ValueError`` when the aliased part can exceed
+            0.1 per collision in a group: the solution can then be wrong and the iteration can
+            diverge. The angular quadrature section of the user guide defines the aliasing.
           - csda_enabled: bool, default=False
             Enable CSDA charged-particle transport for CEPXS data loaded with
             ``csda_format=True``. CSDA requires a Cartesian
@@ -2676,6 +2681,11 @@ WrapLBS(py::module& slv)
             ``petsc_options`` of :class:`pyopensn.solver.CMFDAcceleration`, for example
             ``"-ksp_type fgmres -pc_type asm"``. Setting only the Krylov method keeps the
             SuperLU_DIST factorization as its preconditioner.
+          - allow_quadrature_aliasing: bool, default=False
+            Accept an angular quadrature that aliases a large part of the anisotropic scattering
+            source. By default the problem raises ``ValueError`` when the aliased part can exceed
+            0.1 per collision in a group: the solution can then be wrong and the iteration can
+            diverge. The angular quadrature section of the user guide defines the aliasing.
           - csda_enabled: bool, default=False
             Enable CSDA charged-particle transport for CEPXS data loaded with
             ``csda_format=True``. CSDA is not supported for this curvilinear
@@ -2916,7 +2926,8 @@ WrapSteadyState(py::module& slv)
     first pass of a problem with annihilation never converges its lagged annihilation source, so
     with ``max_ags_iterations = 1`` this returns False. Returns False if the iteration limit was
     reached or the solve failed, if the solve applied no convergence test (a single sweep,
-    ``petsc_richardson`` with ``l_max_its = 1``), and before the first :meth:`Execute`.
+    ``petsc_richardson`` with ``l_max_its = 1``), if the solve raised an exception, and before
+    the first :meth:`Execute` after :meth:`Initialize`.
     )"
   );
   steady_state_solver.def(
@@ -3231,7 +3242,9 @@ WrapTransient(py::module& slv)
     A time step whose solve reaches its iteration limit, fails, or applies no convergence test
     (a single sweep, ``petsc_richardson`` with ``l_max_its = 1``) makes this False until the
     next :meth:`Initialize`, so checking it after each :meth:`Advance` identifies the first
-    such step. Returns False before the first time step.
+    such step. It also becomes False if a step is refused because an earlier step, of this or
+    another solver, failed while it overwrote the stored angular flux. Returns False before the
+    first time step.
     )"
   );
   transient_solver.def(
@@ -3455,12 +3468,13 @@ WrapNLKEigen(py::module& slv)
     Return True if the nonlinear solve of the last :meth:`Execute` converged.
 
     Returns False if the nonlinear solver stopped on its iteration limit or another
-    divergence reason, and before the first :meth:`Execute`. Also returns False, with a warning,
-    if more than 0.1% of the fission production has the opposite sign of the rest: Newton's
-    method can converge to a higher mode, and the fundamental mode has one sign everywhere. The
-    check is a diagnostic. It detects higher modes whose importance varies by less than a factor
-    of 999 over the fissile cells, and it also fires for a fundamental mode whose discontinuous
-    discretization is negative in optically thick cells. The user guide explains how to decide.
+    divergence reason, if the solve raised an exception, and before the first :meth:`Execute`
+    after :meth:`Initialize`. Also returns False, with a warning, if more than 0.1% of the fission
+    production has the opposite sign of the rest: Newton's method can converge to a higher mode, and
+    the fundamental mode has one sign everywhere. The check is a diagnostic. It detects higher modes
+    whose importance varies by less than a factor of 999 over the fissile cells, and it also fires
+    for a fundamental mode whose discontinuous discretization is negative in optically thick cells.
+    The user guide explains how to decide.
     )"
   );
   non_linear_k_eigen_solver.def(
@@ -3675,7 +3689,8 @@ WrapPIteration(py::module& slv)
     is ``0``, the fission-source test on ``fission_source_tol`` to pass and, when an acceleration
     method is attached, its own convergence check to pass. CMFD also requires the flux test on
     ``flux_tol``, unless it is ``0``, and three consecutive applied or three consecutive skipped
-    corrections. Returns False if ``max_iters`` was reached first.
+    corrections. Returns False if ``max_iters`` was reached first, if the solve raised an
+    exception, and before the first :meth:`Execute` after :meth:`Initialize`.
 
     With acceleration, one power iteration without acceleration, with as many sweeps as an
     accelerated update and counted in :meth:`GetNumPowerIterations` and against ``max_iters``,

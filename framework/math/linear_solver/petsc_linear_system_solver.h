@@ -40,7 +40,8 @@ public:
 
   bool GetKSPSolveSuppressionFlag() const { return suppress_kspsolve_; }
 
-  /// Set up the linaer solver
+  /// Set up the linear solver. If this throws, the solver holds no workspace and can be set up
+  /// again.
   void Setup() override;
 
   /// Solve the system

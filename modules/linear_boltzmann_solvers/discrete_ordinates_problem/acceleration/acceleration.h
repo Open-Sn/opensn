@@ -142,7 +142,8 @@ PackGroupsetXS(const DiscreteOrdinatesProblem& do_problem,
  * fluxes of a groupset, as the isotropic angular correction delta psi = delta phi (quadrature
  * weights sum to one). Lagged fluxes are those of opposing reflecting boundaries and those where
  * the sweep broke a cyclic dependency, within a location or between locations. Each is corrected
- * with delta phi at the face node of the downwind cell that reads it.
+ * with delta phi at the face node of the downwind cell that reads it. WGDSA::Apply has already
+ * added the anisotropic part of its correction to the fluxes of the reflecting boundaries.
  *
  * The iteration carries the lagged angular fluxes as unknowns alongside phi. An acceleration
  * update that corrects phi but not these fluxes leaves their error to re-enter on the next sweep,

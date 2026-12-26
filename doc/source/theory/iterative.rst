@@ -310,6 +310,8 @@ the groups. :math:`\delta\phi_g` is added to the scalar flux of group
 angular fluxes (opposing reflecting boundaries and broken sweep cycles),
 :math:`\delta\phi_g` is also added to them as the isotropic correction
 :math:`\delta\psi_g = \delta\phi_g`, since the quadrature weights sum to one.
+Lagged fluxes of reflecting boundaries also receive an anisotropic term, given
+below.
 The groupset option ``wgdsa_energy_coupling`` couples the correction in energy
 (see :ref:`theory_wgdsa_energy_coupling`). Groupsets with charged-particle
 groups use the operator of :ref:`theory_csda_wgdsa` instead.
@@ -328,6 +330,26 @@ sweep has not yet reflected. On it the correction satisfies
 with :math:`n` the outward normal and :math:`\psi^{\text{new}}` and
 :math:`\psi^{\text{old}}` the lagged incoming fluxes after and before the
 sweep. :math:`J_g` is the inward partial current of that change.
+
+The error that leaves the domain through this boundary returns as the error of
+the lagged incoming flux, so the correction of that flux must match the
+correction of the outgoing flux. In the P1 approximation the angular flux of the
+correction is :math:`\delta\phi_g - 3 D_g\, \Omega \cdot \nabla\delta\phi_g`.
+With the boundary condition above, its part normal to the boundary is
+:math:`\delta\phi_g - 3 \mu J_g` in an outgoing direction with
+:math:`\mu = \Omega \cdot n`, and the mirror image of that direction receives the
+same value. P1 overestimates this anisotropy for errors that vary along the
+boundary within about a mean free path, because the streaming of such errors
+averages the current over the paths of the particles. On a lagged reflecting
+boundary, OpenSn therefore adds half of the anisotropic term:
+
+.. math:: \delta\psi_{g,d} = \delta\phi_g - \tfrac{3}{2}\, |\Omega_d \cdot n|\, J_g \,.
+
+The factor one half is empirical. With the isotropic correction alone, errors
+that are smooth along the boundary converge slowly in classic Richardson. With
+the full P1 term, errors that vary rapidly along the boundary do. The term changes
+only the convergence, since :math:`J_g` vanishes at convergence. The part of the
+correction that comes from TGDSA has no boundary current and stays isotropic.
 
 The sweep also lags the upwind angular flux on the faces where it breaks a
 cyclic dependency, within a partition or between partitions. The cell :math:`K`
@@ -356,7 +378,7 @@ preconditioner. Applied to a vector :math:`v` of the groupset unknowns, it
 returns :math:`v + \delta\phi(v)`, where :math:`\delta\phi(v)` solves the
 diffusion problem above with :math:`v` in place of the change of the scalar
 flux, and with the lagged incoming fluxes of :math:`v` in place of their change
-in :math:`J_g`. ``petsc_fgmres`` applies it on the right, the other methods on
+in :math:`J_g`, and corrects the lagged fluxes of :math:`v` as above. ``petsc_fgmres`` applies it on the right, the other methods on
 the left.
 The diffusion systems are solved directly with LU, or with conjugate gradients
 preconditioned by BoomerAMG to a tolerance relative to the norm of their

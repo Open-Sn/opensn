@@ -134,8 +134,8 @@ LBSVecOps::SetGSPETScVecFromPrimarySTLvector(
   const auto& src_vector =
     (src == PhiSTLOption::PHI_NEW) ? lbs_problem.GetPhiNewLocal() : lbs_problem.GetPhiOldLocal();
   const auto src_phi = std::as_const(src_vector).Block(lbs_problem.GetFluxBlock(groupset));
-  PetscScalar* petsc_dest = nullptr;
-  OpenSnPETScCall(VecGetArray(dest, &petsc_dest));
+  ScopedVecArray<false> dest_checkout(dest);
+  PetscScalar* petsc_dest = dest_checkout.Get();
   int64_t index = offset + GroupsetScopedCopy(lbs_problem,
                                               groupset.first_group,
                                               groupset.GetNumGroups(),
@@ -148,7 +148,7 @@ LBSVecOps::SetGSPETScVecFromPrimarySTLvector(
     else if (src == PhiSTLOption::PHI_OLD)
       groupset.angle_agg->AppendOldDelayedAngularDOFsToArray(index, petsc_dest);
   }
-  OpenSnPETScCall(VecRestoreArray(dest, &petsc_dest));
+  dest_checkout.Restore();
 }
 
 void
@@ -158,13 +158,13 @@ LBSVecOps::SetGroupScopedPETScVecFromPrimarySTLvector(LBSProblem& lbs_problem,
                                                       Vec dest,
                                                       const std::vector<double>& src)
 {
-  PetscScalar* petsc_dest = nullptr;
-  OpenSnPETScCall(VecGetArray(dest, &petsc_dest));
+  ScopedVecArray<false> dest_checkout(dest);
+  PetscScalar* petsc_dest = dest_checkout.Get();
   GroupRangeCopy(lbs_problem,
                  first_group_id,
                  last_group_id - first_group_id + 1,
                  [&](int64_t idx, size_t mapped_idx) { petsc_dest[idx] = src[mapped_idx]; });
-  OpenSnPETScCall(VecRestoreArray(dest, &petsc_dest));
+  dest_checkout.Restore();
 }
 
 void
@@ -176,13 +176,13 @@ LBSVecOps::SetPrimarySTLvectorFromGroupScopedPETScVec(LBSProblem& lbs_problem,
 {
   const auto dest_phi = (dest == PhiSTLOption::PHI_NEW) ? lbs_problem.GetPhiNewLocal().Data()
                                                         : lbs_problem.GetPhiOldLocal().Data();
-  const PetscScalar* petsc_src = nullptr;
-  OpenSnPETScCall(VecGetArrayRead(src, &petsc_src));
+  ScopedVecArray<true> src_checkout(src);
+  const PetscScalar* petsc_src = src_checkout.Get();
   GroupRangeCopy(lbs_problem,
                  first_group_id,
                  last_group_id - first_group_id + 1,
                  [&](int64_t idx, size_t mapped_idx) { dest_phi[mapped_idx] = petsc_src[idx]; });
-  OpenSnPETScCall(VecRestoreArrayRead(src, &petsc_src));
+  src_checkout.Restore();
 }
 
 void
@@ -231,8 +231,8 @@ LBSVecOps::SetMultiGSPETScVecFromPrimarySTLvector(LBSProblem& lbs_problem,
   const auto& phi = (which_phi == PhiSTLOption::PHI_NEW) ? lbs_problem.GetPhiNewLocal()
                                                          : lbs_problem.GetPhiOldLocal();
   const auto& groupsets = lbs_problem.GetGroupsets();
-  PetscScalar* x_ref = nullptr;
-  OpenSnPETScCall(VecGetArray(x, &x_ref));
+  ScopedVecArray<false> x_checkout(x);
+  PetscScalar* x_ref = x_checkout.Get();
 
   int64_t offset = 0;
   for (auto gs_id : groupset_ids)
@@ -258,7 +258,7 @@ LBSVecOps::SetMultiGSPETScVecFromPrimarySTLvector(LBSProblem& lbs_problem,
     offset = index + 1;
   }
 
-  OpenSnPETScCall(VecRestoreArray(x, &x_ref));
+  x_checkout.Restore();
 }
 
 void
@@ -270,8 +270,8 @@ LBSVecOps::SetPrimarySTLvectorFromMultiGSPETScVec(LBSProblem& lbs_problem,
   auto& phi = (which_phi == PhiSTLOption::PHI_NEW) ? lbs_problem.GetPhiNewLocal()
                                                    : lbs_problem.GetPhiOldLocal();
   const auto& groupsets = lbs_problem.GetGroupsets();
-  const PetscScalar* x_ref = nullptr;
-  OpenSnPETScCall(VecGetArrayRead(x, &x_ref));
+  ScopedVecArray<true> x_checkout(x);
+  const PetscScalar* x_ref = x_checkout.Get();
 
   int64_t offset = 0;
   for (auto gs_id : groupset_ids)
@@ -297,7 +297,7 @@ LBSVecOps::SetPrimarySTLvectorFromMultiGSPETScVec(LBSProblem& lbs_problem,
     offset = index + 1;
   }
 
-  OpenSnPETScCall(VecRestoreArrayRead(x, &x_ref));
+  x_checkout.Restore();
 }
 
 } // namespace opensn

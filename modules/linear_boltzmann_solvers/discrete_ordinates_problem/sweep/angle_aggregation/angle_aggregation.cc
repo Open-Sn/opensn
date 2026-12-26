@@ -624,6 +624,13 @@ AngleAggregation::TallyDelayedIncomingCurrent(const bool subtract_old,
                                 "Device CBC delayed flux current tally");
 }
 
+void
+AngleAggregation::AddCurrentToNewDelayedBoundaryFlux(const bool subtract_old)
+{
+  for (const auto& [bid, bndry] : boundaries_)
+    bndry->AddCurrentToNewDelayedAngularFlux(groupset_id_, *quadrature_, subtract_old);
+}
+
 std::vector<double>
 AngleAggregation::MapNodalValuesToDelayedAngularDOFs(
   const FLUDS::DelayedFluxCorrection& nodal_value)
