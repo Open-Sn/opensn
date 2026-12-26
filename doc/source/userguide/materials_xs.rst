@@ -619,7 +619,10 @@ because two materials now assign different species to a group; the error then
 reports the problem found in the materials. Every rank raises it when any rank
 fails. Re-initialize the problem, for example by setting its cross-section map
 again with :py:meth:`pyopensn.solver.LBSProblem.SetXSMap`. A reload that keeps
-the species of every group is accepted.
+the species of every group passes this check, which covers only the species. If
+the reload changes the number of groups, the delayed-neutron families, or the
+energy bounds of a CSDA material, create a new problem instead: the old one can
+give wrong results without an error.
 
 The section changes nothing else. The treatment of a file without the section
 is unchanged. The importer for CEPXS files differs only in the absorption of
@@ -630,8 +633,10 @@ labeled libraries (see "Loading CEPXS-BFP Files").
    Transfers between species are production terms, not scattering. A given
    ``SIGMA_A`` states the absorption directly. If you add ``PARTICLE_TYPES`` to
    a file whose ``SIGMA_A`` is net of all transfers, also those to other
-   species, the particle balance is wrong and OpenSn logs the warning described
-   above. Omit ``SIGMA_A`` or correct it.
+   species, the particle balance is wrong. Omit ``SIGMA_A`` or correct it.
+   OpenSn logs the warning described above only if a value differs from the
+   inferred absorption by more than 1e-4 of the total cross section, so the
+   absence of a warning does not show that the absorption is correct.
 
 Loading OpenMC MGXS Files
 =========================

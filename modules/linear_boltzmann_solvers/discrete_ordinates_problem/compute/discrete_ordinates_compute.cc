@@ -399,6 +399,10 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
             rate[from] += value;
     }
   }
+  // The materials are rank-local objects, so the libraries of some ranks only can have omitted
+  // groups. The reductions below need the same entries on every rank.
+  bool has_inactive_transfer = not inactive_transfer.empty();
+  mpi_comm.all_reduce(has_inactive_transfer, mpi::op::logical_or<bool>());
   double local_inactive_transfer = 0.0;
 
   // With particle types, the absorption of the balance counts a transfer into an omitted group of
@@ -806,7 +810,7 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
     local_balance_table.push_back(local_initial);
     local_balance_table.push_back(local_final);
   }
-  if (not inactive_transfer.empty())
+  if (has_inactive_transfer)
     local_balance_table.push_back(local_inactive_transfer);
   // Report physical rates: curvilinear unit integrals omit the angular extent (2*pi in RZ).
   const double measure_scale = IntegralMeasureScale(grid->GetCoordinateSystem());
@@ -906,7 +910,7 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
         species_table.annihilation_photon_rate = annihilation;
       species_table.balance = (species_table.production_rate - species_table.absorption_rate) +
                               net_in_flow + species_table.cross_species_transfer_rate;
-      if (not inactive_transfer.empty())
+      if (has_inactive_transfer)
       {
         species_table.inactive_transfer_rate = rates.inactive_transfer;
         species_table.balance -= species_table.inactive_transfer_rate.value();
@@ -966,12 +970,12 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
     global_absorption -= global_transfer;
     // Transfers into omitted groups of other species: in the species' absorption and in the total
     // inactive transfer.
-    if (not inactive_transfer.empty())
+    if (has_inactive_transfer)
       global_absorption -= global_species_table.back();
   }
 
   std::optional<double> inactive_transfer_rate;
-  if (not inactive_transfer.empty())
+  if (has_inactive_transfer)
     inactive_transfer_rate = global_balance_table.back();
   const double global_balance = (global_production - global_absorption) + global_net_in_flow -
                                 inactive_transfer_rate.value_or(0.0);

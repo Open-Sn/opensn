@@ -1000,7 +1000,18 @@ LBSProblem::ValidateConfiguration() const
 {
   std::vector<std::string> errors;
   CheckConfigurationErrors(errors);
-  ThrowConfigurationErrors(GetName(), errors);
+
+  // The materials are rank-local objects, so a reload can make the configuration invalid on some
+  // ranks only. Every rank throws the error of the lowest failing rank, which is named if other
+  // ranks found none, so that no rank goes on to a collective alone.
+  const auto local_error = CaptureError([&] { ThrowConfigurationErrors(GetName(), errors); });
+  int num_failed = local_error.empty() ? 0 : 1;
+  mpi_comm.all_reduce(num_failed, mpi::op::sum<int>());
+  if (num_failed == 0)
+    return;
+  if (const auto failure = FindFirstRankError(mpi_comm, local_error))
+    throw std::invalid_argument(num_failed < mpi_comm.size() ? DescribeRankError(*failure)
+                                                             : failure->second);
 }
 
 void
@@ -1155,12 +1166,14 @@ LBSProblem::CheckConfigurationErrors(std::vector<std::string>& errors) const
                           ") than the simulation (" + std::to_string(num_groups_) +
                           "). Cross-sections must have at least as many groups as the simulation.");
     }
+  mpi_comm.all_reduce(has_fewer_groups, mpi::op::logical_or<bool>());
 
-  // Every material must agree on the particle species of each simulated group. A material with
-  // fewer groups than the simulation is already refused above. The materials are rank-local
-  // objects, so a reload can make them disagree on some ranks only: the check is made on each rank
-  // without MPI calls, and a failure on any rank is reported on every rank, with the error of the
-  // lowest failing rank, so that every rank reaches the same verdict.
+  // Every material must agree on the particle species of each simulated group. If a material has
+  // fewer groups than the simulation on any rank, which is refused above, no rank resolves them.
+  // The materials are rank-local objects, so a reload can make them disagree on some ranks only:
+  // the check is made on each rank without MPI calls, and a failure on any rank is reported on
+  // every rank, with the error of the lowest failing rank, so that every rank reaches the same
+  // verdict.
   std::vector<ParticleType> particle_types(num_groups_, ParticleType::UNKNOWN);
   std::optional<std::string> species_error;
   if (not has_fewer_groups)
