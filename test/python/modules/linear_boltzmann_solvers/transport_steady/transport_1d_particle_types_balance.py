@@ -31,6 +31,11 @@ differ between the two materials, and a first-moment transfer between species th
     subtracts every transfer, so all of its transfers into omitted groups are inactive.
   RZ: H2 with SIGMA_A in a cylinder (radius 1, height 1; isotropic in-flow (2, 7.5) on rmax, the
     other faces reflecting), where the rates are over the physical volume.
+  W: the tungsten CEPXS library (50 electron, 30 photon, and 50 positron groups), whose CEPXS
+    production terms are signed: 35 of its P0 transfers between species are negative, and 31 pairs
+    of a source group and a receiving species have transfers of both signs. A slab of 0.01 cm in 4
+    cells with vacuum faces, a unit source in every group, and isotropic scattering. The references
+    use the P0 transfers and total cross sections that this input decodes from the file itself.
 
 Checks:
   PTB_<case>_LAYOUT: 1 when species is keyed in the group order of first appearance and the total
@@ -45,6 +50,10 @@ Checks:
       transfer = sum_b sum_{g in s} sum_{h not in s} S_b(h -> g) Phi_b,h,
       out-flow - in-flow = the ComputeLeakage of the groups of s over the faces,
     with the transposed transfers in the adjoint.
+  PTB_W_SIGNS: 1 when the decoded library holds those 35 negative transfers and 31 mixed pairs, all
+    of them into the photon groups, and the photon transfer rate differs by more than half of its
+    value from the sum with the negative transfers left out (1.8 times the rate) and from the sum
+    of the magnitudes (2.6 times).
   PTB_MIX_INFLOW_MAX_ERR: the largest relative error of the species' in-flow over the total in-flow
     against (0.1, 0.5, 0.4): both groupsets have the same quadrature, so the in-flow of a group is
     its strength times one common factor.
@@ -59,6 +68,7 @@ H2_NOSA also logs its tables (compute_balance=True); the log checks read the spe
 
 import math
 import os
+import struct
 import sys
 
 from mpi4py import MPI
@@ -120,6 +130,38 @@ class Material:
         return xs
 
 
+class CEPXSMaterial(Material):
+    """A material of a binary CEPXS library, with its total cross section and P0 transfers read
+    here: Fortran records of a title, eight integers, the group structure, and one table for each
+    moment, with a column of rows for each receiving group. The row of the self-scatter holds the
+    transfer from the group itself and the k-th row after it that from k groups before."""
+
+    def __init__(self, path, species):
+        self.path = path
+        self.order = list(dict.fromkeys(species))
+        records = []
+        with open(path, "rb") as f:
+            while marker := f.read(4):
+                records.append(f.read(struct.unpack("<I", marker)[0]))
+                f.read(4)
+        num_groups, _, num_rows, total_row, self_row = struct.unpack("<5i", records[1][:20])
+        table = struct.unpack(f"<{num_groups * num_rows}d", records[3])
+        transfers = []
+        for g_to in range(num_groups):
+            for row in range(total_row, num_rows):
+                g_from = g_to - (row - (self_row - 1))
+                value = table[num_rows * g_to + row]
+                if 0 <= g_from < num_groups and value != 0.0:
+                    transfers.append((g_from, g_to, value))
+        sigma_t = [table[num_rows * g + total_row - 1] for g in range(num_groups)]
+        super().__init__(sigma_t, transfers, species)
+
+    def load(self):
+        xs = MultiGroupXS()
+        xs.LoadFromCEPXS(self.path, material_id=0, csda_format=False, particle_order=self.order)
+        return xs
+
+
 NP = ("neutron", "photon")
 H2_TRANSFERS = [(0, 0, 0.5), (0, 1, 0.3), (1, 1, 0.02)]
 H2_NOSA = Material((1.0, 0.1), H2_TRANSFERS, NP)
@@ -141,6 +183,7 @@ C = Material((0.6, 1.2, 0.9, 1.5),
 # A without the transfers from groups 2 and 3, which a problem without those groups refuses
 A2 = Material(A.sigma_t, [t for t in A.transfers if t[0] < 2], PNNE, p1=A.p1)
 MIX_INFLOW = [1.0, 2.0, 3.0, 4.0]
+W_LENGTH = 0.01
 
 
 def solve(problem, log_balance=False):
@@ -354,6 +397,54 @@ def integral_case(case, materials, source, boundary, groupsets, adjoint=False):
     return lines
 
 
+def w_case():
+    species = ["electron"] * 50 + ["photon"] * 30 + ["positron"] * 50
+    material = CEPXSMaterial(
+        os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../assets/xs",
+                                     "W_50ge_30gp_50gpos_p15_CEPXS_standard.bxslib")), species)
+    grid = OrthogonalMeshGenerator(node_sets=[[W_LENGTH * i / 4 for i in range(5)]]).Execute()
+    grid.SetUniformBlockID(0)
+    source = [1.0] * len(species)
+    problem = DiscreteOrdinatesProblem(
+        mesh=grid,
+        num_groups=len(species),
+        groupsets=[{
+            "groups_from_to": (0, len(species) - 1),
+            "angular_quadrature": GLProductQuadrature1DSlab(n_polar=4, scattering_order=0),
+            "inner_linear_method": "petsc_gmres",
+            "l_abs_tol": 1.0e-13,
+            "l_max_its": 1000,
+            "gmres_restart_interval": 100,
+        }],
+        xs_map=[{"block_ids": [0], "xs": material.load()}],
+        volumetric_sources=[VolumetricSource(block_ids=[0], group_strength=source)],
+        boundary_conditions=[{"name": name, "type": "vacuum"} for name in ("zmin", "zmax")],
+        options={"verbose_inner_iterations": False, "verbose_outer_iterations": False},
+    )
+    table = solve(problem)
+    phi = flux_integrals(problem, RPPLogicalVolume(infx=True, infy=True, infz=True), len(species))
+    leakage = problem.ComputeLeakage(["zmin", "zmax"])
+    net = [float(leakage["zmin"][g] + leakage["zmax"][g]) for g in range(len(species))]
+    ref = references([material], [phi], species, source, (W_LENGTH,), net, False)
+    lines = judge("W", table, species)
+    lines.append(f"PTB_W_INTEGRAL_MAX_ERR={rates_max_err(table, ref):.6e}")
+
+    # The signs of the transfers matter: negative ones left out, or taken with their magnitude.
+    crossing = [(f, t, v) for f, t, v in material.transfers if species[f] != species[t]]
+    pairs = {}
+    for f, t, v in crossing:
+        pairs.setdefault((f, species[t]), set()).add(v > 0.0)
+    negative = [t for _, t, v in crossing if v < 0.0]
+    signs = (len(negative) == 35 and all(species[t] == "photon" for t in negative)
+             and sum(len(pair) == 2 for pair in pairs.values()) == 31)
+    rate = ref["photon"]["cross_species_transfer_rate"]
+    for wrong in (lambda v: max(v, 0.0), abs):
+        other = sum(wrong(v) * phi[f] for f, t, v in crossing if species[t] == "photon")
+        signs = signs and abs(other - rate) > 0.5 * abs(rate)
+    lines.append(f"PTB_W_SIGNS={int(signs)}")
+    return lines
+
+
 def rz_case():
     problem = rz_problem()
     table = solve(problem)
@@ -378,6 +469,7 @@ if __name__ == "__main__":
     out += integral_case("TRUNC", (A2, C), [1.0, 0.5], dict(isotropic, group_strength=[1.0, 2.0]),
                          [(0, 1)])
     out += rz_case()
+    out += w_case()
     if rank == 0:
         for line in out:
             print(line)

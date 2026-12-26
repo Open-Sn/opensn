@@ -18,7 +18,8 @@ csda_charge_deposition_term (nodal), csda_charge_deposition_term_cellavg, and
 csda_charge_deposition. A field's values are read cell by cell (the volume sum over a logical
 volume holding one cell centroid).
 
-Checks (each flag is 1 when the check holds):
+Checks (each flag is 1 when the check holds on every rank; every ValueError must also have the
+same text on every rank):
   CSDA_RL_SAME_BITWISE: reloading both materials with the same particle order keeps the species,
     and every field is bitwise the field before the reload, cell by cell.
   CSDA_RL_<FIELD>_REFUSED (TERM, TERM_CELLAVG, CHARGE): after reloading both materials with the
@@ -139,20 +140,26 @@ def fields():
 
 
 def refused(call, parts):
-    """1 when `call` raises ValueError whose message contains every part."""
+    """True when `call` raises ValueError on every rank, with one text that contains every part.
+    Collective."""
+    message = None
     try:
         call()
     except ValueError as error:
-        missing = [p for p in parts if p not in str(error)]
-        if missing and comm.rank == 0:
-            print(f"message lacks {missing}: {error}")
-        return int(not missing)
-    return 0
+        message = str(error)
+    messages = comm.allgather(message)
+    good = all(m is not None and m == messages[0] and all(p in m for p in parts)
+               for m in messages)
+    if not good and comm.rank == 0:
+        print(f"not refused with {parts} on every rank: {messages}")
+    return good
 
 
 def flag(name, value):
+    """Prints 1 when the value is true on every rank. Collective."""
+    good = comm.allreduce(bool(value), op=MPI.LAND)
     if comm.rank == 0:
-        print(f"CSDA_RL_{name}={int(bool(value))}")
+        print(f"CSDA_RL_{name}={int(good)}")
 
 
 grid = OrthogonalMeshGenerator(node_sets=[[i / NUM_CELLS for i in range(NUM_CELLS + 1)]]).Execute()

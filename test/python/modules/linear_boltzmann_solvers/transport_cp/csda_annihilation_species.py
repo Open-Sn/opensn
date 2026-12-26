@@ -322,6 +322,8 @@ def ref_case(out):
                                [(0, 0), (1, 4)], [0.0] * 5)
     except Exception as error:
         message = str(error)
+    if any(m != message for m in comm.allgather(message)):
+        message = f"the message of rank {rank} is not that of every rank: {message}"
     out.append(f"CAS_REF_PREFIX="
                f"{int(problem is None and message.startswith('DiscreteOrdinatesProblem: '))}")
     out.append("CAS_REF_CONFLICT="

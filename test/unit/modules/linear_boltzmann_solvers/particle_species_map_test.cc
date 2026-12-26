@@ -1063,45 +1063,121 @@ TEST(ParticleSpeciesMapTest, RefusesSpeciesThatDifferBetweenRanks)
   }
 }
 
-/// A material of fewer groups than the simulation is refused for its group count before the
-/// species are resolved. A reload that gives one rank alone, the first and then the last, such a
-/// material leaves the species check of that rank out while the other ranks make it, and every
-/// rank still makes the reduction that reports a species error, so every rank reaches the
-/// collective after the check. The reloading rank is refused for the group count, without a
-/// species error, and no rank reports a species error. With the material restored every rank
-/// accepts.
-TEST(ParticleSpeciesMapTest, ConfigurationCheckWithFewerGroupsOnOneRankStaysCollective)
+/// A material of fewer groups than the simulation is refused for its group count, and no rank
+/// resolves the species then. A reload that gives one rank alone, the first and then the last, such
+/// a material is refused by the configuration check on every rank with the error of that rank,
+/// which carries its rank and says nothing of the species, the same text on every rank. So no rank
+/// goes on alone into the collective after the check. The problem has particle types or none: with
+/// them the other ranks have a map that the reloading rank lacks, without them the maps would
+/// agree. With the material restored every rank accepts.
+TEST(ParticleSpeciesMapTest, ConfigurationCheckRefusesFewerGroupsOfOneRankOnEveryRank)
 {
-  const auto left = NP();
-  const auto right = NP();
-  const auto problem = MakeProblem(left, right);
-  ASSERT_TRUE(OnEveryRank(problem->GetParticleTypes() == std::vector<ParticleType>{N, P}));
   const int rank = mpi_comm.rank();
   const int last = mpi_comm.size() - 1;
-  for (const int reloading_rank : last == 0 ? std::vector<int>{0} : std::vector<int>{0, last})
+  using Species = std::vector<std::string>;
+  for (const bool typed : {true, false})
   {
-    SCOPED_TRACE("reload on rank " + std::to_string(reloading_rank));
-    const auto reload = Load({1.0}, {{0, 0, 0, 0.5}}, {"neutron"});
-    const auto restore = NP();
-    if (rank == reloading_rank)
-      right->ReplaceContents(std::move(*reload));
-
-    const auto message = ErrorOf([&] { problem->ValidateConfiguration(); });
-    // Collective: it completes only when every rank left the check at the same reduction.
-    EXPECT_TRUE(OnEveryRank(true));
-    EXPECT_EQ(message.find("particle species"), std::string::npos) << message;
-    if (rank == reloading_rank)
+    const std::vector<Transfer> transfers = {{0, 0, 0, 0.5}, {0, 0, 1, 0.25}};
+    const auto load = [&] { return typed ? NP() : Untyped(transfers); };
+    const auto left = load();
+    const auto right = load();
+    const auto problem = MakeProblem(left, right);
+    const std::vector<ParticleType> map = typed ? std::vector{N, P} : std::vector{U, U};
+    ASSERT_TRUE(OnEveryRank(problem->GetParticleTypes() == map));
+    for (const int reloading_rank : last == 0 ? std::vector<int>{0} : std::vector<int>{0, last})
     {
+      SCOPED_TRACE(std::string(typed ? "typed" : "untyped") + ", reload on rank " +
+                   std::to_string(reloading_rank));
+      const auto reload = Load({1.0}, {{0, 0, 0, 0.5}}, typed ? Species{"neutron"} : Species{});
+      const auto restore = load();
+      if (rank == reloading_rank)
+        right->ReplaceContents(std::move(*reload));
+
+      const auto message = ErrorOf([&] { problem->ValidateConfiguration(); });
+      EXPECT_TRUE(SameOnEveryRank(message)) << "rank " << rank << ": \"" << message << "\"";
       EXPECT_NE(message.find("Cross-sections for block \"1\" have fewer groups (1) than the "
                              "simulation (2)."),
                 std::string::npos)
         << message;
-    }
+      EXPECT_EQ(message.starts_with("Rank " + std::to_string(reloading_rank) + ": "), last > 0)
+        << message;
+      EXPECT_EQ(message.find("species"), std::string::npos) << message;
 
-    if (rank == reloading_rank)
-      right->ReplaceContents(std::move(*restore));
-    const auto accepted = ErrorOf([&] { problem->ValidateConfiguration(); });
-    EXPECT_TRUE(OnEveryRank(accepted.empty())) << "rank " << rank << ": " << accepted;
+      if (rank == reloading_rank)
+        right->ReplaceContents(std::move(*restore));
+      const auto accepted = ErrorOf([&] { problem->ValidateConfiguration(); });
+      EXPECT_TRUE(OnEveryRank(accepted.empty())) << "rank " << rank << ": " << accepted;
+    }
+  }
+}
+
+/// A reload can give one rank alone, the first and then the last, a library with a group beyond
+/// those of the simulation, which keeps the species map. The balance table then holds on every rank
+/// the same inactive transfer, that of the cells of the reloading rank: with a flux of 1, the
+/// transfers into the omitted group times the volume of these cells. The omitted group is a neutron
+/// group in the problem with particle types, so the transfer from the neutron group is the inactive
+/// transfer of the neutrons, and that from the photon group stays in the photon absorption. Each
+/// lowers the balance only if it is inactive transfer. Without the reduction over the ranks they
+/// would reduce tables of different sizes.
+TEST(ParticleSpeciesMapTest, OmittedGroupOfOneRankGivesTheSameBalanceTableOnEveryRank)
+{
+  const int rank = mpi_comm.rank();
+  const int last = mpi_comm.size() - 1;
+  constexpr double from_neutron = 0.0625, from_photon = 0.125;
+  const std::vector<double> sigma_t3 = {1.0, 0.5, 0.25};
+  const std::vector<Transfer> transfers = {{0, 0, 0, 0.5}, {0, 0, 1, 0.25}};
+  auto transfers3 = transfers;
+  transfers3.push_back({0, 0, 2, from_neutron});
+  transfers3.push_back({0, 1, 2, from_photon});
+  for (const bool typed : {true, false})
+  {
+    using Species = std::vector<std::string>;
+    const auto load = [&]
+    { return Load(kSigmaT2, transfers, typed ? Species{"neutron", "photon"} : Species{}); };
+    const auto xs = load();
+    const auto problem = MakeProblem(xs, xs);
+    for (double& value : problem->GetPhiNewLocal().Data())
+      value = 1.0;
+    const auto before = ComputeBalanceTable(*problem);
+    EXPECT_FALSE(before.inactive_transfer_rate.has_value());
+
+    for (const int reloading_rank : last == 0 ? std::vector<int>{0} : std::vector<int>{0, last})
+    {
+      SCOPED_TRACE(std::string(typed ? "typed" : "untyped") + ", reload on rank " +
+                   std::to_string(reloading_rank));
+      const auto reload =
+        Load(sigma_t3, transfers3, typed ? Species{"neutron", "photon", "neutron"} : Species{});
+      const auto restore = load();
+      double volume = 0.0;
+      if (rank == reloading_rank)
+      {
+        xs->ReplaceContents(std::move(*reload));
+        for (const auto& cell : problem->GetGrid()->GetLocalCells())
+          volume += cell->volume;
+      }
+      mpi_comm.all_reduce(volume, mpi::op::sum<double>());
+      ASSERT_GT(volume, 0.0);
+
+      const auto table = ComputeBalanceTable(*problem);
+      ASSERT_TRUE(OnEveryRank(table.inactive_transfer_rate.has_value()));
+      EXPECT_NEAR(*table.inactive_transfer_rate, (from_neutron + from_photon) * volume, 1.0e-14);
+      const double unabsorbed = typed ? from_neutron : from_neutron + from_photon;
+      EXPECT_NEAR(table.balance, before.balance - unabsorbed * volume, 1.0e-14);
+      ASSERT_TRUE(OnEveryRank(table.species.size() == before.species.size()));
+      for (size_t s = 0; s < table.species.size(); ++s)
+      {
+        const double inactive = s == 0 ? from_neutron * volume : 0.0;
+        ASSERT_TRUE(OnEveryRank(table.species[s].inactive_transfer_rate.has_value()));
+        EXPECT_NEAR(*table.species[s].inactive_transfer_rate, inactive, 1.0e-14) << s;
+        EXPECT_NEAR(table.species[s].balance, before.species[s].balance - inactive, 1.0e-14) << s;
+      }
+
+      if (rank == reloading_rank)
+        xs->ReplaceContents(std::move(*restore));
+      const auto restored = ComputeBalanceTable(*problem);
+      EXPECT_TRUE(OnEveryRank(not restored.inactive_transfer_rate.has_value()));
+      EXPECT_EQ(restored.balance, before.balance);
+    }
   }
 }
 

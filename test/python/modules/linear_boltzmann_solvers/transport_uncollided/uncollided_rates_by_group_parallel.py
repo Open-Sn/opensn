@@ -42,6 +42,15 @@ The script prints, from the files:
     converged to 1e-11, and checked against scipy's dblquad for the point source. The flux of
     the volumetric source is not corrected for conservation and carries the error of its
     angular quadrature, about 1e-3 with the directions used here, so this check is the loosest.
+  RBG_CORRECTED_BALANCE_MAX: the largest |S_g - outflow_g - sigma_t,g Phi_g| / S_g over the groups
+    of PT, with Phi_g the integral of the flux in the file over the box. The correction gives every
+    cell its balance, so it is rounding, 1e-15; without the correction it is 2.5e-5.
+  RBG_UNCORRECTED_FLUX_RMS: the root mean square, over the 37 cells that do not touch the cell of
+    the source, of the relative error of the neutron flux integral of RAW against the integral of
+    exp(-r) / (4 pi r^2) over the cell, computed here. The projected flux carries only the error of
+    the quadrature points in the cell, 1.4e-5. The correction also moves the errors of the leakage
+    through the faces into the flux, which makes it 7.5e-5 (the value of PT, printed), above the
+    bound of 3e-5, so the check fails if the correction is on.
 The rates do not depend on the number of ranks, so the same bounds hold on 1, 2 and 4 ranks.
 """
 
@@ -50,6 +59,7 @@ import os
 import sys
 
 import h5py
+import numpy as np
 from mpi4py import MPI
 
 size = MPI.COMM_WORLD.size
@@ -81,6 +91,7 @@ TRANSFER_MOMENTS_END
 """
 
 P = (0.83, 1.17, 0.94)
+CELL = 0.5  # cell width
 # name: (point source strengths, volumetric source densities), by group
 CASES = {
     "PT": ((1.0, 0.4), None),
@@ -97,7 +108,7 @@ ESCAPE = {
 
 
 def make_mesh():
-    nodes = [0.5 * i for i in range(5)]
+    nodes = [CELL * i for i in range(5)]
     grid = OrthogonalMeshGenerator(node_sets=[nodes, nodes, nodes]).Execute()
     grid.SetUniformBlockID(0)
     grid.SetBlockIDFromLogicalVolume(
@@ -131,8 +142,38 @@ def file_name(case, group=None):
     return f"uncollided_rates_by_group_parallel_{case}{suffix}_np{size}.h5"
 
 
+def flux_integrals(f, num_groups):
+    """The flux integral of every cell and group and the lower corner of every cell. The flux is
+    trilinear in a box, so its integral is the volume times the mean of the eight nodal values."""
+    phi = f["0,0"][()].reshape(-1, 8, num_groups)
+    corners = [f[f"nodes {axis}"][()].reshape(-1, 8).min(axis=1) for axis in "xyz"]
+    return CELL ** 3 * phi.mean(axis=1), np.array(corners).T
+
+
+def exact_flux_integral(corner):
+    """The integral over a cell of the flux of a unit neutron source at P, by an 8-point Gauss
+    rule in each direction, for a cell that does not touch the cell of the source."""
+    points, weights = np.polynomial.legendre.leggauss(8)
+    axes = [low + 0.5 * CELL * (1.0 + points) - p for low, p in zip(corner, P)]
+    x, y, z = np.meshgrid(*axes, indexing="ij")
+    r = np.sqrt(x * x + y * y + z * z)
+    values = np.exp(-SIGMA_T[0] * r) / (4.0 * math.pi * r * r)
+    return float(np.einsum("i,j,k,ijk", weights, weights, weights, values)) * (0.5 * CELL) ** 3
+
+
+def far_flux_rms(rates):
+    """The RMS relative error of the neutron flux integrals of the cells that do not touch the
+    cell of the source, against the exact integrals, and the number of these cells."""
+    errors = []
+    for integrals, corner in zip(rates["flux"], rates["corners"]):
+        distance = max(abs(round(low / CELL) - math.floor(p / CELL)) for low, p in zip(corner, P))
+        if distance > 1:
+            errors.append(err(integrals[0], CASES["RAW"][0][0] * exact_flux_integral(corner)))
+    return math.sqrt(sum(e * e for e in errors) / len(errors)), len(errors)
+
+
 def generate(grid, case, group=None):
-    """Writes the file of a case, two-group or of one group, and returns its rates."""
+    """Writes the file of a case, two-group or of one group, and returns its rates and flux."""
     point, density = CASES[case]
     if group is None:
         xs, num_groups, pick = two_group_xs(), 2, list
@@ -183,6 +224,7 @@ def generate(grid, case, group=None):
                     "out-flow by group": [float(v) for v in f["out-flow by group"][()]]
                     if "out-flow by group" in f else [],
                 }
+                rates["flux"], rates["corners"] = flux_integrals(f, num_groups)
         except Exception as exc:  # broadcast below and raised on every rank
             error = f"rank 0 failed to read {name}: {exc!r}"
         finally:
@@ -243,9 +285,17 @@ if __name__ == "__main__":
                 reference = files[(case, g)]
                 print(f"RBG_ONE_GROUP {case} g{g} production={reference['production']!r} "
                       f"out_flow={reference['out-flow']!r}")
+        balance = [
+            err(files["PT"]["out-flow by group"][g]
+                + SIGMA_T[g] * files["PT"]["flux"][:, g].sum(), CASES["PT"][0][g])
+            if layout else math.inf for g in range(2)]
+        far, num_far = far_flux_rms(files["RAW"])
+        print(f"RBG_FAR_FLUX_RMS cells={num_far} RAW={far!r} PT={far_flux_rms(files['PT'])[0]!r}")
         print(f"RBG_LAYOUT={int(layout)}")
         print(f"RBG_PRODUCTION_MAX_ERR={max(production):.6e}")
         print(f"RBG_SUM_MAX_ERR={max(sums):.6e}")
         print(f"RBG_ONE_GROUP_MAX_ERR={max(one_group):.6e}")
         print(f"RBG_EXACT_OUTFLOW_MAX_ERR={max(exact):.6e}")
+        print(f"RBG_CORRECTED_BALANCE_MAX={max(balance):.6e}")
+        print(f"RBG_UNCORRECTED_FLUX_RMS={far if num_far == 37 else math.inf:.6e}")
         sys.stdout.flush()

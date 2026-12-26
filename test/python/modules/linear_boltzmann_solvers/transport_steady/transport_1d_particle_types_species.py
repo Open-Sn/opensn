@@ -12,7 +12,7 @@ transfer between the species, (0.5, 0.08). Without species every transfer counts
 0. The unit tests of the readers and of the species map hold the rules; this input checks that they
 reach Python, with the exception types.
 
-Checks, 1 when they hold:
+Checks, 1 when they hold on every rank; an error must also have the same text on every rank:
   PTYPES_SP_NATIVE: xs.particle_types and xs.sigma_a of a native file with the PARTICLE_TYPES
     section and without it.
   PTYPES_SP_CEPXS: xs.particle_types of the tungsten CEPXS library (50 electron, 30 photon, and 50
@@ -38,7 +38,8 @@ import h5py
 import numpy as np
 from mpi4py import MPI
 
-rank = MPI.COMM_WORLD.rank
+comm = MPI.COMM_WORLD
+rank = comm.rank
 
 if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
@@ -121,15 +122,19 @@ def openmc(**kwargs):
 
 
 def refused(error_type, message, action):
-    """True when the action raises error_type with a message that contains every part."""
+    """True when the action raises error_type on every rank, with one text, but for the rank in the
+    name of its file, that contains every part. Collective."""
+    text = None
     try:
         action()
     except error_type as error:
-        missing = [part for part in message if part not in str(error)]
-        if missing and rank == 0:
-            print(f"message lacks {missing}: {error}")
-        return not missing
-    return False
+        text = str(error).replace(f"_r{rank}.", "_r.")
+    texts = comm.allgather(text)
+    good = all(t is not None and t == texts[0] and all(part in t for part in message)
+               for t in texts)
+    if not good and rank == 0:
+        print(f"not refused with {message} on every rank: {texts}")
+    return good
 
 
 def make_problem(xs0, xs1, csda=False):
@@ -172,11 +177,11 @@ if __name__ == "__main__":
 
     out["OPENMC"] = (data_is(openmc(particle_types=NP), NP, TYPED_SIGMA_A)
                      and data_is(openmc(), [], UNTYPED_SIGMA_A))
-    out["OPENMC_REFUSED"] = (
+    out["OPENMC_REFUSED"] = all([
         refused(ValueError, ["particle_types has 1 entries", "has 2 groups"],
-                lambda: openmc(particle_types=["neutron"]))
-        and refused(ValueError, ['Unknown particle type "Photon"'],
-                    lambda: openmc(particle_types=["neutron", "Photon"])))
+                lambda: openmc(particle_types=["neutron"])),
+        refused(ValueError, ['Unknown particle type "Photon"'],
+                lambda: openmc(particle_types=["neutron", "Photon"]))])
 
     out["COMBINE"] = MultiGroupXS.Combine([(typed, 0.5), (same, 0.5)]).particle_types == NP
     out["COMBINE_REFUSED"] = refused(
@@ -187,21 +192,23 @@ if __name__ == "__main__":
     crossing = ["Material on block 1 has no particle types", "from group 0 to group 1", "label it"]
     photon_neutron = native(["photon", "neutron"])
     photon_fission = native([], SAME, fission=[0.125, 0.0625])
-    out["PROBLEM_REFUSED"] = (
-        refused(ValueError, crossing, lambda: make_problem(typed, untyped))
-        and refused(ValueError, crossing,
-                    lambda: problem.SetXSMap(xs_map=[{"block_ids": [0], "xs": typed},
-                                                     {"block_ids": [1], "xs": untyped}]))
-        and refused(ValueError, ["conflicting particle species to group 0", "neutron on block 0",
-                                 "photon on block 1"],
-                    lambda: make_problem(typed, photon_neutron))
-        and refused(ValueError, ["Material on block 1 has no particle types",
-                                 "sigma_f is nonzero in group 1, a photon group"],
-                    lambda: make_problem(typed, photon_fission)))
+    # Every action is called, whatever the others gave: these are collective.
+    out["PROBLEM_REFUSED"] = all([
+        refused(ValueError, crossing, lambda: make_problem(typed, untyped)),
+        refused(ValueError, crossing,
+                lambda: problem.SetXSMap(xs_map=[{"block_ids": [0], "xs": typed},
+                                                 {"block_ids": [1], "xs": untyped}])),
+        refused(ValueError, ["conflicting particle species to group 0", "neutron on block 0",
+                             "photon on block 1"],
+                lambda: make_problem(typed, photon_neutron)),
+        refused(ValueError, ["Material on block 1 has no particle types",
+                             "sigma_f is nonzero in group 1, a photon group"],
+                lambda: make_problem(typed, photon_fission))])
     electron = native(["neutron", "electron"])
     out["CSDA_REFUSED"] = refused(ValueError, ["topping power"],
                                   lambda: make_problem(electron, electron, csda=True))
 
-    if rank == 0:
-        for key, value in out.items():
-            print(f"PTYPES_SP_{key}={int(value)}")
+    for key, value in out.items():
+        good = comm.allreduce(bool(value), op=MPI.LAND)
+        if rank == 0:
+            print(f"PTYPES_SP_{key}={int(good)}")

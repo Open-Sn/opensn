@@ -15,14 +15,18 @@ Group 0 is a neutron group (sigma_t = 1, self-scatter 0.5), group 1 a photon gro
 self-scatter 0.02) fed by the transfer 0 -> 1 of 0.3, with SIGMA_A (0.5, 0.08) and INV_VELOCITY
 (0.25, 2). A slab [0, 10] cm of 10 cells with reflecting faces and a unit source in group 0.
 
-Checks, 1 when they hold. STEADY is a SteadyStateSourceSolver after its solve, TRANSIENT a
+Every action that a check judges is collective and is called on every rank, whatever the others
+gave. Checks, 1 when they hold on every rank, where a refusal is a ValueError with the same text on
+every rank. STEADY is a SteadyStateSourceSolver after its solve, TRANSIENT a
 TransientSolver (theta = 1/2) after its first step; "solve" is Execute or Advance:
   PTYPES_RL_<solver>_SAME_BITWISE: a reload of the same file is accepted and the balance table is
     bitwise the table before it.
   PTYPES_RL_<solver>_TABLE_REFUSED, PTYPES_RL_<solver>_SOLVE_REFUSED: after a reload that makes
     group 1 a neutron group, one that makes group 0 a photon group, and one without species,
-    ComputeBalanceTable and the solve raise ValueError naming the first group that changed with its
-    old and new species. The flux is bitwise unchanged after the refused solve.
+    ComputeBalanceTable and the solve are refused, naming the first group that changed with its old
+    and new species. The flux of every rank is bitwise unchanged after the refused solve.
+  PTYPES_RL_<solver>_ONE_RANK_REFUSED: the same after a reload on the last rank alone that makes its
+    group 1 a neutron group; the message names that rank.
   PTYPES_RL_<solver>_RESTORED_BITWISE: after a reload of the first file the table is bitwise the
     first one, so the refused calls changed nothing.
   PTYPES_RL_<solver>_SOLVES_AGAIN: the solve is then accepted.
@@ -41,7 +45,9 @@ import sys
 
 from mpi4py import MPI
 
-rank = MPI.COMM_WORLD.rank
+comm = MPI.COMM_WORLD
+rank = comm.rank
+last = comm.size - 1
 
 if "opensn_console" not in globals():
     sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
@@ -104,21 +110,27 @@ def make_problem(xs, time_dependent=False):
     )
 
 
-def refused(action, parts):
-    """True when the action raises ValueError whose message contains every part."""
+def refused(action, parts, when=("after the problem was initialized",)):
+    """True when the action raises ValueError on every rank, with one text that contains every
+    part. Collective."""
+    message = None
     try:
         action()
     except ValueError as error:
-        missing = [p for p in parts + ["after the problem was initialized"] if p not in str(error)]
-        if missing and rank == 0:
-            print(f"message lacks {missing}: {error}")
-        return not missing
-    return False
+        message = str(error)
+    messages = comm.allgather(message)
+    good = all(m is not None and m == messages[0] and all(p in m for p in [*parts, *when])
+               for m in messages)
+    if not good and rank == 0:
+        print(f"not refused with {[*parts, *when]} on every rank: {messages}")
+    return good
 
 
-def flag(name, value):
+def flag(name, *values):
+    """Prints 1 when every value is true on every rank. Collective."""
+    good = comm.allreduce(all(values), op=MPI.LAND)
     if rank == 0:
-        print(f"PTYPES_RL_{name}={int(bool(value))}")
+        print(f"PTYPES_RL_{name}={int(good)}")
 
 
 def reload_solver(name, xs, problem, solver, solve):
@@ -129,14 +141,22 @@ def reload_solver(name, xs, problem, solver, solve):
     flag(f"{name}_SAME_BITWISE", solver.ComputeBalanceTable() == first)
 
     phi = list(problem.GetPhiNewLocal())
-    table_refused = solve_refused = True
+    table_refused, solve_refused = [], []
     for species, parts in CHANGES:
         load_into(xs, species)
-        table_refused = refused(solver.ComputeBalanceTable, parts) and table_refused
-        solve_refused = (refused(solve, parts) and list(problem.GetPhiNewLocal()) == phi
-                         and solve_refused)
-    flag(f"{name}_TABLE_REFUSED", table_refused)
-    flag(f"{name}_SOLVE_REFUSED", solve_refused)
+        table_refused.append(refused(solver.ComputeBalanceTable, parts))
+        solve_refused.append(refused(solve, parts))
+        solve_refused.append(list(problem.GetPhiNewLocal()) == phi)
+    flag(f"{name}_TABLE_REFUSED", *table_refused)
+    flag(f"{name}_SOLVE_REFUSED", *solve_refused)
+
+    # The materials are objects of each rank, so a reload can change them on one rank only. The
+    # solve compares the ranks before it compares the map with that of the problem.
+    load_into(xs, FIRST if rank != last else ["neutron", "neutron"])
+    parts = [f"Rank {last}: ", *CHANGES[0][1]]
+    one_rank = [refused(solver.ComputeBalanceTable, parts), refused(solve, parts, when=()),
+                list(problem.GetPhiNewLocal()) == phi]
+    flag(f"{name}_ONE_RANK_REFUSED", *one_rank)
 
     load_into(xs, FIRST)
     flag(f"{name}_RESTORED_BITWISE", solver.ComputeBalanceTable() == first)
@@ -176,8 +196,7 @@ load_into(plain, [])
 same = solver.ComputeBalanceTable() == first and "species" not in first
 load_into(plain, FIRST)
 parts = ["group 0", "neutron"]
-flag("UNTYPED", same and refused(solver.ComputeBalanceTable, parts)
-     and refused(solver.Execute, parts))
+flag("UNTYPED", same, refused(solver.ComputeBalanceTable, parts), refused(solver.Execute, parts))
 
 # Transient
 xs = load_into(MultiGroupXS(), FIRST)
@@ -189,6 +208,6 @@ start = solver.ComputeBalanceTable()
 load_into(xs, ["neutron", "neutron"])
 start_refused = refused(solver.ComputeBalanceTable, CHANGES[0][1])
 load_into(xs, FIRST)
-flag("START_REFUSED", start_refused and solver.ComputeBalanceTable() == start)
+flag("START_REFUSED", start_refused, solver.ComputeBalanceTable() == start)
 solver.Advance()
 reload_solver("TRANSIENT", xs, problem, solver, solver.Advance)
