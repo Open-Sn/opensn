@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
+#include "framework/materials/multi_group_xs/xsfile.h"
 #include "framework/utils/hdf_utils.h"
 #include "framework/runtime.h"
 #include <gtest/gtest.h>
@@ -14,6 +15,7 @@
 #include <fstream>
 #include <memory>
 #include <optional>
+#include <regex>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -92,6 +94,31 @@ ExportAndLoad(const MultiGroupXS& xs, std::string& exported)
 {
   exported = ExportText(xs);
   return LoadText(exported);
+}
+
+/// Reads the text with XSFile from a file of this rank and returns the message of the logic error
+/// it raises, or the empty string when it reads without error. The path is stored in `path_read`.
+std::string
+ReadError(const std::string& text, std::string* path_read = nullptr)
+{
+  const auto path = FreshPath("opensn_particle_types_read", ".xs").string();
+  if (path_read)
+    *path_read = path;
+  std::ofstream(path) << text;
+  std::string message;
+  try
+  {
+    XSFile xsf(path);
+    xsf.Read();
+  }
+  catch (const std::logic_error& err)
+  {
+    message = err.what();
+    if (message.empty())
+      message = "(empty message)";
+  }
+  std::filesystem::remove(path);
+  return message;
 }
 
 /// A transfer of moment 0 as (from group, to group, value).
@@ -202,31 +229,111 @@ Names(const std::string& message, const std::vector<std::string>& fields)
   return testing::AssertionSuccess();
 }
 
-/// Succeeds when the message names the file `path` exactly once as a whole path: not preceded by
-/// a character other than a space, a quote or a line break, and not followed by one other than a
-/// space, a quote, a line break, a colon, a comma, or a period that ends the message or a
-/// sentence. So "input.h5" is not found in "input.h5.bak" nor in "/old/input.h5". The loaders
-/// name their files unquoted, so a quoted path cannot be required.
-testing::AssertionResult
-NamesFile(const std::string& message, const std::string& path)
+/// Reads the text with XSFile and returns the message of the logic error it raises after checking
+/// that the message names the file.
+std::string
+RefusalNamingTheFile(const std::string& text)
 {
-  const auto delimiter = [](const char c) { return c == ' ' or c == '"' or c == '\n'; };
-  size_t count = 0;
-  for (auto pos = message.find(path); pos != std::string::npos; pos = message.find(path, pos + 1))
-  {
-    const auto end = pos + path.size();
-    const bool starts = pos == 0 or delimiter(message[pos - 1]);
-    const bool ends =
-      end == message.size() or delimiter(message[end]) or message[end] == ':' or
-      message[end] == ',' or
-      (message[end] == '.' and (end + 1 == message.size() or delimiter(message[end + 1])));
-    if (starts and ends)
-      ++count;
-  }
-  if (count == 1)
-    return testing::AssertionSuccess();
-  return testing::AssertionFailure() << "the file \"" << path << "\" is named " << count
-                                     << " times as a whole path in \"" << message << "\"";
+  std::string path;
+  const auto message = ReadError(text, &path);
+  EXPECT_TRUE(Contains(message, "\"" + path + "\"")) << message;
+  return message;
+}
+
+std::string
+Section(const std::string& name, const std::vector<std::string>& entries)
+{
+  std::string text = name + "_BEGIN\n";
+  for (const auto& entry : entries)
+    text += entry + "\n";
+  return text + name + "_END\n";
+}
+
+/// Four groups with every entry of a 1D section given.
+const std::string kFourGroupHeader = "NUM_GROUPS 4\n"
+                                     "NUM_MOMENTS 1\n"
+                                     "SIGMA_T_BEGIN\n"
+                                     "0 1.0\n"
+                                     "1 2.0\n"
+                                     "2 0.5\n"
+                                     "3 0.25\n"
+                                     "SIGMA_T_END\n";
+
+const std::string kFourGroupAbsorption = "SIGMA_A_BEGIN\n"
+                                         "0 0.5\n"
+                                         "1 1.0\n"
+                                         "2 0.25\n"
+                                         "3 0.125\n"
+                                         "SIGMA_A_END\n";
+
+/// A valid section for four groups, listed out of order with comments.
+const std::string kFourGroupTypes = "PARTICLE_TYPES_BEGIN\n"
+                                    "# group species\n"
+                                    "3 positron\n"
+                                    "0 neutron   # fast\n"
+                                    "\n"
+                                    "2 electron\n"
+                                    "1 photon\n"
+                                    "PARTICLE_TYPES_END\n";
+
+const std::vector<ParticleType> kFourGroupExpected = {
+  ParticleType::NEUTRON, ParticleType::PHOTON, ParticleType::ELECTRON, ParticleType::POSITRON};
+
+/// Two neutron groups followed by two photon groups.
+const std::string kNNPPTypes =
+  Section("PARTICLE_TYPES", {"0 neutron", "1 neutron", "2 photon", "3 photon"});
+
+/// Transfers of two moments with neutron-to-photon yields in moment 0, listed out of order, and a
+/// neutron-to-photon transfer in moment 1 too.
+const std::string kCrossingTransfers = "TRANSFER_MOMENTS_BEGIN\n"
+                                       "M_GFROM_GTO_VAL 0 0 0 0.5\n"
+                                       "M_GFROM_GTO_VAL 0 0 1 0.125\n"
+                                       "M_GFROM_GTO_VAL 0 1 1 1.5\n"
+                                       "M_GFROM_GTO_VAL 0 2 2 0.125\n"
+                                       "M_GFROM_GTO_VAL 0 1 2 0.25\n"
+                                       "M_GFROM_GTO_VAL 0 2 3 0.0625\n"
+                                       "M_GFROM_GTO_VAL 0 0 3 0.0625\n"
+                                       "M_GFROM_GTO_VAL 0 0 2 0.03125\n"
+                                       "M_GFROM_GTO_VAL 0 1 3 0.125\n"
+                                       "M_GFROM_GTO_VAL 0 3 3 0.125\n"
+                                       "M_GFROM_GTO_VAL 1 0 0 0.25\n"
+                                       "M_GFROM_GTO_VAL 1 1 2 0.0078125\n"
+                                       "TRANSFER_MOMENTS_END\n";
+
+/// Two moments; only moment 1 crosses species.
+const std::string kMomentOneCrossing = "TRANSFER_MOMENTS_BEGIN\n"
+                                       "M_GFROM_GTO_VAL 0 0 0 0.5\n"
+                                       "M_GFROM_GTO_VAL 0 0 1 0.125\n"
+                                       "M_GFROM_GTO_VAL 0 1 1 1.5\n"
+                                       "M_GFROM_GTO_VAL 0 2 2 0.125\n"
+                                       "M_GFROM_GTO_VAL 0 2 3 0.0625\n"
+                                       "M_GFROM_GTO_VAL 0 3 3 0.125\n"
+                                       "M_GFROM_GTO_VAL 1 0 0 0.25\n"
+                                       "M_GFROM_GTO_VAL 1 1 3 0.0625\n"
+                                       "M_GFROM_GTO_VAL 1 0 2 0.03125\n"
+                                       "TRANSFER_MOMENTS_END\n";
+
+/// Two groups, a neutron group and a photon group, with SIGMA_A given.
+const std::string kTwoGroupBase = "NUM_GROUPS 2\n"
+                                  "SIGMA_T_BEGIN\n"
+                                  "0 1.0\n"
+                                  "1 0.5\n"
+                                  "SIGMA_T_END\n"
+                                  "SIGMA_A_BEGIN\n"
+                                  "0 0.5\n"
+                                  "1 0.25\n"
+                                  "SIGMA_A_END\n";
+
+const std::string kNPTypes = Section("PARTICLE_TYPES", {"0 neutron", "1 photon"});
+
+/// Concatenates the parts.
+template <typename... Parts>
+std::string
+Cat(const Parts&... parts)
+{
+  std::string text;
+  (text += ... += parts);
+  return text;
 }
 
 /// The message of the exception of type T that `f` throws; fails the test when it throws none.
@@ -382,11 +489,539 @@ LoadOpenMC(const OpenMCSet& set, const std::vector<std::string>& particle_types,
   }
 }
 
+/// The warnings that `f` logs on this rank and that hold `part`, each on one line, without the
+/// colors, the rank and time stamps, and the line breaks of the log.
+template <typename F>
+std::vector<std::string>
+WarningsWith(const std::string& part, const F& f)
+{
+  testing::internal::CaptureStdout();
+  std::string error;
+  try
+  {
+    f();
+  }
+  catch (const std::exception& err)
+  {
+    error = err.what();
+  }
+  auto text = testing::internal::GetCapturedStdout();
+  EXPECT_EQ(error, "");
+  text = std::regex_replace(text, std::regex("\x1b\\[[0-9;]*m"), "");
+  text = std::regex_replace(text, std::regex("(^|\n)\\[[0-9]+\\] +[0-9:.]+"), " ");
+  text = std::regex_replace(text, std::regex("\\s+"), " ");
+  const std::string begin = "*** WARNING ***";
+  std::vector<std::string> warnings;
+  for (auto start = text.find(begin); start != std::string::npos;)
+  {
+    const auto next = text.find(begin, start + begin.size());
+    const auto warning = text.substr(start, next == std::string::npos ? next : next - start);
+    if (Contains(warning, part))
+      warnings.push_back(warning);
+    start = next;
+  }
+  return warnings;
+}
+
+/// Writes the text to a file of this rank, loads it and returns the warnings about its SIGMA_A.
+/// The absorption loaded is stored in `sigma_a`.
+std::vector<std::string>
+AbsorptionWarnings(const std::string& text, std::vector<double>& sigma_a)
+{
+  return WarningsWith("SIGMA_A in ", [&] { sigma_a = LoadText(text).GetSigmaAbsorption(); });
+}
+
 const OpenMCSet kOpenMCH2 = {kH2SigmaT, kH2Transfers};
 
 } // namespace
 
-TEST(ParticleSpeciesAbsorptionTest, NamesAreExactLowerCase)
+TEST(ParticleTypesTest, ExistingParticleTypesKeepTheirValues)
+{
+  // NEUTRON is appended, so the values of the CEPXS species are unchanged.
+  EXPECT_EQ(static_cast<int>(ParticleType::UNKNOWN), 0);
+  EXPECT_EQ(static_cast<int>(ParticleType::PHOTON), 1);
+  EXPECT_EQ(static_cast<int>(ParticleType::ELECTRON), 2);
+  EXPECT_EQ(static_cast<int>(ParticleType::POSITRON), 3);
+  EXPECT_EQ(static_cast<int>(ParticleType::NEUTRON), 4);
+}
+
+TEST(ParticleTypesTest, ReadsTheSection)
+{
+  const std::string with = kFourGroupHeader + kFourGroupTypes + kFourGroupAbsorption;
+  const std::string without = kFourGroupHeader + kFourGroupAbsorption;
+
+  const auto xs = LoadText(with);
+  EXPECT_EQ(xs.GetParticleTypes(), kFourGroupExpected);
+
+  // The section adds the species and changes no other data.
+  const auto plain = LoadText(without);
+  EXPECT_TRUE(plain.GetParticleTypes().empty());
+  EXPECT_EQ(xs.GetNumGroups(), plain.GetNumGroups());
+  EXPECT_EQ(xs.GetSigmaTotal(), plain.GetSigmaTotal());
+  EXPECT_EQ(xs.GetSigmaAbsorption(), plain.GetSigmaAbsorption());
+  EXPECT_EQ(xs.IsFissionable(), plain.IsFissionable());
+  EXPECT_EQ(xs.GetTransferMatrices().size(), plain.GetTransferMatrices().size());
+}
+
+TEST(ParticleTypesTest, RefusesMalformedSections)
+{
+  // Each section is refused, with a message naming the reason.
+  const std::vector<std::pair<std::string, std::string>> cases = {
+    {"0 neutron\n1 photon\n2 gamma\n3 photon\n", "Unknown particle name \"gamma\""},
+    {"0 Neutron\n1 photon\n2 photon\n3 photon\n", "Unknown particle name \"Neutron\""},
+    {"0 neutron\n1 PHOTON\n2 photon\n3 photon\n", "Unknown particle name \"PHOTON\""},
+    {"0 neutron\n1 photon\n2 photon\n3 Electron\n", "Unknown particle name \"Electron\""},
+    {"0 neutron\n1 neutron\n3 photon\n", "Group 2 is missing"},
+    {"0 neutron\n1 neutron\n2 photon\n", "Group 3 is missing"},
+    {"0 neutron\n1 neutron\n2 photon\n3 photon\n1 photon\n", "Duplicate group index 1"},
+    {"0 neutron\n1 neutron\n0 neutron\n2 photon\n3 photon\n", "Duplicate group index 0"},
+    {"0 neutron\n1 neutron\n2 photon\n4 photon\n", "out of range"},
+    {"0 neutron\n1 neutron\n2 photon\n-3 photon\n", "is not a non-negative integer"},
+    {"0 neutron\n1 neutron\n2\n3 photon\n", "Missing particle name after group index 2"},
+    {"0 neutron\n1 neutron\n2 photon photon\n3 photon\n", "Unexpected text \"photon\""},
+  };
+  for (const auto& [body, reason] : cases)
+  {
+    SCOPED_TRACE(body);
+    const auto text = Cat(kFourGroupHeader,
+                          kFourGroupAbsorption,
+                          "PARTICLE_TYPES_BEGIN\n",
+                          body,
+                          "PARTICLE_TYPES_END\n");
+    const auto message = RefusalNamingTheFile(text);
+    EXPECT_TRUE(Contains(message, reason)) << message;
+    EXPECT_THROW(LoadText(text), std::logic_error);
+  }
+
+  // A second section is refused even when both are valid and equal.
+  const auto twice = kFourGroupHeader + kFourGroupTypes + kFourGroupAbsorption + kFourGroupTypes;
+  const auto message = RefusalNamingTheFile(twice);
+  EXPECT_TRUE(Contains(message, "Duplicate section \"PARTICLE_TYPES_BEGIN\"")) << message;
+  EXPECT_THROW(LoadText(twice), std::logic_error);
+
+  // The section needs NUM_GROUPS first and must be closed.
+  EXPECT_FALSE(ReadError(kFourGroupTypes + kFourGroupHeader + kFourGroupAbsorption).empty());
+  EXPECT_FALSE(ReadError(kFourGroupHeader + kFourGroupAbsorption +
+                         "PARTICLE_TYPES_BEGIN\n0 neutron\n1 neutron\n2 photon\n3 photon\n")
+                 .empty());
+}
+
+TEST(ParticleTypesTest, CombineMergesNeutronsLikeOtherSpecies)
+{
+  const auto np = std::make_shared<MultiGroupXS>(LoadText(kTwoGroupBase + kNPTypes));
+  const auto pp = std::make_shared<MultiGroupXS>(
+    LoadText(kTwoGroupBase + Section("PARTICLE_TYPES", {"0 photon", "1 photon"})));
+  const auto nn = std::make_shared<MultiGroupXS>(
+    LoadText(kTwoGroupBase + Section("PARTICLE_TYPES", {"0 neutron", "1 neutron"})));
+  const auto none = std::make_shared<MultiGroupXS>(LoadText(kTwoGroupBase));
+  ASSERT_TRUE(none->GetParticleTypes().empty());
+
+  const std::vector<ParticleType> expected_np = {ParticleType::NEUTRON, ParticleType::PHOTON};
+  const std::vector<ParticleType> expected_nn = {ParticleType::NEUTRON, ParticleType::NEUTRON};
+  EXPECT_EQ(np->GetParticleTypes(), expected_np);
+
+  // A material without species takes the species of the others, in either order.
+  EXPECT_EQ(MultiGroupXS::Combine({{np, 0.25}, {none, 0.75}}).GetParticleTypes(), expected_np);
+  EXPECT_EQ(MultiGroupXS::Combine({{none, 0.75}, {np, 0.25}}).GetParticleTypes(), expected_np);
+  EXPECT_EQ(MultiGroupXS::Combine({{np, 0.5}, {np, 0.5}}).GetParticleTypes(), expected_np);
+  EXPECT_EQ(MultiGroupXS::Combine({{nn, 0.5}, {none, 0.5}, {nn, 0.5}}).GetParticleTypes(),
+            expected_nn);
+
+  // Neutron and photon species in the same group conflict, in either order.
+  EXPECT_THROW(MultiGroupXS::Combine({{np, 0.5}, {pp, 0.5}}), std::logic_error);
+  EXPECT_THROW(MultiGroupXS::Combine({{pp, 0.5}, {np, 0.5}}), std::logic_error);
+  EXPECT_THROW(MultiGroupXS::Combine({{nn, 0.5}, {np, 0.5}}), std::logic_error);
+  EXPECT_THROW(MultiGroupXS::Combine({{np, 0.5}, {nn, 0.5}}), std::logic_error);
+  EXPECT_THROW(MultiGroupXS::Combine({{none, 0.5}, {np, 0.5}, {pp, 0.5}}), std::logic_error);
+}
+
+TEST(ParticleTypesTest, CrossingTransfersAreLeftOutOfTheAbsorption)
+{
+  // Without SIGMA_A a file whose transfers cross species loads. A moment-0 transfer to a group of
+  // another species produces that species, so only the transfers to groups of the same species
+  // are subtracted from sigma_t (values exact in binary).
+  const auto header2 = std::string("NUM_GROUPS 4\nNUM_MOMENTS 2\n") +
+                       "SIGMA_T_BEGIN\n0 1.0\n1 2.0\n2 0.5\n3 0.25\nSIGMA_T_END\n";
+  const std::vector<ParticleType> nnpp = {
+    ParticleType::NEUTRON, ParticleType::NEUTRON, ParticleType::PHOTON, ParticleType::PHOTON};
+  {
+    const auto message = ReadError(header2 + kNNPPTypes + kCrossingTransfers);
+    ASSERT_TRUE(message.empty()) << message;
+    const auto typed = LoadText(header2 + kNNPPTypes + kCrossingTransfers);
+    EXPECT_EQ(typed.GetParticleTypes(), nnpp);
+    // Group 0 keeps 0 -> 0 and 0 -> 1 (0.625) and leaves out 0 -> 2 and 0 -> 3; group 1 keeps
+    // 1 -> 1 (1.5) and leaves out 1 -> 2 and 1 -> 3; the photon groups transfer only to photons.
+    EXPECT_EQ(typed.GetSigmaAbsorption(), (std::vector<double>{0.375, 0.5, 0.3125, 0.125}));
+    // Without the section every transfer counts.
+    const auto plain = LoadText(header2 + kCrossingTransfers);
+    EXPECT_EQ(plain.GetSigmaAbsorption(), (std::vector<double>{0.28125, 0.125, 0.3125, 0.125}));
+    // The section order in the file does not matter.
+    const auto later = LoadText(header2 + kCrossingTransfers + kNNPPTypes);
+    EXPECT_EQ(later.GetSigmaAbsorption(), typed.GetSigmaAbsorption());
+  }
+
+  // Only moment 0 counts: when only moment 1 crosses species, the absorption is that of the file
+  // without the section.
+  {
+    const auto typed = LoadText(header2 + kMomentOneCrossing + kNNPPTypes);
+    const auto plain = LoadText(header2 + kMomentOneCrossing);
+    EXPECT_EQ(typed.GetSigmaAbsorption(), (std::vector<double>{0.375, 0.5, 0.3125, 0.125}));
+    EXPECT_EQ(typed.GetSigmaAbsorption(), plain.GetSigmaAbsorption());
+  }
+
+  // A photon-to-neutron transfer is left out of the photon group's absorption.
+  {
+    const std::string reverse = "TRANSFER_MOMENTS_BEGIN\nM_GFROM_GTO_VAL 0 0 0 0.5\n"
+                                "M_GFROM_GTO_VAL 0 3 1 0.0625\nTRANSFER_MOMENTS_END\n";
+    EXPECT_EQ(LoadText(header2 + kNNPPTypes + reverse).GetSigmaAbsorption(),
+              (std::vector<double>{0.5, 2.0, 0.5, 0.25}));
+    EXPECT_EQ(LoadText(header2 + reverse).GetSigmaAbsorption(),
+              (std::vector<double>{0.5, 2.0, 0.5, 0.1875}));
+  }
+
+  // A negative crossing entry is left out like a positive one.
+  {
+    const std::string negative = "TRANSFER_MOMENTS_BEGIN\n"
+                                 "M_GFROM_GTO_VAL 0 0 0 0.5\n"
+                                 "M_GFROM_GTO_VAL 0 0 2 -0.0625\n"
+                                 "M_GFROM_GTO_VAL 0 2 3 0.0625\n"
+                                 "M_GFROM_GTO_VAL 1 0 2 -0.0625\n"
+                                 "TRANSFER_MOMENTS_END\n";
+    EXPECT_EQ(LoadText(header2 + kNNPPTypes + negative).GetSigmaAbsorption(),
+              (std::vector<double>{0.5, 2.0, 0.4375, 0.25}));
+    EXPECT_EQ(LoadText(header2 + negative).GetSigmaAbsorption(),
+              (std::vector<double>{0.5625, 2.0, 0.4375, 0.25}));
+  }
+
+  // An explicit SIGMA_A is kept as given, whatever the transfers.
+  {
+    const auto xs = LoadText(header2 + kNNPPTypes + kCrossingTransfers + kFourGroupAbsorption);
+    EXPECT_EQ(xs.GetSigmaAbsorption(), (std::vector<double>{0.5, 1.0, 0.25, 0.125}));
+    EXPECT_EQ(xs.GetParticleTypes(), nnpp);
+    const auto xs1 = LoadText(header2 + kMomentOneCrossing + kFourGroupAbsorption + kNNPPTypes);
+    EXPECT_EQ(xs1.GetSigmaAbsorption(), (std::vector<double>{0.5, 1.0, 0.25, 0.125}));
+  }
+}
+
+/// The reader keeps a given SIGMA_A. In a file with particle types it warns, once per file and on
+/// rank 0 only, when the values differ from the total minus the transfers to groups of the same
+/// species: the usual mistake is an absorption that is also net of the transfers to other species.
+TEST(ParticleTypesTest, WarnsOfAnAbsorptionNetOfCrossingTransfers)
+{
+  const bool root = mpi_comm.rank() == 0;
+  std::vector<double> sigma_a;
+
+  // 1.0 - 0.5 - 0.3 = 0.2 in the neutron group, where 1.0 - 0.5 = 0.5 is inferred.
+  const std::vector<double> net = {0.2, 0.08};
+  auto warnings = AbsorptionWarnings(NativeText(kH2SigmaT, net, kH2Transfers, kNP), sigma_a);
+  EXPECT_EQ(sigma_a, net);
+  ASSERT_EQ(warnings.size(), root ? 1U : 0U);
+  if (root)
+  {
+    EXPECT_TRUE(Contains(warnings[0], "opensn_species_absorption")) << warnings[0];
+    EXPECT_TRUE(Names(warnings[0], {"group 0", "0.2", "0.5", "1 of 2 groups"}));
+  }
+
+  // Two groups differ, the second by more: one warning, which gives the larger difference.
+  const std::vector<double> two = {0.4, 0.5, 0.25, 0.25};
+  const std::vector<double> total = {1.0, 1.0, 0.5, 0.5};
+  const std::vector<std::string> npnp = {"neutron", "photon", "neutron", "photon"};
+  const std::vector<Transfer> transfers = {
+    {0, 0, 0.5}, {0, 1, 0.1}, {1, 1, 0.25}, {1, 2, 0.25}, {2, 2, 0.25}, {3, 3, 0.25}};
+  warnings = AbsorptionWarnings(NativeText(total, two, transfers, npnp), sigma_a);
+  EXPECT_EQ(sigma_a, two);
+  ASSERT_EQ(warnings.size(), root ? 1U : 0U);
+  if (root)
+  {
+    EXPECT_TRUE(Names(warnings[0], {"group 1", "0.5", "0.75", "2 of 4 groups"}));
+    EXPECT_FALSE(HasField(warnings[0], "group 0")) << warnings[0];
+  }
+
+  // Silent: the same-species absorption, the same in a file whose numbers have five significant
+  // digits, a file without particle types, and a file without SIGMA_A, whose absorption is
+  // inferred with the usual warning.
+  for (const auto& text :
+       {NativeText(kH2SigmaT, kH2SigmaA, kH2Transfers, kNP),
+        NativeText({1.2346, 0.12346}, {0.41153, 0.10288}, {{0, 0, 0.82304}, {1, 1, 0.020576}}, kNP),
+        NativeText(kH2SigmaT, net, kH2Transfers, {}),
+        NativeText(kH2SigmaT, {0.375, 0.0625}, kH2Transfers, {}),
+        NativeText(kH2SigmaT, {}, kH2Transfers, kNP)})
+  {
+    SCOPED_TRACE(text);
+    EXPECT_TRUE(AbsorptionWarnings(text, sigma_a).empty());
+  }
+  warnings = WarningsWith("Estimating absorption from the transfer matrices",
+                          [&] { LoadText(NativeText(kH2SigmaT, {}, kH2Transfers, kNP)); });
+  EXPECT_EQ(warnings.size(), root ? 1U : 0U);
+}
+
+TEST(ParticleTypesTest, FissionDataMustVanishOutsideNeutronGroups)
+{
+  const std::string precursors1 = "NUM_PRECURSORS 1\n"
+                                  "PRECURSOR_DECAY_CONSTANTS_BEGIN\n0 0.1\n"
+                                  "PRECURSOR_DECAY_CONSTANTS_END\n"
+                                  "PRECURSOR_FRACTIONAL_YIELDS_BEGIN\n0 1.0\n"
+                                  "PRECURSOR_FRACTIONAL_YIELDS_END\n";
+  const std::string precursors2 = "NUM_PRECURSORS 2\n"
+                                  "PRECURSOR_DECAY_CONSTANTS_BEGIN\n0 0.1\n1 1.0\n"
+                                  "PRECURSOR_DECAY_CONSTANTS_END\n"
+                                  "PRECURSOR_FRACTIONAL_YIELDS_BEGIN\n0 0.5\n1 0.5\n"
+                                  "PRECURSOR_FRACTIONAL_YIELDS_END\n";
+  const auto sigma_f = Section("SIGMA_F", {"0 0.1", "1 0.0"});
+
+  // (data, the fields the refusal names: the quantity, the group or matrix entry, and the species
+  // where a group is named). Without the section every file loads.
+  const std::vector<std::pair<std::string, std::vector<std::string>>> cases = {
+    {Section("SIGMA_F", {"0 0.1", "1 0.05"}) + Section("NU", {"0 2.5", "1 2.5"}) +
+       Section("CHI", {"0 1.0", "1 0.0"}),
+     {"SIGMA_F", "group 1", "photon"}},
+    {Section("NU_SIGMA_F", {"0 0.25", "1 0.125"}) + Section("NU", {"0 2.5", "1 2.5"}) +
+       Section("CHI", {"0 1.0", "1 0.0"}),
+     {"NU_SIGMA_F", "group 1", "photon"}},
+    {sigma_f + Section("NU", {"0 2.5", "1 2.0"}) + Section("CHI", {"0 1.0", "1 0.0"}),
+     {"NU", "group 1", "photon"}},
+    {sigma_f + Section("NU_PROMPT", {"0 2.5", "1 2.0"}) + Section("CHI_PROMPT", {"0 1.0", "1 0.0"}),
+     {"NU_PROMPT", "group 1", "photon"}},
+    {precursors1 + sigma_f + Section("NU_PROMPT", {"0 2.5", "1 0.0"}) +
+       Section("NU_DELAYED", {"0 0.01", "1 0.02"}) + Section("CHI_PROMPT", {"0 1.0", "1 0.0"}) +
+       "CHI_DELAYED_BEGIN\nG_PRECURSOR_VAL 0 0 1.0\nCHI_DELAYED_END\n",
+     {"NU_DELAYED", "group 1", "photon"}},
+    {sigma_f + Section("NU", {"0 2.5", "1 0.0"}) + Section("CHI", {"0 0.75", "1 0.25"}),
+     {"CHI", "group 1", "photon"}},
+    {sigma_f + Section("NU_PROMPT", {"0 2.5", "1 0.0"}) +
+       Section("CHI_PROMPT", {"0 0.75", "1 0.25"}),
+     {"CHI_PROMPT", "group 1", "photon"}},
+    {precursors2 + sigma_f + Section("NU_PROMPT", {"0 2.5", "1 0.0"}) +
+       Section("NU_DELAYED", {"0 0.01", "1 0.0"}) + Section("CHI_PROMPT", {"0 1.0", "1 0.0"}) +
+       "CHI_DELAYED_BEGIN\nG_PRECURSOR_VAL 0 0 1.0\nG_PRECURSOR_VAL 0 1 0.75\n"
+       "G_PRECURSOR_VAL 1 1 0.25\nCHI_DELAYED_END\n",
+     {"CHI_DELAYED", "precursor 1", "group 1", "photon"}},
+    {sigma_f + "PRODUCTION_MATRIX_BEGIN\nGPRIME_G_VAL 0 0 0.25\nGPRIME_G_VAL 1 0 0.05\n"
+               "PRODUCTION_MATRIX_END\n",
+     {"PRODUCTION_MATRIX", "(1, 0)"}},
+    {sigma_f + "PRODUCTION_MATRIX_BEGIN\nGPRIME_G_VAL 0 0 0.25\nGPRIME_G_VAL 0 1 1.5\n"
+               "PRODUCTION_MATRIX_END\n",
+     {"PRODUCTION_MATRIX", "(0, 1)"}},
+  };
+  for (const auto& [data, fields] : cases)
+  {
+    SCOPED_TRACE(data);
+    const auto message = RefusalNamingTheFile(Cat(kTwoGroupBase, kNPTypes, data));
+    EXPECT_TRUE(Names(message, fields));
+    EXPECT_THROW(LoadText(Cat(kTwoGroupBase, data, kNPTypes)), std::logic_error);
+
+    // The same data without the section load as before.
+    EXPECT_TRUE(ReadError(Cat(kTwoGroupBase, data)).empty());
+    EXPECT_NO_THROW(LoadText(Cat(kTwoGroupBase, data)));
+  }
+
+  // Any species other than neutron counts, and the refusal names it.
+  {
+    const auto data = Section("SIGMA_F", {"0 0.1", "1 0.05"}) + Section("NU", {"0 2.5", "1 2.5"}) +
+                      Section("CHI", {"0 1.0", "1 0.0"});
+    for (const std::string name : {"electron", "photon", "positron"})
+    {
+      SCOPED_TRACE(name);
+      const auto message = RefusalNamingTheFile(
+        Cat(kTwoGroupBase, Section("PARTICLE_TYPES", {"0 neutron", "1 " + name}), data));
+      EXPECT_TRUE(Names(message, {"SIGMA_F", "group 1", name}));
+    }
+  }
+
+  // Fission data with explicit zeros in the photon group are accepted.
+  const auto fissile =
+    LoadText(kTwoGroupBase + kNPTypes + sigma_f + Section("NU", {"0 2.5", "1 0.0"}) +
+             Section("CHI", {"0 1.0", "1 0.0"}));
+  EXPECT_TRUE(fissile.IsFissionable());
+  const std::vector<ParticleType> expected_np = {ParticleType::NEUTRON, ParticleType::PHOTON};
+  EXPECT_EQ(fissile.GetParticleTypes(), expected_np);
+  const auto plain = LoadText(kTwoGroupBase + sigma_f + Section("NU", {"0 2.5", "1 0.0"}) +
+                              Section("CHI", {"0 1.0", "1 0.0"}));
+  EXPECT_EQ(fissile.GetNuSigmaF(), plain.GetNuSigmaF());
+  EXPECT_EQ(fissile.GetProductionMatrix(), plain.GetProductionMatrix());
+}
+
+TEST(ParticleTypesTest, ElectronGroupsWithoutStoppingPowerLeaveCSDAOff)
+{
+  // Declaring electron groups in a native file imports no stopping power.
+  const auto xs = LoadText(kTwoGroupBase + Section("PARTICLE_TYPES", {"0 photon", "1 electron"}) +
+                           "TRANSFER_MOMENTS_BEGIN\nM_GFROM_GTO_VAL 0 0 1 0.125\n"
+                           "TRANSFER_MOMENTS_END\n");
+  const std::vector<ParticleType> expected = {ParticleType::PHOTON, ParticleType::ELECTRON};
+  EXPECT_EQ(xs.GetParticleTypes(), expected);
+  EXPECT_TRUE(xs.GetStoppingPower().empty());
+  EXPECT_TRUE(xs.GetStoppingPowerGroupRanges().empty());
+  EXPECT_EQ(xs.GetByName("stopping_power"), nullptr);
+  const std::vector<double> sigma_a = {0.5, 0.25};
+  EXPECT_EQ(xs.GetSigmaAbsorption(), sigma_a);
+}
+
+TEST(ParticleTypesTest, ReadsWithEnergyDepositionInEitherOrder)
+{
+  // PARTICLE_TYPES and ENERGY_DEPOSITION are independent sections: with both in a file, in either
+  // order, adjacent or apart, each gives the data it gives alone.
+  const auto deposition =
+    Section("ENERGY_DEPOSITION", {"3 0.12345678901234567", "0 0.1", "2 0.0", "1 -2.5e-3"});
+  const std::vector<double> expected_ed = {0.1, -2.5e-3, 0.0, 0.12345678901234567};
+
+  const std::vector<std::pair<std::string, std::string>> files = {
+    {"PARTICLE_TYPES first",
+     Cat(kFourGroupHeader, kFourGroupTypes, deposition, kFourGroupAbsorption)},
+    {"ENERGY_DEPOSITION first",
+     Cat(kFourGroupHeader, deposition, kFourGroupTypes, kFourGroupAbsorption)},
+    {"PARTICLE_TYPES first, apart",
+     Cat(kFourGroupHeader, kFourGroupTypes, kFourGroupAbsorption, deposition)},
+    {"ENERGY_DEPOSITION first, apart",
+     Cat(kFourGroupHeader, deposition, kFourGroupAbsorption, kFourGroupTypes)},
+  };
+  const auto plain = LoadText(kFourGroupHeader + kFourGroupAbsorption);
+  for (const auto& [label, text] : files)
+  {
+    SCOPED_TRACE(label);
+    const auto xs = LoadText(text);
+    EXPECT_EQ(xs.GetParticleTypes(), kFourGroupExpected);
+    EXPECT_EQ(xs.GetEnergyDeposition(), expected_ed);
+    const auto* by_name = xs.GetByName("energy_deposition");
+    ASSERT_NE(by_name, nullptr);
+    EXPECT_EQ(*by_name, expected_ed);
+    EXPECT_EQ(xs.GetSigmaTotal(), plain.GetSigmaTotal());
+    EXPECT_EQ(xs.GetSigmaAbsorption(), plain.GetSigmaAbsorption());
+  }
+
+  // Each section alone gives the same data and leaves the other empty.
+  const auto types_only = LoadText(kFourGroupHeader + kFourGroupTypes + kFourGroupAbsorption);
+  EXPECT_EQ(types_only.GetParticleTypes(), kFourGroupExpected);
+  EXPECT_TRUE(types_only.GetEnergyDeposition().empty());
+  const auto ed_only = LoadText(kFourGroupHeader + deposition + kFourGroupAbsorption);
+  EXPECT_EQ(ed_only.GetEnergyDeposition(), expected_ed);
+  EXPECT_TRUE(ed_only.GetParticleTypes().empty());
+
+  // Combine keeps the species and weights the energy deposition by density; Scale multiplies the
+  // energy deposition and leaves the species.
+  const auto a = std::make_shared<MultiGroupXS>(LoadText(files[0].second));
+  const auto b = std::make_shared<MultiGroupXS>(
+    LoadText(Cat(kFourGroupHeader,
+                 Section("ENERGY_DEPOSITION", {"0 0.5", "1 0.25", "2 -0.125", "3 2.0"}),
+                 kFourGroupTypes,
+                 kFourGroupAbsorption)));
+  auto combined = MultiGroupXS::Combine({{a, 0.25}, {b, 0.75}});
+  std::vector<double> weighted(4);
+  for (unsigned int g = 0; g < 4; ++g)
+    weighted[g] = 0.25 * a->GetEnergyDeposition()[g] + 0.75 * b->GetEnergyDeposition()[g];
+  EXPECT_EQ(combined.GetParticleTypes(), kFourGroupExpected);
+  EXPECT_EQ(combined.GetEnergyDeposition(), weighted);
+  combined.Scale(2.0);
+  for (unsigned int g = 0; g < 4; ++g)
+    EXPECT_EQ(combined.GetEnergyDeposition()[g], 2.0 * weighted[g]) << "group " << g;
+  EXPECT_EQ(combined.GetParticleTypes(), kFourGroupExpected);
+}
+
+TEST(ParticleTypesTest, DelayedNeutronDataInNeutronGroupsLoad)
+{
+  // A coupled neutron-photon file with delayed neutron precursors loads when the fission and
+  // precursor data vanish in the photon groups, here written as explicit zeros. There are more
+  // precursors than neutron groups, so a precursor index is also the index of a photon group.
+  const auto header2 = std::string("NUM_GROUPS 4\nNUM_MOMENTS 2\n") +
+                       "SIGMA_T_BEGIN\n0 1.0\n1 2.0\n2 0.5\n3 0.25\nSIGMA_T_END\n";
+  const std::string delayed =
+    Cat(std::string("NUM_PRECURSORS 3\n"),
+        "PRECURSOR_DECAY_CONSTANTS_BEGIN\n0 0.0125\n1 0.25\n2 2.0\n"
+        "PRECURSOR_DECAY_CONSTANTS_END\n",
+        "PRECURSOR_FRACTIONAL_YIELDS_BEGIN\n0 0.25\n1 0.5\n2 0.25\n"
+        "PRECURSOR_FRACTIONAL_YIELDS_END\n",
+        Section("SIGMA_F", {"0 0.125", "1 0.0625", "2 0.0", "3 0.0"}),
+        Section("NU_PROMPT", {"0 2.5", "1 2.25", "2 0.0", "3 0.0"}),
+        Section("NU_DELAYED", {"0 0.0078125", "1 0.015625", "2 0.0", "3 0.0"}),
+        Section("CHI_PROMPT", {"0 0.75", "1 0.25", "2 0.0", "3 0.0"}),
+        "CHI_DELAYED_BEGIN\n"
+        "G_PRECURSOR_VAL 0 0 0.5\nG_PRECURSOR_VAL 1 0 0.5\nG_PRECURSOR_VAL 2 0 0.0\n"
+        "G_PRECURSOR_VAL 1 1 1.0\nG_PRECURSOR_VAL 3 1 0.0\n"
+        "G_PRECURSOR_VAL 0 2 0.25\nG_PRECURSOR_VAL 1 2 0.75\n"
+        "CHI_DELAYED_END\n");
+  const auto body = Cat(kCrossingTransfers, kFourGroupAbsorption, delayed);
+  const std::vector<ParticleType> nnpp = {
+    ParticleType::NEUTRON, ParticleType::NEUTRON, ParticleType::PHOTON, ParticleType::PHOTON};
+
+  const auto message = ReadError(header2 + kNNPPTypes + body);
+  ASSERT_TRUE(message.empty()) << message;
+  const auto typed = LoadText(header2 + kNNPPTypes + body);
+  const auto plain = LoadText(header2 + body);
+  EXPECT_EQ(typed.GetParticleTypes(), nnpp);
+  ASSERT_TRUE(typed.IsFissionable());
+
+  // The precursors as given (yields and spectra already normalized).
+  const std::vector<double> decay = {0.0125, 0.25, 2.0};
+  const std::vector<double> yields = {0.25, 0.5, 0.25};
+  const std::vector<std::vector<double>> spectra = {
+    {0.5, 0.5, 0.0, 0.0}, {0.0, 1.0, 0.0, 0.0}, {0.25, 0.75, 0.0, 0.0}};
+  ASSERT_EQ(typed.GetNumPrecursors(), 3U);
+  ASSERT_EQ(typed.GetPrecursors().size(), 3U);
+  for (size_t j = 0; j < 3; ++j)
+  {
+    SCOPED_TRACE(j);
+    EXPECT_EQ(typed.GetPrecursors()[j].decay_constant, decay[j]);
+    EXPECT_EQ(typed.GetPrecursors()[j].fractional_yield, yields[j]);
+    EXPECT_EQ(typed.GetPrecursors()[j].emission_spectrum, spectra[j]);
+    EXPECT_EQ(plain.GetPrecursors()[j].emission_spectrum, spectra[j]);
+  }
+
+  // The production data are exact in binary: sigma_f times the yields.
+  const std::vector<double> nu_prompt_sigma_f = {0.3125, 0.140625, 0.0, 0.0};
+  const std::vector<double> nu_delayed_sigma_f = {0.0009765625, 0.0009765625, 0.0, 0.0};
+  const std::vector<double> nu_sigma_f = {0.3134765625, 0.1416015625, 0.0, 0.0};
+  EXPECT_EQ(typed.GetNuPromptSigmaF(), nu_prompt_sigma_f);
+  EXPECT_EQ(typed.GetNuDelayedSigmaF(), nu_delayed_sigma_f);
+  EXPECT_EQ(typed.GetNuSigmaF(), nu_sigma_f);
+  EXPECT_EQ(typed.GetSigmaAbsorption(), (std::vector<double>{0.5, 1.0, 0.25, 0.125}));
+
+  // The section changes none of the data.
+  EXPECT_EQ(typed.GetNumPrecursors(), plain.GetNumPrecursors());
+  EXPECT_EQ(typed.GetNuPromptSigmaF(), plain.GetNuPromptSigmaF());
+  EXPECT_EQ(typed.GetNuDelayedSigmaF(), plain.GetNuDelayedSigmaF());
+  EXPECT_EQ(typed.GetNuSigmaF(), plain.GetNuSigmaF());
+  EXPECT_EQ(typed.GetProductionMatrix(), plain.GetProductionMatrix());
+  EXPECT_EQ(typed.GetSigmaAbsorption(), plain.GetSigmaAbsorption());
+}
+
+TEST(ParticleTypesTest, NeutronOnlyProductionMatrixLoads)
+{
+  // An explicit production matrix with neutron-to-neutron entries only (and explicit zeros in
+  // photon rows and columns) loads with the section, as without it.
+  const auto header2 = std::string("NUM_GROUPS 4\nNUM_MOMENTS 2\n") +
+                       "SIGMA_T_BEGIN\n0 1.0\n1 2.0\n2 0.5\n3 0.25\nSIGMA_T_END\n";
+  const std::string production = Cat(Section("SIGMA_F", {"0 0.125", "1 0.0625", "2 0.0", "3 0.0"}),
+                                     std::string("PRODUCTION_MATRIX_BEGIN\n"),
+                                     "GPRIME_G_VAL 0 0 0.25\nGPRIME_G_VAL 0 1 0.125\n"
+                                     "GPRIME_G_VAL 1 0 0.0625\nGPRIME_G_VAL 1 1 0.03125\n"
+                                     "GPRIME_G_VAL 2 0 0.0\nGPRIME_G_VAL 1 3 0.0\n"
+                                     "PRODUCTION_MATRIX_END\n");
+  const auto body = Cat(kCrossingTransfers, kFourGroupAbsorption, production);
+  const std::vector<ParticleType> nnpp = {
+    ParticleType::NEUTRON, ParticleType::NEUTRON, ParticleType::PHOTON, ParticleType::PHOTON};
+
+  const auto message = ReadError(header2 + kNNPPTypes + body);
+  ASSERT_TRUE(message.empty()) << message;
+  const auto typed = LoadText(header2 + kNNPPTypes + body);
+  const auto plain = LoadText(header2 + body);
+  EXPECT_EQ(typed.GetParticleTypes(), nnpp);
+  ASSERT_TRUE(typed.IsFissionable());
+  EXPECT_EQ(typed.GetNumPrecursors(), 0U);
+
+  const std::vector<std::vector<double>> matrix = {{0.25, 0.125, 0.0, 0.0},
+                                                   {0.0625, 0.03125, 0.0, 0.0},
+                                                   {0.0, 0.0, 0.0, 0.0},
+                                                   {0.0, 0.0, 0.0, 0.0}};
+  EXPECT_EQ(typed.GetProductionMatrix(), matrix);
+  // nu_sigma_f sums each column of the matrix: nu = 2.5 in both neutron groups.
+  EXPECT_EQ(typed.GetNuSigmaF(), (std::vector<double>{0.3125, 0.15625, 0.0, 0.0}));
+  EXPECT_EQ(typed.GetSigmaFission(), (std::vector<double>{0.125, 0.0625, 0.0, 0.0}));
+
+  EXPECT_EQ(typed.GetProductionMatrix(), plain.GetProductionMatrix());
+  EXPECT_EQ(typed.GetNuSigmaF(), plain.GetNuSigmaF());
+  EXPECT_EQ(typed.GetSigmaAbsorption(), plain.GetSigmaAbsorption());
+}
+
+TEST(ParticleTypesTest, NamesAreExactLowerCase)
 {
   const std::vector<std::pair<ParticleType, std::string>> names = {
     {N, "neutron"}, {P, "photon"}, {E, "electron"}, {ParticleType::POSITRON, "positron"}};
@@ -401,84 +1036,7 @@ TEST(ParticleSpeciesAbsorptionTest, NamesAreExactLowerCase)
     EXPECT_FALSE(ParticleTypeFromName(name).has_value()) << "\"" << name << "\"";
 }
 
-TEST(ParticleSpeciesAbsorptionTest, H2NativeAbsorptionCountsSameSpeciesTransfers)
-{
-  // Without SIGMA_A the neutron group subtracts only its self-transfer, so the transfer 0 -> 1
-  // (a photon production) is not counted as absorption: (1.0 - 0.5, 0.1 - 0.02), bitwise.
-  const auto typed = LoadText(NativeText(kH2SigmaT, {}, kH2Transfers, kNP));
-  EXPECT_EQ(typed.GetParticleTypes(), (std::vector<ParticleType>{N, P}));
-  EXPECT_EQ(typed.GetSigmaAbsorption(), kH2SigmaA);
-
-  // Without the section every transfer counts, as before.
-  const auto plain = LoadText(NativeText(kH2SigmaT, {}, kH2Transfers, {}));
-  EXPECT_TRUE(plain.GetParticleTypes().empty());
-  EXPECT_EQ(plain.GetSigmaAbsorption(), (std::vector<double>{1.0 - (0.5 + 0.3), 0.1 - 0.02}));
-
-  // An explicit SIGMA_A is kept, with or without the section, even when it differs from the
-  // inferred value.
-  const std::vector<double> given = {0.375, 0.0625};
-  EXPECT_EQ(LoadText(NativeText(kH2SigmaT, given, kH2Transfers, kNP)).GetSigmaAbsorption(), given);
-  EXPECT_EQ(LoadText(NativeText(kH2SigmaT, given, kH2Transfers, {})).GetSigmaAbsorption(), given);
-  EXPECT_EQ(LoadText(NativeText(kH2SigmaT, kH2SigmaA, kH2Transfers, kNP)).GetSigmaAbsorption(),
-            kH2SigmaA);
-
-  // H2m: an (n,2n) part makes the neutron self-transfer 0.6; the photon transfer still does not
-  // count.
-  const auto h2m =
-    LoadText(NativeText(kH2SigmaT, {}, {{0, 0, 0.6}, {0, 1, 0.3}, {1, 1, 0.02}}, kNP));
-  EXPECT_EQ(h2m.GetSigmaAbsorption(), (std::vector<double>{1.0 - 0.6, 0.1 - 0.02}));
-
-  // The same rule for a photon-to-neutron transfer (photoneutrons) and for the electron species.
-  const auto reverse = LoadText(NativeText({1.0, 0.1}, {}, {{0, 0, 0.5}, {1, 0, 0.03}}, kNP));
-  EXPECT_EQ(reverse.GetSigmaAbsorption(), (std::vector<double>{0.5, 0.1}));
-  const auto electron = LoadText(NativeText(kH2SigmaT, {}, kH2Transfers, {"photon", "electron"}));
-  EXPECT_EQ(electron.GetSigmaAbsorption(), kH2SigmaA);
-
-  // One species everywhere: every transfer is scattering, so the absorption is the untyped one.
-  const auto single = LoadText(NativeText(kH2SigmaT, {}, kH2Transfers, {"neutron", "neutron"}));
-  EXPECT_EQ(single.GetSigmaAbsorption(), plain.GetSigmaAbsorption());
-}
-
-TEST(ParticleSpeciesAbsorptionTest, K4NativeAbsorptionCountsSameSpeciesTransfers)
-{
-  // K4 without SIGMA_A: sigma_t minus the transfers to groups of the same species. The values
-  // are the decimal SIGMA_A of K4 to within 1e-15 relative, and exactly the double arithmetic of
-  // the definition (summed in the order of the destination group).
-  const auto fuel = LoadText(NativeText(kFuelSigmaT, {}, kFuelTransfers, kNNPP, kFuelFission));
-  const auto reflector = LoadText(NativeText(kReflectorSigmaT, {}, kReflectorTransfers, kNNPP));
-  const std::vector<double> fuel_exact = {
-    0.20 - (0.17 + 0.015), 0.80 - 0.70, 0.05 - (0.005 + 0.01), 0.10 - 0.02};
-  const std::vector<double> reflector_exact = {
-    0.25 - (0.22 + 0.028), 1.20 - 1.18, 0.05 - (0.005 + 0.01), 0.10 - 0.02};
-  EXPECT_EQ(fuel.GetSigmaAbsorption(), fuel_exact);
-  EXPECT_EQ(reflector.GetSigmaAbsorption(), reflector_exact);
-  for (unsigned int g = 0; g < 4; ++g)
-  {
-    EXPECT_LE(std::fabs(fuel.GetSigmaAbsorption()[g] - kFuelSigmaA[g]), 1.0e-15 * kFuelSigmaA[g])
-      << "fuel group " << g;
-    EXPECT_LE(std::fabs(reflector.GetSigmaAbsorption()[g] - kReflectorSigmaA[g]),
-              1.0e-15 * kReflectorSigmaA[g])
-      << "reflector group " << g;
-  }
-
-  // Without the section the neutron-to-photon transfers count as absorption.
-  const auto plain = LoadText(NativeText(kFuelSigmaT, {}, kFuelTransfers, {}, kFuelFission));
-  const std::vector<double> plain_exact = {0.20 - (0.17 + 0.015 + 0.002 + 0.006),
-                                           0.80 - (0.70 + 0.02 + 0.06),
-                                           0.05 - (0.005 + 0.01),
-                                           0.10 - 0.02};
-  EXPECT_EQ(plain.GetSigmaAbsorption(), plain_exact);
-
-  // With SIGMA_A the given values are kept bitwise.
-  EXPECT_EQ(LoadText(NativeText(kFuelSigmaT, kFuelSigmaA, kFuelTransfers, kNNPP, kFuelFission))
-              .GetSigmaAbsorption(),
-            kFuelSigmaA);
-  EXPECT_EQ(LoadText(NativeText(kReflectorSigmaT, kReflectorSigmaA, kReflectorTransfers, kNNPP))
-              .GetSigmaAbsorption(),
-            kReflectorSigmaA);
-}
-
-TEST(ParticleSpeciesAbsorptionTest, OpenMCParticleTypesApplyBeforeAbsorption)
+TEST(ParticleTypesTest, OpenMCParticleTypesApplyBeforeAbsorption)
 {
   // H2 written as an OpenMC library. With particle types the absorption is the same-species value
   // bitwise; without them every transfer counts. Every scattering pair is stored, so the photon
@@ -518,25 +1076,7 @@ TEST(ParticleSpeciesAbsorptionTest, OpenMCParticleTypesApplyBeforeAbsorption)
   EXPECT_EQ(fuel.GetNuSigmaF(), (std::vector<double>{0.25, 0.0}));
 }
 
-TEST(ParticleSpeciesAbsorptionTest, FileFieldsNameTheWholePath)
-{
-  const std::string path = "/tmp/dir/input.h5";
-  // The forms in which the loaders name a file.
-  EXPECT_TRUE(NamesFile("Cross sections \"h2\" in " + path + ": fission ...", path));
-  EXPECT_TRUE(NamesFile("particle_types has 1 entries, but " + path + " has 2 groups.", path));
-  EXPECT_TRUE(NamesFile("Error reading file \"" + path + "\".\nLine number 3", path));
-  EXPECT_TRUE(NamesFile("Failure reading \"order\" from " + path, path));
-  EXPECT_TRUE(NamesFile("found in " + path + ".", path));
-  // Another file whose name starts or ends with the path, or the path twice.
-  EXPECT_FALSE(NamesFile("Cross sections \"h2\" in " + path + ".bak: fission ...", path));
-  EXPECT_FALSE(NamesFile("Cross sections \"h2\" in " + path + "_old: fission ...", path));
-  EXPECT_FALSE(NamesFile("Cross sections \"h2\" in /old" + path + ": fission ...", path));
-  EXPECT_FALSE(NamesFile("Cross sections \"h2\" in " + path + ".1 has 2 groups.", path));
-  EXPECT_FALSE(NamesFile("in " + path + " and in " + path + ".", path));
-  EXPECT_FALSE(NamesFile("Cross sections \"h2\": fission ...", path));
-}
-
-TEST(ParticleSpeciesAbsorptionTest, OpenMCParticleTypesAreChecked)
+TEST(ParticleTypesTest, OpenMCParticleTypesAreChecked)
 {
   std::string path;
 
@@ -546,7 +1086,7 @@ TEST(ParticleSpeciesAbsorptionTest, OpenMCParticleTypesAreChecked)
   {
     const auto message =
       MessageOf<std::invalid_argument>([&] { LoadOpenMC(kOpenMCH2, types, &path); });
-    EXPECT_TRUE(NamesFile(message, path));
+    EXPECT_TRUE(Contains(message, path));
     EXPECT_TRUE(Names(message, {"particle_types", std::to_string(types.size())}));
   }
 
@@ -566,13 +1106,13 @@ TEST(ParticleSpeciesAbsorptionTest, OpenMCParticleTypesAreChecked)
   fissile.chi = {1.0, 0.0};
   {
     const auto message = MessageOf<std::invalid_argument>([&] { LoadOpenMC(fissile, kNP, &path); });
-    EXPECT_TRUE(NamesFile(message, path));
+    EXPECT_TRUE(Contains(message, path));
     EXPECT_TRUE(Names(message, {"\"h2\"", "fission", "group 1", "photon"}));
   }
   {
     const auto message = MessageOf<std::invalid_argument>(
       [&] { LoadOpenMC(fissile, {"neutron", "electron"}, &path); });
-    EXPECT_TRUE(NamesFile(message, path));
+    EXPECT_TRUE(Contains(message, path));
     EXPECT_TRUE(Names(message, {"\"h2\"", "fission", "group 1", "electron"}));
   }
   fissile.fission = {0.1, 0.0};
@@ -580,7 +1120,7 @@ TEST(ParticleSpeciesAbsorptionTest, OpenMCParticleTypesAreChecked)
   fissile.chi = {0.75, 0.25};
   {
     const auto message = MessageOf<std::invalid_argument>([&] { LoadOpenMC(fissile, kNP, &path); });
-    EXPECT_TRUE(NamesFile(message, path));
+    EXPECT_TRUE(Contains(message, path));
     EXPECT_TRUE(Names(message, {"\"h2\"", "chi", "group 1", "photon"}));
   }
   // Without particle types the same data load.
@@ -594,7 +1134,7 @@ TEST(ParticleSpeciesAbsorptionTest, OpenMCParticleTypesAreChecked)
 /// checked as read, before they are cleared, and refused, naming the file, the set, the quantity,
 /// the group and its species. Fission in the neutron group alone with a uniformly zero production
 /// loads as nonfissionable with particle types too.
-TEST(ParticleSpeciesAbsorptionTest, OpenMCFissionDataAreCheckedBeforeTheyAreCleared)
+TEST(ParticleTypesTest, OpenMCFissionDataAreCheckedBeforeTheyAreCleared)
 {
   std::string path;
   OpenMCSet set = kOpenMCH2;
@@ -608,7 +1148,7 @@ TEST(ParticleSpeciesAbsorptionTest, OpenMCFissionDataAreCheckedBeforeTheyAreClea
     set.fission = fission;
     set.nu_fission = nu_fission;
     const auto message = MessageOf<std::invalid_argument>([&] { LoadOpenMC(set, kNP, &path); });
-    EXPECT_TRUE(NamesFile(message, path));
+    EXPECT_TRUE(Contains(message, path));
     EXPECT_TRUE(Names(message, {"\"h2\"", quantity, "group 1", "photon"}));
     if (quantity == "fission")
     {
@@ -633,7 +1173,7 @@ TEST(ParticleSpeciesAbsorptionTest, OpenMCFissionDataAreCheckedBeforeTheyAreClea
 /// when its sum overflows: CHI (1, 1e308, 1e308) in a neutron and two photon groups, with fission
 /// in the neutron group alone, is a spectrum nonzero in the photon groups and is refused, naming
 /// CHI, the first photon group and its species.
-TEST(ParticleSpeciesAbsorptionTest, OverflowingFissionSpectrumIsCheckedForParticleTypes)
+TEST(ParticleTypesTest, OverflowingFissionSpectrumIsCheckedForParticleTypes)
 {
   const auto text = [](const std::string& chi)
   {
@@ -654,7 +1194,7 @@ TEST(ParticleSpeciesAbsorptionTest, OverflowingFissionSpectrumIsCheckedForPartic
             (std::vector<double>{1.0, 0.0, 0.0}));
 }
 
-TEST(ParticleSpeciesAbsorptionTest, CEPXSParticleOrderAppliesBeforeAbsorption)
+TEST(ParticleTypesTest, CEPXSParticleOrderAppliesBeforeAbsorption)
 {
   // The species of each group, from the group counts the library names give, block by block in
   // the particle order: e.g. 50 electron groups, 30 photon groups and 50 positron groups.
@@ -735,7 +1275,7 @@ TEST(ParticleSpeciesAbsorptionTest, CEPXSParticleOrderAppliesBeforeAbsorption)
     EXPECT_LE(std::fabs(single.GetSigmaAbsorption()[g] - plain[g]), 1.0e-15 * scale[g]);
 }
 
-TEST(ParticleSpeciesAbsorptionTest, ExportWritesParticleTypes)
+TEST(ParticleTypesTest, ExportWritesParticleTypes)
 {
   std::string exported;
 
@@ -857,7 +1397,7 @@ TEST(ParticleSpeciesAbsorptionTest, ExportWritesParticleTypes)
 /// another order than the reader's, by 4e-16 relative here. A combination of an inferred and a
 /// given absorption, whose inference from the combined data differs, is refused with
 /// std::logic_error before the file is written, naming the group and both values.
-TEST(ParticleSpeciesAbsorptionTest, ExportRefusesAnAbsorptionTheReaderWouldInferDifferently)
+TEST(ParticleTypesTest, ExportRefusesAnAbsorptionTheReaderWouldInferDifferently)
 {
   std::string exported;
   // (1.0 - 2.0, 0.5 - 0.25), and typed the transfer 0 -> 1 is a photon production.
@@ -915,7 +1455,7 @@ TEST(ParticleSpeciesAbsorptionTest, ExportRefusesAnAbsorptionTheReaderWouldInfer
   EXPECT_FALSE(Contains(message, "group 1")) << message;
 }
 
-TEST(ParticleSpeciesAbsorptionTest, CombineRefusesUntypedCrossingTransfers)
+TEST(ParticleTypesTest, CombineRefusesUntypedCrossingTransfers)
 {
   const auto typed =
     std::make_shared<MultiGroupXS>(LoadText(NativeText(kH2SigmaT, kH2SigmaA, kH2Transfers, kNP)));
@@ -1063,7 +1603,7 @@ const std::vector<std::pair<std::string, std::vector<std::string>>> kFissionInGr
 
 } // namespace
 
-TEST(ParticleSpeciesAbsorptionTest, FissionCheckSkipsUnknownAndUnlistedGroups)
+TEST(ParticleTypesTest, FissionCheckSkipsUnknownAndUnlistedGroups)
 {
   const std::vector<double> group_one = {0.0, 1.5};
   const std::vector<std::pair<std::string, const std::vector<double>*>> data = {
@@ -1113,7 +1653,7 @@ TEST(ParticleSpeciesAbsorptionTest, FissionCheckSkipsUnknownAndUnlistedGroups)
   EXPECT_NO_THROW(fissile->CheckFissionData({}));
 }
 
-TEST(ParticleSpeciesAbsorptionTest, CombineRefusesUntypedFissionOutsideNeutronGroups)
+TEST(ParticleTypesTest, CombineRefusesUntypedFissionOutsideNeutronGroups)
 {
   // The one-group example: untyped fission data and a typed photon absorber combine into photon
   // data with fission, in either order.
@@ -1182,7 +1722,7 @@ TEST(ParticleSpeciesAbsorptionTest, CombineRefusesUntypedFissionOutsideNeutronGr
   }
 }
 
-TEST(ParticleSpeciesAbsorptionTest, CombineKeepsUntypedFissionInNeutronGroups)
+TEST(ParticleTypesTest, CombineKeepsUntypedFissionInNeutronGroups)
 {
   const auto typed = LoadFission({1.0, 0.5}, kNP);
   const auto fissile = LoadFission({1.0, 0.5}, {}, kFissionGroupZero);

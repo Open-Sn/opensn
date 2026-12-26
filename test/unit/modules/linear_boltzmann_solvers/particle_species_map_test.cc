@@ -998,6 +998,71 @@ TEST(ParticleSpeciesMapTest, ConfigurationCheckRefusesASpeciesConflictOfOneRankO
   }
 }
 
+/// Ranks that load different files can resolve different species maps, although the materials of
+/// each rank agree with one another. The problem is refused when it is built, on every rank and
+/// with the same text, that of the lowest rank whose map is not that of rank 0. The text gives the
+/// first group that differs and its species on the two ranks. Without the check the ranks reduce
+/// balance tables of different sizes. Maps that are equal on every rank, or that no rank has, are
+/// accepted.
+TEST(ParticleSpeciesMapTest, RefusesSpeciesThatDifferBetweenRanks)
+{
+  using Species = std::vector<std::string>;
+  const std::vector<Transfer> transfers = {{0, 0, 0, 0.5}, {0, 0, 1, 0.25}};
+  const Species np = {"neutron", "photon"};
+  const auto build = [&](const Species& species)
+  {
+    const auto xs = Load(kSigmaT2, transfers, species);
+    return MakeProblem(xs, xs);
+  };
+  const int rank = mpi_comm.rank();
+  const int last = mpi_comm.size() - 1;
+
+  // The species of rank 0, of the ranks between, and of the last rank, and the message.
+  struct Case
+  {
+    Species first, middle, last;
+    int refused;
+    std::string message;
+  };
+  const std::vector<Case> cases = {
+    {np,
+     np,
+     {"photon", "photon"},
+     last,
+     "group 0 the species photon on this rank but the species neutron on rank 0."},
+    {{"photon", "photon"},
+     np,
+     np,
+     1,
+     "group 0 the species neutron on this rank but the species photon on rank 0."},
+    {np,
+     np,
+     {"neutron", "neutron"},
+     last,
+     "group 1 the species neutron on this rank but the species photon on rank 0."},
+    {np, np, {}, last, "group 0 no species on this rank but the species neutron on rank 0."},
+    {{}, {}, np, last, "group 0 the species neutron on this rank but no species on rank 0."},
+  };
+  if (last > 0)
+    for (const auto& c : cases)
+    {
+      SCOPED_TRACE(c.message);
+      const auto message =
+        InvalidArgument([&] { build(rank == 0 ? c.first : (rank == last ? c.last : c.middle)); });
+      EXPECT_NE(message.find("Rank " + std::to_string(c.refused) + ": the materials give " +
+                             c.message + " Every rank must load the same cross sections."),
+                std::string::npos)
+        << message;
+      EXPECT_TRUE(SameOnEveryRank(message)) << message;
+    }
+
+  for (const auto& species : {np, Species{}})
+  {
+    const auto problem = build(species);
+    EXPECT_EQ(ComputeBalanceTable(*problem).species.size(), species.size());
+  }
+}
+
 /// A material of fewer groups than the simulation is refused for its group count before the
 /// species are resolved. A reload that gives one rank alone, the first and then the last, such a
 /// material leaves the species check of that rank out while the other ranks make it, and every

@@ -4,53 +4,39 @@
 # SPDX-License-Identifier: MIT
 
 """
-Timestep inventories per particle species.
+Timestep inventories per particle species, with the theta scheme and with BDF2.
 
-Data H2: group 0 a neutron group (sigma_t = 1, self-scatter 0.5, SIGMA_A 0.5), group 1 a photon
-group (sigma_t = 0.1, self-scatter 0.02, SIGMA_A 0.08), fed by the neutron-to-photon transfer
-0 -> 1 of 0.3, declared in PARTICLE_TYPES, with INV_VELOCITY (0.25, 2.0). A slab [0, 10] cm with
-10 cells and reflecting faces is an infinite medium: the flux is uniform, and the theta scheme
-with the operator L = diag(sigma_t) - S and V = diag(1 / INV_VELOCITY) gives, per step,
-  (V^-1 / (theta dt) + L) phi^{n+theta} = q + V^-1 phi^n / (theta dt),
-  phi^{n+1} = (phi^{n+theta} - (1 - theta) phi^n) / theta,
-which this input solves by hand (2 x 2). The species tables of a step hold the inventories
-sum_{g in s} INV_VELOCITY_g Phi_g at the step's start and end, and the rates at phi^{n+theta}.
+A species' inventory is the sum of INV_VELOCITY times the flux over its groups. A step from N^n to
+N^{n+1} predicts the change a balance + w (N^n - N^{n-1}). The theta scheme has a = dt and w = 0,
+with the rates at theta phi^{n+1} + (1 - theta) phi^n. BDF2 has, with r = dt / dt_prev,
+a = dt (1 + r) / (1 + 2 r) and w = r^2 / (1 + 2 r), with the rates at phi^{n+1}; its first step is
+backward Euler. The species must follow the same rule as the total, so that they sum to it.
 
-Cases:
-  H2_T1, H2_T05: zero initial state, a unit source in group 0 switched on at t = 0, three steps
-    of dt = 0.5 with theta = 1 and 1/2.
-  STEP0: the steady state of the same source, phi = (2, 7.5), continued by a transient
-    (initial_state "existing"): the table before the first step, which takes its inventories from
-    the stored angular fluxes, has initial and final inventories (5, 150) per unit area; one step
-    of theta = 1 follows, which stays stationary.
-  STEP0_GS2: STEP0 with each group in its own groupset, (0, 0) and (1, 1), so that the photon
-    group is group 0 of the second groupset.
-  PREC_T1, PREC_T05: H2 with fission in the neutron group (SIGMA_F 0.08, NU_PROMPT 2.0,
-    NU_DELAYED 0.5, CHI_PROMPT and the delayed spectrum (1, 0), one precursor family with decay
-    constant 0.5), the H2_T* source and steps. No closed form is used: the inventories and rates
-    are judged against the field-function flux integrals of the same run.
+Cases, slabs [0, 10] cm:
+  THETA: theta = 1/2, three steps of 0.5 from a zero flux, reflecting faces, a neutron group that
+    feeds a photon group, a neutron source of 1, and fission with one precursor family. The first
+    step is logged.
+  INF: the same without fission, BDF2 with the steps 0.5, 0.25, 0.5, 0.8, and 0.3. The flux is
+    uniform and follows the 2 x 2 recurrence, solved by hand.
+  VAC: two neutron groups and a photon group in the groupsets (0, 0) and (1, 2), vacuum faces, BDF2.
+    The steady state of a neutron source decays without it over the steps 0.2, 0.3, 0.1, 0.24, and
+    0.4. The table before the first step takes its inventories from the stored angular flux.
 
-Checks (each the largest over the steps of the case):
-  TPB_<case>_RESIDUAL_MAX: per species |inventory_residual_s| / max(|initial_s|, |final_s|,
-    dt (production_s + inflow_s + |transfer_s|)).
-  TPB_<case>_TOTAL_RESIDUAL_MAX: the same for the total table (without the transfer).
-  TPB_<case>_TERMS_MAX: per species |predicted_s - dt balance_s| and |actual_s - (final_s -
-    initial_s)|, over the scale of RESIDUAL_MAX.
-  TPB_<case>_HAND_MAX_ERR (H2_*, STEP0*): the largest relative error (absolute where the value is 0)
-    of the species' initial and final inventories, absorption, production and cross-species
-    transfer against the hand values.
-  TPB_<case>_INTEGRAL_MAX_ERR (PREC_*, STEP0*): the same quantities against the run's flux
-    integrals: the inventories sum_g INV_VELOCITY_g Phi_g at the step's start and end, the
-    absorption sum_g SIGMA_A_g Phi_g and the photon transfer 0.3 Phi_0 at phi^{n+theta}.
-  TPB_<case>_IDENTITY_MAX: the sums over species of the initial and final inventories against
-    the totals (relative), of the predicted and actual changes and the residual against the totals
-    over the total's scale of RESIDUAL_MAX, and the identities of the rates: the sums of the
-    species' production, inflow and outflow against the totals, their absorption less their
-    transfers against the total absorption.
-  TPB_DICT_LAYOUT: 1 when every typed timestep table has the species (neutron, photon), each with
-    exactly the rate keys and the five inventory keys.
-The H2_T1 transient logs its tables (compute_balance=True); the log checks read the inventory
-lines of the species blocks of its first step.
+The references are the field-function flux integrals of the same run, and the hand values for INF.
+
+Checks (each the largest over the steps; scale = max(|initial_s|, |final_s|,
+dt (production_s + inflow_s + |transfer_s|))):
+  TPB_<case>_RESIDUAL_MAX: |inventory_residual_s| / scale.
+  TPB_<case>_CHANGE_MAX_ERR: over the scale, the predicted change against
+    a balance_s + w (N^n_s - N^{n-1}_s), the actual change against final - initial, and the residual
+    against actual - predicted.
+  TPB_<case>_RATES_MAX_ERR: the largest relative error of the initial and final inventories, the
+    absorption, the production (except THETA), and the cross-species transfer.
+  TPB_<case>_SUM_MAX: the sums over the species against the table of all groups.
+  TPB_<case>_HISTORY_TERM (INF, VAC): the largest w (N^n_s - N^{n-1}_s) / scale, which the checks
+    above must see.
+  TPB_<case>_LAYOUT: 1 when every table has the species neutron and photon in this order, each with
+    the rates and the five inventory terms.
 """
 
 import math
@@ -71,58 +57,53 @@ if "opensn_console" not in globals():
     from pyopensn.fieldfunc import FieldFunctionInterpolationVolume
     from pyopensn.logvol import RPPLogicalVolume
 
-SPECIES = ("neutron", "photon")
-RATE_KEYS = {"absorption_rate", "production_rate", "inflow_rate", "outflow_rate",
-             "cross_species_transfer_rate", "balance"}
-INVENTORY_KEYS = {"initial_inventory", "final_inventory", "predicted_inventory_change",
-                  "actual_inventory_change", "inventory_residual"}
-SIGMA_T = (1.0, 0.1)
-SIGMA_A = (0.5, 0.08)
-SELF = (0.5, 0.02)
-TRANSFER = 0.3
-INV_VEL = (0.25, 2.0)
-SOURCE = (1.0, 0.0)
 LENGTH = 10.0
-DT = 0.5
-NUM_STEPS = 3
+KEYS = {"absorption_rate", "production_rate", "inflow_rate", "outflow_rate",
+        "cross_species_transfer_rate", "balance", "initial_inventory", "final_inventory",
+        "predicted_inventory_change", "actual_inventory_change", "inventory_residual"}
+AGS = {"ags_tolerance": 1.0e-12, "max_ags_iterations": 100}
+
+# The data of the cases: species, cross sections, transfers (from, to, value), and source by group.
+TWO_GROUPS = {
+    "species": ("neutron", "photon"),
+    "sigma_t": (1.0, 0.1),
+    "sigma_a": (0.5, 0.08),
+    "inv_vel": (0.25, 2.0),
+    "transfers": ((0, 0, 0.5), (0, 1, 0.3), (1, 1, 0.02)),
+    "source": (1.0, 0.0),
+}
+THREE_GROUPS = {
+    "species": ("neutron", "neutron", "photon"),
+    "sigma_t": (1.0, 0.8, 0.1),
+    "sigma_a": (0.3, 0.3, 0.08),
+    "inv_vel": (0.25, 1.0, 2.0),
+    "transfers": ((0, 0, 0.3), (0, 1, 0.4), (0, 2, 0.1), (1, 1, 0.5), (1, 2, 0.05), (2, 2, 0.02)),
+    "source": (1.0, 0.5, 0.0),
+}
+FISSION = """NUM_PRECURSORS 1
+SIGMA_F_BEGIN\n0 0.08\n1 0.0\nSIGMA_F_END
+NU_PROMPT_BEGIN\n0 2.0\n1 0.0\nNU_PROMPT_END
+NU_DELAYED_BEGIN\n0 0.5\n1 0.0\nNU_DELAYED_END
+CHI_PROMPT_BEGIN\n0 1.0\n1 0.0\nCHI_PROMPT_END
+CHI_DELAYED_BEGIN\nG_PRECURSOR_VAL 0 0 1.0\nG_PRECURSOR_VAL 1 0 0.0\nCHI_DELAYED_END
+PRECURSOR_DECAY_CONSTANTS_BEGIN\n0 0.5\nPRECURSOR_DECAY_CONSTANTS_END
+PRECURSOR_FRACTIONAL_YIELDS_BEGIN\n0 1.0\nPRECURSOR_FRACTIONAL_YIELDS_END
+"""
 
 
-def xs_text(fission):
-    lines = ["NUM_GROUPS 2", "NUM_MOMENTS 1"]
-    if fission:
-        lines.append("NUM_PRECURSORS 1")
-    lines += ["PARTICLE_TYPES_BEGIN", "0 neutron", "1 photon", "PARTICLE_TYPES_END"]
-
-    def block(name, values):
-        lines.append(f"{name}_BEGIN")
-        lines.extend(f"{g} {v!r}" for g, v in enumerate(values))
-        lines.append(f"{name}_END")
-
-    block("SIGMA_T", SIGMA_T)
-    block("SIGMA_A", SIGMA_A)
-    block("INV_VELOCITY", INV_VEL)
-    if fission:
-        block("SIGMA_F", (0.08, 0.0))
-        block("NU_PROMPT", (2.0, 0.0))
-        block("NU_DELAYED", (0.5, 0.0))
-        block("CHI_PROMPT", (1.0, 0.0))
-        lines += ["CHI_DELAYED_BEGIN", "G_PRECURSOR_VAL 0 0 1.0", "G_PRECURSOR_VAL 1 0 0.0",
-                  "CHI_DELAYED_END"]
-        block("PRECURSOR_DECAY_CONSTANTS", (0.5,))
-        block("PRECURSOR_FRACTIONAL_YIELDS", (1.0,))
-    lines += ["TRANSFER_MOMENTS_BEGIN",
-              f"M_GFROM_GTO_VAL 0 0 0 {SELF[0]!r}",
-              f"M_GFROM_GTO_VAL 0 0 1 {TRANSFER!r}",
-              f"M_GFROM_GTO_VAL 0 1 1 {SELF[1]!r}",
-              "TRANSFER_MOMENTS_END"]
-    return "\n".join(lines) + "\n"
-
-
-def load_xs(tag, fission):
+def load_xs(data, fission):
+    lines = [f"NUM_GROUPS {len(data['species'])}", "NUM_MOMENTS 1"]
+    for name, key in (("PARTICLE_TYPES", "species"), ("SIGMA_T", "sigma_t"),
+                      ("SIGMA_A", "sigma_a"), ("INV_VELOCITY", "inv_vel")):
+        lines += [f"{name}_BEGIN"] + [f"{g} {v}" for g, v in enumerate(data[key])]
+        lines += [f"{name}_END"]
+    lines += ["TRANSFER_MOMENTS_BEGIN"]
+    lines += [f"M_GFROM_GTO_VAL 0 {f} {t} {v!r}" for f, t, v in data["transfers"]]
+    lines += ["TRANSFER_MOMENTS_END"]
     # Each rank reads its own copy of the file.
-    path = f"transient_1d_particle_types_balance_{tag}_r{rank}.xs"
+    path = f"transient_1d_particle_types_balance_r{rank}.xs"
     with open(path, "w") as f:
-        f.write(xs_text(fission))
+        f.write("\n".join(lines) + "\n" + (FISSION if fission else ""))
     xs = MultiGroupXS()
     try:
         xs.LoadFromOpenSn(path)
@@ -131,20 +112,13 @@ def load_xs(tag, fission):
     return xs
 
 
-def slab_problem(xs, fission, time_dependent, split_groupsets=False):
-    nodes = [LENGTH * i / 10 for i in range(11)]
+def slab_problem(data, faces, groupsets, fission=False, time_dependent=True):
+    nodes = [0.5 * i for i in range(21)]
     grid = OrthogonalMeshGenerator(node_sets=[nodes]).Execute()
     grid.SetUniformBlockID(0)
-    options = {
-        "save_angular_flux": True,
-        "verbose_inner_iterations": False,
-        "verbose_outer_iterations": False,
-    }
-    if fission:
-        options["use_precursors"] = True
     return DiscreteOrdinatesProblem(
         mesh=grid,
-        num_groups=2,
+        num_groups=len(data["species"]),
         time_dependent=time_dependent,
         groupsets=[
             {
@@ -155,227 +129,184 @@ def slab_problem(xs, fission, time_dependent, split_groupsets=False):
                 "l_max_its": 1000,
                 "gmres_restart_interval": 30,
             }
-            for groups in ([(0, 0), (1, 1)] if split_groupsets else [(0, 1)])
+            for groups in groupsets
         ],
-        xs_map=[{"block_ids": [0], "xs": xs}],
-        volumetric_sources=[VolumetricSource(block_ids=[0], group_strength=list(SOURCE))],
-        boundary_conditions=[
-            {"name": "zmin", "type": "reflecting"},
-            {"name": "zmax", "type": "reflecting"},
-        ],
-        options=options,
+        xs_map=[{"block_ids": [0], "xs": load_xs(data, fission)}],
+        volumetric_sources=[VolumetricSource(block_ids=[0], group_strength=list(data["source"]))],
+        boundary_conditions=[{"name": name, "type": faces} for name in ("zmin", "zmax")],
+        options={
+            "save_angular_flux": True,
+            "use_precursors": fission,
+            "verbose_inner_iterations": False,
+            "verbose_outer_iterations": False,
+        },
     )
 
 
 def flux_integrals(problem):
-    """Integral of each group's scalar flux over the whole slab."""
-    phi = problem.GetScalarFluxFieldFunction(only_scalar_flux=True)
+    """The integral of each group's scalar flux over the slab."""
     values = []
-    for g in range(2):
+    for phi in problem.GetScalarFluxFieldFunction(only_scalar_flux=True):
         ffi = FieldFunctionInterpolationVolume()
         ffi.SetOperationType("sum")
         ffi.SetLogicalVolume(RPPLogicalVolume(infx=True, infy=True, infz=True))
-        ffi.AddFieldFunction(phi[g])
+        ffi.AddFieldFunction(phi)
         ffi.Execute()
         values.append(ffi.GetValue())
     return values
 
 
-def hand_step(phi, theta):
-    """One theta step of the uniform H2 flux (per unit volume): phi^{n+theta}, phi^{n+1}."""
-    a0 = INV_VEL[0] / (theta * DT)
-    a1 = INV_VEL[1] / (theta * DT)
-    p0 = (SOURCE[0] + a0 * phi[0]) / (a0 + SIGMA_T[0] - SELF[0])
-    p1 = (SOURCE[1] + a1 * phi[1] + TRANSFER * p0) / (a1 + SIGMA_T[1] - SELF[1])
-    end = tuple((p - (1.0 - theta) * f) / theta for p, f in zip((p0, p1), phi))
-    return (p0, p1), end
-
-
-def expected(phi_start, phi_theta, phi_end):
-    """Species values from group flux integrals at the step's start, theta point and end."""
-    return {
-        "neutron": {
-            "initial_inventory": INV_VEL[0] * phi_start[0],
-            "final_inventory": INV_VEL[0] * phi_end[0],
-            "absorption_rate": SIGMA_A[0] * phi_theta[0],
-            "cross_species_transfer_rate": 0.0,
-        },
-        "photon": {
-            "initial_inventory": INV_VEL[1] * phi_start[1],
-            "final_inventory": INV_VEL[1] * phi_end[1],
-            "absorption_rate": SIGMA_A[1] * phi_theta[1],
-            "cross_species_transfer_rate": TRANSFER * phi_theta[0],
-        },
-    }
-
-
-def err(value, ref):
-    """Relative error where ref is nonzero, absolute error where it is zero; NaN gives inf."""
-    d = abs(value - ref) / abs(ref) if ref != 0.0 else abs(value)
-    return d if math.isfinite(d) else math.inf
+def hand_step(phi, phi_prev, a, w):
+    """The BDF2 step of the uniform flux of TWO_GROUPS, over the slab."""
+    (s0, s1), (v0, v1) = [[(1.0 + w) * x - w * y for x, y in zip(phi, phi_prev)],
+                          [v / a for v in TWO_GROUPS["inv_vel"]]]
+    p0 = (LENGTH + v0 * s0) / (v0 + 1.0 - 0.5)
+    return [p0, (v1 * s1 + 0.3 * p0) / (v1 + 0.1 - 0.02)]
 
 
 def finite_max(values):
-    return max(v if math.isfinite(v) else math.inf for v in values)
+    """The largest value; infinity when one is not finite, which max would pass over."""
+    return max((v if math.isfinite(v) else math.inf for v in values), default=math.inf)
 
 
-def compare(table, ref):
-    species = table.get("species", {})
-    errors = []
-    for name, values in ref.items():
-        if name not in species:
-            return math.inf
-        for key, value in values.items():
-            errors.append(err(species[name][key], value))
-    return finite_max(errors)
+def by_species(data, values):
+    result = dict.fromkeys(("neutron", "photon"), 0.0)
+    for s, value in zip(data["species"], values):
+        result[s] += value
+    return result
 
 
-def scale(t, transfer=True):
-    gain = t["production_rate"] + t["inflow_rate"]
-    if transfer:
-        gain += abs(t["cross_species_transfer_rate"])
-    return max(abs(t["initial_inventory"]), abs(t["final_inventory"]), DT * gain)
+class Judge:
+    """The largest value of each check over the steps of a case."""
+
+    def __init__(self, data):
+        self.data = data
+        self.largest = {}
+        self.layout = True
+
+    def record(self, name, *values):
+        self.largest[name] = finite_max([self.largest.get(name, 0.0), *values])
+
+    def inventory(self, phi):
+        return by_species(self.data, [v * p for v, p in zip(self.data["inv_vel"], phi)])
+
+    def step(self, table, dt, a, w, phi_prev, phi, phi_end, phi_rates, production=None):
+        """`phi_*` are flux integrals by group: before the step, at its start and end, and those of
+        the rates."""
+        data = self.data
+        species = table.get("species", {})
+        self.layout = (self.layout and list(species) == ["neutron", "photon"]
+                       and all(set(t) == KEYS for t in species.values()))
+        if not self.layout:
+            return
+        crossing = [0.0] * len(phi_rates)
+        for f, t, value in data["transfers"]:
+            if data["species"][f] != data["species"][t]:
+                crossing[t] += value * phi_rates[f]
+        ref = {
+            "initial_inventory": self.inventory(phi),
+            "final_inventory": self.inventory(phi_end),
+            "absorption_rate": by_species(
+                data, [s * p for s, p in zip(data["sigma_a"], phi_rates)]),
+            "cross_species_transfer_rate": by_species(data, crossing),
+        }
+        if production is not None:
+            ref["production_rate"] = by_species(data, production)
+        previous = self.inventory(phi_prev)
+
+        def scale(t):
+            gain = t["production_rate"] + t["inflow_rate"]
+            return max(abs(t["initial_inventory"]), abs(t["final_inventory"]),
+                       dt * (gain + abs(t.get("cross_species_transfer_rate", 0.0))))
+
+        for s, t in species.items():
+            history = w * (ref["initial_inventory"][s] - previous[s])
+            changes = (
+                t["predicted_inventory_change"] - (a * t["balance"] + history),
+                t["actual_inventory_change"] - (t["final_inventory"] - t["initial_inventory"]),
+                t["inventory_residual"]
+                - (t["actual_inventory_change"] - t["predicted_inventory_change"]))
+            self.record("RESIDUAL_MAX", abs(t["inventory_residual"]) / scale(t))
+            self.record("CHANGE_MAX_ERR", *(abs(c) / scale(t) for c in changes))
+            self.record("RATES_MAX_ERR",
+                        *(abs(t[key] - values[s]) / (abs(values[s]) or 1.0)
+                          for key, values in ref.items()))
+            if w != 0.0:
+                self.record("HISTORY_TERM", abs(history) / scale(t))
+        for key in KEYS - {"cross_species_transfer_rate"}:
+            total = sum(t[key] for t in species.values())
+            if key == "absorption_rate":
+                # The absorption of all groups leaves out the transfers between the species.
+                total -= sum(t["cross_species_transfer_rate"] for t in species.values())
+            # The balance and the changes can vanish, so they are judged over the total's scale.
+            size = table[key]
+            if key == "balance" or key.endswith(("change", "residual")):
+                size = scale(table) / (dt if key == "balance" else 1.0)
+            self.record("SUM_MAX", abs(total - table[key]) / (size or 1.0))
+
+    def lines(self, case):
+        return [f"TPB_{case}_{name}={value:.6e}" for name, value in self.largest.items()] + [
+            f"TPB_{case}_LAYOUT={int(self.layout)}"]
 
 
-def residual_max(table):
-    species = table.get("species", {})
-    if not species:
-        return math.inf
-    return finite_max([abs(t["inventory_residual"]) / scale(t) for t in species.values()])
-
-
-def terms_max(table):
-    values = []
-    for t in table.get("species", {}).values():
-        values.append(abs(t["predicted_inventory_change"] - DT * t["balance"]) / scale(t))
-        values.append(abs(t["actual_inventory_change"]
-                          - (t["final_inventory"] - t["initial_inventory"])) / scale(t))
-    return finite_max(values) if values else math.inf
-
-
-def identity_max(table):
-    rows = list(table.get("species", {}).values())
-    if not rows:
-        return math.inf
-    values = [err(sum(t[k] for t in rows), table[k])
-              for k in ("initial_inventory", "final_inventory", "production_rate",
-                        "inflow_rate", "outflow_rate")]
-    # The changes and the residual can vanish: judged on the scale of the total's residual.
-    for k in ("predicted_inventory_change", "actual_inventory_change", "inventory_residual"):
-        values.append(abs(sum(t[k] for t in rows) - table[k]) / scale(table, transfer=False))
-    values.append(err(sum(t["absorption_rate"] for t in rows)
-                      - sum(t["cross_species_transfer_rate"] for t in rows),
-                      table["absorption_rate"]))
-    return finite_max(values)
-
-
-def layout(table):
-    species = table.get("species", {})
-    return list(species) == list(SPECIES) and all(
-        set(t) == RATE_KEYS | INVENTORY_KEYS for t in species.values())
-
-
-def judge(case, tables, out, hand=None, integral=None):
-    out.append(f"TPB_{case}_RESIDUAL_MAX={finite_max([residual_max(t) for t in tables]):.6e}")
-    total = finite_max([abs(t["inventory_residual"]) / scale(t, transfer=False) for t in tables])
-    out.append(f"TPB_{case}_TOTAL_RESIDUAL_MAX={total:.6e}")
-    out.append(f"TPB_{case}_TERMS_MAX={finite_max([terms_max(t) for t in tables]):.6e}")
-    if hand is not None:
-        out.append(f"TPB_{case}_HAND_MAX_ERR={hand:.6e}")
-    if integral is not None:
-        out.append(f"TPB_{case}_INTEGRAL_MAX_ERR={integral:.6e}")
-    out.append(f"TPB_{case}_IDENTITY_MAX={finite_max([identity_max(t) for t in tables]):.6e}")
-
-
-def h2_case(theta, log_balance):
-    problem = slab_problem(load_xs(f"h2_{theta}", False), False, True)
-    solver = TransientSolver(problem=problem, initial_state="zero", dt=DT, theta=theta,
-                             stop_time=NUM_STEPS * DT, verbose=False,
-                             compute_balance=log_balance)
+def theta_case():
+    judge = Judge(TWO_GROUPS)
+    problem = slab_problem(TWO_GROUPS, "reflecting", [(0, 1)], fission=True)
+    solver = TransientSolver(problem=problem, initial_state="zero", dt=0.5, theta=0.5,
+                             stop_time=1.0e9, verbose=False, compute_balance=True)
     solver.Initialize()
-    tables = []
-    errors = []
-    phi = (0.0, 0.0)
-    for _ in range(NUM_STEPS):
+    phi = [0.0, 0.0]
+    for _ in range(3):
         solver.Advance()
-        table = solver.ComputeBalanceTable()
-        tables.append(table)
-        phi_theta, phi_end = hand_step(phi, theta)
-        ref = expected(*[tuple(LENGTH * v for v in p) for p in (phi, phi_theta, phi_end)])
-        ref["neutron"]["production_rate"] = LENGTH * SOURCE[0]
-        ref["photon"]["production_rate"] = 0.0
-        errors.append(compare(table, ref))
+        phi_end = flux_integrals(problem)
+        judge.step(solver.ComputeBalanceTable(), 0.5, 0.5, 0.0, phi, phi, phi_end,
+                   [0.5 * (s + e) for s, e in zip(phi, phi_end)])
         phi = phi_end
-    return tables, finite_max(errors)
+    return judge
 
 
-def step0_case(split_groupsets):
-    problem = slab_problem(load_xs(f"step0_{int(split_groupsets)}", False), False, False,
-                           split_groupsets)
-    steady = SteadyStateSourceSolver(problem=problem)
+def bdf2_steps(judge, problem, solver, steps, phi, production, end_of_step):
+    phi_prev, dt_prev = phi, None
+    for dt in steps:
+        solver.SetTimeStep(dt)
+        solver.Advance()
+        r = dt / dt_prev if dt_prev else 0.0
+        a, w = dt * (1.0 + r) / (1.0 + 2.0 * r), r * r / (1.0 + 2.0 * r)
+        phi_end = end_of_step(phi, phi_prev, a, w)
+        judge.step(solver.ComputeBalanceTable(), dt, a, w, phi_prev, phi, phi_end, phi_end,
+                   production)
+        phi_prev, phi, dt_prev = phi, phi_end, dt
+    return judge
+
+
+def inf_case():
+    problem = slab_problem(TWO_GROUPS, "reflecting", [(0, 1)])
+    solver = TransientSolver(problem=problem, initial_state="zero", dt=0.5, stop_time=1.0e9,
+                             time_scheme="bdf2", verbose=False, **AGS)
+    solver.Initialize()
+    return bdf2_steps(Judge(TWO_GROUPS), problem, solver, (0.5, 0.25, 0.5, 0.8, 0.3), [0.0, 0.0],
+                      [LENGTH, 0.0], hand_step)
+
+
+def vac_case():
+    judge = Judge(THREE_GROUPS)
+    problem = slab_problem(THREE_GROUPS, "vacuum", [(0, 0), (1, 2)], time_dependent=False)
+    steady = SteadyStateSourceSolver(problem=problem, **AGS)
     steady.Initialize()
     steady.Execute()
     problem.SetTimeDependentMode()
-    solver = TransientSolver(problem=problem, initial_state="existing", dt=DT, theta=1.0,
-                             stop_time=1.0e9, verbose=False)
+    solver = TransientSolver(problem=problem, initial_state="existing", dt=0.2, stop_time=1.0e9,
+                             time_scheme="bdf2", verbose=False, **AGS)
     solver.Initialize()
-    phi_int = flux_integrals(problem)
-    # The table before the first step: inventories from the stored angular fluxes.
-    first = solver.ComputeBalanceTable()
-    hand = {
-        "neutron": {"initial_inventory": 5.0, "final_inventory": 5.0, "absorption_rate": 10.0,
-                    "production_rate": 10.0, "cross_species_transfer_rate": 0.0},
-        "photon": {"initial_inventory": 150.0, "final_inventory": 150.0, "absorption_rate": 6.0,
-                   "production_rate": 0.0, "cross_species_transfer_rate": 6.0},
-    }
-    hand_err = compare(first, hand)
-    integral_err = compare(first, expected(phi_int, phi_int, phi_int))
-    solver.Advance()
-    phi_end = flux_integrals(problem)
-    second = solver.ComputeBalanceTable()
-    hand_err = max(hand_err, compare(second, hand))
-    integral_err = max(integral_err, compare(second, expected(phi_int, phi_end, phi_end)))
-    return [first, second], hand_err, integral_err
-
-
-def prec_case(theta):
-    problem = slab_problem(load_xs(f"prec_{theta}", True), True, True)
-    solver = TransientSolver(problem=problem, initial_state="zero", dt=DT, theta=theta,
-                             stop_time=NUM_STEPS * DT, verbose=False)
-    solver.Initialize()
-    tables = []
-    errors = []
     phi = flux_integrals(problem)
-    for _ in range(NUM_STEPS):
-        solver.Advance()
-        phi_end = flux_integrals(problem)
-        phi_theta = [theta * e + (1.0 - theta) * s for s, e in zip(phi, phi_end)]
-        table = solver.ComputeBalanceTable()
-        tables.append(table)
-        errors.append(compare(table, expected(phi, phi_theta, phi_end)))
-        phi = phi_end
-    return tables, finite_max(errors)
+    judge.step(solver.ComputeBalanceTable(), 0.2, 0.2, 0.0, phi, phi, phi, phi,
+               [LENGTH * q for q in THREE_GROUPS["source"]])
+    problem.SetVolumetricSources(clear_volumetric_sources=True)
+    return bdf2_steps(judge, problem, solver, (0.2, 0.3, 0.1, 0.24, 0.4), phi, [0.0, 0.0, 0.0],
+                      lambda *_: flux_integrals(problem))
 
 
 if __name__ == "__main__":
-    out = []
-    every = []
-    for case, theta in (("H2_T1", 1.0), ("H2_T05", 0.5)):
-        tables, hand = h2_case(theta, log_balance=(case == "H2_T1"))
-        every += tables
-        judge(case, tables, out, hand=hand)
-    for case, split in (("STEP0", False), ("STEP0_GS2", True)):
-        tables, hand, integral = step0_case(split)
-        every += tables
-        judge(case, tables, out, hand=hand, integral=integral)
-    for case, theta in (("PREC_T1", 1.0), ("PREC_T05", 0.5)):
-        tables, integral = prec_case(theta)
-        every += tables
-        judge(case, tables, out, integral=integral)
-    out.append(f"TPB_DICT_LAYOUT={int(all(layout(t) for t in every))}")
-
-    if rank == 0:
-        for table in every:
-            print(f"TPB_TABLE {table!r}")
-        for line in out:
-            print(line)
+    for case, judge in (("THETA", theta_case()), ("INF", inf_case()), ("VAC", vac_case())):
+        if rank == 0:
+            print("\n".join(judge.lines(case)))

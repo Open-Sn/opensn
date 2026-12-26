@@ -27,10 +27,9 @@ Cases (the argument case="CU", "SIGN", "NEG" or "ONE" selects one; without it al
     balances differ. It logs its tables (compute_balance=True).
 
 Checks (<case> as above):
-  CSS_<case>_PARTICLE_BALANCE_RATIO, CSS_<case>_ENERGY_BALANCE_RATIO: the largest |balance_s| over
-    the species, of the CSDA particle and energy balance, divided by max(1e-6, 10 |balance|) of the
-    total table (pass: at most 1).
   CSS_<case>_SPECIES_BALANCE_MAX: the largest |csda_particle_balance_s| and |csda_energy_balance_s|.
+    At most 1.4e-11 (CU), 4e-14 (SIGN) and 6e-15 (NEG) on one and two ranks; the bound of 1e-10
+    does not depend on the total table, which holds the same rates and would share an error.
   CSS_<case>_IDENTITY_MAX: the sums over species of csda_particle_deposition_rate, the CSDA energy
     production, inflow and outflow, and production, inflow and outflow against the totals; the
     species' absorption less their transfers against the total absorption; and the energy
@@ -251,10 +250,6 @@ def judge(name, table, order, out, reflecting):
     if not layout:
         return species
     rows = list(species.values())
-    for kind in ("particle", "energy"):
-        bound = max(1.0e-6, 10.0 * abs(table[f"csda_{kind}_balance"]))
-        ratio = finite_max([abs(t[f"csda_{kind}_balance"]) for t in rows]) / bound
-        out.append(f"CSS_{name}_{kind.upper()}_BALANCE_RATIO={ratio:.6e}")
     worst = finite_max([abs(t[f"csda_{kind}_balance"]) for t in rows
                         for kind in ("particle", "energy")])
     out.append(f"CSS_{name}_SPECIES_BALANCE_MAX={worst:.6e}")

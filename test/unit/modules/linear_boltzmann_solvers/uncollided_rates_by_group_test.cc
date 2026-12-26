@@ -1168,8 +1168,7 @@ TEST(UncollidedRatesByGroupTest, ComparesTheRatesByGroupWithoutOverflow)
 /// (each 2^-53 rounds away). Both totals equal their sums by group exactly, a problem with
 /// particle types reads the file, and, the sources lying inside the domain, the writer does not
 /// report sources on reflecting boundaries. (With 16384 sources of (0, 2^-53) the difference would
-/// be 2^-39 = 1.8e-12 and the reader would refuse the file: the long regression test
-/// uncollided_rates_by_group_many_sources.py.)
+/// be 2^-39 = 1.8e-12, and the reader would refuse the file.)
 TEST(UncollidedRatesByGroupTest, WriterTotalsAreTheSumsOfTheirRatesByGroup)
 {
   const auto file_name = SharedFileName("rates_by_group_writer_sums");

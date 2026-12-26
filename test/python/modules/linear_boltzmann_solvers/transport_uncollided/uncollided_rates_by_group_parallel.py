@@ -8,11 +8,13 @@ Uncollided production and outflow rates by group written by a problem whose ever
 traced with the material-hull ray tracer, on any number of ranks.
 
 The box [0, 2]^3 of 4 x 4 x 4 hexahedra, vacuum on every face, holds the two-group data of
-uncollided_particle_types_common.py (a neutron group of sigma_t = 1 and a photon group of
-sigma_t = 0.1, typed by PARTICLE_TYPES). Two problems are generated, each with its own file:
+uncollided_particle_types.py (a neutron group of sigma_t = 1 and a photon group of
+sigma_t = 0.1, typed by PARTICLE_TYPES). Three problems are generated, each with its own file:
   PT  a point source (1, 0.4) at P = (0.83, 1.17, 0.94). On several ranks the conservation
       correction splits the two groups between two correcting ranks, so the rank that corrects
       the photon group books its outflow to entry 1 of the vector by group.
+  RAW the same source with conservation_correction = False: each rank keeps the ray-traced flux of
+      its cells and books their ray-traced leakage through the boundary by group.
   VOL a volumetric source of density (1, 0.3) in the cube [0.5, 1.5]^3 (block 1), projected
       cell by cell on the rank that owns the cell.
 On several ranks each rank holds its share of the rates by group, which FinalizeBalance sums
@@ -82,12 +84,14 @@ P = (0.83, 1.17, 0.94)
 # name: (point source strengths, volumetric source densities), by group
 CASES = {
     "PT": ((1.0, 0.4), None),
+    "RAW": ((1.0, 0.4), None),
     "VOL": (None, (1.0, 0.3)),
 }
 SOURCE_VOLUME = 1.0
 # Escape probability of the box for each group: of a source at P, and averaged over the cube.
 ESCAPE = {
     "PT": (0.30649675473013366, 0.8867355635471963),
+    "RAW": (0.30649675473013366, 0.8867355635471963),
     "VOL": (0.33374042829020434, 0.8918229103520008),
 }
 
@@ -150,6 +154,7 @@ def generate(grid, case, group=None):
         "ray_tracer": "material_hull",
         "exact_near_source_leakage": True,
         "scattering_order": 0,
+        "conservation_correction": case != "RAW",
     }
     if point is not None:
         params["point_sources"] = [PointSource(location=list(P), strength=pick(point))]
