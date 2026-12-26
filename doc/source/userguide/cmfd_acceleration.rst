@@ -422,10 +422,21 @@ unknowns and the coarse linear solver.
 Skipped Corrections
 ===================
 
-CMFD scales the transport flux of each coarse cell and coarse group by the ratio of corrected to
+CMFD accelerates the coarse energy groups that fission can supply, directly or through a
+chain of scattering transfers. For example, if neutrons produce photons and photons cannot
+produce neutrons, the photon groups can have zero adjoint flux. These groups keep their
+transport update with a correction factor of one. The power iteration still tests the full
+transport solution.
+
+OpenSn determines these groups at the start of each solve using the current forward or adjoint
+cross sections of all materials on the mesh. The decision is global across MPI ranks and
+independent of flux magnitude. A coarse group containing any reachable fine group stays
+active in every cell.
+
+CMFD scales the transport flux of each coarse cell and active group by the ratio of corrected to
 uncorrected coarse flux. The partial-current closure divides by the restricted transport fluxes.
-CMFD certifies that the coarse problem has a positive fundamental mode only when every restricted
-flux is positive and the coarse operator is an M-matrix. Negative restricted fluxes and partial
+CMFD certifies that the coarse problem has a positive fundamental mode only when every active
+restricted flux is positive and the coarse operator is an M-matrix. Negative restricted fluxes and partial
 currents occur with a discontinuous discretization in optically thick transport cells, for example
 in absorbers and in long thin cells. CMFD checks these properties at every update and corrects only
 when they hold. The exact coarse solution is then nonnegative, and positive wherever the coarse
@@ -439,7 +450,7 @@ its raw k for that power iteration, so the power iteration continues unaccelerat
 are:
 
 ``coarse_operator_not_certified``
-  A restricted transport flux is not positive, or the coarse operator is not shown to be an
+  An active restricted transport flux is not positive, or the coarse operator is not shown to be an
   M-matrix, or the coarse production has an entry that is negative or not finite. Refine the transport mesh where its
   cells are optically thick, or use larger coarse cells there.
 
@@ -459,7 +470,7 @@ are:
   converging coarse problems. CMFD warns once when the iteration limit is reached.
 
 ``nonpositive_coarse_ratio``
-  A coarse solution value is not positive. A certified coarse problem makes the exact solution
+  An active coarse solution value is not positive. A certified coarse problem makes the exact solution
   nonnegative, but a value is exactly zero when the coarse operator does not connect it to any
   fission source, for example in a part of the coarse problem that is disconnected from the
   fissile coarse cells. A value can also be negative when the coarse solves are not accurate

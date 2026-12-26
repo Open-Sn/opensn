@@ -228,20 +228,26 @@ private:
   void BuildCoarseFluxCache(bool has_coarse_phi);
   void BuildFaceCurrentCache();
   void InitializeHomogenization();
+  /// Find the coarse groups reachable from fission through transport scattering. Collective.
+  void DetermineActiveGroups();
   /// Homogenize with the weights of phi, or with volume weights if use_flux is false. Collective.
   void BuildHomogenizedXS(std::span<const double> phi, bool use_flux);
   const CoarseCellXS& LocalHomogenizedXS(uint64_t coarse_cell_global_id) const;
   /// Throw if a cross-section object of the last assembly has changed its group count.
   void CheckAssembledGroupCount(const MultiGroupXS& xs, unsigned int block_id) const;
   void ComputeCoarseScattering(const CoarseCellXS& coarse_xs, std::vector<double>& matrix) const;
-  /// Condense the production matrix; return false, with a zero matrix, if nothing is fissionable.
-  bool ComputeCoarseProduction(const CoarseCellXS& coarse_xs, std::vector<double>& matrix) const;
+  /// Condense production, omitting inactive columns for the eigensolve but retaining them for
+  /// the public coefficients and the physical transport-current balance.
+  bool ComputeCoarseProduction(const CoarseCellXS& coarse_xs,
+                               std::vector<double>& matrix,
+                               bool active_only = true) const;
   /**
    * Assemble the coarse operator without setting up the coarse linear solver. Before a transport
    * iterate exists the faces are closed by the diffusion coupling and the boundaries by the
    * Marshak condition. Afterwards they are closed by the partial-current (pCMFD) closure, which is
    * applied only with a positive restricted flux on both sides, as the certificate of the coarse
-   * problem requires. Returns the global number of coarse values
+   * problem requires. Inactive groups have identity rows and zero right-hand sides.
+   * Returns the global number of active coarse values
    * whose restricted flux is not positive and of closures that are not finite; those closures are
    * left at the diffusion coupling, and such an operator is not used for a correction. Collective.
    */
@@ -310,9 +316,10 @@ private:
   /**
    * Prolongs the coarse solution onto the transport iterate: the flux moments of each fine cell
    * and its lagged angular fluxes are scaled by the ratio of the coarse solution to the restricted
-   * transport flux of its coarse cell and coarse group. A correction with a ratio that is not
-   * positive and finite, or that gives a non-finite flux or an invalid k, is skipped and the
-   * transport iterate is kept. Returns the k of the iterate that is kept. Collective.
+   * transport flux of its coarse cell and coarse group. Inactive groups keep their transport
+   * values. A correction with a nonpositive or non-finite ratio, a non-finite flux or an invalid
+   * k is skipped and the transport iterate is kept. Returns the k of the iterate that is kept.
+   * Collective.
    */
   double ApplyFluxCorrection(std::span<const double> transport_phi_new,
                              const std::vector<double>& coarse_phi,
@@ -327,6 +334,8 @@ private:
   const unsigned int num_groups_;
   const unsigned int group_aggregation_size_;
   const unsigned int num_coarse_groups_;
+  /// One entry per coarse energy group, identical on every rank and rebuilt for each solve.
+  std::vector<bool> active_groups_;
   unsigned int outer_iteration_ = 0;
   /// Transport sweeps per update, from the owning solver at each Execute().
   unsigned int sweeps_per_update_ = 1;

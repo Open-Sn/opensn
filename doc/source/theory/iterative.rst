@@ -1343,9 +1343,24 @@ stored contiguously. The spatial off-diagonal entries couple neighboring
 coarse cells in the same coarse group; the cell-local block couples
 coarse groups through scattering and fission production.
 
+CMFD first finds the coarse energy groups reachable from a nonzero row of the fission
+production matrix, including delayed production when enabled. Each nonzero scattering
+entry in a retained moment gives a directed edge from the incident coarse group to the
+outgoing coarse group. The graph uses the union over materials on the mesh and the
+transposed couplings in adjoint mode. Combining materials and energy ranges can retain
+extra groups. Streaming preserves energy, so this construction cannot miss a source path.
+
+The remaining groups have a homogeneous transport equation independent of the reachable
+groups. CMFD solves the principal eigenproblem on the reachable groups, called active
+below. It retains the full vector layout by inserting identity rows with zero right-hand
+sides for inactive groups and omitting their columns from the active equations. The
+Collatz-Wielandt bounds and correction ratios use only active entries. Inactive groups
+keep their transport values. The transport-current balance diagnostic and the final
+unaccelerated verification still use all groups.
+
 The coarse eigenproblem is solved only when it is certified to have a positive fundamental mode.
-OpenSn checks that the assembled operator :math:`A` is a nonsingular M-matrix. Every restricted
-flux must be positive, so that every closure coefficient is defined and finite, every
+OpenSn checks that the assembled operator :math:`A` is a nonsingular M-matrix. Every active
+restricted flux must be positive, so that every closure coefficient is defined and finite, every
 off-diagonal entry nonpositive, and every diagonal entry positive: :math:`A` is then a Z-matrix.
 A Z-matrix is a nonsingular M-matrix exactly when some :math:`x > 0` has :math:`Ax > 0`
 (:cite:t:`berman1994nonnegative`, chapter 6). Strict
@@ -1592,7 +1607,7 @@ iteration:
 #. The nonlinear CMFD operator is assembled from the condensed material
    data, TPFA diffusion coupling, boundary leakage treatment, and the
    partial-current closure.
-#. The coarse eigenproblem is certified: the restricted fluxes are positive, the operator is an
+#. The coarse eigenproblem is certified: the active restricted fluxes are positive, the operator is an
    M-matrix, and the production is nonnegative and finite. An update whose coarse problem is not certified
    keeps the unaccelerated transport iterate.
 #. A coarse power iteration, unshifted for one iteration and then shifted to the
