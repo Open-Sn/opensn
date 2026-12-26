@@ -3965,15 +3965,19 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
     partial-current closure, unrelaxed corrections, a Wielandt-shifted coarse power iteration
     converged to a fraction of the transport change, and an automatic coarse linear solver.
 
+    CMFD corrects only coarse energy groups reachable from fission, directly or through
+    scattering in the current forward or adjoint mode. All other groups keep the transport
+    update and remain in the power iteration convergence tests.
+
     A correction is made only when the coarse eigenproblem is certified to have a positive
-    fundamental mode: every restricted transport flux is positive, so that the partial-current
+    fundamental mode: every active restricted transport flux is positive, so that the partial-current
     closure is defined, and the coarse operator is then checked to be an M-matrix (nonpositive
     off-diagonal entries, positive diagonal, and a positive solution ``y`` of ``A y = 1`` with
     ``A y`` positive, which holds exactly for a nonsingular M-matrix), and the coarse production
     is checked to be nonnegative and finite. The Wielandt shift is the Collatz-Wielandt upper bound
     on the coarse eigenvalue from one unshifted iteration. With exact solves it is at or above the
     fundamental eigenvalue and every coarse iterate stays nonnegative. The computed solves are
-    inexact, so a correction whose coarse solution is not positive is skipped. A coarse linear
+    inexact, so a correction with a nonpositive active coarse value is skipped. A coarse linear
     solve is accepted when its normwise backward error is within the linear solver's relative
     tolerance. A correction that is not certified, whose coarse linear solve fails, whose coarse
     eigensolve does not converge within 1000 iterations, or that gives an invalid k or a
