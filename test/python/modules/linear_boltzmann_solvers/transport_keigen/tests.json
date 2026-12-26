@@ -2204,14 +2204,16 @@
   },
   {
     "file": "cmfd_inactive_groups.py",
-    "comment": "CMFD accelerates both modes of a slab with an inactive adjoint group, preserving the forward eigenvalue, spectrum and particle balance",
+    "comment": "CMFD accelerates slabs with groups that no fission chain supplies: an adjoint group without a source, and fissile groups that nothing feeds",
     "num_procs": 2,
     "weight_class": "short",
     "checks": [
       {"type": "KeyValuePair", "key": "CMFD_ONE_WAY_K_ERROR", "goldvalue": 0, "abs_tol": 1e-08},
       {"type": "KeyValuePair", "key": "CMFD_ONE_WAY_SPECTRUM_ERROR", "goldvalue": 0, "abs_tol": 1e-07},
       {"type": "KeyValuePair", "key": "CMFD_ONE_WAY_BALANCE", "goldvalue": 0, "abs_tol": 1e-07},
-      {"type": "KeyValuePair", "key": "CMFD_ONE_WAY_ACCELERATED", "goldvalue": 1, "abs_tol": 0}
+      {"type": "KeyValuePair", "key": "CMFD_ONE_WAY_ACCELERATED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CMFD_UNFED_K_ERROR", "goldvalue": 0, "abs_tol": 1e-08},
+      {"type": "KeyValuePair", "key": "CMFD_UNFED_MAX_FLUX", "goldvalue": 0, "abs_tol": 0}
     ]
   },
   {

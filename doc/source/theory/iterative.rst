@@ -1267,8 +1267,9 @@ coarse flux: the diffusion coupling is retained in both one-sided currents.
 The closure divides by the restricted coarse scalar fluxes :math:`\Phi_{I,g_c}` and
 :math:`\Phi_{J,g_c}`, the volume averages of the transport scalar flux over the coarse cells and
 coarse groups defined in :ref:`theory_cmfd_restriction`, so it needs them to be nonzero. The
-certificate of the coarse problem described below needs more: every restricted flux must be
-positive. A discontinuous transport discretization can give negative cell fluxes and partial
+certificate of the coarse problem described below needs more: every restricted flux of an active
+group must be positive. A group is active when a fission chain can supply it, as defined below. A
+discontinuous transport discretization can give negative cell fluxes and partial
 currents in optically thick transport cells, and a restricted flux there can be negative. The
 coarse eigensolve corrects an update only when its coarse problem is certified to have a positive
 fundamental mode. Otherwise the update keeps the unaccelerated transport iterate.
@@ -1334,10 +1335,13 @@ residual is
 
    r_T = L_T\Phi^{\text{HO}} - b_A,
 
-where :math:`L_T` has the same removal and scattering terms as :math:`A` and replaces the face
-terms by the directly restricted transport net currents. OpenSn reports
-:math:`\|r_A\|_2/\|b_A\|_2` and :math:`\|r_T\|_2/\|b_A\|_2` with ``verbose=True``. They differ
-only by the face terms. They are diagnostics: the power iteration decides convergence with its
+where :math:`L_T` has the removal and scattering terms of every group and replaces the face
+terms of :math:`A` by the directly restricted transport net currents. OpenSn reports
+:math:`\|r_A\|_2/\|b_A\|_2` and :math:`\|r_T\|_2/\|b_A\|_2` with ``verbose=True``. Both use the
+complete restricted transport flux and production. They differ only by the face terms when the flux
+of every inactive group, defined below, is zero, as it is after the first applied correction. Until
+then they also differ by the terms of the inactive groups, because :math:`A` has an identity row for
+each of them and omits their scattering into active groups. The residuals are diagnostics: the power iteration decides convergence with its
 eigenvalue and fission-source tests, which do not depend on the coarse mesh.
 
 A corrected update and an update whose correction was skipped are steps of two different
@@ -1365,20 +1369,28 @@ stored contiguously. The spatial off-diagonal entries couple neighboring
 coarse cells in the same coarse group; the cell-local block couples
 coarse groups through scattering and fission production.
 
-CMFD first finds the coarse energy groups reachable from a nonzero row of the fission
-production matrix, including delayed production when enabled. Each nonzero scattering
-entry in a retained moment gives a directed edge from the incident coarse group to the
-outgoing coarse group. The graph uses the union over materials on the mesh and the
-transposed couplings in adjoint mode. Combining materials and energy ranges can retain
-extra groups. Streaming preserves energy, so this construction cannot miss a source path.
+CMFD first finds the active coarse energy groups, those that a fission chain can supply. Each
+nonzero scattering entry in a retained moment gives a directed edge from the incident coarse group
+to the outgoing coarse group, and so does each nonzero entry of the fission production matrix,
+including delayed production when enabled. The graph uses the union over materials on the mesh and
+the transposed couplings in adjoint mode. Starting with every group active, CMFD keeps the groups
+that production by the active groups reaches, directly or through a chain of scattering edges, and
+repeats this until the set no longer changes. A group that produces fission neutrons but that no
+active group feeds is therefore inactive. Combining materials and energy ranges can retain extra
+groups. Streaming preserves energy, so this construction cannot miss a source path. If no group
+remains, the problem has no nonzero eigenvalue, and CMFD throws an error.
 
-The remaining groups have a homogeneous transport equation independent of the reachable
-groups. CMFD solves the principal eigenproblem on the reachable groups, called active
-below. It retains the full vector layout by inserting identity rows with zero right-hand
-sides for inactive groups and omitting their columns from the active equations. The
-Collatz-Wielandt bounds and correction ratios use only active entries. Inactive groups
-keep their transport values. The transport-current balance diagnostic and the final
-unaccelerated verification still use all groups.
+An inactive group has no source in the eigenproblem: its transport equation is homogeneous, or its
+only sources come from other inactive groups. Its flux in the fundamental mode is therefore zero.
+CMFD solves the principal eigenproblem on the active groups. It retains the full vector layout by
+inserting identity rows with zero right-hand sides for inactive groups and omitting their columns
+from the active equations, so the coarse solution is zero there. The certificate, the
+Collatz-Wielandt bounds and the tests of the correction ratios use only active entries. The
+correction applies the zero coarse solution to the transport iterate. Without this, the starting
+flux of an inactive group would decay only as fast as scattering allows. If that group is fissile,
+its fission neutrons would meanwhile dominate the production ratio that updates :math:`k`, which
+could then stay near its starting value for many iterations. The final unaccelerated verification
+uses all groups.
 
 The coarse eigenproblem is solved only when it is certified to have a positive fundamental mode.
 OpenSn checks that the assembled operator :math:`A` is a nonsingular M-matrix. Every active
@@ -1577,12 +1589,14 @@ scaled by the ratio of the cell that reads it, in every direction, so that the c
 describes one angular flux. Left unscaled, they would carry the uncorrected flux into the next
 sweep. The scaling does not change the fixed point, where all ratios are one.
 
-The certificate makes every restricted flux positive, and with exact solves the coarse eigensolve
-keeps every coarse iterate nonnegative. A coarse value can still be exactly zero when the coarse operator
-does not connect it to any fission source: for :math:`A = I`, :math:`F = \mathrm{diag}(2, 0)` and
-:math:`x = (1, 1)`, :math:`Bx = (2, 0)`. A ratio that is not positive and finite, from such a
-value or from a coarse solve that was not accurate enough to keep the iterates nonnegative,
-skips the correction. The whole correction is also skipped, keeping the unaccelerated
+The ratio of an inactive group is zero. The certificate makes every active restricted flux
+positive, and with exact solves the coarse eigensolve keeps every coarse iterate nonnegative. An
+active coarse value can still be exactly zero when the coarse operator does not connect it to any
+fission source. An example is one group in two coarse cells that exchange no neutrons, of which only
+the first is fissile: for :math:`A = I`, :math:`F = \mathrm{diag}(2, 0)` and :math:`x = (1, 1)`,
+:math:`Bx = (2, 0)`. The group is active because fission supplies it in the first cell. A ratio of an
+active group that is not positive and finite, from such a value or from a coarse solve that was not
+accurate enough to keep the iterates nonnegative, skips the correction. The whole correction is also skipped, keeping the unaccelerated
 transport update for that outer iteration, if it produces a non-finite flux moment, the scalar
 flux or a higher moment, or a non-finite or non-positive k-eigenvalue. The correction is not damped: its fixed point is the
 transport solution, and damping only slows the approach to it.

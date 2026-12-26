@@ -24,8 +24,9 @@ The method is fixed. Users choose only the coarse mesh and the number of coarse 
   This is an observed result, not a guarantee: one sweep per update can still oscillate (see
   ``sweeps_per_update`` below).
 * A correction is made only when the coarse eigenproblem is certified to have a positive
-  fundamental mode: every restricted transport flux is positive, the coarse operator is an
-  M-matrix, and the coarse production is nonnegative (see `Skipped Corrections`_).
+  fundamental mode: the restricted transport flux is positive in every energy group that a fission
+  chain can supply, the coarse operator is an M-matrix, and the coarse production is nonnegative
+  (see `Skipped Corrections`_).
 * The coarse eigenproblem is solved by a Wielandt-shifted power iteration. Its first iteration is
   unshifted, and its Collatz-Wielandt upper bound on the eigenvalue is the shift of the rest. With
   exact solves the shift is at or above the fundamental eigenvalue and the iteration converges to
@@ -422,16 +423,18 @@ unknowns and the coarse linear solver.
 Skipped Corrections
 ===================
 
-CMFD accelerates the coarse energy groups that fission can supply, directly or through a
-chain of scattering transfers. For example, if neutrons produce photons and photons cannot
-produce neutrons, the photon groups can have zero adjoint flux. These groups keep their
-transport update with a correction factor of one. The power iteration still tests the full
-transport solution.
+CMFD accelerates the active coarse energy groups, those that a fission chain can supply, directly or
+through a chain of scattering transfers. The flux of every other group is zero in the fundamental
+mode. For example, if neutrons produce photons and photons cannot produce neutrons, the adjoint flux
+of the photon groups is zero. A fissile group that neither fission nor scattering feeds also has zero
+flux. An applied correction sets the flux of these groups to zero, so their part of the starting
+flux does not delay convergence. The power iteration still tests the full transport solution.
 
-OpenSn determines these groups at the start of each solve using the current forward or adjoint
+OpenSn determines the active groups at the start of each solve using the current forward or adjoint
 cross sections of all materials on the mesh. The decision is global across MPI ranks and
-independent of flux magnitude. A coarse group containing any reachable fine group stays
-active in every cell.
+independent of flux magnitude. A coarse group containing any fine group that a fission chain can
+supply is active in every cell. If there is no active group, the problem has no k-eigenvalue, and
+the solve stops with an error.
 
 CMFD scales the transport flux of each coarse cell and active group by the ratio of corrected to
 uncorrected coarse flux. The partial-current closure divides by the restricted transport fluxes.

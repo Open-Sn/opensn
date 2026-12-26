@@ -3980,9 +3980,10 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
     partial-current closure, unrelaxed corrections, a Wielandt-shifted coarse power iteration
     converged to a fraction of the transport change, and an automatic coarse linear solver.
 
-    CMFD corrects only coarse energy groups reachable from fission, directly or through
-    scattering in the current forward or adjoint mode. All other groups keep the transport
-    update and remain in the power iteration convergence tests.
+    CMFD solves for the active coarse energy groups, those that a fission chain can supply,
+    directly or through scattering, in the current forward or adjoint mode. The flux of every
+    other group is zero in the fundamental mode, and an applied correction sets it to zero.
+    The solve raises an error if no group is active.
 
     A correction is made only when the coarse eigenproblem is certified to have a positive
     fundamental mode: every active restricted transport flux is positive, so that the partial-current
