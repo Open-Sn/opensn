@@ -2203,10 +2203,24 @@
     ]
   },
   {
+    "file": "cmfd_inactive_groups.py",
+    "comment": "CMFD accelerates both modes of a slab with an inactive adjoint group, preserving the forward eigenvalue, spectrum and particle balance",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "CMFD_ONE_WAY_K_ERROR", "goldvalue": 0, "abs_tol": 1e-08},
+      {"type": "KeyValuePair", "key": "CMFD_ONE_WAY_SPECTRUM_ERROR", "goldvalue": 0, "abs_tol": 1e-07},
+      {"type": "KeyValuePair", "key": "CMFD_ONE_WAY_BALANCE", "goldvalue": 0, "abs_tol": 1e-07},
+      {"type": "KeyValuePair", "key": "CMFD_ONE_WAY_ACCELERATED", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
     "file": "cmfd_transport_state.py",
     "comment": "One-cell DG eigenvalues, collapsed energy shape, angular moments and leakage. With flux_tol=0 the chain stops at the flat start, which the default flux test prevents",
     "num_procs": 1,
     "checks": [
+      {"type": "KeyValuePair", "key": "CMFD_CHAIN_ACTIVE_K_ERROR", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "CMFD_CHAIN_APPLIED", "goldvalue": 1, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "CMFD_CHAIN_K_ERROR", "goldvalue": 0, "abs_tol": 1e-10},
       {"type": "KeyValuePair", "key": "CMFD_CHAIN_SKIPPED", "goldvalue": 1, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "CMFD_CHAIN_FLUX_TEST_OFF_STOPS_AT_START", "goldvalue": 1, "abs_tol": 0},
@@ -2228,6 +2242,8 @@
     "requires_gpu": true,
     "args": ["use_gpus=True"],
     "checks": [
+      {"type": "KeyValuePair", "key": "CMFD_CHAIN_ACTIVE_K_ERROR", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "CMFD_CHAIN_APPLIED", "goldvalue": 1, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "CMFD_CHAIN_K_ERROR", "goldvalue": 0, "abs_tol": 1e-10},
       {"type": "KeyValuePair", "key": "CMFD_CHAIN_SKIPPED", "goldvalue": 1, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "CMFD_CHAIN_FLUX_TEST_OFF_STOPS_AT_START", "goldvalue": 1, "abs_tol": 0},

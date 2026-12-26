@@ -5,10 +5,10 @@
 
 With equal end-node scalar flux the response R maps a constant isotropic
 source to either nodal value. In the chain, fission feeds group 0 and the
-downscatter rates give phi[g] = phi[g-1] at equilibrium. The inactive last
-group forces skipped corrections. From a flat start a disturbance in group 0
-needs five sweeps to reach the only fissionable group, group 4. Until then k and
-the fission source do not change, so with flux_tol=0, which disables the flux
+downscatter rates give phi[g] = phi[g-1] at equilibrium. Group 5 is unreachable from fission.
+Limiting the coarse solver to zero iterations forces skipped corrections. From a flat start
+a disturbance in group 0 needs five sweeps to reach the only fissile group, group 4. Until then
+k and the fission source do not change, so with flux_tol=0, which disables the flux
 test, and the fission-source test off, the solve stops at the flat start with
 k = 1 and reports convergence. The default flux test must find the eigenvalue.
 
@@ -71,7 +71,8 @@ def material(name, data, transfers):
     return xs
 
 
-def solve(xs, groups, coarse_groups, cells=1, iterations=200, source_tol=1.e-11, flux_tol=1.e-11):
+def solve(xs, groups, coarse_groups, cells=1, iterations=200, source_tol=1.e-11, flux_tol=1.e-11,
+          petsc_options=""):
     grid = OrthogonalMeshGenerator(node_sets=[list(np.arange(cells + 1, dtype=float))]).Execute()
     grid.SetUniformBlockID(0)
     quad = GLProductQuadrature1DSlab(n_polar=8, scattering_order=0)
@@ -82,7 +83,8 @@ def solve(xs, groups, coarse_groups, cells=1, iterations=200, source_tol=1.e-11,
         xs_map=[dict(block_ids=[0], xs=xs)],
         options=dict(save_angular_flux=True, verbose_inner_iterations=False,
                      verbose_outer_iterations=False))
-    cmfd = CMFDAcceleration(problem=problem, coarse_mesh="identity", coarse_groups=coarse_groups)
+    cmfd = CMFDAcceleration(problem=problem, coarse_mesh="identity", coarse_groups=coarse_groups,
+                            petsc_options=petsc_options)
     solver = PowerIterationKEigenSolver(problem=problem, acceleration=cmfd, max_iters=iterations,
                                         k_tol=1.e-12, fission_source_tol=source_tol,
                                         flux_tol=flux_tol)
@@ -97,10 +99,17 @@ chain = material("chain", dict(SIGMA_T=totals, SIGMA_F=[0, 0, 0, 0, .25, 0],
                                NU=[0, 0, 0, 0, 2, 0], CHI=[1, 0, 0, 0, 0, 0]),
                  [(g, g, .1) for g in range(5)]
                  + [(g, g + 1, 1 / R[g + 1] - .1) for g in range(4)])
+# All four transfers are needed to reach the fissile group. The sixth group is unforced.
 k, accel, _, _ = solve(chain, 6, 6, source_tol=0.)
+Log(f"CMFD_CHAIN_ACTIVE_K_ERROR {abs(k - reference)}")
+Log(f"CMFD_CHAIN_APPLIED {int(accel.GetNumAppliedCorrections() > 0)}")
+
+# Exercise the fallback convergence tests separately with a failed coarse solve.
+fail = "-ksp_type gmres -ksp_max_it 0 -pc_type jacobi"
+k, accel, _, _ = solve(chain, 6, 6, source_tol=0., petsc_options=fail)
 Log(f"CMFD_CHAIN_K_ERROR {abs(k - reference)}")
 Log(f"CMFD_CHAIN_SKIPPED {int(accel.GetNumSkippedCorrections() > 0)}")
-k, _, _, _ = solve(chain, 6, 6, source_tol=0., flux_tol=0.)
+k, _, _, _ = solve(chain, 6, 6, source_tol=0., flux_tol=0., petsc_options=fail)
 stopped_at_start = abs(k - 1.) < 1.e-12 and abs(k - reference) > .5
 Log(f"CMFD_CHAIN_FLUX_TEST_OFF_STOPS_AT_START {int(stopped_at_start)}")
 
