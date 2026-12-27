@@ -2,18 +2,25 @@
 # -*- coding: utf-8 -*-
 
 """
-TGDSA leaves a group with zero adjoint flux at exactly zero (2 ranks).
+TGDSA with Richardson iteration and a group of zero adjoint flux (2 ranks).
 
 A 20 cm slab in vacuum has three groups. Groups 0 and 1 scatter into each other, and both scatter
 into group 2, which scatters only within itself. The adjoint source is in group 0, so the adjoint
-flux of group 2 is zero. A correction there would only decay from one iteration to the next, and the
-pointwise convergence test of classic Richardson iteration would not pass.
+flux of group 2 is zero. A correction there would only decay from one iteration to the next, and
+the pointwise convergence test of classic Richardson iteration would not pass, so that method
+leaves the zero flux alone. PETSc Richardson tests a residual norm and corrects every group. A
+forward solve has to correct zero fluxes too: with the source in group 0, the first sweep leaves
+the flux of group 1 at zero, and only the TGDSA correction changes it in that iteration.
   ADJ_TGDSA_ZERO_GROUP_UNCONVERGED: the number of solves that do not converge.
-  ADJ_TGDSA_ZERO_GROUP_MAX: the largest magnitude of the flux of group 2 with WGDSA and TGDSA.
-  ADJ_TGDSA_ZERO_GROUP_WGDSA_SWEEPS: sweeps with WGDSA alone.
-  ADJ_TGDSA_ZERO_GROUP_SWEEPS: sweeps with WGDSA and TGDSA.
-  ADJ_TGDSA_ZERO_GROUP_REL_DIFF: the largest difference between the two solutions, relative to the
-    largest flux (0 to the solver tolerances).
+  ADJ_TGDSA_ZERO_GROUP_MAX: the largest magnitude of the flux of group 2 with classic Richardson
+    iteration, WGDSA, and TGDSA.
+  ADJ_TGDSA_ZERO_GROUP_WGDSA_SWEEPS: classic Richardson sweeps with WGDSA alone.
+  ADJ_TGDSA_ZERO_GROUP_SWEEPS: classic Richardson sweeps with WGDSA and TGDSA.
+  ADJ_TGDSA_ZERO_GROUP_PETSC_SWEEPS: PETSc Richardson sweeps with WGDSA and TGDSA.
+  ADJ_TGDSA_ZERO_GROUP_REL_DIFF: the largest difference between the solutions with TGDSA and the one
+    without it, relative to the largest flux (0 to the solver tolerances).
+  ADJ_TGDSA_ZERO_GROUP_FORWARD: the largest flux of group 1 after one forward classic Richardson
+    iteration with WGDSA and TGDSA.
 """
 
 import os
@@ -57,7 +64,7 @@ def load_xs():
     return xs
 
 
-def solve(grid, xs, tgdsa):
+def solve(grid, xs, method, tgdsa, adjoint=True, max_its=300):
     """Return the solver and the flux by node and group."""
     problem = DiscreteOrdinatesProblem(
         mesh=grid,
@@ -66,9 +73,9 @@ def solve(grid, xs, tgdsa):
             {
                 "groups_from_to": (0, 2),
                 "angular_quadrature": GLProductQuadrature1DSlab(n_polar=8, scattering_order=0),
-                "inner_linear_method": "classic_richardson",
+                "inner_linear_method": method,
                 "l_abs_tol": 1.0e-9,
-                "l_max_its": 300,
+                "l_max_its": max_its,
                 "apply_wgdsa": True,
                 "wgdsa_l_abs_tol": 1.0e-12,
                 "apply_tgdsa": tgdsa,
@@ -77,7 +84,7 @@ def solve(grid, xs, tgdsa):
         ],
         xs_map=[{"block_ids": [0], "xs": xs}],
         volumetric_sources=[VolumetricSource(block_ids=[0], group_strength=[1.0, 0.0, 0.0])],
-        options={"adjoint": True, "verbose_inner_iterations": False},
+        options={"adjoint": adjoint, "verbose_inner_iterations": False},
     )
     solver = SteadyStateSourceSolver(problem=problem)
     solver.Initialize()
@@ -93,14 +100,20 @@ if __name__ == "__main__":
     grid = OrthogonalMeshGenerator(node_sets=[[float(i) for i in range(21)]]).Execute()
     grid.SetUniformBlockID(0)
     xs = load_xs()
-    wgdsa, reference = solve(grid, xs, False)
-    both, phi = solve(grid, xs, True)
+    wgdsa, reference = solve(grid, xs, "classic_richardson", False)
+    both, phi = solve(grid, xs, "classic_richardson", True)
+    petsc, petsc_phi = solve(grid, xs, "petsc_richardson", True)
+    _, forward_phi = solve(grid, xs, "classic_richardson", True, adjoint=False, max_its=1)
+    forward_max = global_max(forward_phi[:, 1])
     zero_group_max = global_max(phi[:, 2])
-    rel_diff = global_max(phi - reference) / global_max(reference)
+    rel_diff = max(global_max(phi - reference), global_max(petsc_phi - reference))
+    rel_diff /= global_max(reference)
     if rank == 0:
-        unconverged = (not wgdsa.IsConverged()) + (not both.IsConverged())
+        unconverged = sum(not solver.IsConverged() for solver in (wgdsa, both, petsc))
         print(f"ADJ_TGDSA_ZERO_GROUP_UNCONVERGED={unconverged}")
         print(f"ADJ_TGDSA_ZERO_GROUP_MAX={zero_group_max:.3e}")
         print(f"ADJ_TGDSA_ZERO_GROUP_WGDSA_SWEEPS={wgdsa.GetNumSweeps()}")
         print(f"ADJ_TGDSA_ZERO_GROUP_SWEEPS={both.GetNumSweeps()}")
+        print(f"ADJ_TGDSA_ZERO_GROUP_PETSC_SWEEPS={petsc.GetNumSweeps()}")
         print(f"ADJ_TGDSA_ZERO_GROUP_REL_DIFF={rel_diff:.3e}")
+        print(f"ADJ_TGDSA_ZERO_GROUP_FORWARD={forward_max:.8e}")

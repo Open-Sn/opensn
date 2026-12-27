@@ -1614,14 +1614,16 @@
   },
   {
     "file": "adjoint_tgdsa_zero_group.py",
-    "comment": "WGDSA and TGDSA in a three-group slab whose adjoint source is in one of two coupled groups, and whose third group cannot scatter back: its adjoint flux stays exactly zero, and classic Richardson iteration needs fewer sweeps than with WGDSA alone. When TGDSA corrected every group, the flux of the third group decayed without end and the solve did not converge",
+    "comment": "WGDSA and TGDSA in a three-group slab whose adjoint source is in one of two coupled groups, and whose third group cannot scatter back. With classic Richardson iteration its adjoint flux stays exactly zero, and the solve needs fewer sweeps than with WGDSA alone. When TGDSA corrected every group, the flux of the third group decayed without end and the solve did not converge. PETSc Richardson corrects every group and converges. One forward iteration checks that a forward solve corrects a flux that the sweep leaves at zero",
     "num_procs": 2,
     "checks": [
       {"type": "KeyValuePair", "key": "ADJ_TGDSA_ZERO_GROUP_UNCONVERGED=", "goldvalue": 0, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "ADJ_TGDSA_ZERO_GROUP_MAX=", "goldvalue": 0.0, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "ADJ_TGDSA_ZERO_GROUP_WGDSA_SWEEPS=", "goldvalue": 120, "abs_tol": 2},
       {"type": "KeyValuePair", "key": "ADJ_TGDSA_ZERO_GROUP_SWEEPS=", "goldvalue": 111, "abs_tol": 2},
-      {"type": "KeyValuePair", "key": "ADJ_TGDSA_ZERO_GROUP_REL_DIFF=", "goldvalue": 0.0, "abs_tol": 1e-08}
+      {"type": "KeyValuePair", "key": "ADJ_TGDSA_ZERO_GROUP_PETSC_SWEEPS=", "goldvalue": 93, "abs_tol": 2},
+      {"type": "KeyValuePair", "key": "ADJ_TGDSA_ZERO_GROUP_REL_DIFF=", "goldvalue": 0.0, "abs_tol": 1e-08},
+      {"type": "KeyValuePair", "key": "ADJ_TGDSA_ZERO_GROUP_FORWARD=", "goldvalue": 6.2686488, "abs_tol": 1e-06}
     ]
   },
   {
