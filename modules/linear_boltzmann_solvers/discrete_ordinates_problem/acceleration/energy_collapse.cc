@@ -141,8 +141,6 @@ MakeTwoGridCollapsedInfo(const MultiGroupXS& xs,
 
   double collapsed_D = 0.0;
   double collapsed_sig_a = 0.0;
-  // Sum of the magnitudes of the terms of collapsed_sig_a
-  double sig_a_magnitude = 0.0;
   std::vector<double> block_spectrum(n, 1.0);
 
   // Perform power iteration. Without group-to-group scattering within the groupset there is no
@@ -322,14 +320,35 @@ MakeTwoGridCollapsedInfo(const MultiGroupXS& xs,
     collapsed_D += diffusion_coeff[g] * block_spectrum[g];
 
     collapsed_sig_a += sigma_t[g] * block_spectrum[g];
-    sig_a_magnitude += std::fabs(sigma_t[g]) * block_spectrum[g];
 
     for (unsigned int gp = 0; gp < n; ++gp)
-    {
       collapsed_sig_a -= S(g, gp) * block_spectrum[gp];
-      sig_a_magnitude += std::fabs(S(g, gp)) * block_spectrum[gp];
-    }
   }
+
+  // The sign of the collapsed absorption is taken from a second sum, in which the within-group
+  // scattering is first subtracted from the total. Its roundoff is then that of the removal, also
+  // where within-group scattering dominates. The n^2 products are off by at most about n^2 eps / 2
+  // times the sum of their magnitudes. In a material that only scatters, the total is itself a
+  // rounded sum of up to n transfers, off by at most about n eps / 2 times the total.
+  double removal_balance = 0.0;
+  double term_magnitude = 0.0;
+  double total = 0.0;
+  for (unsigned int g = 0; g < n; ++g)
+  {
+    const double removal = (sigma_t[g] - S(g, g)) * block_spectrum[g];
+    removal_balance += removal;
+    term_magnitude += std::fabs(removal);
+    total += sigma_t[g] * block_spectrum[g];
+    for (unsigned int gp = 0; gp < n; ++gp)
+      if (gp != g)
+      {
+        const double transfer = S(g, gp) * block_spectrum[gp];
+        removal_balance -= transfer;
+        term_magnitude += std::fabs(transfer);
+      }
+  }
+  const double sign_roundoff =
+    std::numeric_limits<double>::epsilon() * ((n + 1.0) * (n + 1.0) * term_magnitude + n * total);
 
   // The spectrum is indexed by global group and is zero outside the groupset.
   std::vector<double> spectrum(num_groups, 0.0);
@@ -346,11 +365,7 @@ MakeTwoGridCollapsedInfo(const MultiGroupXS& xs,
   TwoGridCollapsedInfo tgci{};
   tgci.collapsed_D = collapsed_D;
   tgci.collapsed_sig_a = collapsed_sig_a;
-  // The error of a sum of n^2 + n products is at most about (n^2 + n) eps / 2 times the sum of
-  // their magnitudes.
-  tgci.negative_sig_a =
-    collapsed_sig_a <
-    -(n + 1.0) * (n + 1.0) * std::numeric_limits<double>::epsilon() * sig_a_magnitude;
+  tgci.negative_sig_a = removal_balance < -sign_roundoff;
   tgci.spectrum = spectrum;
   return tgci;
 }

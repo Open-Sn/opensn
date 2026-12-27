@@ -81,7 +81,7 @@ struct TwoGridCollapsedInfo
 {
   double collapsed_D = 0.0;
   double collapsed_sig_a = 0.0;
-  /// Whether collapsed_sig_a is below zero by more than the roundoff of its sum
+  /// Whether the collapsed absorption is negative by more than roundoff
   bool negative_sig_a = false;
   std::vector<double> spectrum;
 };

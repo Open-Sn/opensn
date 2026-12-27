@@ -170,6 +170,43 @@ TEST(TwoGridSpectrumTest, NegativeAbsorption)
   EXPECT_TRUE(negative_roundoff);
 }
 
+// Within-group scattering that dominates the total cross section must not hide a negative
+// absorption, and the rounding of such a total must not look like one.
+TEST(TwoGridSpectrumTest, NegativeAbsorptionBesideStrongSelfScatter)
+{
+  const auto collapse =
+    [](const std::vector<double>& sigma_t, const std::vector<std::vector<double>>& transfer)
+  {
+    const auto xs = MakeXS(sigma_t, transfer);
+    return MakeTwoGridCollapsedInfo(xs,
+                                    std::vector<double>(sigma_t.size(), 1.0),
+                                    EnergyCollapseScheme::JFULL,
+                                    0,
+                                    sigma_t.size() - 1);
+  };
+
+  // The removal is 1 in every group, so the collapsed absorption is (4 - 6) / 4 = -0.5.
+  constexpr double self = 562949953421312.0; // 2^49
+  EXPECT_TRUE(
+    collapse(
+      {1.0, 1.0, 1.0, self + 1.0},
+      {{0.0, 0.0, 0.0, 0.0}, {0.5, 0.0, 0.0, 0.0}, {0.5, 0.0, 0.0, 0.0}, {0.0, 2.5, 2.5, self}})
+      .negative_sig_a);
+
+  // Conservative materials whose total is the rounded sum of 1e-4 and 1000 times 1e-4 or more.
+  bool negative_roundoff = false;
+  for (int k = 0; k < 20; ++k)
+  {
+    const double a = 0.1 + 0.07 * k;
+    const double b = 0.2 + 0.03 * k;
+    const double removal_a = (a + 1.0e-4) - a;
+    const double removal_b = (b + 1.0e-4) - b;
+    negative_roundoff = negative_roundoff or removal_a + removal_b < 2.0e-4;
+    EXPECT_FALSE(collapse({a + 1.0e-4, b + 1.0e-4}, {{a, 1.0e-4}, {1.0e-4, b}}).negative_sig_a);
+  }
+  EXPECT_TRUE(negative_roundoff);
+}
+
 // Groups outside the reach of every cycle have exactly zero weight. Even
 // weak input from the cycle must survive, including through a chain of groups. A chain that only
 // feeds the cycle, as in the transposed matrix, has no weight.
