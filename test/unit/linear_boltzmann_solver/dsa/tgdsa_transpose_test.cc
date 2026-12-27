@@ -28,12 +28,13 @@ namespace
 {
 
 constexpr int kNumGroups = 5;
-/// TGDSA acts on the second groupset, which holds groups 1 to 4.
-constexpr int kFirstGroup = 1;
+/// TGDSA acts on the second groupset, which holds groups 2 to 4. Its first group differs from its
+/// id, 1.
+constexpr int kFirstGroup = 2;
 
-/// Isotropic transfer [material][to][from], with sigma_t = 1 in every group. In material 0, group 1
-/// feeds group 2 and group 2 feeds the pair (3, 4), so groups 1 and 2 have no weight in the
-/// spectrum. In material 1 the groups 1 to 4 are all coupled.
+/// Isotropic transfer [material][to][from], with sigma_t = 1 in every group. In material 0, group 2
+/// feeds the pair (3, 4), so it has no weight in the spectrum. In material 1 the groups 2 to 4 are
+/// all coupled.
 using Transfer = std::array<std::array<double, kNumGroups>, kNumGroups>;
 constexpr std::array<Transfer, 2> kTransfer = {{{{{0.3, 0.0, 0.0, 0.0, 0.0},
                                                   {0.2, 0.5, 0.0, 0.0, 0.0},
@@ -88,7 +89,8 @@ MakeXS(std::size_t material)
 std::shared_ptr<DiscreteOrdinatesProblem>
 MakeProblem(const std::shared_ptr<Mesh>& grid,
             const std::vector<std::shared_ptr<MultiGroupXS>>& materials,
-            bool adjoint)
+            bool adjoint,
+            const std::string& method)
 {
   const auto quadrature =
     std::shared_ptr<AngularQuadrature>(std::make_shared<GLProductQuadrature1DSlab>(4, 0));
@@ -99,6 +101,7 @@ MakeProblem(const std::shared_ptr<Mesh>& grid,
     ParameterBlock groupset(std::to_string(groupsets.GetNumParameters()));
     groupset.AddParameter(ParameterBlock("groups_from_to", groups));
     groupset.AddParameter("angular_quadrature", quadrature);
+    groupset.AddParameter("inner_linear_method", method);
     groupset.AddParameter("apply_tgdsa", groups[0] == kFirstGroup);
     groupset.AddParameter("tgdsa_l_abs_tol", 1.0e-13);
     groupsets.AddParameter(groupset);
@@ -124,27 +127,9 @@ MakeProblem(const std::shared_ptr<Mesh>& grid,
   return DiscreteOrdinatesProblem::Create(params);
 }
 
-/// Returns the TGDSA correction for the change `phi` of the flux block of the second groupset.
-std::vector<double>
-Correction(DiscreteOrdinatesProblem& problem, const std::vector<double>& phi)
-{
-  const auto& groupset = problem.GetGroupsets().at(1);
-  std::vector<double> theta;
-  TGDSA::AssembleDeltaPhiVector(problem, groupset, phi, theta);
-  groupset.tgdsa_solver->Assemble_b(theta);
-  groupset.tgdsa_solver->Solve(theta);
-  std::vector<double> correction(phi.size(), 0.0);
-  TGDSA::DisassembleDeltaPhiVector(problem, groupset, theta, correction);
-  return correction;
-}
-
-} // namespace
-
-// With B the scattering between the groups of the groupset, xi the forward spectrum, and P the
-// symmetric solve with the forward diffusion coefficients, the forward correction of b is xi P 1^T
-// B b and the adjoint correction of a is 1 P xi^T B^T a. In the inner product of the flux space,
-// therefore, <B^T a, forward correction of b> = <adjoint correction of a, B b> for all a and b.
-TEST(TGDSATransposeTest, AdjointCorrectionIsTransposeOfForward)
+/// 12 cells of 0.5 cm, with material 1 from 2 cm to 4.5 cm.
+std::shared_ptr<Mesh>
+MakeGrid()
 {
   auto grid = BuildLineMesh(6.0, 12, 0.0);
   grid->SetUniformBlockID(0);
@@ -154,20 +139,47 @@ TEST(TGDSATransposeTest, AdjointCorrectionIsTransposeOfForward)
   box.AddParameter("zmin", 2.0);
   box.AddParameter("zmax", 4.5);
   grid->SetBlockIDFromLogicalVolume(*RPPLogicalVolume::Create(box), 1, true);
+  return grid;
+}
+
+/// Returns `flux`, a flux block of the second groupset, with the TGDSA correction for the change
+/// `phi` of that block.
+std::vector<double>
+Correct(DiscreteOrdinatesProblem& problem, const std::vector<double>& phi, std::vector<double> flux)
+{
+  const auto& groupset = problem.GetGroupsets().at(1);
+  std::vector<double> theta;
+  TGDSA::AssembleDeltaPhiVector(problem, groupset, phi, theta);
+  groupset.tgdsa_solver->Assemble_b(theta);
+  groupset.tgdsa_solver->Solve(theta);
+  TGDSA::DisassembleDeltaPhiVector(problem, groupset, theta, flux);
+  return flux;
+}
+
+} // namespace
+
+// With B the scattering between the groups of the groupset, xi the forward spectrum, and P the
+// symmetric solve with the forward diffusion coefficients, the forward correction of b is xi P 1^T
+// B b and the adjoint correction of a is 1 P xi^T B^T a. In the inner product of the flux space,
+// therefore, <B^T a, forward correction of b> = <adjoint correction of a, B b> for all a and b.
+// The corrections are added to a flux of zero. With GMRES the adjoint one acts there too.
+TEST(TGDSATransposeTest, AdjointCorrectionIsTransposeOfForward)
+{
+  const auto grid = MakeGrid();
 
   // Both problems share the cross sections, and both exist before either is used.
   const std::vector<std::shared_ptr<MultiGroupXS>> materials = {MakeXS(0), MakeXS(1)};
-  const auto forward = MakeProblem(grid, materials, false);
-  const auto adjoint = MakeProblem(grid, materials, true);
+  const auto forward = MakeProblem(grid, materials, false, "classic_richardson");
+  const auto adjoint = MakeProblem(grid, materials, true, "petsc_gmres");
 
   // Material 1 is a slab of 2.5 cm with walls on both sides, so group 3 has D = V / S = 1.25. The
-  // other groups have D = 1 / (3 sigma_tr), with the forward sigma_tr = 0.9, 0.9, and 0.8.
+  // other groups have D = 1 / (3 sigma_tr), with the forward sigma_tr = 0.9 and 0.8.
   for (const auto& problem : {forward, adjoint})
   {
     const auto& info =
       problem->GetGroupsets().at(1).tg_acceleration_info_.map_mat_id_2_tginfo.at(1);
     const auto& xi = info.spectrum;
-    EXPECT_NEAR(info.collapsed_D, (xi[1] + xi[2]) / 2.7 + 1.25 * xi[3] + xi[4] / 2.4, 1.0e-12);
+    EXPECT_NEAR(info.collapsed_D, xi[2] / 2.7 + 1.25 * xi[3] + xi[4] / 2.4, 1.0e-12);
   }
 
   const auto& sdm = forward->GetSpatialDiscretization();
@@ -176,11 +188,14 @@ TEST(TGDSATransposeTest, AdjointCorrectionIsTransposeOfForward)
   std::vector<double> b(a.size());
   for (std::size_t i = 0; i < a.size(); ++i)
   {
-    a[i] = 2.0 + std::sin(1.0 + 7.0 * static_cast<double>(i) + mpi_comm.rank());
+    // Every ninth entry of a, always in group 3, is zero. The residual there still counts.
+    if (i % 9 != 1)
+      a[i] = 2.0 + std::sin(1.0 + 7.0 * static_cast<double>(i) + mpi_comm.rank());
     b[i] = 2.0 + std::cos(2.0 + 5.0 * static_cast<double>(i) + mpi_comm.rank());
   }
-  const auto forward_of_b = Correction(*forward, b);
-  const auto adjoint_of_a = Correction(*adjoint, a);
+  const std::vector<double> zero(a.size(), 0.0);
+  const auto forward_of_b = Correct(*forward, b, zero);
+  const auto adjoint_of_a = Correct(*adjoint, a, zero);
 
   std::array<double, 2> local_products = {0.0, 0.0};
   for (const auto& cell : grid->GetLocalCells())
@@ -192,12 +207,12 @@ TEST(TGDSATransposeTest, AdjointCorrectionIsTransposeOfForward)
     { return layout.MapBlockDOF(sdm.MapDOFLocal(*cell, i), 0, g); };
     for (std::size_t i = 0; i < num_nodes; ++i)
     {
-      // Each cell uses the spectrum of its own material. Only that of material 0 omits group 1.
-      EXPECT_EQ(forward_of_b[dof(i, 1)] == 0.0, cell->block_id == 0);
+      // Each cell uses the spectrum of its own material. Only that of material 0 omits group 2.
+      EXPECT_EQ(forward_of_b[dof(i, kFirstGroup)] == 0.0, cell->block_id == 0);
       // The adjoint correction is the same in every group, with or without a weight.
-      EXPECT_NE(adjoint_of_a[dof(i, 1)], 0.0);
-      for (int g = 2; g < kNumGroups; ++g)
-        EXPECT_DOUBLE_EQ(adjoint_of_a[dof(i, g)], adjoint_of_a[dof(i, 1)]);
+      EXPECT_NE(adjoint_of_a[dof(i, kFirstGroup)], 0.0);
+      for (int g = kFirstGroup + 1; g < kNumGroups; ++g)
+        EXPECT_DOUBLE_EQ(adjoint_of_a[dof(i, g)], adjoint_of_a[dof(i, kFirstGroup)]);
       for (std::size_t j = 0; j < num_nodes; ++j)
         for (int g = kFirstGroup; g < kNumGroups; ++g)
           for (int gp = kFirstGroup; gp < kNumGroups; ++gp)
@@ -213,4 +228,29 @@ TEST(TGDSATransposeTest, AdjointCorrectionIsTransposeOfForward)
   std::array<double, 2> products{};
   mpi_comm.all_reduce(local_products.data(), 2, products.data(), mpi::op::sum<double>());
   EXPECT_NEAR(products[1] / products[0], 1.0, 1.0e-10);
+}
+
+// With Richardson iteration, an adjoint flux of exactly zero stays zero, and the other groups get
+// the full correction.
+TEST(TGDSATransposeTest, RichardsonKeepsZeroAdjointFlux)
+{
+  const auto grid = MakeGrid();
+  const std::vector<std::shared_ptr<MultiGroupXS>> materials = {MakeXS(0), MakeXS(1)};
+  const auto gmres = MakeProblem(grid, materials, true, "petsc_gmres");
+  constexpr std::size_t n = kNumGroups - kFirstGroup;
+  std::vector<double> flux(gmres->GetLocalNodeCount() * n, 1.0);
+  std::vector<double> change(flux.size(), 0.5);
+  for (std::size_t i = 1; i < flux.size(); i += n)
+    flux[i] = change[i] = 0.0;
+  const auto full = Correct(*gmres, change, flux);
+  for (const std::string method : {"classic_richardson", "petsc_richardson"})
+  {
+    const auto problem = MakeProblem(grid, materials, true, method);
+    const auto corrected = Correct(*problem, change, flux);
+    for (std::size_t i = 0; i < flux.size(); ++i)
+    {
+      EXPECT_NE(full[i], flux[i]);
+      EXPECT_EQ(corrected[i], flux[i] == 0.0 ? 0.0 : full[i]);
+    }
+  }
 }
