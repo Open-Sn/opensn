@@ -251,19 +251,19 @@ if __name__ == "__main__":
 
     forward = solve(False, volume_a)
     forward.WriteFluxMoments(PREFIX + "F_phi_")
-    forward.WriteSurfaceAngularFluxes(PREFIX + "F_", interior_surfaces=interior)
+    forward.WriteSurfaceAngularFluxes(PREFIX + "F_", planar_surfaces=interior)
     tilde = solve(False, volume_b)
     adjoint = solve(True, volume_b)
-    adjoint.WriteSurfaceAngularFluxes(PREFIX + "A_", interior_surfaces=interior)
+    adjoint.WriteSurfaceAngularFluxes(PREFIX + "A_", planar_surfaces=interior)
 
     # Uncollided and collided parts.
     forward_u = solve(False, volume_a, scattering=False)
     forward_u.WriteFluxMoments(PREFIX + "Fu_phi_")
-    forward_u.WriteSurfaceAngularFluxes(PREFIX + "Fu_", interior_surfaces=interior)
+    forward_u.WriteSurfaceAngularFluxes(PREFIX + "Fu_", planar_surfaces=interior)
     forward_c = solve(False, source_moments=PREFIX + "Fu_phi_")
     adjoint_u = solve(True, volume_b, scattering=False)
     adjoint_u.WriteFluxMoments(PREFIX + "Au_phi_")
-    adjoint_u.WriteSurfaceAngularFluxes(PREFIX + "Au_", interior_surfaces=interior)
+    adjoint_u.WriteSurfaceAngularFluxes(PREFIX + "Au_", planar_surfaces=interior)
     adjoint_c = solve(True, source_moments=PREFIX + "Au_phi_")
 
     # a. Duality.

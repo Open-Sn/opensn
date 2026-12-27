@@ -115,7 +115,7 @@ if __name__ == "__main__":
     forward_surface_prefix = "SurfPartsFwdSurf_p"
     adjoint_surface_prefix = "SurfPartsAdjSurf_p"
     adjoint_flux_prefix = "SurfPartsAdjFluxMoments_p"
-    interior_surfaces = {"inter_x": ("x", plane)}
+    planar_surfaces = {"inter_x": ("x", plane)}
 
     # Forward solve, volumetric QoI, and forward surface data.
     forward_problem = make_problem()
@@ -136,7 +136,7 @@ if __name__ == "__main__":
     interpolator.Execute()
     forward_qoi = detector_sigma_a * interpolator.GetValue()
     forward_problem.WriteSurfaceAngularFluxes(
-        forward_surface_prefix, interior_surfaces=interior_surfaces
+        forward_surface_prefix, planar_surfaces=planar_surfaces
     )
 
     # Adjoint solve with the detector response as its source.
@@ -152,7 +152,7 @@ if __name__ == "__main__":
     adjoint_solver.Execute()
     adjoint_problem.WriteFluxMoments(adjoint_flux_prefix)
     adjoint_problem.WriteSurfaceAngularFluxes(
-        adjoint_surface_prefix, interior_surfaces=interior_surfaces
+        adjoint_surface_prefix, planar_surfaces=planar_surfaces
     )
 
     def surface_data(name, prefix, surface):

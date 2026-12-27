@@ -105,7 +105,7 @@ if __name__ == "__main__":
 
     def write(problem, name):
         problem.WriteSurfaceAngularFluxes(
-            PREFIX + name, boundary_surfaces=boundaries, interior_surfaces=interior
+            PREFIX + name, boundary_surfaces=boundaries, planar_surfaces=interior
         )
 
     def unsolved_rejected(problem, name):

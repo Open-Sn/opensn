@@ -126,15 +126,43 @@ NextIsAsciiNumeric(std::ifstream& file)
   return saw_numeric;
 }
 
-/// Warn that the entities with more than one physical tag keep only the first. The cells or faces
-/// of such an entity get the first tag, and a boundary named by another tag gets no faces.
+/// Warn about the entities with more than one physical tag. The cells of such an entity, and its
+/// faces on the exterior boundary, get the first tag, so a boundary named by another tag gets no
+/// exterior faces. Its faces inside the mesh keep every tag, for group surfaces.
 void
 WarnMultiTagEntities(const std::string& file_name, size_t num_entities)
 {
   if (num_entities > 0)
     log.Log0Warning() << file_name << ": " << num_entities
-                      << " entities belong to more than one physical group. Only the first "
-                         "physical group of each entity is used.";
+                      << " entities belong to more than one physical group. Cells, and faces on "
+                         "the exterior boundary, use the first physical group of their entity; "
+                         "faces inside the mesh keep every group.";
+}
+
+/// The physical tags of each entity after its first, keyed by entity dimension and entity tag.
+using ExtraEntityTags = std::map<std::pair<int, int>, std::vector<int>>;
+
+/**
+ * Add a copy of the boundary element `cell` for each physical tag of its entity after the first,
+ * as an MSH 2.2 file lists an element once for each of its physical groups, so that interior face
+ * tags keep every group of the element.
+ */
+void
+AddExtraTagCopies(UnpartitionedMesh& mesh,
+                  const UnpartitionedMesh::LightWeightCell& cell,
+                  const ExtraEntityTags& extra_tags,
+                  const int entity_dim,
+                  const int entity_tag)
+{
+  const auto extra = extra_tags.find({entity_dim, entity_tag});
+  if (extra == extra_tags.end())
+    return;
+  for (const auto tag : extra->second)
+  {
+    auto copy = std::make_shared<UnpartitionedMesh::LightWeightCell>(cell);
+    copy->block_id = static_cast<unsigned int>(tag);
+    mesh.GetRawBoundaryCells().push_back(std::move(copy));
+  }
 }
 
 } // namespace
@@ -267,9 +295,11 @@ MeshIO::FromGmshV41ASCII(const UnpartitionedMesh::Options& options)
     std::getline(file, file_line);
 
   // Read curve, surface, and volume entities. An entity without a physical tag maps to 0, as in
-  // the binary reader. Only the first physical tag of an entity is used.
+  // the binary reader. The first physical tag of an entity is its region; later tags are kept for
+  // its face elements.
   size_t num_multi_tag_entities = 0;
-  auto read_entity = [&](std::map<int, int>& entity_map, size_t num_entities)
+  ExtraEntityTags extra_tags;
+  auto read_entity = [&](std::map<int, int>& entity_map, size_t num_entities, int entity_dim)
   {
     for (size_t i = 0; i < num_entities; ++i)
     {
@@ -286,13 +316,21 @@ MeshIO::FromGmshV41ASCII(const UnpartitionedMesh::Options& options)
                                std::to_string(entity_tag) + ".");
       if (num_physical_tags > 1)
         ++num_multi_tag_entities;
+      for (size_t t = 1; t < num_physical_tags; ++t)
+      {
+        int tag = 0;
+        if (not(iss >> tag))
+          throw std::logic_error(fname + ": Failed to read the physical tags of entity " +
+                                 std::to_string(entity_tag) + ".");
+        extra_tags[{entity_dim, entity_tag}].push_back(tag);
+      }
       entity_map[entity_tag] = physical_tag;
     }
   };
   std::map<int, int> curve_entities, surface_entities, volume_entities;
-  read_entity(curve_entities, num_curves);
-  read_entity(surface_entities, num_surfaces);
-  read_entity(volume_entities, num_volumes);
+  read_entity(curve_entities, num_curves, 1);
+  read_entity(surface_entities, num_surfaces, 2);
+  read_entity(volume_entities, num_volumes, 3);
   WarnMultiTagEntities(fname, num_multi_tag_entities);
 
   // Read node data
@@ -435,7 +473,8 @@ MeshIO::FromGmshV41ASCII(const UnpartitionedMesh::Options& options)
   if (not(iss >> num_entity_blocks >> num_elements >> min_element_tag >> max_element_tag))
     throw std::logic_error(fname + ": Failed to read number of element entity blocks.");
 
-  std::vector<std::tuple<size_t, int, unsigned int, std::vector<size_t>>> element_data;
+  std::vector<std::tuple<size_t, int, unsigned int, std::vector<size_t>, std::pair<int, int>>>
+    element_data;
   for (size_t n = 0; n < num_entity_blocks; ++n)
   {
     std::getline(file, file_line);
@@ -494,11 +533,12 @@ MeshIO::FromGmshV41ASCII(const UnpartitionedMesh::Options& options)
       for (int j = 0; j < num_cell_nodes; ++j)
         iss >> node_tags[j];
 
-      element_data.emplace_back(element_tag, element_type, physical_reg, node_tags);
+      element_data.emplace_back(
+        element_tag, element_type, physical_reg, node_tags, std::pair(entity_dim, entity_tag));
     }
   }
 
-  for (const auto& [element_tag, element_type, physical_reg, node_tags] : element_data)
+  for (const auto& [element_tag, element_type, physical_reg, node_tags, entity] : element_data)
   {
     auto& raw_boundary_cells = mesh->GetRawBoundaryCells();
     auto& raw_cells = mesh->GetRawCells();
@@ -606,6 +646,8 @@ MeshIO::FromGmshV41ASCII(const UnpartitionedMesh::Options& options)
       throw std::runtime_error(fname + ": Gmsh element type " + std::to_string(element_type) +
                                " is not supported.");
 
+    if (not raw_boundary_cells.empty() and raw_boundary_cells.back() == raw_cell)
+      AddExtraTagCopies(*mesh, cell, extra_tags, entity.first, entity.second);
   } // for elements
 
   file.close();
@@ -622,28 +664,34 @@ MeshIO::FromGmshV41ASCII(const UnpartitionedMesh::Options& options)
   mesh->CheckQuality();
   mesh->BuildMeshConnectivity();
 
-  // remap boundary cells onto cell faces
-  std::map<std::set<uint64_t>, unsigned int> bnd_cell_to_bnd_id_map;
-  for (auto& bnd_cell : mesh->GetRawBoundaryCells())
+  // Remap boundary cells onto cell faces. The map is freed before the interior face tags are
+  // built.
   {
-    std::set<uint64_t> key;
-    for (auto& vid : bnd_cell->vertex_ids)
-      key.insert(vid);
-    bnd_cell_to_bnd_id_map[key] = bnd_cell->block_id;
-  }
-  auto& raw_cells = mesh->GetRawCells();
-  for (auto& cell_ptr : raw_cells)
-    for (auto& face : cell_ptr->faces)
-      if (not face.has_neighbor)
-      {
-        std::set<uint64_t> key;
-        for (auto& vid : face.vertex_ids)
-          key.insert(vid);
+    std::map<std::set<uint64_t>, unsigned int> bnd_cell_to_bnd_id_map;
+    for (auto& bnd_cell : mesh->GetRawBoundaryCells())
+    {
+      std::set<uint64_t> key;
+      for (auto& vid : bnd_cell->vertex_ids)
+        key.insert(vid);
+      // An element listed for several groups keeps its first group on the boundary.
+      bnd_cell_to_bnd_id_map.try_emplace(key, bnd_cell->block_id);
+    }
+    auto& raw_cells = mesh->GetRawCells();
+    for (auto& cell_ptr : raw_cells)
+      for (auto& face : cell_ptr->faces)
+        if (not face.has_neighbor)
+        {
+          std::set<uint64_t> key;
+          for (auto& vid : face.vertex_ids)
+            key.insert(vid);
 
-        auto it = bnd_cell_to_bnd_id_map.find(key);
-        if (it != bnd_cell_to_bnd_id_map.end())
-          face.neighbor = it->second;
-      }
+          auto it = bnd_cell_to_bnd_id_map.find(key);
+          if (it != bnd_cell_to_bnd_id_map.end())
+            face.neighbor = it->second;
+        }
+  }
+  // Physical-group elements on faces inside the mesh are kept as interior face tags.
+  mesh->BuildInteriorFaceTags();
 
   log.Log() << "Done processing " << options.file_name << "\n"
             << "Number of nodes read: " << mesh->GetVertices().size() << "\n"
@@ -675,6 +723,7 @@ MeshIO::FromGmshV41Binary(const UnpartitionedMesh::Options& options, int data_si
   // each dimension, so the tag alone does not identify a name.
   std::map<std::pair<int, int>, std::string> physical_names;
   std::map<int, int> curve_entities, surface_entities, volume_entities;
+  ExtraEntityTags extra_tags;
   bool have_entities = false;
   bool mesh_is_2D = true;
 
@@ -733,7 +782,7 @@ MeshIO::FromGmshV41Binary(const UnpartitionedMesh::Options& options, int data_si
           std::getline(file, line);
 
         size_t num_multi_tag_entities = 0;
-        auto read_entity = [&](std::map<int, int>& entity_map, size_t num_entities)
+        auto read_entity = [&](std::map<int, int>& entity_map, size_t num_entities, int entity_dim)
         {
           for (size_t i = 0; i < num_entities; ++i)
           {
@@ -751,13 +800,21 @@ MeshIO::FromGmshV41Binary(const UnpartitionedMesh::Options& options, int data_si
                                      std::to_string(entity_tag) + ".");
             if (num_physical_tags > 1)
               ++num_multi_tag_entities;
+            for (size_t t = 1; t < num_physical_tags; ++t)
+            {
+              int tag = 0;
+              if (not(iss >> tag))
+                throw std::logic_error(fname + ": Failed to read the physical tags of entity " +
+                                       std::to_string(entity_tag) + ".");
+              extra_tags[{entity_dim, entity_tag}].push_back(tag);
+            }
             entity_map[entity_tag] = physical_tag;
           }
         };
 
-        read_entity(curve_entities, num_curves);
-        read_entity(surface_entities, num_surfaces);
-        read_entity(volume_entities, num_volumes);
+        read_entity(curve_entities, num_curves, 1);
+        read_entity(surface_entities, num_surfaces, 2);
+        read_entity(volume_entities, num_volumes, 3);
         WarnMultiTagEntities(fname, num_multi_tag_entities);
       }
       else
@@ -772,7 +829,8 @@ MeshIO::FromGmshV41Binary(const UnpartitionedMesh::Options& options, int data_si
           throw std::logic_error(fname + ": $Entities binary counts are invalid.");
 
         size_t num_multi_tag_entities_bin = 0;
-        auto read_entity_bin = [&](std::map<int, int>& entity_map, size_t num_entities)
+        auto read_entity_bin =
+          [&](std::map<int, int>& entity_map, size_t num_entities, int entity_dim)
         {
           for (size_t i = 0; i < num_entities; ++i)
           {
@@ -784,16 +842,27 @@ MeshIO::FromGmshV41Binary(const UnpartitionedMesh::Options& options, int data_si
             ReadReal(file, data_size);
             ReadReal(file, data_size);
             const size_t num_physical_tags = ReadSize(file);
+            // The tags after the first are kept, so a corrupt count must not grow the list.
+            const size_t max_tags = 1'000'000;
+            if (num_physical_tags > max_tags)
+              throw std::logic_error(fname + ": $Entities entity " + std::to_string(entity_tag) +
+                                     " has too many physical tags.");
             int physical_tag = 0;
             if (num_physical_tags > 0)
               physical_tag = static_cast<int>(ReadUInt32(file));
-            for (size_t t = 1; t < num_physical_tags; ++t)
-              ReadUInt32(file);
+            for (size_t t = 1; t < num_physical_tags and file; ++t)
+              extra_tags[{entity_dim, entity_tag}].push_back(static_cast<int>(ReadUInt32(file)));
+            if (not file)
+              throw std::logic_error(fname + ": Failed to read the physical tags of entity " +
+                                     std::to_string(entity_tag) + ".");
             if (num_physical_tags > 1)
               ++num_multi_tag_entities_bin;
             const size_t num_bounding_tags = ReadSize(file);
-            for (size_t t = 0; t < num_bounding_tags; ++t)
+            for (size_t t = 0; t < num_bounding_tags and file; ++t)
               ReadUInt32(file);
+            if (not file)
+              throw std::logic_error(fname + ": Failed to read the bounding entities of entity " +
+                                     std::to_string(entity_tag) + ".");
             entity_map[entity_tag] = physical_tag;
           }
         };
@@ -813,9 +882,9 @@ MeshIO::FromGmshV41Binary(const UnpartitionedMesh::Options& options, int data_si
           for (size_t t = 1; t < num_physical_tags; ++t)
             ReadUInt32(file);
         }
-        read_entity_bin(curve_entities, num_curves);
-        read_entity_bin(surface_entities, num_surfaces);
-        read_entity_bin(volume_entities, num_volumes);
+        read_entity_bin(curve_entities, num_curves, 1);
+        read_entity_bin(surface_entities, num_surfaces, 2);
+        read_entity_bin(volume_entities, num_volumes, 3);
         WarnMultiTagEntities(fname, num_multi_tag_entities_bin);
         ExpectEndSection(file, "$EndEntities");
       }
@@ -1096,6 +1165,9 @@ MeshIO::FromGmshV41Binary(const UnpartitionedMesh::Options& options, int data_si
           }
           else if (element_type == 6 or element_type == 7)
             AddGmshPrismOrPyramidFaces(element_type, cell);
+
+          if (not raw_boundary_cells.empty() and raw_boundary_cells.back() == raw_cell)
+            AddExtraTagCopies(*mesh, cell, extra_tags, entity_dim, entity_tag);
         }
       }
 
@@ -1115,27 +1187,33 @@ MeshIO::FromGmshV41Binary(const UnpartitionedMesh::Options& options, int data_si
   mesh->CheckQuality();
   mesh->BuildMeshConnectivity();
 
-  // remap boundary cells onto cell faces
-  std::map<std::set<uint64_t>, unsigned int> bnd_cell_to_bnd_id_map;
-  for (auto& bnd_cell : mesh->GetRawBoundaryCells())
+  // Remap boundary cells onto cell faces. The map is freed before the interior face tags are
+  // built.
   {
-    std::set<uint64_t> key;
-    for (auto& vid : bnd_cell->vertex_ids)
-      key.insert(vid);
-    bnd_cell_to_bnd_id_map[key] = bnd_cell->block_id;
-  }
-  for (auto& cell_ptr : mesh->GetRawCells())
-    for (auto& face : cell_ptr->faces)
-      if (not face.has_neighbor)
-      {
-        std::set<uint64_t> key;
-        for (auto& vid : face.vertex_ids)
-          key.insert(vid);
+    std::map<std::set<uint64_t>, unsigned int> bnd_cell_to_bnd_id_map;
+    for (auto& bnd_cell : mesh->GetRawBoundaryCells())
+    {
+      std::set<uint64_t> key;
+      for (auto& vid : bnd_cell->vertex_ids)
+        key.insert(vid);
+      // An element listed for several groups keeps its first group on the boundary.
+      bnd_cell_to_bnd_id_map.try_emplace(key, bnd_cell->block_id);
+    }
+    for (auto& cell_ptr : mesh->GetRawCells())
+      for (auto& face : cell_ptr->faces)
+        if (not face.has_neighbor)
+        {
+          std::set<uint64_t> key;
+          for (auto& vid : face.vertex_ids)
+            key.insert(vid);
 
-        auto it = bnd_cell_to_bnd_id_map.find(key);
-        if (it != bnd_cell_to_bnd_id_map.end())
-          face.neighbor = it->second;
-      }
+          auto it = bnd_cell_to_bnd_id_map.find(key);
+          if (it != bnd_cell_to_bnd_id_map.end())
+            face.neighbor = it->second;
+        }
+  }
+  // Physical-group elements on faces inside the mesh are kept as interior face tags.
+  mesh->BuildInteriorFaceTags();
 
   log.Log() << "Done processing " << options.file_name << "\n"
             << "Number of nodes read: " << mesh->GetVertices().size() << "\n"

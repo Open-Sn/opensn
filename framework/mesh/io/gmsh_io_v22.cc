@@ -378,28 +378,33 @@ MeshIO::FromGmshV22(const UnpartitionedMesh::Options& options)
   mesh->CheckQuality();
   mesh->BuildMeshConnectivity();
 
-  // remap boundary cells onto cell faces
-  std::map<std::set<uint64_t>, unsigned int> bnd_cell_to_bnd_id_map;
-  for (auto& bnd_cell : mesh->GetRawBoundaryCells())
+  // Remap boundary cells onto cell faces. The map is freed before the interior face tags are
+  // built.
   {
-    std::set<uint64_t> key;
-    for (auto& vid : bnd_cell->vertex_ids)
-      key.insert(vid);
-    bnd_cell_to_bnd_id_map[key] = bnd_cell->block_id;
-  }
-  auto& raw_cells = mesh->GetRawCells();
-  for (auto& cell_ptr : raw_cells)
-    for (auto& face : cell_ptr->faces)
-      if (not face.has_neighbor)
-      {
-        std::set<uint64_t> key;
-        for (auto& vid : face.vertex_ids)
-          key.insert(vid);
+    std::map<std::set<uint64_t>, unsigned int> bnd_cell_to_bnd_id_map;
+    for (auto& bnd_cell : mesh->GetRawBoundaryCells())
+    {
+      std::set<uint64_t> key;
+      for (auto& vid : bnd_cell->vertex_ids)
+        key.insert(vid);
+      bnd_cell_to_bnd_id_map[key] = bnd_cell->block_id;
+    }
+    auto& raw_cells = mesh->GetRawCells();
+    for (auto& cell_ptr : raw_cells)
+      for (auto& face : cell_ptr->faces)
+        if (not face.has_neighbor)
+        {
+          std::set<uint64_t> key;
+          for (auto& vid : face.vertex_ids)
+            key.insert(vid);
 
-        auto it = bnd_cell_to_bnd_id_map.find(key);
-        if (it != bnd_cell_to_bnd_id_map.end())
-          face.neighbor = it->second;
-      }
+          auto it = bnd_cell_to_bnd_id_map.find(key);
+          if (it != bnd_cell_to_bnd_id_map.end())
+            face.neighbor = it->second;
+        }
+  }
+  // Physical-group elements on faces inside the mesh are kept as interior face tags.
+  mesh->BuildInteriorFaceTags();
 
   log.Log() << "Done processing " << options.file_name << "\n"
             << "Number of nodes read: " << mesh->GetVertices().size() << "\n"

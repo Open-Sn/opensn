@@ -237,5 +237,59 @@
         "abs_tol": 1.0e-8
       }
     ]
+  },
+  {
+    "file": "surface_flux_snapshots.py",
+    "comment": "Three materials: source c=0.95, background c=0.4, pure-absorber detector; the sweep varies the background sigma_t. Snapshot rows follows from the construction: 16 detector faces, 2 nodes each, and the 32 of 64 directions entering each face. The two balance errors are identities (entering minus leaving current equals the detector absorption); the detector does not scatter, so they hold to round-off (largest observed 3.6e-16). Orthonormality and the energy identity are invariants of the TSQR-based POD. Singular value ratio 1 and Projection error r=3 are baselines from this input (l_abs_tol=1e-10); runs on 1 and 4 ranks agree to 1e-8 relative",
+    "num_procs": 4,
+    "weight_class": "short",
+    "checks": [
+      {
+        "type": "ErrorCode",
+        "error_code": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Snapshot rows=",
+        "goldvalue": 1024,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Detector balance error=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Held-out balance error=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Orthonormality error=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-8
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Energy identity error=",
+        "goldvalue": 0.0,
+        "abs_tol": 1.0e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Singular value ratio 1=",
+        "goldvalue": 0.1266242721,
+        "rel_tol": 1.0e-6
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Projection error r=3=",
+        "goldvalue": 0.00209595642,
+        "rel_tol": 1.0e-6
+      }
+    ]
   }
 ]

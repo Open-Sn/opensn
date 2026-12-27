@@ -118,7 +118,7 @@ if __name__ == "__main__":
     forward_surface_prefix = prefix_base + "FwdSurf_p"
     adjoint_surface_prefix = prefix_base + "AdjSurf_p"
     adjoint_flux_prefix = prefix_base + "AdjFluxMoments_p"
-    interior_surfaces = {"inter_x": ("x", plane)}
+    planar_surfaces = {"inter_x": ("x", plane)}
 
     # Forward solve on the forward partition.
     forward_problem = make_problem(forward_grid)
@@ -139,7 +139,7 @@ if __name__ == "__main__":
     interpolator.Execute()
     forward_qoi = detector_sigma_a * interpolator.GetValue()
     forward_problem.WriteSurfaceAngularFluxes(
-        forward_surface_prefix, interior_surfaces=interior_surfaces
+        forward_surface_prefix, planar_surfaces=planar_surfaces
     )
 
     # Adjoint solve on the adjoint partition.
@@ -155,7 +155,7 @@ if __name__ == "__main__":
     adjoint_solver.Execute()
     adjoint_problem.WriteFluxMoments(adjoint_flux_prefix)
     adjoint_problem.WriteSurfaceAngularFluxes(
-        adjoint_surface_prefix, interior_surfaces=interior_surfaces
+        adjoint_surface_prefix, planar_surfaces=planar_surfaces
     )
 
     # The volumetric adjoint response reads the adjoint flux moments on their own partition. The

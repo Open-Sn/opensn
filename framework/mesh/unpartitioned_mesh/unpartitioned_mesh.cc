@@ -10,7 +10,9 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <map>
 #include <numeric>
+#include <set>
 #include <span>
 #include <sstream>
 #include <string>
@@ -750,6 +752,45 @@ UnpartitionedMesh::SetOrthoAttributes(size_t nx, size_t ny, size_t nz)
   ortho_attrs_.Nx = nx;
   ortho_attrs_.Ny = ny;
   ortho_attrs_.Nz = nz;
+}
+
+void
+UnpartitionedMesh::BuildInteriorFaceTags()
+{
+  const auto SortedKey = [](std::vector<uint64_t> vertex_ids)
+  {
+    std::sort(vertex_ids.begin(), vertex_ids.end());
+    return vertex_ids;
+  };
+
+  // A face can carry one element per physical group, as MSH 2.2 files list them. For each group of
+  // a face, the first element of the group in file order is kept, with its vertex order; later
+  // elements of the same group and face are repeats.
+  std::map<std::vector<uint64_t>, std::vector<InteriorFaceTag>> boundary_tags;
+  for (const auto& boundary_cell : raw_boundary_cells_)
+  {
+    auto& face_tags = boundary_tags[SortedKey(boundary_cell->vertex_ids)];
+    if (std::none_of(face_tags.begin(),
+                     face_tags.end(),
+                     [&](const InteriorFaceTag& tag)
+                     { return tag.group_id == boundary_cell->block_id; }))
+      face_tags.push_back({boundary_cell->block_id, boundary_cell->vertex_ids});
+  }
+
+  interior_face_tags_.clear();
+  if (boundary_tags.empty())
+    return;
+  for (const auto& cell : raw_cells_)
+    for (const auto& face : cell->faces)
+    {
+      if (not face.has_neighbor)
+        continue;
+      auto key = SortedKey(face.vertex_ids);
+      const auto it = boundary_tags.find(key);
+      // Each interior face is visited from both of its cells; it is recorded once.
+      if (it != boundary_tags.end())
+        interior_face_tags_.try_emplace(std::move(key), it->second);
+    }
 }
 
 void

@@ -17,6 +17,9 @@ The reference is the volume duality <q, phi_adj> of the same adjoint data (Evalu
   SURF_1D_A_ZMAX_FRACTION, SURF_1D_A_ZMIN_FRACTION: |R / R_ref| on the vacuum zmax and the
     reflecting zmin of A, which carry nothing (0).
 A 1D orientation error would pair psi(mu) with psi_adj(-mu) and give errors of order 1.
+A boundary is stored under its own name, and HDF5 resolves mesh/. to the mesh group, so a write of
+a boundary named "." is rejected on every rank, before any file is created. So is a write after the
+angular flux was zeroed on one rank only: that rank has no record of a completed solve.
 """
 
 
@@ -89,7 +92,7 @@ if __name__ == "__main__":
     )
     solve(fwd)
     fwd.WriteSurfaceAngularFluxes(
-        "response_surf_1d_F_", boundary_surfaces=boundaries, interior_surfaces=interior
+        "response_surf_1d_F_", boundary_surfaces=boundaries, planar_surfaces=interior
     )
 
     adj_a = make(True, vacuum)
@@ -99,7 +102,7 @@ if __name__ == "__main__":
     solve(adj_a)
     adj_a.WriteFluxMoments("response_surf_1d_Aphi_")
     adj_a.WriteSurfaceAngularFluxes(
-        "response_surf_1d_A_", boundary_surfaces=boundaries, interior_surfaces=interior
+        "response_surf_1d_A_", boundary_surfaces=boundaries, planar_surfaces=interior
     )
 
     def incoming(group, direction):
@@ -111,7 +114,7 @@ if __name__ == "__main__":
     solve(adj_b)
     adj_b.WriteFluxMoments("response_surf_1d_Bphi_")
     adj_b.WriteSurfaceAngularFluxes(
-        "response_surf_1d_B_", boundary_surfaces=boundaries, interior_surfaces=interior
+        "response_surf_1d_B_", boundary_surfaces=boundaries, planar_surfaces=interior
     )
 
     surfaces = boundaries + ["plane"]
@@ -142,6 +145,43 @@ if __name__ == "__main__":
         print(f"SURF_1D_B_ZMAX_ERR={abs(rb['zmax']['total'] / qb - 1.0):.6e}")
         print(f"SURF_1D_A_ZMAX_FRACTION={abs(ra['zmax']['total'] / qa):.6e}")
         print(f"SURF_1D_A_ZMIN_FRACTION={abs(ra['zmin']['total'] / qa):.6e}")
+
+    dot_grid = OrthogonalMeshGenerator(node_sets=[[0.0, 1.0, 2.0, 3.0, 4.0]]).Execute()
+    dot_grid.SetUniformBlockID(0)
+    dot_grid.SetUniformBoundaryID(".")
+    dot_problem = DiscreteOrdinatesProblem(
+        mesh=dot_grid,
+        num_groups=1,
+        groupsets=[{"groups_from_to": (0, 0), "angular_quadrature": quadrature}],
+        xs_map=xs_map,
+        options={"save_angular_flux": True},
+    )
+    dot_problem.SetVolumetricSources(
+        volumetric_sources=[VolumetricSource(block_ids=[0], group_strength=[1.0])]
+    )
+    solve(dot_problem)
+    dot_prefix = "response_surf_1d_dot_"
+    try:
+        dot_problem.WriteSurfaceAngularFluxes(dot_prefix, boundary_surfaces=["."])
+    except ValueError as error:
+        if "cannot be stored as a surface tag" not in str(error):
+            raise
+    else:
+        raise RuntimeError("A boundary named '.' was not rejected")
+    if os.path.exists(f"{dot_prefix}{rank}.h5"):
+        raise RuntimeError("A rejected boundary name created an output file")
+
+    if rank == 0:
+        dot_problem.ZeroPsi()
+    try:
+        dot_problem.WriteSurfaceAngularFluxes(dot_prefix, planar_surfaces={"mid": ("z", 2.0)})
+    except ValueError as error:
+        if "completed solve" not in str(error):
+            raise
+    else:
+        raise RuntimeError("A write after a one-rank ZeroPsi was not rejected")
+    if os.path.exists(f"{dot_prefix}{rank}.h5"):
+        raise RuntimeError("A rejected write created an output file")
 
     barrier()
     if rank == 0:

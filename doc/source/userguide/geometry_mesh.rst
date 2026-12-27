@@ -207,9 +207,11 @@ Supported import families include:
   The physical tag of each cell becomes its block ID. Cells of an entity without a physical
   tag get block ID 0. Named physical surfaces (curves in 2D) become named boundaries. Gmsh
   numbers physical groups separately in each dimension, so a boundary group may have the same
-  tag as a volume group. In MSH 4.1, an entity that belongs to more than one physical group
-  keeps only the first: its cells or faces get that group's tag, a boundary named by another
-  group gets no faces, and OpenSn warns about it.
+  tag as a volume group. In MSH 4.1, where physical groups belong to entities, an entity that
+  belongs to more than one physical group gives its cells, and its faces on the exterior
+  boundary, the first group's tag, so a boundary named by another group gets no faces; OpenSn
+  warns about it. Its faces inside the mesh keep every group, as in MSH 2.2, which lists an
+  element once per group.
 * ``.e``: ExodusII-producing tools such as Cubit, Coreform Cubit, SEACAS
   tools, and some finite-element preprocessors.
 * ``.vtu``: VTK or ParaView writers, ``meshio``, and many FEM or CFD tools

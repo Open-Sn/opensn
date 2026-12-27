@@ -10,6 +10,8 @@
 #include <array>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -835,6 +837,66 @@ TEST(MeshIOTest, ReadGmshUntaggedAndMultiTaggedEntities)
     ASSERT_EQ(cells_per_block[v].size(), 1U);
     EXPECT_EQ(cells_per_block[v].begin()->first, expected[v]);
   }
+}
+
+// A corrupt physical-tag count of a binary MSH 4.1 entity is rejected before the reader stores
+// the extra tags it announces.
+TEST(MeshIOTest, ReadGmshV41BinaryRejectsHugePhysicalTagCount)
+{
+  if (opensn::mpi_comm.size() != 1)
+    GTEST_SKIP() << "The Gmsh fixture is read on one rank.";
+  const auto source = fs::path(OPENSN_TEST_ROOT) / "assets" / "mesh" / "gmsh_hybrid_v41_binary.msh";
+  std::string contents;
+  {
+    std::ifstream in(source, std::ios::binary);
+    ASSERT_TRUE(in.is_open());
+    contents.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+  }
+  ASSERT_NE(contents.find("4.1 1 8\n"), std::string::npos);
+
+  // $Entities holds four size_t counts, then each point: an int tag, three doubles, a size_t tag
+  // count, and that many int tags; then each curve: an int tag and six doubles before its count.
+  const auto ReadSizeAt = [&](size_t offset)
+  {
+    uint64_t value = 0;
+    std::memcpy(&value, contents.data() + offset, sizeof(value));
+    return value;
+  };
+  const std::string section = "$Entities\n";
+  const auto entities = contents.find(section);
+  ASSERT_NE(entities, std::string::npos);
+  size_t offset = entities + section.size();
+  const auto num_points = ReadSizeAt(offset);
+  ASSERT_GT(ReadSizeAt(offset + 8), 0U);
+  offset += 4 * sizeof(uint64_t);
+  for (uint64_t i = 0; i < num_points; ++i)
+  {
+    offset += sizeof(int32_t) + 3 * sizeof(double);
+    const auto num_tags = ReadSizeAt(offset);
+    offset += sizeof(uint64_t) + num_tags * sizeof(int32_t);
+  }
+  offset += sizeof(int32_t) + 6 * sizeof(double);
+  ASSERT_LE(ReadSizeAt(offset), 1U);
+  const uint64_t huge_count = 2'000'000;
+  std::memcpy(contents.data() + offset, &huge_count, sizeof(huge_count));
+
+  const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
+  const auto path =
+    fs::temp_directory_path() / ("opensn_gmsh_huge_tags_" + std::to_string(now) + ".msh");
+  std::ofstream(path, std::ios::binary) << contents;
+  UnpartitionedMesh::Options options;
+  options.file_name = path;
+  std::string message;
+  try
+  {
+    MeshIO::FromGmsh(options);
+  }
+  catch (const std::logic_error& error)
+  {
+    message = error.what();
+  }
+  fs::remove(path);
+  EXPECT_NE(message.find("too many physical tags"), std::string::npos) << message;
 }
 
 TEST(MeshIOTest, ReadGmshV22ZeroTags)
