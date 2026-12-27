@@ -45,14 +45,15 @@ TGDSA::Init(DiscreteOrdinatesProblem& do_problem, LBSGroupset& groupset)
       // dominated by each material's most strongly self-scattering group, so neighboring
       // materials can have spectra in different groups. The collapsed correction is then mapped
       // to the wrong groups across material interfaces, and the iteration can diverge.
+      // Adjoint mode uses the forward spectrum too, because its correction is the transpose of the
+      // forward one.
       TwoGridCollapsedInfo tginfo =
         MakeTwoGridCollapsedInfo(*xs,
                                  do_problem.GetDSADiffusionCoefficient(*xs),
                                  EnergyCollapseScheme::JFULL,
                                  groupset.first_group,
                                  groupset.last_group,
-                                 do_problem.GetDSATimeAbsorptionScale(),
-                                 do_problem.GetOptions().adjoint);
+                                 do_problem.GetDSATimeAbsorptionScale());
 
       groupset.tg_acceleration_info_.map_mat_id_2_tginfo.insert(
         std::make_pair(mat_id, std::move(tginfo)));
@@ -120,6 +121,8 @@ TGDSA::AssembleDeltaPhiVector(DiscreteOrdinatesProblem& do_problem,
   const auto gss = groupset.GetNumGroups();
   // The residual is the scattering between groups of the groupset, matching the JFULL spectrum
   // (see TGDSA::Init). Groups outside the groupset are not part of its iteration error.
+  const bool adjoint = do_problem.GetOptions().adjoint;
+  const auto& map_mat_id_2_tginfo = groupset.tg_acceleration_info_.map_mat_id_2_tginfo;
 
   auto local_node_count = do_problem.GetLocalNodeCount();
   if (delta_phi_local.size() != local_node_count)
@@ -131,8 +134,8 @@ TGDSA::AssembleDeltaPhiVector(DiscreteOrdinatesProblem& do_problem,
   {
     const auto& cell_mapping = sdm.GetCellMapping(*cell);
     const size_t num_nodes = cell_mapping.GetNumNodes();
-    const auto& S =
-      block_id_to_xs_map.at(cell->block_id)->GetTransferMatrix(0, do_problem.GetOptions().adjoint);
+    const auto& S = block_id_to_xs_map.at(cell->block_id)->GetTransferMatrix(0, adjoint);
+    const auto& xi_g = map_mat_id_2_tginfo.at(cell->block_id).spectrum;
 
     for (size_t i = 0; i < num_nodes; ++i)
     {
@@ -149,7 +152,7 @@ TGDSA::AssembleDeltaPhiVector(DiscreteOrdinatesProblem& do_problem,
           if (gprime >= gsi and gprime < gsi + gss and gprime != (gsi + g))
             R_g += sigma_sm * phi_in_mapped[gprime - gsi];
 
-        delta_phi_mapped += R_g;
+        delta_phi_mapped += adjoint ? xi_g[gsi + g] * R_g : R_g;
       }
     }
   }
@@ -169,6 +172,7 @@ TGDSA::DisassembleDeltaPhiVector(DiscreteOrdinatesProblem& do_problem,
   const auto gsi = groupset.first_group;
   const auto gss = groupset.GetNumGroups();
 
+  const bool adjoint = do_problem.GetOptions().adjoint;
   const auto& map_mat_id_2_tginfo = groupset.tg_acceleration_info_.map_mat_id_2_tginfo;
 
   for (const auto& cell : grid->GetLocalCells())
@@ -187,7 +191,7 @@ TGDSA::DisassembleDeltaPhiVector(DiscreteOrdinatesProblem& do_problem,
       double* phi_new_mapped = &ref_phi_new[phi_map];
 
       for (unsigned int g = 0; g < gss; ++g)
-        phi_new_mapped[g] += delta_phi_mapped * xi_g[gsi + g];
+        phi_new_mapped[g] += delta_phi_mapped * (adjoint ? 1.0 : xi_g[gsi + g]);
     }
   }
 }

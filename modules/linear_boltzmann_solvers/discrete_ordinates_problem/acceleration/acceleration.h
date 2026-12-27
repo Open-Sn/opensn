@@ -96,8 +96,8 @@ struct TwoGridCollapsedInfo
  * absorption 1/(v theta dt) that the theta scheme adds to the total cross section is included in
  * the collapse so that the diffusion operator matches the transport operator being accelerated.
  *
- * The collapse uses the transposed transfer matrix when `adjoint` is true, as a problem in adjoint
- * mode does, and the forward transfer matrix otherwise.
+ * The collapse uses the transposed transfer matrix when `adjoint` is true and the forward transfer
+ * matrix otherwise. TGDSA uses the forward matrix in both modes (see TGDSA).
  */
 TwoGridCollapsedInfo MakeTwoGridCollapsedInfo(const MultiGroupXS& xs,
                                               const std::vector<double>& dsa_diffusion_coeff,

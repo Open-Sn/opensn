@@ -676,8 +676,7 @@ includes the within-group DSA correction when it is used, and the TGDSA
 correction is added after it. With a PETSc inner method, TGDSA is part of the
 preconditioner and acts on the vector that WGDSA returns. Like WGDSA, it
 corrects only the scalar flux and adds the isotropic correction
-:math:`\xi_g \theta` to the lagged angular fluxes. A problem in adjoint mode
-uses the transposed transfer matrix in :math:`A`, :math:`B` and the residual.
+:math:`\xi_g \theta` to the lagged angular fluxes.
 The diffusion problem for :math:`\theta` has the vacuum-boundary closure and the
 MIP penalty of WGDSA, selected by ``tgdsa_boundary_closure`` and
 ``tgdsa_h_perp_convention``. All reflecting boundaries, including those that lag
@@ -688,6 +687,32 @@ with spectrum :math:`\xi`. Error modes of the Jacobi iteration with other
 energy shapes, such as the :math:`-\rho` mode above, contribute to the
 right-hand side and can change through the correction, but they are not
 specifically removed.
+
+A problem in adjoint mode uses the transpose of this correction. :math:`\xi`
+and :math:`\langle \sigma_a \rangle` are those of the forward transfer matrix, and
+:math:`\langle D \rangle` is collapsed with the same :math:`\xi`. The residual is
+weighted with :math:`\xi`, and every group of the groupset receives the same
+correction:
+
+.. math:: -\nabla \cdot \langle D \rangle \nabla \theta + \langle \sigma_a \rangle \theta
+          = \sum_g \xi_g \left[ B^T \left( \phi^{\dagger(\text{th}+1/2)}
+          - \phi^{\dagger(\text{th})} \right) \right]_g \,, \qquad
+          \phi^{\dagger(\text{th}+1)}_g = \phi^{\dagger(\text{th}+1/2)}_g + \theta \,.
+
+Let :math:`J` map an isotropic source to the scalar flux of the converged
+within-group transport solves, and let :math:`K` be the diffusion operator of
+:math:`\theta`. The iteration matrices of the forward and the adjoint problem are
+
+.. math:: I - (I + \xi K^{-1} 1^T B)(I - J B) \,, \qquad
+          I - (I + 1 K^{-1} \xi^T B^T)(I - J B^T) \,.
+
+:math:`J` and :math:`K` are symmetric, so the two matrices have the same nonzero
+eigenvalues for any arrangement of materials. This equality holds only with
+converged within-group scattering, isotropic scattering, and no fission in the
+groupset. With one sweep per iteration, with P1 scattering data, or with fission,
+the adjoint iteration usually converges about as fast as the forward one, but it
+can be slower, and it can fail to converge where the forward iteration converges.
+Fission is not part of the residual of TGDSA in either mode.
 
 With a stationary inner iteration (``classic_richardson`` or
 ``petsc_richardson``), such a mode decays only at the rate set by its own
