@@ -772,8 +772,8 @@ MultiGroupXS::WarnAbsorptionMismatch(const std::string& file_name) const
       << num_mismatches << " of " << num_groups_ << " groups, the most in group " << worst << ": "
       << sigma_a_[worst] << " is given and " << inferred[worst]
       << " is inferred. The given values are used. If they are also net of transfers "
-         "to other species, the particle balance will be wrong; omit SIGMA_A to "
-         "use the inferred values.";
+         "to other species, or leave out the extra neutrons of (n,xn) transfers, the "
+         "particle balance will be wrong; omit SIGMA_A to use the inferred values.";
 }
 
 void

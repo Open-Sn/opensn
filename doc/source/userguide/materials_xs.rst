@@ -587,7 +587,7 @@ An all-unknown list is the same as no list. The following are refused:
   material without particle types has such a transfer between groups of
   different species, also when its ``SIGMA_A`` was given, for the same reason.
   The error names the block and the first crossing, and asks to label the
-  material.
+  material. Such transfers in higher moments only are not refused.
 * Materials that assign different species to the same group, in one problem.
   The species of a group is the species any material gives it; materials
   without particle types, or with an unknown entry, take it from the others.
@@ -598,7 +598,9 @@ An all-unknown list is the same as no list. The following are refused:
   problem error names the block.
 * A typed material with fewer groups than the problem simulates. A material
   with more groups is read for its first groups only, as for any other
-  material, and the species of the extra groups are ignored.
+  material. The species of the extra groups do not change those of the problem,
+  but they count in the absorption and in the inactive transfer of the balance
+  table (see "Omitted groups" in :doc:`solvers`).
 * CSDA transport with a material whose particle types do not have exactly as
   many entries as the problem has groups.
 * Materials that give a group different species on different MPI ranks, or a
@@ -612,12 +614,12 @@ solvers, the balance tables, and the CSDA charge-deposition field functions of
 the problem raise an error when the species of the groups, resolved again from
 the materials, differ from those the problem fixed; the error names the first
 group that changed and its old and new species, and when a material without
-particle types has fission data outside the neutron groups or a transfer
-between groups of different species, which a new problem refuses too. They also
-raise when the materials no longer resolve to a map of species, for example
-because two materials now assign different species to a group; the error then
-reports the problem found in the materials. Every rank raises it when any rank
-fails. Re-initialize the problem, for example by setting its cross-section map
+particle types has fission data outside the neutron groups or a zeroth-moment
+transfer between groups of different species, which a new problem refuses too.
+They also raise when the materials no longer resolve to a map of species, for
+example because two materials now assign different species to a group; the error
+then reports the problem found in the materials. Every rank raises it when any
+rank fails. Re-initialize the problem, for example by setting its cross-section map
 again with :py:meth:`pyopensn.solver.LBSProblem.SetXSMap`. A reload that keeps
 the species of every group passes this check, which covers only the species. If
 the reload changes the number of groups, the delayed-neutron families, or the
@@ -633,7 +635,8 @@ labeled libraries (see "Loading CEPXS-BFP Files").
    Transfers between species are production terms, not scattering. A given
    ``SIGMA_A`` states the absorption directly. If you add ``PARTICLE_TYPES`` to
    a file whose ``SIGMA_A`` is net of all transfers, also those to other
-   species, the particle balance is wrong. Omit ``SIGMA_A`` or correct it.
+   species, or leaves out the extra neutrons of (n,xn) transfers, the particle
+   balance is wrong. Omit ``SIGMA_A`` or correct it.
    OpenSn logs the warning described above only if a value differs from the
    inferred absorption by more than 1e-4 of the total cross section, so the
    absence of a warning does not show that the absorption is correct.

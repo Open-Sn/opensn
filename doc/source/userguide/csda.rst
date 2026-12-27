@@ -328,10 +328,10 @@ the second case the error reports the problem found in the materials.
 Re-initialize the problem, for example by setting its cross-section map again.
 A reload that leaves the resolved map unchanged passes this check, unless it
 leaves a material without particle types with fission data outside the neutron
-groups or a transfer between groups of different species. The check covers only
-the species: after a reload that changes the energy bounds or the stopping
-power ranges, create a new problem. Creating or updating a charge-deposition
-field function is collective: call it on every rank.
+groups or a zeroth-moment transfer between groups of different species. The
+check covers only the species: after a reload that changes the energy bounds or
+the stopping power ranges, create a new problem. Creating or updating a
+charge-deposition field function is collective: call it on every rank.
 
 ``csda_charge_deposition_term``
 -------------------------------
