@@ -623,8 +623,8 @@ group. The error then reports the problem found in the materials. Every rank
 raises it when any rank fails. Re-initialize the problem, for example by
 setting its cross-section map again with
 :py:meth:`pyopensn.solver.LBSProblem.SetXSMap`. A reload that keeps the species
-of every group passes this check, which covers only the species. If the reload
-changes the number of groups, the delayed-neutron families, or the energy
+of every group and breaks none of these rules passes this check, which covers
+nothing else. If the reload changes the number of groups, the delayed-neutron families, or the energy
 bounds of a CSDA material, create a new problem instead: the old one can give
 wrong results without an error. The same holds after any reload in a problem
 with an uncollided flux file, which must then be written again with the new
