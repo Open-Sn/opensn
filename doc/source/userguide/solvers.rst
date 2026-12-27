@@ -1026,8 +1026,9 @@ For a problem without particle types the dictionary returned by
 same top-level keys and one more, ``species``: a dictionary from the species
 name to a dictionary with the keys ``absorption_rate``, ``production_rate``,
 ``inflow_rate``, ``outflow_rate``, ``cross_species_transfer_rate``, and
-``balance``, plus ``inactive_transfer_rate`` and ``annihilation_photon_rate``
-where they apply, in the group order of each species' first appearance.
+``balance``, plus ``inactive_transfer_rate``, ``annihilation_photon_rate``,
+``uncollided_outflow_rate``, and CSDA and inventory entries where they apply. The
+species are in the order of their first groups.
 
 .. code-block:: python
 

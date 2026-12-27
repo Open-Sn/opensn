@@ -509,8 +509,9 @@ index outside the groups, and a second section are errors. ``LoadFromOpenSn``
 stores the species in the per-group particle types of the material, as
 ``LoadFromCEPXS`` does for its libraries, and ``Combine`` merges them as for
 CEPXS data. A file without the section reads as before: the data have no
-particle types (``particle_types`` is an empty list), the absorption is inferred
-from all transfers, and the check on fission data below does not apply.
+particle types (``particle_types`` is an empty list), the absorption is the
+given ``SIGMA_A`` or, without one, is inferred from all transfers, and the check
+on fission data below does not apply.
 
 A coupled neutron-photon material writes the neutron-to-photon yields as
 ordinary ``TRANSFER_MOMENTS`` entries. In the file below,
@@ -568,8 +569,9 @@ error names the section and the group or entry. ``BETA`` is not checked.
 
 The ``particle_types`` property of :py:class:`pyopensn.xs.MultiGroupXS` lists
 the species of the groups as names (``"neutron"``, ``"photon"``,
-``"electron"``, ``"positron"``, or ``"unknown"``), and is empty when the cross
-sections have no particle types.
+``"electron"``, ``"positron"``, or ``"unknown"``). It is empty when the cross
+sections have no particle types. A CEPXS library loaded without
+``particle_order`` can give a list of ``"unknown"`` only.
 
 An all-unknown list is the same as no list. The following are refused:
 
@@ -601,8 +603,8 @@ An all-unknown list is the same as no list. The following are refused:
   material. The species of the extra groups do not change those of the problem,
   but they count in the absorption and in the inactive transfer of the balance
   table (see "Omitted groups" in :doc:`solvers`).
-* CSDA transport with a material whose particle types do not have exactly as
-  many entries as the problem has groups.
+* CSDA transport with a material that has particle types, but not exactly as
+  many as the problem has groups.
 * Materials that give a group different species on different MPI ranks, or a
   species on some ranks only. Every rank raises the error, which names the
   group. Every rank must load the same cross sections.
@@ -624,11 +626,11 @@ raises it when any rank fails. Re-initialize the problem, for example by
 setting its cross-section map again with
 :py:meth:`pyopensn.solver.LBSProblem.SetXSMap`. A reload that keeps the species
 of every group and breaks none of these rules passes this check, which covers
-nothing else. If the reload changes the number of groups, the delayed-neutron families, or the energy
-bounds of a CSDA material, create a new problem instead: the old one can give
-wrong results without an error. The same holds after any reload in a problem
-with an uncollided flux file, which must then be written again with the new
-cross sections.
+nothing else. If the reload changes the number of groups, the delayed-neutron
+families, or the energy bounds of a CSDA material, create a new problem instead:
+the old one can give wrong results without an error. The same holds after any
+reload in a problem with an uncollided flux file, which must then be written
+again with the new cross sections.
 
 The section changes nothing else. The treatment of a file without the section
 is unchanged. The importer for CEPXS files differs only in the absorption of
