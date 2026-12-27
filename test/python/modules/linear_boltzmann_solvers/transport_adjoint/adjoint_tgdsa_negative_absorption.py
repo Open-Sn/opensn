@@ -21,7 +21,8 @@ A second k-eigenvalue problem has self-scattering and a collapsed absorption tha
 WGDSA and TGDSA, its adjoint solve must converge to the forward k, in about a quarter of the sweeps
 that it needs without the correction of TGDSA.
   ADJ_TGDSA_FALSE_CONVERGENCE: the number of solves that report convergence with a wrong result.
-  ADJ_TGDSA_REFERENCE_UNCONVERGED: the number of reference solves that do not converge.
+  ADJ_TGDSA_REFERENCE_UNCONVERGED: the number of reference solves that do not converge to a finite
+    result.
   ADJ_TGDSA_ZERO_SOURCE_UNCONVERGED: 1 if a solve without a source does not converge.
   ADJ_TGDSA_ZERO_SOURCE_MAX: the largest magnitude of its flux.
   ADJ_TGDSA_POSITIVE_UNCONVERGED: the number of solves of the second k-eigenvalue problem that do
@@ -142,17 +143,18 @@ if __name__ == "__main__":
         ([4.0, 1.0, 3.0, 0.0, 1.0, 1.0], ["residual", "pointwise", "l2"]),
     ):
         converged, reference = solve(grid, source, False)
-        reference_unconverged += not converged
+        reference_unconverged += not (converged and np.isfinite(reference).all())
         for check in checks:
             converged, phi = solve(grid, source, True, check)
-            wrong = np.abs(phi - reference).max() > 1.0e-6 * np.abs(reference).max()
+            # Written with "not", so that a NaN counts as wrong.
+            wrong = not (np.abs(phi - reference).max() <= 1.0e-6 * np.abs(reference).max())
             false_convergence += int(converged and wrong)
 
     xs = make_xs(4, TRANSFER, NU_SIGMA_F)
     converged, reference, _ = solve_k(grid, xs, False, False)
-    reference_unconverged += not converged
+    reference_unconverged += not (converged and np.isfinite(reference))
     converged, k_eff, _ = solve_k(grid, xs, True, True)
-    false_convergence += int(converged and abs(k_eff / reference - 1.0) > 1.0e-6)
+    false_convergence += int(converged and not (abs(k_eff / reference - 1.0) <= 1.0e-6))
     converged, phi = solve(grid, [0.0] * 4, True)
 
     xs = make_xs(4, TRANSFER_POSITIVE, NU_SIGMA_F_POSITIVE)

@@ -42,6 +42,7 @@ With use_gpus=True the sweeps run on the GPU.
 import os
 import sys
 
+import numpy as np
 from mpi4py import MPI
 
 rank = MPI.COMM_WORLD.rank
@@ -217,7 +218,8 @@ if __name__ == "__main__":
             grid, xs_slow, True, uniform_source(), all_faces, method, max_its, 1e-12, tgdsa=True
         )
         solver, _ = solve(problem)
-        return solver, max(abs(group_avg(problem, g) / exact[g] - 1.0) for g in range(2))
+        # np.max keeps a NaN, max can drop it.
+        return solver, np.max([abs(group_avg(problem, g) / exact[g] - 1.0) for g in range(2)])
 
     classic, classic_err = solve_inf("classic_richardson", 1000)
     gmres, gmres_err = solve_inf("petsc_gmres", 1000)
@@ -227,7 +229,7 @@ if __name__ == "__main__":
     if rank == 0:
         print(f"ADJ_DSA_MAX_REL_DIFF={max_rel_diff:.6e}")
         print(f"ADJ_DSA_SWEEP_MISMATCH={sweep_mismatch}")
-        print(f"ADJ_DSA_INF_MEDIUM_REL_ERR={max(classic_err, gmres_err):.6e}")
+        print(f"ADJ_DSA_INF_MEDIUM_REL_ERR={np.max([classic_err, gmres_err]):.6e}")
         print(f"ADJ_DSA_TGDSA_UNCONVERGED={unconverged}")
         print(f"ADJ_DSA_TGDSA_GMRES_SWEEPS={gmres.GetNumSweeps()}")
         print(f"ADJ_DSA_TGDSA_CLASSIC_ERR={early_err:.6e}")

@@ -12,6 +12,7 @@
 #include "test/unit/linear_boltzmann_solver/scoped_xs_file.h"
 #include <gtest/gtest.h>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
@@ -161,8 +162,11 @@ TEST(TGDSANegativeAbsorptionTest, NegativeMaterialCorrectsZerosOfItsGroupsetOnAl
       const auto& info = problem.GetGroupsets().at(gs).tg_acceleration_info_;
       EXPECT_EQ(info.has_negative_sig_a, negative[gs]) << "groupset " << gs;
       for (std::size_t i = 0; i < problem.GetLocalNodeCount(); ++i)
-        EXPECT_EQ(phi[problem.GetFluxMomentLayout().MapDOF(i, 0, 3 * gs + 2)] != 0.0, negative[gs])
-          << "groupset " << gs << ", node " << i;
+      {
+        const double value = phi[problem.GetFluxMomentLayout().MapDOF(i, 0, 3 * gs + 2)];
+        EXPECT_TRUE(std::isfinite(value)) << "groupset " << gs << ", node " << i;
+        EXPECT_EQ(value != 0.0, negative[gs]) << "groupset " << gs << ", node " << i;
+      }
     }
   };
 

@@ -6,6 +6,7 @@
 #include "framework/runtime.h"
 #include <gtest/gtest.h>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
@@ -202,7 +203,9 @@ TEST(TwoGridSpectrumTest, NegativeAbsorptionBesideStrongSelfScatter)
     const double removal_a = (a + 1.0e-4) - a;
     const double removal_b = (b + 1.0e-4) - b;
     negative_roundoff = negative_roundoff or removal_a + removal_b < 2.0e-4;
-    EXPECT_FALSE(collapse({a + 1.0e-4, b + 1.0e-4}, {{a, 1.0e-4}, {1.0e-4, b}}).negative_sig_a);
+    const auto info = collapse({a + 1.0e-4, b + 1.0e-4}, {{a, 1.0e-4}, {1.0e-4, b}});
+    EXPECT_TRUE(std::isfinite(info.collapsed_sig_a));
+    EXPECT_FALSE(info.negative_sig_a);
   }
   EXPECT_TRUE(negative_roundoff);
 }

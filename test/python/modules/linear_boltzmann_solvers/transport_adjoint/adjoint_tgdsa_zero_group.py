@@ -93,7 +93,8 @@ def solve(grid, xs, method, tgdsa, adjoint=True, max_its=300):
 
 
 def global_max(values):
-    return comm.allreduce(np.abs(values).max(), op=MPI.MAX)
+    # np.max keeps a NaN of any rank, max and MPI.MAX can drop it.
+    return np.max(comm.allgather(np.abs(values).max()))
 
 
 if __name__ == "__main__":
@@ -106,7 +107,7 @@ if __name__ == "__main__":
     _, forward_phi = solve(grid, xs, "classic_richardson", True, adjoint=False, max_its=1)
     forward_max = global_max(forward_phi[:, 1])
     zero_group_max = global_max(phi[:, 2])
-    rel_diff = max(global_max(phi - reference), global_max(petsc_phi - reference))
+    rel_diff = np.max([global_max(phi - reference), global_max(petsc_phi - reference)])
     rel_diff /= global_max(reference)
     if rank == 0:
         unconverged = sum(not solver.IsConverged() for solver in (wgdsa, both, petsc))

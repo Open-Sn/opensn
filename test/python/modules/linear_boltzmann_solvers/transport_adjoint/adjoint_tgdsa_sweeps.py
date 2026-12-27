@@ -27,6 +27,7 @@ iterations need as many sweeps as in forward mode. The GMRES counts also depend 
 import os
 import sys
 
+import numpy as np
 from mpi4py import MPI
 
 rank = MPI.COMM_WORLD.rank
@@ -105,7 +106,7 @@ if __name__ == "__main__":
         {"block_ids": [ALUMINUM], "xs": load_xs("Aluminum.cxs")},
     ]
     source, detector = (HDPE, 0), (ALUMINUM, NUM_GROUPS - 1)
-    unconverged, duality = 0, 0.0
+    unconverged, duality = 0, []
     for name, boundary, order, method in (
         ("VACUUM", "vacuum", 0, "classic_richardson"),
         ("REFLECTING", "reflecting", 1, "classic_richardson"),
@@ -115,7 +116,7 @@ if __name__ == "__main__":
         forward, response = solve(*case, False, source, detector)
         adjoint, adjoint_response = solve(*case, True, detector, source)
         unconverged += (not forward.IsConverged()) + (not adjoint.IsConverged())
-        duality = max(duality, abs(adjoint_response / response - 1.0))
+        duality.append(abs(adjoint_response / response - 1.0))
         sweeps = forward.GetNumSweeps()
         if rank == 0:
             print(f"ADJ_TGDSA_{name}_FORWARD_SWEEPS={sweeps}")
@@ -126,4 +127,5 @@ if __name__ == "__main__":
 
     if rank == 0:
         print(f"ADJ_TGDSA_UNCONVERGED={unconverged}")
-        print(f"ADJ_TGDSA_DUALITY_REL_DIFF={duality:.3e}")
+        # np.max keeps a NaN, max can drop it.
+        print(f"ADJ_TGDSA_DUALITY_REL_DIFF={np.max(duality):.3e}")
