@@ -20,8 +20,8 @@ class SpatialDiscretization;
  * the transpose of this map from the residuals of the groups to their corrections: the residuals
  * are weighted with the forward spectrum, and every group receives the same correction. The
  * diffusion operator is that of the forward problem in both modes. ClassicRichardson makes an
- * exception: it leaves an adjoint flux of exactly zero uncorrected, unless the collapsed absorption
- * of a material assigned to the problem is negative.
+ * exception: it leaves an adjoint flux of exactly zero uncorrected, unless the absorption of a
+ * material assigned to the problem, collapsed over the groupset being solved, is negative.
  */
 class TGDSA
 {
@@ -41,7 +41,7 @@ public:
   /**
    * Adds a delta-phi vector to the first moment of the groupset's block of a flux-moment vector.
    * With `keep_zeros`, entries that are exactly zero stay zero. The correction is then not linear,
-   * so a preconditioner must not set it.
+   * so a preconditioner of GMRES or BiCGStab must not set it.
    */
   static void DisassembleDeltaPhiVector(DiscreteOrdinatesProblem& do_problem,
                                         const LBSGroupset& groupset,

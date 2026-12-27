@@ -606,8 +606,11 @@ form of :cite:t:`gs-ragusa_hanus_TG_2020`. Each groupset iteration lags the
 scattering between groups. The slowest error mode of that iteration in an infinite medium is flat in space
 with a fixed energy shape :math:`\xi_g`, the eigenvector of the largest
 eigenvalue of the infinite-medium iteration matrix. TGDSA solves one
-energy-collapsed diffusion problem for the amplitude of that mode and adds
-:math:`\xi_g` times the amplitude to each group's scalar flux. The spectrum, the
+energy-collapsed diffusion problem for the amplitude of that mode and, in a
+forward problem, adds :math:`\xi_g` times the amplitude to each group's scalar
+flux. In adjoint mode, :math:`\xi_g` weights the source of the diffusion
+problem, and its solution is added to the scalar flux of every group (see
+:ref:`theory_two_grid`). The spectrum, the
 collapsed diffusion coefficient, and the collapsed absorption cross section are
 computed per material when the groupset is initialized, assuming converged
 within-group scattering. TGDSA does not accelerate within-group scattering, so
