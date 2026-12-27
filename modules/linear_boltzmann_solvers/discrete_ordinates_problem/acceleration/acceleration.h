@@ -89,8 +89,8 @@ struct TwoGridCollapsedInfo
  * [first_group, last_group] of the accelerated groupset. The returned spectrum is indexed by global
  * group and is zero outside that range. `dsa_diffusion_coeff` is the material's diffusion
  * coefficient for diffusion acceleration, indexed by global group (DiscreteOrdinatesProblem::
- * GetDSADiffusionCoefficient). It must have one entry per group of `xs`; std::logic_error is thrown
- * otherwise or when the group range is invalid.
+ * GetTGDSADiffusionCoefficient). It must have one entry per group of `xs`; std::logic_error is
+ * thrown otherwise or when the group range is invalid.
  *
  * `time_absorption_scale` is 1/(theta dt) for a time-dependent problem and 0 otherwise. The time
  * absorption 1/(v theta dt) that the theta scheme adds to the total cross section is included in

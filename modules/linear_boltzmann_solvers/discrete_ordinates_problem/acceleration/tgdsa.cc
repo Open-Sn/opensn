@@ -45,11 +45,11 @@ TGDSA::Init(DiscreteOrdinatesProblem& do_problem, LBSGroupset& groupset)
       // dominated by each material's most strongly self-scattering group, so neighboring
       // materials can have spectra in different groups. The collapsed correction is then mapped
       // to the wrong groups across material interfaces, and the iteration can diverge.
-      // Adjoint mode uses the forward data too, because its correction is the transpose of the
-      // forward one.
+      // Adjoint mode uses the forward data too, because its map from the residuals of the groups to
+      // their corrections is the transpose of the forward one.
       TwoGridCollapsedInfo tginfo =
         MakeTwoGridCollapsedInfo(*xs,
-                                 do_problem.GetDSADiffusionCoefficient(*xs, false),
+                                 do_problem.GetTGDSADiffusionCoefficient(*xs),
                                  EnergyCollapseScheme::JFULL,
                                  groupset.first_group,
                                  groupset.last_group,

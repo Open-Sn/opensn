@@ -16,9 +16,10 @@ class SpatialDiscretization;
 /**
  * Two-grid diffusion acceleration of the scattering between the groups of a groupset. In a forward
  * problem the residual is summed over the groups, and the correction is spread over them with the
- * two-grid spectrum of each material. A problem in adjoint mode uses the transpose: the residual is
- * weighted with the forward spectrum, and every group receives the same correction. The diffusion
- * operator is that of the forward problem in both modes.
+ * two-grid spectrum of each material. A problem in adjoint mode uses the transpose of this map from
+ * the residuals of the groups to their corrections: the residuals are weighted with the forward
+ * spectrum, and every group receives the same correction. The diffusion operator is that of the
+ * forward problem in both modes.
  */
 class TGDSA
 {

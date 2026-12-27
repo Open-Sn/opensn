@@ -101,14 +101,19 @@ public:
    * none of whose regions has such faces keeps its own coefficient.
    *
    * The void groups follow the current cross sections. The regions and their V / S are found when
-   * the runtime objects are built, for the materials that have a void group then. A material that
-   * becomes void through a change in place (MultiGroupXS::Scale) keeps its own coefficient until
-   * the cross-section map is set again (SetBlockID2XSMap).
+   * the runtime objects are built, for the materials that have a void group then, in the problem's
+   * mode or, when a groupset uses TGDSA, in forward mode. Any other material that becomes void
+   * through a change in place (MultiGroupXS::Scale) keeps its own coefficient until the
+   * cross-section map is set again (SetBlockID2XSMap).
    */
   std::vector<double> GetDSADiffusionCoefficient(const MultiGroupXS& xs) const;
 
-  /// Returns the same for the given mode. TGDSA uses the forward coefficient in adjoint mode too.
-  std::vector<double> GetDSADiffusionCoefficient(const MultiGroupXS& xs, bool adjoint) const;
+  /**
+   * Returns the coefficient of GetDSADiffusionCoefficient for TGDSA, which uses the data of the
+   * forward mode in adjoint mode too. In adjoint mode, call it only when a groupset uses TGDSA:
+   * otherwise a material that is void only in forward mode keeps its own coefficient.
+   */
+  std::vector<double> GetTGDSADiffusionCoefficient(const MultiGroupXS& xs) const;
 
   /**
    * Rebuilds the WGDSA/TGDSA operators if the time absorption 1/(v theta dt) of the current
@@ -684,6 +689,8 @@ protected:
 
   /// Time-absorption scale 1/(theta dt) for the current mode, time step, and theta (0 when steady).
   double ComputeDSATimeAbsorptionScale() const;
+  /// Makes the coefficient of GetDSADiffusionCoefficient for the given mode.
+  std::vector<double> MakeDSADiffusionCoefficient(const MultiGroupXS& xs, bool adjoint) const;
   /**
    * Finds the volume-to-surface ratio V / S of the materials that have void groups (see
    * GetDSADiffusionCoefficient). Collective.
