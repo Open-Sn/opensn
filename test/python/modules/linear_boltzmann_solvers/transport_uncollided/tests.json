@@ -6207,5 +6207,365 @@
     ],
     "weight_class": "short",
     "requires_gpu": true
+  },
+  {
+    "file": "uncollided_hull_dog_leg_corner_source.py",
+    "comment": "Point source at the corner of the Kobayashi dog-leg (4,826 tetrahedra), every cell ray traced in the material hull on 4 ranks: flux along the duct and in the shield, scale factors and balance",
+    "num_procs": 4,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "HullDogLegFluxSourceRegion=",
+        "goldvalue": 0.464004433,
+        "rel_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "HullDogLegFluxLeg1=",
+        "goldvalue": 0.029737953,
+        "rel_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "HullDogLegFluxLeg2=",
+        "goldvalue": 0.00073426946,
+        "rel_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "HullDogLegFluxLeg3=",
+        "goldvalue": 6.91343743e-05,
+        "rel_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "HullDogLegFluxLeg4=",
+        "goldvalue": 1.55537392e-05,
+        "rel_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "HullDogLegFluxDuctEnd=",
+        "goldvalue": 3.946201e-06,
+        "rel_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "HullDogLegFluxShieldNear=",
+        "goldvalue": 0.000564384295,
+        "rel_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "HullDogLegFluxShieldFar=",
+        "goldvalue": 4.1199478e-06,
+        "rel_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "HullDogLegMaxRelativeError=",
+        "goldvalue": 0.196903628,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Smallest scale factor alpha            =",
+        "goldvalue": 0.9671572,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Largest scale factor alpha             =",
+        "goldvalue": 1.028264,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Removal rate                =",
+        "goldvalue": 124.8961,
+        "abs_tol": 0.001
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Out-flow rate               =",
+        "goldvalue": 875.1039,
+        "abs_tol": 0.001
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Largest cell balance residual          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      }
+    ],
+    "weight_class": "short"
+  },
+  {
+    "file": "uncollided_hull_dog_leg_corner_source.py",
+    "comment": "Point source at the corner of the Kobayashi dog-leg, every cell ray traced in the material hull without the conservation correction: flux and the balance of the projected flux",
+    "num_procs": 4,
+    "args": [
+      "conservation_correction=False"
+    ],
+    "outfileprefix": "uncollided_hull_dog_leg_corner_source_uncorrected",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "HullDogLegFluxSourceRegion=",
+        "goldvalue": 0.463842283,
+        "rel_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "HullDogLegFluxLeg1=",
+        "goldvalue": 0.0297399993,
+        "rel_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "HullDogLegFluxLeg2=",
+        "goldvalue": 0.000734345451,
+        "rel_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "HullDogLegFluxLeg3=",
+        "goldvalue": 6.93838046e-05,
+        "rel_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "HullDogLegFluxLeg4=",
+        "goldvalue": 1.55874911e-05,
+        "rel_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "HullDogLegFluxDuctEnd=",
+        "goldvalue": 3.94256788e-06,
+        "rel_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "HullDogLegFluxShieldNear=",
+        "goldvalue": 0.000565662602,
+        "rel_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "HullDogLegFluxShieldFar=",
+        "goldvalue": 4.09376052e-06,
+        "rel_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "HullDogLegMaxRelativeError=",
+        "goldvalue": 0.197643008,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Removal rate                =",
+        "goldvalue": 124.8972,
+        "abs_tol": 0.001
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Out-flow rate               =",
+        "goldvalue": 875.104,
+        "abs_tol": 0.001
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": -1.119147e-06,
+        "abs_tol": 1e-09
+      }
+    ],
+    "weight_class": "short"
+  },
+  {
+    "file": "uncollided_hull_kobayashi_reflecting.py",
+    "comment": "Kobayashi problem 3 with eight point sources and three reflecting planes (4,826 tetrahedra), every cell ray traced in the material hull and the image sources in the unfolded hull, on 4 ranks: flux at benchmark points against Table 4, production rate and balance",
+    "num_procs": 4,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "HullKobayashiReflecting_3A_2=",
+        "goldvalue": 1.34024578,
+        "rel_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "HullKobayashiReflecting_3A_4=",
+        "goldvalue": 0.253004226,
+        "rel_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "HullKobayashiReflecting_3A_6=",
+        "goldvalue": 0.0994142484,
+        "rel_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "HullKobayashiReflecting_3A_10=",
+        "goldvalue": 0.00095259566,
+        "rel_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "HullKobayashiReflecting_3B_3=",
+        "goldvalue": 0.00463391636,
+        "rel_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "HullKobayashiReflecting_3B_6=",
+        "goldvalue": 8.72125696e-05,
+        "rel_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "HullKobayashiReflecting_3C_1=",
+        "goldvalue": 3.2460664e-05,
+        "rel_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "HullKobayashiReflecting_3C_4=",
+        "goldvalue": 3.12199151e-05,
+        "rel_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "HullKobayashiReflectingMaxRelativeDifference=",
+        "goldvalue": 0.0762819471,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Production rate             =",
+        "goldvalue": 1000.0,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Removal rate                =",
+        "goldvalue": 998.9123,
+        "abs_tol": 0.001
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Out-flow rate               =",
+        "goldvalue": 1.076444,
+        "abs_tol": 1e-05
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": 1.125148e-05,
+        "abs_tol": 1e-09
+      }
+    ],
+    "weight_class": "intermediate"
+  },
+  {
+    "file": "uncollided_hull_checkerboard.py",
+    "comment": "Point source at the corner of a cube made of two materials in a checkerboard (13,824 hexahedra, a material hull of 62,208 triangles), every cell ray traced in the hull on 4 ranks: flux against the exact flux, scale factors and balance",
+    "num_procs": 4,
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "HullCheckerboardFluxNear=",
+        "goldvalue": 0.0112567807,
+        "rel_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "HullCheckerboardFluxOdd=",
+        "goldvalue": 0.00211261469,
+        "rel_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "HullCheckerboardFluxDiagonal=",
+        "goldvalue": 3.07175628e-05,
+        "rel_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "HullCheckerboardFluxAxis=",
+        "goldvalue": 1.06886339e-05,
+        "rel_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "HullCheckerboardFluxFace=",
+        "goldvalue": 2.71445196e-06,
+        "rel_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "HullCheckerboardFluxCorner=",
+        "goldvalue": 4.9446277e-07,
+        "rel_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "HullCheckerboardFluxMiddle=",
+        "goldvalue": 1.34140552e-05,
+        "rel_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "HullCheckerboardMaxRelativeError=",
+        "goldvalue": 0.0694345648,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Smallest scale factor alpha            =",
+        "goldvalue": 0.9932185,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Largest scale factor alpha             =",
+        "goldvalue": 1.008733,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Removal rate                =",
+        "goldvalue": 0.120549,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Out-flow rate               =",
+        "goldvalue": 0.879451,
+        "abs_tol": 1e-06
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Conservation error          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "Largest cell balance residual          =",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-12
+      }
+    ],
+    "weight_class": "intermediate"
   }
 ]
