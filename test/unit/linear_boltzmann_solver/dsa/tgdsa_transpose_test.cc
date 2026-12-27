@@ -160,6 +160,16 @@ TEST(TGDSATransposeTest, AdjointCorrectionIsTransposeOfForward)
   const auto forward = MakeProblem(grid, materials, false);
   const auto adjoint = MakeProblem(grid, materials, true);
 
+  // Material 1 is a slab of 2.5 cm with walls on both sides, so group 3 has D = V / S = 1.25. The
+  // other groups have D = 1 / (3 sigma_tr), with the forward sigma_tr = 0.9, 0.9, and 0.8.
+  for (const auto& problem : {forward, adjoint})
+  {
+    const auto& info =
+      problem->GetGroupsets().at(1).tg_acceleration_info_.map_mat_id_2_tginfo.at(1);
+    const auto& xi = info.spectrum;
+    EXPECT_NEAR(info.collapsed_D, (xi[1] + xi[2]) / 2.7 + 1.25 * xi[3] + xi[4] / 2.4, 1.0e-12);
+  }
+
   const auto& sdm = forward->GetSpatialDiscretization();
   const auto& layout = forward->GetFluxMomentLayout();
   std::vector<double> a(forward->GetLocalNodeCount() * (kNumGroups - kFirstGroup));

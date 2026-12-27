@@ -282,6 +282,40 @@ TEST(DSAVoidDiffusionTest, AdjointModeUsesAdjointTransportCrossSection)
   ExpectRelativeNear(diffusion[1], 1.0 / 3.0);
 }
 
+// Without TGDSA, an adjoint problem uses the adjoint coefficients only. With sigma_t = (1, 2) and
+// S1[1][0] = 0.9995, group 0 is void in forward mode, but the adjoint transport cross sections are
+// (1, 1.0005). The regions of the material are therefore not found, and it keeps 1/(3 sigma_tr),
+// also when Scale moves both adjoint cross sections below the threshold.
+TEST(DSAVoidDiffusionTest, AdjointModeIgnoresForwardVoidGroup)
+{
+  auto grid = BuildMesh({Nodes(3, 4)}, "cartesian");
+  grid->SetUniformBlockID(0);
+  SetBlock1(*grid, {{"zmin", 1.0}, {"zmax", 2.0}}, {"infx", "infy"});
+
+  auto scatterer = LoadXS("NUM_GROUPS 2\nNUM_MOMENTS 1\n"
+                          "SIGMA_T_BEGIN\n0 1.0\n1 1.0\nSIGMA_T_END\n");
+  auto forward_void = LoadXS("NUM_GROUPS 2\nNUM_MOMENTS 2\n"
+                             "SIGMA_T_BEGIN\n0 1.0\n1 2.0\nSIGMA_T_END\n"
+                             "TRANSFER_MOMENTS_BEGIN\n"
+                             "M_GFROM_GTO_VAL 0 0 1 1.0\n"
+                             "M_GFROM_GTO_VAL 1 0 1 0.9995\n"
+                             "TRANSFER_MOMENTS_END\n");
+  const auto quadrature =
+    std::shared_ptr<AngularQuadrature>(std::make_shared<GLProductQuadrature1DSlab>(2, 1));
+  auto problem = DiscreteOrdinatesProblem::Create(
+    ProblemParams(grid, 2, quadrature, scatterer, forward_void, 1.0e-3));
+  problem->SetAdjoint(true);
+
+  for (const double scale : {1.0, 5.0e-4})
+  {
+    forward_void->Scale(scale);
+    const auto diffusion = problem->GetDSADiffusionCoefficient(*forward_void);
+    ASSERT_EQ(diffusion.size(), 2U);
+    ExpectRelativeNear(diffusion[0], 1.0 / (3.0 * scale));
+    ExpectRelativeNear(diffusion[1], 1.0 / (3.0 * scale * 1.0005));
+  }
+}
+
 // TGDSA collapses the coefficients of the acceleration methods. A void material has no
 // group-to-group scattering, so its two-grid spectrum is flat and its collapsed coefficient is
 // the V / S of the slab cell, 1/2, in both groups.

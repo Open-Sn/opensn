@@ -16,8 +16,10 @@ In adjoint mode the TGDSA correction is the transpose of the forward one, so the
 iterations need as many sweeps as in forward mode. The GMRES counts also depend on the sources.
   ADJ_TGDSA_UNCONVERGED: the number of solves that do not converge.
   ADJ_TGDSA_<case>_FORWARD_SWEEPS: sweeps of the forward solve.
-  ADJ_TGDSA_<case>_EXTRA_SWEEPS: adjoint sweeps minus forward sweeps. With the residual summed over
-    the groups and the spectrum of the transposed scattering it is about 200 for VACUUM.
+  ADJ_TGDSA_GMRES_ADJOINT_SWEEPS: sweeps of the adjoint GMRES solve.
+  ADJ_TGDSA_<case>_EXTRA_SWEEPS: adjoint sweeps minus forward sweeps, for Richardson. With the
+    residual summed over the groups and the spectrum of the transposed scattering it is about 200
+    for VACUUM.
   ADJ_TGDSA_DUALITY_REL_DIFF: the largest relative difference between the forward detector response
     <r, phi> and <q, phi_adj> (0 to the solver tolerances).
 """
@@ -117,7 +119,10 @@ if __name__ == "__main__":
         sweeps = forward.GetNumSweeps()
         if rank == 0:
             print(f"ADJ_TGDSA_{name}_FORWARD_SWEEPS={sweeps}")
-            print(f"ADJ_TGDSA_{name}_EXTRA_SWEEPS={adjoint.GetNumSweeps() - sweeps}")
+            if name == "GMRES":
+                print(f"ADJ_TGDSA_GMRES_ADJOINT_SWEEPS={adjoint.GetNumSweeps()}")
+            else:
+                print(f"ADJ_TGDSA_{name}_EXTRA_SWEEPS={adjoint.GetNumSweeps() - sweeps}")
 
     if rank == 0:
         print(f"ADJ_TGDSA_UNCONVERGED={unconverged}")
