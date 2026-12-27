@@ -1,0 +1,184 @@
+// SPDX-FileCopyrightText: 2026 The OpenSn Authors <https://open-sn.github.io/opensn/>
+// SPDX-License-Identifier: MIT
+
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/tgdsa.h"
+#include "modules/diffusion/diffusion_mip_solver.h"
+#include "framework/materials/multi_group_xs/multi_group_xs.h"
+#include "framework/math/quadratures/angular/product_quadrature.h"
+#include "framework/mesh/logical_volume/rpp_logical_volume.h"
+#include "framework/parameters/parameter_block.h"
+#include "framework/runtime.h"
+#include "test/unit/common/mesh_builders.h"
+#include "test/unit/linear_boltzmann_solver/scoped_xs_file.h"
+#include <gtest/gtest.h>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <filesystem>
+#include <fstream>
+#include <memory>
+#include <string>
+#include <unistd.h>
+#include <vector>
+
+using namespace opensn;
+
+namespace
+{
+
+constexpr int kNumGroups = 5;
+/// TGDSA acts on the second groupset, which holds groups 1 to 4.
+constexpr int kFirstGroup = 1;
+
+/// Isotropic transfer [material][to][from], with sigma_t = 1 in every group. In material 0, group 1
+/// feeds group 2 and group 2 feeds the pair (3, 4), so groups 1 and 2 have no weight in the
+/// spectrum. In material 1 the groups 1 to 4 are all coupled.
+using Transfer = std::array<std::array<double, kNumGroups>, kNumGroups>;
+constexpr std::array<Transfer, 2> kTransfer = {{{{{0.3, 0.0, 0.0, 0.0, 0.0},
+                                                  {0.2, 0.5, 0.0, 0.0, 0.0},
+                                                  {0.1, 0.3, 0.4, 0.0, 0.0},
+                                                  {0.1, 0.0, 0.5, 0.5, 0.3},
+                                                  {0.2, 0.0, 0.0, 0.4, 0.6}}},
+                                                {{{0.1, 0.0, 0.0, 0.0, 0.0},
+                                                  {0.3, 0.2, 0.3, 0.1, 0.0},
+                                                  {0.2, 0.5, 0.1, 0.2, 0.0},
+                                                  {0.0, 0.2, 0.3, 0.3, 0.2},
+                                                  {0.3, 0.0, 0.1, 0.2, 0.7}}}}};
+
+std::shared_ptr<MultiGroupXS>
+MakeXS(const Transfer& transfer)
+{
+  const auto path = std::filesystem::temp_directory_path() /
+                    ("opensn_tgdsa_transpose_" + std::to_string(getpid()) + ".xs");
+  const test::ScopedXSFile file(path);
+  {
+    std::ofstream out(path);
+    out << "NUM_GROUPS " << kNumGroups << "\nNUM_MOMENTS 1\nSIGMA_T_BEGIN\n";
+    for (int g = 0; g < kNumGroups; ++g)
+      out << g << " 1.0\n";
+    out << "SIGMA_T_END\nTRANSFER_MOMENTS_BEGIN\n";
+    for (int to = 0; to < kNumGroups; ++to)
+      for (int from = 0; from < kNumGroups; ++from)
+        out << "M_GFROM_GTO_VAL 0 " << from << " " << to << " " << transfer[to][from] << "\n";
+    out << "TRANSFER_MOMENTS_END\n";
+  }
+  return std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromOpenSn(path.string()));
+}
+
+std::shared_ptr<DiscreteOrdinatesProblem>
+MakeProblem(const std::shared_ptr<Mesh>& grid,
+            const std::vector<std::shared_ptr<MultiGroupXS>>& materials,
+            bool adjoint)
+{
+  const auto quadrature =
+    std::shared_ptr<AngularQuadrature>(std::make_shared<GLProductQuadrature1DSlab>(4, 0));
+  ParameterBlock groupsets("groupsets");
+  groupsets.ChangeToArray();
+  for (const auto& groups : {std::vector<int>{0, kFirstGroup - 1}, {kFirstGroup, kNumGroups - 1}})
+  {
+    ParameterBlock groupset(std::to_string(groupsets.GetNumParameters()));
+    groupset.AddParameter(ParameterBlock("groups_from_to", groups));
+    groupset.AddParameter("angular_quadrature", quadrature);
+    groupset.AddParameter("apply_tgdsa", groups[0] == kFirstGroup);
+    groupset.AddParameter("tgdsa_l_abs_tol", 1.0e-13);
+    groupsets.AddParameter(groupset);
+  }
+  ParameterBlock xs_map("xs_map");
+  xs_map.ChangeToArray();
+  for (int block = 0; block < 2; ++block)
+  {
+    ParameterBlock entry(std::to_string(block));
+    entry.AddParameter(ParameterBlock("block_ids", std::vector<int>{block}));
+    entry.AddParameter("xs", materials[block]);
+    xs_map.AddParameter(entry);
+  }
+  ParameterBlock options("options");
+  options.AddParameter("adjoint", adjoint);
+  ParameterBlock params;
+  params.AddParameter("mesh", grid);
+  params.AddParameter("num_groups", kNumGroups);
+  params.AddParameter(groupsets);
+  params.AddParameter(xs_map);
+  params.AddParameter(options);
+  return DiscreteOrdinatesProblem::Create(params);
+}
+
+/// Returns the TGDSA correction for the change `phi` of the flux block of the second groupset.
+std::vector<double>
+Correction(DiscreteOrdinatesProblem& problem, const std::vector<double>& phi)
+{
+  const auto& groupset = problem.GetGroupsets().at(1);
+  std::vector<double> theta;
+  TGDSA::AssembleDeltaPhiVector(problem, groupset, phi, theta);
+  groupset.tgdsa_solver->Assemble_b(theta);
+  groupset.tgdsa_solver->Solve(theta);
+  std::vector<double> correction(phi.size(), 0.0);
+  TGDSA::DisassembleDeltaPhiVector(problem, groupset, theta, correction);
+  return correction;
+}
+
+} // namespace
+
+// With B the scattering between the groups of the groupset, xi the forward spectrum, and P the
+// symmetric diffusion solve, the forward correction of b is xi P 1^T B b and the adjoint correction
+// of a is 1 P xi^T B^T a. In the inner product of the flux space, therefore,
+// <B^T a, forward correction of b> = <adjoint correction of a, B b> for all a and b.
+TEST(TGDSATransposeTest, AdjointCorrectionIsTransposeOfForward)
+{
+  auto grid = BuildLineMesh(6.0, 12, 0.0);
+  grid->SetUniformBlockID(0);
+  ParameterBlock box;
+  box.AddParameter("infx", true);
+  box.AddParameter("infy", true);
+  box.AddParameter("zmin", 2.0);
+  box.AddParameter("zmax", 4.5);
+  grid->SetBlockIDFromLogicalVolume(*RPPLogicalVolume::Create(box), 1, true);
+
+  // Both problems share the cross sections, and both exist before either is used.
+  const std::vector<std::shared_ptr<MultiGroupXS>> materials = {MakeXS(kTransfer[0]),
+                                                                MakeXS(kTransfer[1])};
+  const auto forward = MakeProblem(grid, materials, false);
+  const auto adjoint = MakeProblem(grid, materials, true);
+
+  const auto& sdm = forward->GetSpatialDiscretization();
+  const auto& layout = forward->GetFluxMomentLayout();
+  std::vector<double> a(forward->GetLocalNodeCount() * (kNumGroups - kFirstGroup));
+  std::vector<double> b(a.size());
+  for (std::size_t i = 0; i < a.size(); ++i)
+  {
+    a[i] = std::sin(1.0 + 7.0 * static_cast<double>(i) + mpi_comm.rank());
+    b[i] = std::cos(2.0 + 5.0 * static_cast<double>(i) + mpi_comm.rank());
+  }
+  const auto forward_of_b = Correction(*forward, b);
+  const auto adjoint_of_a = Correction(*adjoint, a);
+
+  std::array<double, 2> local_products = {0.0, 0.0};
+  for (const auto& cell : grid->GetLocalCells())
+  {
+    const auto& transfer = kTransfer[cell->block_id];
+    const auto& mass = forward->GetUnitCellMatrices()[cell->local_id].intV_shapeI_shapeJ;
+    const auto num_nodes = sdm.GetCellMapping(*cell).GetNumNodes();
+    const auto dof = [&](std::size_t i, int g)
+    { return layout.MapBlockDOF(sdm.MapDOFLocal(*cell, i), 0, g); };
+    for (std::size_t i = 0; i < num_nodes; ++i)
+    {
+      // Each cell uses the spectrum of its own material. Only that of material 0 omits group 1.
+      EXPECT_EQ(forward_of_b[dof(i, 1)] == 0.0, cell->block_id == 0);
+      for (std::size_t j = 0; j < num_nodes; ++j)
+        for (int g = kFirstGroup; g < kNumGroups; ++g)
+          for (int gp = kFirstGroup; gp < kNumGroups; ++gp)
+            if (g != gp)
+            {
+              local_products[0] +=
+                mass(i, j) * transfer[gp][g] * a[dof(i, gp)] * forward_of_b[dof(j, g)];
+              local_products[1] +=
+                mass(i, j) * adjoint_of_a[dof(i, g)] * transfer[g][gp] * b[dof(j, gp)];
+            }
+    }
+  }
+  std::array<double, 2> products{};
+  mpi_comm.all_reduce(local_products.data(), 2, products.data(), mpi::op::sum<double>());
+  EXPECT_GT(std::fabs(products[0]), 1.0e-3);
+  EXPECT_NEAR(products[1] / products[0], 1.0, 1.0e-10);
+}

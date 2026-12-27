@@ -1544,7 +1544,7 @@
   },
   {
     "file": "adjoint_dsa_equivalence.py",
-    "comment": "With P1 scattering, WGDSA and TGDSA iterates of an adjoint problem equal those of the forward problem with transposed scattering, with lagged reflecting boundaries and broken cycles, so the adjoint diffusion coefficients use the transposed transport correction. The converged infinite medium is exact.",
+    "comment": "With P1 scattering, WGDSA iterates of an adjoint problem equal those of the forward problem with transposed scattering, with lagged reflecting boundaries and broken cycles, so the adjoint diffusion coefficients use the transposed transport correction. The infinite medium converged with WGDSA and TGDSA is exact.",
     "num_procs": 2,
     "checks": [
       {
@@ -1595,6 +1595,16 @@
         "goldvalue": 0.0,
         "abs_tol": 1e-09
       }
+    ]
+  },
+  {
+    "file": "adjoint_tgdsa_sweeps.py",
+    "comment": "WGDSA and TGDSA in a 69-group HDPE/aluminum/HDPE slab: the adjoint solve needs as many sweeps as the forward one within a factor of 1.2 (67 each), and the fluxes satisfy the duality relation. When the adjoint TGDSA correction was not the transpose of the forward one, the factor was 3.9",
+    "num_procs": 2,
+    "checks": [
+      {"type": "KeyValuePair", "key": "ADJ_TGDSA_CONVERGED=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "ADJ_TGDSA_SWEEP_RATIO=", "goldvalue": 1.0, "abs_tol": 0.2},
+      {"type": "KeyValuePair", "key": "ADJ_TGDSA_DUALITY_REL_DIFF=", "goldvalue": 0.0, "abs_tol": 1e-06}
     ]
   },
   {

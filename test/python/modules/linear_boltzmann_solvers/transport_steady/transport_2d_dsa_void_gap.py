@@ -17,8 +17,8 @@ convergence, so both solves must give the same flux.
                     inverse velocities (0.01, 0.1) in the diffusion coefficients.
   DSA_VOID_REL_DIFF: max |phi - phi_ref| / max |phi_ref| (0 to the solver tolerances).
   DSA_VOID_RECIPROCITY_REL_DIFF: |R_adj - R_fwd| / R_fwd (0 to the solver tolerances).
-  DSA_VOID_SWEEPS: sweeps of the accelerated steady solve. V / S gives 50 (tgdsa) and 55 (adjoint)
-    and the bounded coefficient 1/(3e-12) of dsa_void_sigma_tr = 0 gives 60 and 66.
+  DSA_VOID_SWEEPS: sweeps of the accelerated steady solve. V / S gives 50 (tgdsa) and 52 (adjoint)
+    and the bounded coefficient 1/(3e-12) of dsa_void_sigma_tr = 0 gives 60 and 67.
 """
 
 import os

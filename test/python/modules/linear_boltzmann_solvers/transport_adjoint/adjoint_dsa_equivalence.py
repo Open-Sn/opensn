@@ -2,17 +2,18 @@
 # -*- coding: utf-8 -*-
 
 """
-WGDSA and TGDSA iterates of an adjoint problem equal those of the forward problem with transposed
-scattering (2 ranks).
+WGDSA iterates of an adjoint problem equal those of the forward problem with transposed scattering
+(2 ranks).
 
 An adjoint problem with transfer matrices S sweeps along the quadrature directions with S^T, so
 every iterate must equal the iterate of a forward problem given S^T directly: the same sweeps, the
 same WGDSA correction with the residual of the lagged angular fluxes (an opposing reflecting
-boundary, and cycles broken within and between partitions), and the same TGDSA spectrum. The
-diffusion coefficients enter every correction. They use the transport correction of the P1
-scattering, which is the in-scatter sum_g' S1[g][g'] for the adjoint and the out-scatter for the
-forward problem with S^T, the same values. The scattering is P1 with nonsymmetric up- and
-downscatter, so the forward coefficients of S differ.
+boundary, and cycles broken within and between partitions). The diffusion coefficients enter every
+correction. They use the transport correction of the P1 scattering, which is the in-scatter
+sum_g' S1[g][g'] for the adjoint and the out-scatter for the forward problem with S^T, the same
+values. The scattering is P1 with nonsymmetric up- and downscatter, so the forward coefficients of S
+differ. TGDSA is off in these cases. Its adjoint correction is the transpose of the forward one with
+S, not the forward correction with S^T, so only the converged fluxes agree.
 
 Each case runs exactly 5 inner iterations, so the comparison is between unconverged accelerated
 iterates. The adjoint flux moments are in the physical orientation, in which the P1 moments change
@@ -26,8 +27,8 @@ Each runs with classic Richardson and with GMRES.
   ADJ_DSA_MAX_REL_DIFF: max |(-1)^ell phi_adj - phi_fwd^T| / max |phi_fwd^T| over all cases (0 to
     roundoff; forward diffusion coefficients in adjoint mode gave about 1e-3).
   ADJ_DSA_SWEEP_MISMATCH: the number of cases with different sweep counts (0).
-The all-reflecting case is also converged and compared with the exact infinite-medium solution
-phi = (diag(sigma_t) - S0^T)^-1 q.
+The all-reflecting case is also converged with WGDSA and TGDSA and compared with the exact
+infinite-medium solution phi = (diag(sigma_t) - S0^T)^-1 q.
   ADJ_DSA_INF_MEDIUM_REL_ERR: the largest relative error of the group averages (0 to the solver
     tolerance 1e-12).
 With use_gpus=True the sweeps run on the GPU.
@@ -107,7 +108,7 @@ def nonconvex():
     return grid
 
 
-def make_problem(grid, xs, adjoint, sources, reflecting, method, max_its, tol):
+def make_problem(grid, xs, adjoint, sources, reflecting, method, max_its, tol, tgdsa=False):
     return DiscreteOrdinatesProblem(
         mesh=grid,
         num_groups=2,
@@ -122,7 +123,7 @@ def make_problem(grid, xs, adjoint, sources, reflecting, method, max_its, tol):
                 "l_max_its": max_its,
                 "apply_wgdsa": True,
                 "wgdsa_l_abs_tol": 1.0e-13,
-                "apply_tgdsa": True,
+                "apply_tgdsa": tgdsa,
                 "tgdsa_l_abs_tol": 1.0e-13,
             }
         ],
@@ -205,7 +206,9 @@ if __name__ == "__main__":
     grid.SetBlockIDFromLogicalVolume(corner, 1, True)
     inf_err = 0.0
     for method in ("classic_richardson", "petsc_gmres"):
-        problem = make_problem(grid, xs_s, True, uniform_source(), all_faces, method, 1000, 1e-12)
+        problem = make_problem(
+            grid, xs_s, True, uniform_source(), all_faces, method, 1000, 1e-12, tgdsa=True
+        )
         solve(problem)
         for g in range(2):
             inf_err = max(inf_err, abs(group_avg(problem, g) / exact[g] - 1.0))

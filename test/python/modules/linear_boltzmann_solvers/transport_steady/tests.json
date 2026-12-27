@@ -5143,7 +5143,7 @@
   },
   {
     "file": "transport_2d_dsa_void_gap.py",
-    "comment": "Adjoint WGDSA and TGDSA with a void gap. The adjoint response over the source square equals the forward response over the detector square (reciprocity), and the flux equals the unaccelerated adjoint flux. 55 sweeps (within max(2, 2%)), 66 with the bounded coefficient of dsa_void_sigma_tr = 0.",
+    "comment": "Adjoint WGDSA and TGDSA with a void gap. The adjoint response over the source square equals the forward response over the detector square (reciprocity), and the flux equals the unaccelerated adjoint flux. 52 sweeps (within max(2, 2%)), 67 with the bounded coefficient of dsa_void_sigma_tr = 0.",
     "num_procs": 2,
     "args": [
       "mode=\"adjoint\""
@@ -5154,7 +5154,7 @@
       {
         "type": "KeyValuePair",
         "key": "DSA_VOID_SWEEPS",
-        "goldvalue": 55,
+        "goldvalue": 52,
         "abs_tol": 2
       },
       {
