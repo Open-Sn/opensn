@@ -49,7 +49,7 @@ Checks:
         every group of s (C: to every group),
       transfer = sum_b sum_{g in s} sum_{h not in s} S_b(h -> g) Phi_b,h,
       out-flow - in-flow = the ComputeLeakage of the groups of s over the faces,
-    with the transposed transfers in the adjoint.
+    with the transposed transfers in the adjoint. With vacuum faces the in-flow is 0.
   PTB_W_SIGNS: 1 when the decoded library holds those 35 negative transfers and 31 mixed pairs, all
     of them into the photon groups, and the photon transfer rate differs by more than half of its
     value from the sum with the negative transfers left out (1.8 times the rate) and from the sum
@@ -57,13 +57,15 @@ Checks:
   PTB_MIX_INFLOW_MAX_ERR: the largest relative error of the species' in-flow over the total in-flow
     against (0.1, 0.5, 0.4): both groupsets have the same quadrature, so the in-flow of a group is
     its strength times one common factor.
-  PTB_<case>_BALANCE_MAX: the largest |balance| / (production + inflow + |transfer|) of the species
-    and the total.
+  PTB_<case>_BALANCE_MAX: the largest |balance| / (|production| + |inflow| + |transfer|) of the
+    species and the total.
   PTB_<case>_SUM_MAX: the largest difference between the sum of the species' production, in-flow,
-    out-flow, or balance and the total's, over the total production + inflow.
+    out-flow, or balance and the total's, over the total |production| + |inflow|.
   PTB_<H2 case>_VS_UNTYPED: the largest relative difference between the total table and the table
     of the same data without PARTICLE_TYPES, which has no species tables.
-H2_NOSA also logs its tables (compute_balance=True); the log checks read the species blocks.
+The solve of H2_NOSA with particle types, and no other, logs its tables (compute_balance=True). A
+log check passes on any later line that has its value, so each value it reads in a species block
+differs from those in the blocks after it.
 """
 
 import math
@@ -184,6 +186,13 @@ C = Material((0.6, 1.2, 0.9, 1.5),
 A2 = Material(A.sigma_t, [t for t in A.transfers if t[0] < 2], PNNE, p1=A.p1)
 MIX_INFLOW = [1.0, 2.0, 3.0, 4.0]
 W_LENGTH = 0.01
+
+
+def gain_of(row):
+    """The scale of a balance. Magnitudes, so that a rate of the wrong sign cannot make it
+    negative."""
+    return sum(abs(row.get(key, 0.0))
+               for key in ("production_rate", "inflow_rate", "cross_species_transfer_rate"))
 
 
 def solve(problem, log_balance=False):
@@ -309,6 +318,12 @@ def references(materials, phi, species, source, volumes, net_outflow, adjoint):
     return ref
 
 
+def no_inflow(ref):
+    """Vacuum faces: the out-flow is the leakage, and not only its difference from the in-flow."""
+    for row in ref.values():
+        row["inflow_rate"] = 0.0
+
+
 def rows_of(table):
     return {**table.get("species", {}), "total": table}
 
@@ -336,14 +351,9 @@ def judge(case, table, species, inactive=False):
     layout = (list(tables) == list(dict.fromkeys(species)) and set(table) == keys | {"species"}
               and all(set(t) == keys | {"cross_species_transfer_rate"} for t in tables.values()))
     lines = [f"PTB_{case}_LAYOUT={int(layout)}"]
-    balances = []
-    for row in rows_of(table).values():
-        gain = (row["production_rate"] + row["inflow_rate"]
-                + abs(row.get("cross_species_transfer_rate", 0.0)))
-        balances.append(abs(row["balance"]) / gain)
+    balances = [abs(row["balance"]) / gain_of(row) for row in rows_of(table).values()]
     lines.append(f"PTB_{case}_BALANCE_MAX={finite_max(balances):.6e}")
-    gain = table["production_rate"] + table["inflow_rate"]
-    sums = [abs(sum(t[key] for t in tables.values()) - table[key]) / gain
+    sums = [abs(sum(t[key] for t in tables.values()) - table[key]) / gain_of(table)
             for key in ("production_rate", "inflow_rate", "outflow_rate", "balance")]
     lines.append(f"PTB_{case}_SUM_MAX={finite_max(sums):.6e}")
     return lines
@@ -358,20 +368,19 @@ def h2_case(case, material, adjoint=False):
         hand = {"neutron": (10.0, 10.0, 0.0), "photon": (6.0, 0.0, 6.0), "total": (10.0, 10.0)}
     hand = {name: dict(zip(rates, values)) for name, values in hand.items()}
 
-    def table_of(data):
+    def table_of(data, log_balance=False):
         problem = slab_problem([data], [(0, 1)], source, {"type": "reflecting"}, adjoint)
-        return solve(problem, log_balance=case == "H2_NOSA")
+        return solve(problem, log_balance)
 
-    table = table_of(material)
+    table = table_of(material, log_balance=case == "H2_NOSA")
     lines = judge(case, table, NP)
     reflected = [err(t["inflow_rate"], t["outflow_rate"])
                  for t in table.get("species", {}).values()]
     lines.append(f"PTB_{case}_HAND_MAX_ERR="
                  f"{finite_max([rates_max_err(table, hand)] + reflected):.6e}")
     plain = table_of(H2_UNTYPED)
-    gain = plain["production_rate"] + plain["inflow_rate"]
     untyped = [err(table[key], plain[key]) for key in RATE_KEYS - {"balance"}]
-    untyped.append(abs(table["balance"] - plain["balance"]) / gain)
+    untyped.append(abs(table["balance"] - plain["balance"]) / gain_of(plain))
     lines.append(f"PTB_{case}_VS_UNTYPED="
                  f"{finite_max(untyped) if set(plain) == RATE_KEYS else math.inf:.6e}")
     return lines
@@ -387,6 +396,8 @@ def integral_case(case, materials, source, boundary, groupsets, adjoint=False):
     leakage = problem.ComputeLeakage(["zmin", "zmax"])
     net = [float(leakage["zmin"][g] + leakage["zmax"][g]) for g in range(num_groups)]
     ref = references(materials, phi, species, source, (3.0, 7.0), net, adjoint)
+    if boundary["type"] == "vacuum":
+        no_inflow(ref)
     lines = judge(case, table, species, inactive=num_groups < len(PNNE))
     lines.append(f"PTB_{case}_INTEGRAL_MAX_ERR={rates_max_err(table, ref):.6e}")
     if case == "MIX":
@@ -426,6 +437,7 @@ def w_case():
     leakage = problem.ComputeLeakage(["zmin", "zmax"])
     net = [float(leakage["zmin"][g] + leakage["zmax"][g]) for g in range(len(species))]
     ref = references([material], [phi], species, source, (W_LENGTH,), net, False)
+    no_inflow(ref)
     lines = judge("W", table, species)
     lines.append(f"PTB_W_INTEGRAL_MAX_ERR={rates_max_err(table, ref):.6e}")
 

@@ -5766,6 +5766,12 @@
       },
       {
         "type": "KeyValuePair",
+        "key": "UPT_ZERO_SPECIES_MAX_ABS=",
+        "goldvalue": 0.0,
+        "abs_tol": 0.0
+      },
+      {
+        "type": "KeyValuePair",
         "key": "UPT_BALANCE_MAX=",
         "goldvalue": 0.0,
         "abs_tol": 1e-10

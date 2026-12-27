@@ -2556,7 +2556,7 @@
   },
   {
     "file": "keigenvalue_transport_1d_4g_particle_types.py",
-    "comment": "Balance tables per particle species of coupled neutron-photon k-eigenvalue problems, by power iteration and the nonlinear solver, against flux integrals and the leakage; the particle types change neither k nor the flux",
+    "comment": "Balance tables per particle species of coupled neutron-photon k-eigenvalue problems, by power iteration and the nonlinear solver, against flux integrals and the leakage; neither the particle types nor the photon groups change k or the neutron flux",
     "num_procs": 2,
     "weight_class": "short",
     "checks": [
@@ -2570,7 +2570,9 @@
       {"type": "KeyValuePair", "key": "PTK_NLK_BALANCE_MAX=", "goldvalue": 0, "abs_tol": 1e-10},
       {"type": "KeyValuePair", "key": "PTK_NLK_RATES_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-10},
       {"type": "KeyValuePair", "key": "PTK_NLK_SUM_MAX=", "goldvalue": 0, "abs_tol": 1e-12},
-      {"type": "KeyValuePair", "key": "PTK_LABELS_CHANGE=", "goldvalue": 0, "abs_tol": 0}
+      {"type": "KeyValuePair", "key": "PTK_LABELS_CHANGE=", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "PTK_NEUTRONS_K_ERR=", "goldvalue": 0, "abs_tol": 2e-12},
+      {"type": "KeyValuePair", "key": "PTK_NEUTRONS_PHI_ERR=", "goldvalue": 0, "abs_tol": 1e-10}
     ]
   }
 ]

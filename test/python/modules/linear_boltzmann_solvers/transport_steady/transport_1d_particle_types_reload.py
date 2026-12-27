@@ -29,7 +29,8 @@ TransientSolver (theta = 1/2) after its first step; "solve" is Execute or Advanc
     group 1 a neutron group; the message names that rank.
   PTYPES_RL_<solver>_RESTORED_BITWISE: after a reload of the first file the table is bitwise the
     first one, so the refused calls changed nothing.
-  PTYPES_RL_<solver>_SOLVES_AGAIN: the solve is then accepted.
+  PTYPES_RL_<solver>_SOLVES_AGAIN: the solve is then accepted, and the residual of each species in
+    its table (the balance, or the inventory residual of a step) is within 1e-9 of its rates.
   PTYPES_RL_INITIALIZE_REFUSED: Initialize of a second solver of the steady problem is refused after
     a reload with other species.
   PTYPES_RL_START_REFUSED: the balance table of an initialized transient before its first step is
@@ -161,7 +162,11 @@ def reload_solver(name, xs, problem, solver, solve):
     load_into(xs, FIRST)
     flag(f"{name}_RESTORED_BITWISE", solver.ComputeBalanceTable() == first)
     solve()
-    flag(f"{name}_SOLVES_AGAIN", sorted(solver.ComputeBalanceTable()["species"]) == sorted(FIRST))
+    species = solver.ComputeBalanceTable()["species"]
+    flag(f"{name}_SOLVES_AGAIN", sorted(species) == sorted(FIRST),
+         *(abs(t.get("inventory_residual", t["balance"])) <= 1.0e-9 * sum(abs(t[key]) for key in (
+             "production_rate", "inflow_rate", "cross_species_transfer_rate"))
+           for t in species.values()))
 
 
 def steady_solver(problem):

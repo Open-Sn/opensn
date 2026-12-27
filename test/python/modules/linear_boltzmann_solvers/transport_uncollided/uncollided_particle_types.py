@@ -12,11 +12,11 @@ Data H2: group 0 a neutron group (sigma_t = 1, self-scatter 0.5), group 1 a phot
 in PARTICLE_TYPES; the absorption (0.5, 0.08) is left to the same-species inference. Mesh: the box
 [-1, 1] x [-1, 1] x [0, 2] cm of 8 x 8 x 8 cells, vacuum boundaries unless named.
 
-Each case has an uncollided flux file with the H2 data and, for each group, a one-group file with
-that group's total cross section and strengths. Uncollided groups do not couple, so the outflow of a
-one-group file is the outflow of its group in the two-group file. Cases (point sources as
-(location, strengths (neutron, photon)); near-source region a box of half width 0.15 around each
-source unless named):
+Each case has an uncollided flux file with the H2 data and, for each group with a source, a
+one-group file with that group's total cross section and strengths. Uncollided groups do not couple,
+so the outflow of a one-group file is the outflow of its group in the two-group file. Cases (point
+sources as (location, strengths (neutron, photon)); near-source region a box of half width 0.15
+around each source unless named):
   FB  forward, A (1, 0.35) and B (0.5, 0.75).
   FS  forward, T (1, 0.35) on the top face z = 2 with exact near-source leakage, the
       near-source region the top layer from T to the face x = 1, so the near-source leakage
@@ -27,6 +27,7 @@ source unless named):
       the one-group files also check that the image's outflow is booked to its own group. C lies on
       the reflecting face and emits half of its strength into the domain.
   AB  adjoint, A (0.4, 1).
+  AN  adjoint, A (1, 0). No adjoint source reaches the photons, so every rate of theirs is 0.
 A = (0.11, -0.23, 1.07), B = (-0.322228, 0.183878, 0.87), T = (0.11, -0.23, 2),
 C = (-1, 0.183878, 0.87).
 
@@ -37,7 +38,8 @@ runs on one rank. The H2 problem of every case is solved with its file. Checks, 
     uncollided_outflow_rate, cross_species_transfer_rate, balance, and the total keeps its keys.
   UPT_PRODUCTION_MAX_ERR: the largest relative error of a species' production against the sum of the
     strengths of its group over the point sources, half of that of C: without volumetric sources the
-    production is the uncollided source alone.
+    production is the uncollided source alone (absolute error where the strengths are zero, here
+    and below).
   UPT_UNCOLLIDED_OUTFLOW_MAX_ERR: the largest relative error of a species' uncollided_outflow_rate
     against the outflow in the one-group file of its group.
   UPT_NET_OUTFLOW_MAX_ERR: the largest relative error of outflow_s - inflow_s against the net
@@ -46,8 +48,9 @@ runs on one rank. The H2 problem of every case is solved with its file. Checks, 
   UPT_INTEGRAL_MAX_ERR: the largest relative error of a species' absorption against
     sigma_a,g Phi_g and of the receiving species' transfer against 0.3 Phi of the sending group
     (field-function integrals of the total flux); |transfer| of the other species.
-  UPT_BALANCE_MAX: the largest |balance_s| / (production_s + inflow_s + |transfer_s|) over the
-    species of FB, FS, and AB, at most 2e-14. The bound of 1e-10 is fixed: it
+  UPT_ZERO_SPECIES_MAX_ABS: the largest |rate| of the photons of AN.
+  UPT_BALANCE_MAX: the largest |balance_s| / (|production_s| + |inflow_s| + |transfer_s|) over the
+    species of FB, FS, AB, and AN, at most 2e-14. The bound of 1e-10 is fixed: it
     does not depend on the balance of the total table, which holds the same uncollided rates and
     would share an error in them.
   UPT_BALANCE_REFLECTING: the same for FR, 1.2e-3 with a bound of 2e-3. This is the projection
@@ -116,6 +119,7 @@ CASES = {
     "FS": (False, [(T, (1.0, 0.35))], True, False),
     "FR": (False, [(A, (1.0, 0.35)), (C, (0.5, 0.75))], False, True),
     "AB": (True, [(A, (0.4, 1.0))], False, False),
+    "AN": (True, [(A, (1.0, 0.0))], False, False),
 }
 
 SPECIES = ["neutron", "photon"]
@@ -209,8 +213,14 @@ def generate(case, group=None):
     solver.Execute()
 
 
+def has_source(case, group):
+    return any(s[group] != 0.0 for _, s in CASES[case][1])
+
+
 def outflow_reference(case, group):
-    """The outflow in the one-group file of a group."""
+    """The outflow in the one-group file of a group, 0 without a source."""
+    if not has_source(case, group):
+        return 0.0
     with h5py.File(file_name(case, group), "r") as f:
         return float(f.attrs["out-flow"])
 
@@ -284,6 +294,13 @@ def layout(table):
     return all(set(t) == SPECIES_KEYS for t in species.values())
 
 
+def gain_of(row):
+    """The scale of a balance, or 1 if every rate is zero. Magnitudes, so that a rate of the wrong
+    sign cannot make it negative."""
+    return sum(abs(row.get(key, 0.0)) for key in (
+        "production_rate", "inflow_rate", "cross_species_transfer_rate")) or 1.0
+
+
 def check(case, table, problem):
     """The errors of a case, by check name."""
     adjoint, sources, _, reflecting = CASES[case]
@@ -293,12 +310,13 @@ def check(case, table, problem):
     phi = flux_integrals(problem)
     leak = net_leakage(problem)
     receiving, sending = (0, 1) if adjoint else (1, 0)
-    balance = worst(abs(t["balance"]) / (t["production_rate"] + t["inflow_rate"]
-                                         + abs(t["cross_species_transfer_rate"])) for t in rows)
+    balance = worst(abs(t["balance"]) / gain_of(t) for t in rows)
+    zero = [abs(v) for g, t in enumerate(rows) if not has_source(case, g) for v in t.values()]
     sums = [err(sum(t[key] for t in rows), table[key])
             for key in ("production_rate", "inflow_rate", "outflow_rate",
                         "uncollided_outflow_rate")]
     return {
+        **({"ZERO_SPECIES_MAX_ABS": worst(zero)} if zero else {}),
         "PRODUCTION_MAX_ERR": worst(err(t["production_rate"], strengths[g])
                                     for g, t in enumerate(rows)),
         "UNCOLLIDED_OUTFLOW_MAX_ERR": worst(
@@ -314,8 +332,7 @@ def check(case, table, problem):
         "IDENTITY_MAX": worst(sums + [
             err(sum(t["absorption_rate"] for t in rows)
                 - sum(t["cross_species_transfer_rate"] for t in rows), table["absorption_rate"]),
-            abs(sum(t["balance"] for t in rows) - table["balance"])
-            / (table["production_rate"] + table["inflow_rate"]),
+            abs(sum(t["balance"] for t in rows) - table["balance"]) / gain_of(table),
         ]),
         "BALANCE_REFLECTING" if reflecting else "BALANCE_MAX": balance,
     }
@@ -326,7 +343,8 @@ if __name__ == "__main__":
     layout_ok = True
     for case in CASES:
         for group in (None, 0, 1):
-            generate(case, group)
+            if group is None or has_source(case, group):
+                generate(case, group)
         table, problem = collided(case, log_balance=(case == "FB"))
         layout_ok = layout_ok and layout(table)
         result = check(case, table, problem)

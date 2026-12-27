@@ -700,6 +700,16 @@ TEST(ParticleTypesTest, CrossingTransfersAreLeftOutOfTheAbsorption)
     EXPECT_EQ(xs.GetParticleTypes(), nnpp);
     const auto xs1 = LoadText(header2 + kMomentOneCrossing + kFourGroupAbsorption + kNNPPTypes);
     EXPECT_EQ(xs1.GetSigmaAbsorption(), (std::vector<double>{0.5, 1.0, 0.25, 0.125}));
+    const auto plain = LoadText(header2 + kCrossingTransfers + kFourGroupAbsorption);
+    EXPECT_EQ(plain.GetSigmaAbsorption(), (std::vector<double>{0.5, 1.0, 0.25, 0.125}));
+  }
+
+  // One species everywhere: every transfer counts, as without the section.
+  {
+    const auto neutrons =
+      Section("PARTICLE_TYPES", {"0 neutron", "1 neutron", "2 neutron", "3 neutron"});
+    EXPECT_EQ(LoadText(header2 + neutrons + kCrossingTransfers).GetSigmaAbsorption(),
+              (std::vector<double>{0.28125, 0.125, 0.3125, 0.125}));
   }
 }
 

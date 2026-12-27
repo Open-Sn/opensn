@@ -13,6 +13,8 @@ Runs:
   PI: power iteration, groupsets (0, 1) and (2, 3), files with SIGMA_A.
   NLK: the nonlinear solver, one groupset, files without SIGMA_A, so that the absorption is
     inferred from the transfers within each species. It must be that of the other files.
+  NEUTRONS: PI with the two neutron groups alone, one groupset. The photon groups add no fission
+    neutrons, so k and the neutron flux must be those of PI.
 
 The references of the tables are the run's own flux integrals over each block and group, and its
 leakage by group: sigma_a Phi for the absorption, nu sigma_f Phi / k for the production of neutrons
@@ -23,13 +25,15 @@ outflow).
 Checks (per run):
   PTK_<run>_CONVERGED, PTK_<run>_SPECIES_ORDER: 1 when the solver converged, and when the table has
     the species neutron and photon in this order.
-  PTK_<run>_BALANCE_MAX: the largest |balance_s| / (production_s + inflow_s + |transfer_s|).
+  PTK_<run>_BALANCE_MAX: the largest |balance_s| / (|production_s| + |inflow_s| + |transfer_s|).
   PTK_<run>_RATES_MAX_ERR: the largest relative error of the species' rates against the references
     (rates that must vanish: over the neutron production).
   PTK_<run>_SUM_MAX: the largest relative difference between the sums over the species and the
     table of all groups.
   PTK_LABELS_CHANGE: 0 when PI from files without the PARTICLE_TYPES section takes as many
     iterations and has the same k and flux moments, bit for bit.
+  PTK_NEUTRONS_K_ERR, PTK_NEUTRONS_PHI_ERR: the relative difference of k, and the largest difference
+    of a neutron flux moment over the largest one, between NEUTRONS and PI.
 
 On several ranks the default sweeps add the flux moments in message-arrival order, so the solves use
 deterministic_sweeps.
@@ -110,6 +114,7 @@ def load_xs(material, labeled, with_sigma_a):
 
 
 def make_problem(groups, labeled, with_sigma_a):
+    num_groups = groups[-1][1] + 1
     grid = OrthogonalMeshGenerator(node_sets=[[float(i) for i in range(101)]]).Execute()
     grid.SetUniformBlockID(1)
     grid.SetBlockIDFromLogicalVolume(
@@ -117,7 +122,7 @@ def make_problem(groups, labeled, with_sigma_a):
     quad = GLProductQuadrature1DSlab(n_polar=16, scattering_order=0)
     return DiscreteOrdinatesProblem(
         mesh=grid,
-        num_groups=NUM_GROUPS,
+        num_groups=num_groups,
         groupsets=[
             {
                 "groups_from_to": g,
@@ -143,8 +148,8 @@ def make_problem(groups, labeled, with_sigma_a):
 
 def run(name, labeled=True):
     ags = {"ags_convergence_check": "l2", "ags_tolerance": 1.0e-12, "max_ags_iterations": 100}
-    if name == "PI":
-        problem = make_problem([(0, 1), (2, 3)], labeled, True)
+    if name in ("PI", "NEUTRONS"):
+        problem = make_problem([(0, 1), (2, 3)] if name == "PI" else [(0, 1)], labeled, True)
         solver = PowerIterationKEigenSolver(problem=problem, k_tol=1.0e-12, max_iters=1000, **ags)
     else:
         problem = make_problem([(0, 3)], labeled, False)
@@ -157,6 +162,19 @@ def run(name, labeled=True):
 
 def state(problem, solver):
     return (solver.GetNumPowerIterations(), solver.GetEigenvalue(), list(problem.GetPhiNewLocal()))
+
+
+def neutrons_only(problem, solver):
+    """The differences of k and of the neutron flux of a PI run from NEUTRONS. Collective."""
+    alone, alone_solver = run("NEUTRONS")
+    k, k_alone = solver.GetEigenvalue(), alone_solver.GetEigenvalue()
+    phi, ref = list(problem.GetPhiNewLocal()), list(alone.GetPhiNewLocal())
+    # Both list the groups of a node together, NUM_GROUPS here and the two neutron groups there.
+    pairs = zip((v for i, v in enumerate(phi) if i % NUM_GROUPS < 2), ref, strict=True)
+    difference = comm.allreduce(finite_max(abs(a - b) for a, b in pairs), op=MPI.MAX)
+    scale = comm.allreduce(finite_max(abs(v) for v in ref), op=MPI.MAX)
+    return [("NEUTRONS_K_ERR", abs(k - k_alone) / abs(k_alone)),
+            ("NEUTRONS_PHI_ERR", difference / scale)]
 
 
 def flux_integral(phi, zmin, zmax):
@@ -200,8 +218,9 @@ def judge(name, problem, solver, out):
     production = ref["neutron"]["production"]
     balance, rates = [], []
     for s, t in species.items():
-        balance.append(abs(t["balance"]) / (t["production_rate"] + t["inflow_rate"]
-                                            + abs(t["cross_species_transfer_rate"])))
+        # Magnitudes, so that a rate of the wrong sign cannot make the scale negative.
+        balance.append(abs(t["balance"]) / sum(abs(t[key]) for key in (
+            "production_rate", "inflow_rate", "cross_species_transfer_rate")))
         found = {"absorption": t["absorption_rate"], "production": t["production_rate"],
                  "transfer": t["cross_species_transfer_rate"],
                  "leakage": t["outflow_rate"] - t["inflow_rate"]}
@@ -214,7 +233,7 @@ def judge(name, problem, solver, out):
     out.append((f"{name}_BALANCE_MAX", finite_max(balance)))
     out.append((f"{name}_RATES_MAX_ERR", finite_max(rates)))
     out.append((f"{name}_SUM_MAX", finite_max(
-        abs(value - table[key]) / (production if key == "balance" else table[key])
+        abs(value - table[key]) / abs(production if key == "balance" else table[key])
         for key, value in sums.items())))
 
 
@@ -226,6 +245,7 @@ if __name__ == "__main__":
         if name == "PI":
             change = state(problem, solver) != state(*run(name, labeled=False))
             out.append(("LABELS_CHANGE", int(comm.allreduce(change, op=MPI.LOR))))
+            out += neutrons_only(problem, solver)
     if rank == 0:
         for key, value in out:
             print(f"PTK_{key}={value:.6e}" if isinstance(value, float) else f"PTK_{key}={value}")

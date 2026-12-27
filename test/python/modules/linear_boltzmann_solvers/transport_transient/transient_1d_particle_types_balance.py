@@ -13,19 +13,23 @@ a = dt (1 + r) / (1 + 2 r) and w = r^2 / (1 + 2 r), with the rates at phi^{n+1};
 backward Euler. The species must follow the same rule as the total, so that they sum to it.
 
 Cases, slabs [0, 10] cm:
-  THETA: theta = 1/2, three steps of 0.5 from a zero flux, reflecting faces, a neutron group that
-    feeds a photon group, a neutron source of 1, and fission with one precursor family. The first
-    step is logged.
+  THETA: three steps of 0.5 from a zero flux, the last with theta = 1 and the others with
+    theta = 1/2, reflecting faces, a neutron group that feeds a photon group, a neutron source of 1,
+    and fission with one precursor family.
   INF: the same without fission, BDF2 with the steps 0.5, 0.25, 0.5, 0.8, and 0.3. The flux is
     uniform and follows the 2 x 2 recurrence, solved by hand.
   VAC: two neutron groups and a photon group in the groupsets (0, 0) and (1, 2), vacuum faces, BDF2.
     The steady state of a neutron source decays without it over the steps 0.2, 0.3, 0.1, 0.24, and
     0.4. The table before the first step takes its inventories from the stored angular flux.
+  LOG: THETA without fission and with theta = 1, one step, the only one that logs its table
+    (compute_balance=True). By hand, the final inventories are 2.5 and 25/17. The log checks read
+    them and the residual of the photons, the last block of the log: a check passes on any later
+    line that has its value.
 
 The references are the field-function flux integrals of the same run, and the hand values for INF.
 
 Checks (each the largest over the steps; scale = max(|initial_s|, |final_s|,
-dt (production_s + inflow_s + |transfer_s|))):
+dt (|production_s| + |inflow_s| + |transfer_s|))):
   TPB_<case>_RESIDUAL_MAX: |inventory_residual_s| / scale.
   TPB_<case>_CHANGE_MAX_ERR: over the scale, the predicted change against
     a balance_s + w (N^n_s - N^{n-1}_s), the actual change against final - initial, and the residual
@@ -215,9 +219,10 @@ class Judge:
         previous = self.inventory(phi_prev)
 
         def scale(t):
-            gain = t["production_rate"] + t["inflow_rate"]
-            return max(abs(t["initial_inventory"]), abs(t["final_inventory"]),
-                       dt * (gain + abs(t.get("cross_species_transfer_rate", 0.0))))
+            # Magnitudes, so that no rate of the wrong sign can make a denominator smaller.
+            gain = sum(abs(t.get(key, 0.0)) for key in (
+                "production_rate", "inflow_rate", "cross_species_transfer_rate"))
+            return max(abs(t["initial_inventory"]), abs(t["final_inventory"]), dt * gain)
 
         for s, t in species.items():
             history = w * (ref["initial_inventory"][s] - previous[s])
@@ -239,7 +244,7 @@ class Judge:
                 # The absorption of all groups leaves out the transfers between the species.
                 total -= sum(t["cross_species_transfer_rate"] for t in species.values())
             # The balance and the changes can vanish, so they are judged over the total's scale.
-            size = table[key]
+            size = abs(table[key])
             if key == "balance" or key.endswith(("change", "residual")):
                 size = scale(table) / (dt if key == "balance" else 1.0)
             self.record("SUM_MAX", abs(total - table[key]) / (size or 1.0))
@@ -253,16 +258,25 @@ def theta_case():
     judge = Judge(TWO_GROUPS)
     problem = slab_problem(TWO_GROUPS, "reflecting", [(0, 1)], fission=True)
     solver = TransientSolver(problem=problem, initial_state="zero", dt=0.5, theta=0.5,
-                             stop_time=1.0e9, verbose=False, compute_balance=True)
+                             stop_time=1.0e9, verbose=False)
     solver.Initialize()
     phi = [0.0, 0.0]
-    for _ in range(3):
+    for theta in (0.5, 0.5, 1.0):
+        solver.SetTheta(theta)
         solver.Advance()
         phi_end = flux_integrals(problem)
         judge.step(solver.ComputeBalanceTable(), 0.5, 0.5, 0.0, phi, phi, phi_end,
-                   [0.5 * (s + e) for s, e in zip(phi, phi_end)])
+                   [(1.0 - theta) * s + theta * e for s, e in zip(phi, phi_end)])
         phi = phi_end
     return judge
+
+
+def log_case():
+    problem = slab_problem(TWO_GROUPS, "reflecting", [(0, 1)])
+    solver = TransientSolver(problem=problem, initial_state="zero", dt=0.5, theta=1.0,
+                             stop_time=1.0e9, verbose=False, compute_balance=True)
+    solver.Initialize()
+    solver.Advance()
 
 
 def bdf2_steps(judge, problem, solver, steps, phi, production, end_of_step):
@@ -310,3 +324,4 @@ if __name__ == "__main__":
     for case, judge in (("THETA", theta_case()), ("INF", inf_case()), ("VAC", vac_case())):
         if rank == 0:
             print("\n".join(judge.lines(case)))
+    log_case()

@@ -27,9 +27,11 @@ Cases (the argument case="CU", "SIGN", "NEG" or "ONE" selects one; without it al
     balances differ. It logs its tables (compute_balance=True).
 
 Checks (<case> as above):
-  CSS_<case>_SPECIES_BALANCE_MAX: the largest |csda_particle_balance_s| and |csda_energy_balance_s|.
-    At most 1.4e-11 (CU), 4e-14 (SIGN) and 6e-15 (NEG) on one and two ranks; the bound of 1e-10
-    does not depend on the total table, which holds the same rates and would share an error.
+  CSS_<case>_BALANCE_MAX: the largest |csda_particle_balance| and |csda_energy_balance| of the
+    species and of the total. At most 1.4e-11 (CU), 4e-14 (SIGN), and 6e-15 (NEG) on one and two
+    ranks; the bound of 1e-10 is fixed.
+  CSS_CU_INFLOW: the total in-flow, the unit current of the beam. The beam enters in the first group
+    of the electrons, so theirs is the same and that of the photons is 0 (CSS_CU_INFLOW_SPLIT).
   CSS_<case>_IDENTITY_MAX: the sums over species of csda_particle_deposition_rate, the CSDA energy
     production, inflow and outflow, and production, inflow and outflow against the totals; the
     species' absorption less their transfers against the total absorption; and the energy
@@ -58,11 +60,13 @@ Checks (<case> as above):
     energy.)
   CSS_ONE_DISTINCT: 1 when the electron's energy balance exceeds 1e-6 in magnitude and differs, by
     more than 1e-3 of its magnitude, from the particle balance of every species and from the total
-    energy balance, so that the logged electron energy line cannot be confused with any other
-    logged balance.
-The NEG and ONE solves also log their tables (compute_balance=True); the log checks read the CSDA
-lines and the photon's transfer of the species blocks, and the electron's balances of the ONE
-table, whose values the checks hold as the CSS_ONE_ELECTRON_* values above.
+    energy balance, and each value that a log check reads differs as much from the same entry of
+    every later species.
+The ONE solve, and no other, logs its tables (compute_balance=True). The log checks read the
+electron's balances and the photon's particle balance and transfer (also printed as
+CSS_ONE_PHOTON_*), and the positron's energy balance (CSS_ONE_POSITRON_ENERGY_BALANCE). A log check
+passes on any later line that has its value, so no value may return in a later block: the zero
+balances of a converged solve would.
 """
 
 import math
@@ -250,9 +254,9 @@ def judge(name, table, order, out, reflecting):
     if not layout:
         return species
     rows = list(species.values())
-    worst = finite_max([abs(t[f"csda_{kind}_balance"]) for t in rows
+    worst = finite_max([abs(t[f"csda_{kind}_balance"]) for t in [table, *rows]
                         for kind in ("particle", "energy")])
-    out.append(f"CSS_{name}_SPECIES_BALANCE_MAX={worst:.6e}")
+    out.append(f"CSS_{name}_BALANCE_MAX={worst:.6e}")
     loss = total_loss_reflecting(table) if reflecting else total_loss(table)
     identity = [
         err(sum(t["csda_particle_deposition_rate"] for t in rows),
@@ -295,7 +299,12 @@ def cu_case(out):
         options=options(),
     )
     _, table = solve(problem)
-    judge("CU", table, ["electron", "photon"], out, reflecting=False)
+    species = judge("CU", table, ["electron", "photon"], out, reflecting=False)
+    out.append(f"CSS_CU_INFLOW={table['inflow_rate']:.15e}")
+    if species:
+        split = finite_max([err(species["electron"]["inflow_rate"], 1.0),
+                            err(species["photon"]["inflow_rate"], 0.0)])
+        out.append(f"CSS_CU_INFLOW_SPLIT={split:.6e}")
     return table
 
 
@@ -397,7 +406,7 @@ def neg_problem(single_sweep=False):
 
 def neg_case(out):
     problem, quadrature = neg_problem()
-    solver, table = solve(problem, log_balance=True)
+    solver, table = solve(problem)
     species = judge("NEG", table, ORDER, out, reflecting=True)
     if not species:
         return table, None
@@ -438,9 +447,14 @@ def one_case(out):
     others.append(table["csda_energy_balance"])
     distinct = abs(electron) > 1.0e-6 and all(abs(electron - v) > 1.0e-3 * abs(electron)
                                               for v in others)
-    particle = species["electron"]["csda_particle_balance"]
-    out.append(f"CSS_ONE_ELECTRON_PARTICLE_BALANCE={particle:.12e}")
-    out.append(f"CSS_ONE_ELECTRON_ENERGY_BALANCE={electron:.12e}")
+    for s, key in (("electron", "csda_particle_balance"), ("electron", "csda_energy_balance"),
+                   ("photon", "cross_species_transfer_rate"), ("photon", "csda_particle_balance"),
+                   ("positron", "csda_energy_balance")):
+        value = species[s][key]
+        distinct = distinct and all(abs(value - species[later][key]) > 1.0e-3 * abs(value)
+                                    for later in ORDER[ORDER.index(s) + 1:])
+        label = key.removeprefix("csda_").removesuffix("_rate").upper()
+        out.append(f"CSS_ONE_{s.upper()}_{label}={value:.12e}")
     out.append(f"CSS_ONE_DISTINCT={int(distinct)}")
     return table
 

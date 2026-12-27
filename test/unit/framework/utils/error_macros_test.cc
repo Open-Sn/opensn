@@ -87,3 +87,33 @@ TEST(CollectiveErrorTest, FindFirstRankErrorMarksACutMessage)
     EXPECT_EQ(error->second, expected);
   }
 }
+
+/// Several ranks cut before the first UTF-8 character that the limit would split, since Python
+/// raises a UnicodeDecodeError in place of a message that ends in part of a character. The text has
+/// characters of two, three, or four bytes after 0 to 3 bytes of ASCII, so every split occurs.
+TEST(CollectiveErrorTest, FindFirstRankErrorCutsBetweenCharacters)
+{
+  constexpr std::size_t limit = 4096;
+  const std::string notice = "... (message cut)";
+  const int last = opensn::mpi_comm.size() - 1;
+  for (const std::string character : {"\xC3\xA9", "\xE2\x82\xAC", "\xF0\x9F\x98\x80"})
+    for (std::size_t ascii = 0; ascii < 4; ++ascii)
+    {
+      SCOPED_TRACE(std::to_string(character.size()) + " bytes after " + std::to_string(ascii));
+      std::string text(ascii, 'a');
+      std::string expected = text;
+      while (text.size() <= limit)
+      {
+        text += character;
+        if (last == 0 or text.size() <= limit - notice.size())
+          expected = text;
+      }
+      if (last > 0)
+        expected += notice;
+
+      const auto error = opensn::FindFirstRankError(
+        opensn::mpi_comm, opensn::mpi_comm.rank() == last ? text : std::string());
+      ASSERT_TRUE(error.has_value());
+      EXPECT_EQ(error->second, expected);
+    }
+}

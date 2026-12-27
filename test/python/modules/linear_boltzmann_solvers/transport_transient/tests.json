@@ -3000,8 +3000,8 @@
       {"type": "KeyValuePair", "key": "TPB_VAC_RATES_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-12},
       {"type": "KeyValuePair", "key": "TPB_VAC_SUM_MAX=", "goldvalue": 0, "abs_tol": 1e-12},
       {"type": "KeyValuePair", "key": "TPB_VAC_HISTORY_TERM=", "goldvalue": 0.05838449, "abs_tol": 1e-06},
-      {"type": "FloatCompare", "key": "Final inventory", "wordnum": 6, "gold": 3.743760399, "rel_tol": 1e-06, "skip_lines_until": "Balance table, neutron:"},
-      {"type": "FloatCompare", "key": "Final inventory", "wordnum": 6, "gold": 1.112008039, "rel_tol": 1e-06, "skip_lines_until": "Balance table, photon:"},
+      {"type": "FloatCompare", "key": "Final inventory", "wordnum": 6, "gold": 2.5, "rel_tol": 1e-06, "skip_lines_until": "Balance table, neutron:"},
+      {"type": "FloatCompare", "key": "Final inventory", "wordnum": 6, "gold": 1.4705882352941178, "rel_tol": 1e-06, "skip_lines_until": "Balance table, photon:"},
       {"type": "FloatCompare", "key": "Inventory residual", "wordnum": 6, "gold": 0.0, "abs_tol": 1e-12, "skip_lines_until": "Balance table, photon:"}
     ]
   },
