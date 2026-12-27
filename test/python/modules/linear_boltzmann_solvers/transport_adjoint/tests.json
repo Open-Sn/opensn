@@ -1544,7 +1544,7 @@
   },
   {
     "file": "adjoint_dsa_equivalence.py",
-    "comment": "With P1 scattering, WGDSA iterates of an adjoint problem equal those of the forward problem with transposed scattering, with lagged reflecting boundaries and broken cycles, so the adjoint diffusion coefficients use the transposed transport correction. The infinite medium converged with WGDSA and TGDSA is exact.",
+    "comment": "With P1 scattering, WGDSA iterates of an adjoint problem equal those of the forward problem with transposed scattering, with lagged reflecting boundaries and broken cycles, so the adjoint diffusion coefficients use the transposed transport correction. The infinite medium converged with WGDSA and TGDSA is exact, and TGDSA lowers the GMRES sweeps and the error of an unconverged Richardson solve.",
     "num_procs": 2,
     "checks": [
       {
@@ -1564,6 +1564,24 @@
         "key": "ADJ_DSA_INF_MEDIUM_REL_ERR=",
         "goldvalue": 0.0,
         "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ADJ_DSA_TGDSA_UNCONVERGED=",
+        "goldvalue": 0,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ADJ_DSA_TGDSA_GMRES_SWEEPS=",
+        "goldvalue": 25,
+        "abs_tol": 3
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ADJ_DSA_TGDSA_CLASSIC_ERR=",
+        "goldvalue": 0.006670525,
+        "abs_tol": 1e-06
       }
     ]
   },
@@ -1594,6 +1612,24 @@
         "key": "ADJ_DSA_INF_MEDIUM_REL_ERR=",
         "goldvalue": 0.0,
         "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ADJ_DSA_TGDSA_UNCONVERGED=",
+        "goldvalue": 0,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ADJ_DSA_TGDSA_GMRES_SWEEPS=",
+        "goldvalue": 25,
+        "abs_tol": 3
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ADJ_DSA_TGDSA_CLASSIC_ERR=",
+        "goldvalue": 0.006670525,
+        "abs_tol": 1e-06
       }
     ]
   },
