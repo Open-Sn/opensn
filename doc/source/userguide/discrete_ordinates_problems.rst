@@ -499,6 +499,9 @@ Practical recommendation:
 
 * ``AAH`` remains the default production choice and is the safer option for
   most users.
+* With WGDSA on several ranks, ``CBC`` can take fewer iterations than ``AAH``
+  when the cells are optically thin and scattering is strong. See
+  :ref:`groupsets_dsa_lagged_fluxes`.
 * Both ``AAH`` and ``CBC`` support time-dependent (transient) mode.
 * Both ``AAH`` and ``CBC`` are available for CPU curvilinear
   :py:class:`pyopensn.solver.DiscreteOrdinatesCurvilinearProblem` solves.

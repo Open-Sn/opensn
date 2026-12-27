@@ -714,6 +714,8 @@ The second layout is the one to prefer for large group structures. Keep its
 AGS tolerance consistent with the inner tolerances (see
 :ref:`iterative_ags_tolerance`).
 
+.. _groupsets_dsa_lagged_fluxes:
+
 DSA with lagged angular fluxes and time dependence
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -733,6 +735,26 @@ correction (the inward partial current on the face that reads it), which keeps
 it effective in optically thin problems with sweep cycles. TGDSA does not. On
 reflecting boundaries, WGDSA also corrects the lagged flux with a term
 proportional to that current (see :doc:`../theory/iterative`).
+
+These corrections reduce the error of the lagged fluxes but do not remove it. A
+graph partitioner such as ParMETIS, the default, usually produces subdomains
+that depend on each other in a cycle for some sweep directions. ``AAH`` orders
+whole subdomains, so it lags angular fluxes between them. When the cells are
+optically thin and scattering is strong, an inner solve with WGDSA can then take
+more iterations on several ranks than on one. The converged solution is the
+same. To avoid lagged fluxes between ranks, use one of these settings:
+
+* ``sweep_type="CBC"`` orders the cells instead of the subdomains. Between cells,
+  it lags angular fluxes only where the cells themselves form a cycle, which can
+  happen on distorted meshes. CBC does not support CSDA.
+* On an orthogonal mesh, a
+  :py:class:`pyopensn.mesh.KBAGraphPartitioner` with one cellset per rank gives
+  subdomains without cyclic dependencies, so ``AAH`` lags no angular flux
+  between ranks.
+
+The solver log reports the number of lagged angular fluxes of each groupset as
+``lagged_unknowns``. This number includes those of opposing reflecting
+boundaries.
 
 In time-dependent problems the diffusion operators include the time
 absorption :math:`1/(v\theta\Delta t)` of the transport operator and are rebuilt
