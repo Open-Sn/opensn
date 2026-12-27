@@ -655,8 +655,9 @@ protected:
   /**
    * Set the emission rate of each hull material from the volumetric sources.
    *
-   * Also sets the bounding sphere of the emitting cells and of their images across the
-   * reflecting planes, and the polar quadratures of the directions. Collective.
+   * Also sets the bounding box and the bounding sphere of the emitting cells and of their
+   * images across the reflecting planes, and the polar quadratures of the directions.
+   * Collective.
    *
    * \throw std::invalid_argument If a volumetric source names a block that is not a block of
    *        the mesh, or if the volumetric sources have zero strength in every group of every
@@ -697,13 +698,18 @@ protected:
    * Compute the angular quadrature at a point for the volumetric sources.
    *
    * The quadrature covers the whole sphere near or inside the bounding sphere of the sources,
-   * otherwise only the cone that holds it. Directions whose ray misses the bounding sphere are
-   * left out.
+   * otherwise only the cone that holds it. Directions whose ray misses the bounding box of the
+   * sources are left out: their flux is zero. The other rays end a little past the point where
+   * they leave the box, beyond which they meet no source, and no farther than the far side of
+   * the bounding sphere.
    *
    * \param point Point at which the flux is computed.
    * \param directions Out: directions of travel.
    * \param weights Out: quadrature weight of each direction.
-   * \param lengths Out: length of the ray to trace in each direction.
+   * \param lengths Out: length of the ray to trace in each direction, from the point to a
+   *        hundredth of the radius of the bounding sphere past the far side of the bounding box,
+   *        or to the far side of the bounding sphere if that is nearer, as it is close to a
+   *        corner of the box.
    */
   void VolumetricDirections(const Vector3& point,
                             std::vector<Vector3>& directions,
@@ -1048,6 +1054,9 @@ protected:
   Vector3 volumetric_source_center_;
   /// Radius of the bounding sphere of the emitting cells and of their images.
   double volumetric_source_radius_ = 0.0;
+  /// Lower and upper corners of the bounding box of the emitting cells and of their images.
+  Vector3 volumetric_source_box_lower_;
+  Vector3 volumetric_source_box_upper_;
   /// Polar and azimuthal numbers of directions near or inside the bounding sphere.
   std::array<unsigned int, 2> volumetric_near_directions_ = {32, 64};
   /// Polar and azimuthal numbers of directions far from the bounding sphere.
