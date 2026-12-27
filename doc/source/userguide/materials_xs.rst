@@ -613,18 +613,22 @@ sections are reloaded in place, the steady-state, transient, and k-eigenvalue
 solvers, the balance tables, and the CSDA charge-deposition field functions of
 the problem raise an error when the species of the groups, resolved again from
 the materials, differ from those the problem fixed; the error names the first
-group that changed and its old and new species, and when a material without
-particle types has fission data outside the neutron groups or a zeroth-moment
-transfer between groups of different species, which a new problem refuses too.
-They also raise when the materials no longer resolve to a map of species, for
-example because two materials now assign different species to a group; the error
-then reports the problem found in the materials. Every rank raises it when any
-rank fails. Re-initialize the problem, for example by setting its cross-section map
-again with :py:meth:`pyopensn.solver.LBSProblem.SetXSMap`. A reload that keeps
-the species of every group passes this check, which covers only the species. If
-the reload changes the number of groups, the delayed-neutron families, or the
-energy bounds of a CSDA material, create a new problem instead: the old one can
-give wrong results without an error.
+group that changed and its old and new species, or, in a solver when the ranks
+no longer agree, the species of a group on two ranks. They also raise one when
+a material without particle types has fission data outside the neutron groups
+or a zeroth-moment transfer between groups of different species, which a new
+problem refuses too, and when the materials no longer resolve to a map of
+species, for example because two materials now assign different species to a
+group. The error then reports the problem found in the materials. Every rank
+raises it when any rank fails. Re-initialize the problem, for example by
+setting its cross-section map again with
+:py:meth:`pyopensn.solver.LBSProblem.SetXSMap`. A reload that keeps the species
+of every group passes this check, which covers only the species. If the reload
+changes the number of groups, the delayed-neutron families, or the energy
+bounds of a CSDA material, create a new problem instead: the old one can give
+wrong results without an error. The same holds after any reload in a problem
+with an uncollided flux file, which must then be written again with the new
+cross sections.
 
 The section changes nothing else. The treatment of a file without the section
 is unchanged. The importer for CEPXS files differs only in the absorption of

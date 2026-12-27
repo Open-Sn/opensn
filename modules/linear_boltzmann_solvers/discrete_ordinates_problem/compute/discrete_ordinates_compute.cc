@@ -399,10 +399,6 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
             rate[from] += value;
     }
   }
-  // The materials are rank-local objects, so the libraries of some ranks only can have omitted
-  // groups. The reductions below need the same entries on every rank.
-  bool has_inactive_transfer = not inactive_transfer.empty();
-  mpi_comm.all_reduce(has_inactive_transfer, mpi::op::logical_or<bool>());
   double local_inactive_transfer = 0.0;
 
   // With particle types, the absorption of the balance counts a transfer into an omitted group of
@@ -800,6 +796,11 @@ ComputeBalanceTable(DiscreteOrdinatesProblem& do_problem,
       }
     }
   } // for cell
+
+  // The materials are rank-local objects, so the libraries of some ranks only can have omitted
+  // groups. The reductions below need the same entries on every rank.
+  bool has_inactive_transfer = not inactive_transfer.empty();
+  mpi_comm.all_reduce(has_inactive_transfer, mpi::op::logical_or<bool>());
 
   // Reduce net boundary current separately so large reflected partial currents cannot hide
   // smaller source, absorption, or non-reflecting boundary contributions.

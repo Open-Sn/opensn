@@ -82,11 +82,11 @@ inline constexpr std::string_view cut_error_notice = "... (message cut)";
 /**
  * Find the lowest rank of `comm` whose `local_error` is not empty. Returns that rank and its error
  * on every rank, or nullopt on every rank if no rank failed. Collective. The message is passed in
- * a fixed-size buffer and, on more than one rank, cut to max_collective_error_length bytes, which
- * then end in cut_error_notice, so no rank allocates memory until every rank has finished
- * communicating; `local_error` is a view, so passing a string literal allocates nothing either.
- * Building the returned message allocates, so a caller makes no MPI call after a failure is
- * returned.
+ * a fixed-size buffer and, on more than one rank, cut to at most max_collective_error_length bytes,
+ * which then end in cut_error_notice after a whole UTF-8 character, so no rank allocates memory
+ * until every rank has finished communicating; `local_error` is a view, so passing a string literal
+ * allocates nothing either. Building the returned message allocates. If that fails on one rank, a
+ * caller that makes further MPI calls after a failure is returned leaves the other ranks waiting.
  */
 inline std::optional<std::pair<int, std::string>>
 FindFirstRankError(const mpi::Communicator& comm, const std::string_view local_error)
@@ -106,9 +106,14 @@ FindFirstRankError(const mpi::Communicator& comm, const std::string_view local_e
     length = static_cast<int>(std::min(local_error.size(), buffer.size()));
     std::memcpy(buffer.data(), local_error.data(), static_cast<std::size_t>(length));
     if (local_error.size() > buffer.size())
-      std::copy(cut_error_notice.begin(),
-                cut_error_notice.end(),
-                buffer.end() - static_cast<std::ptrdiff_t>(cut_error_notice.size()));
+    {
+      // Bytes 10xxxxxx continue a UTF-8 character, which Python could not decode in part.
+      auto cut = buffer.size() - cut_error_notice.size();
+      while (cut > 0 and (static_cast<unsigned char>(buffer[cut]) & 0xC0U) == 0x80U)
+        --cut;
+      std::memcpy(&buffer[cut], cut_error_notice.data(), cut_error_notice.size());
+      length = static_cast<int>(cut + cut_error_notice.size());
+    }
   }
   comm.broadcast(length, failure_rank);
   if (length > 0)
