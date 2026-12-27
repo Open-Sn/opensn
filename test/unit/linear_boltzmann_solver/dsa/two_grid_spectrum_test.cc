@@ -135,6 +135,41 @@ TEST(TwoGridSpectrumTest, MultiplyingReceiver)
   ExpectSpectrum(info.spectrum, {1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0});
 }
 
+// A conservative material has a collapsed absorption of zero up to roundoff, which does not count
+// as negative. A production that exceeds the absorption by 1e-10 of the total cross section does.
+TEST(TwoGridSpectrumTest, NegativeAbsorption)
+{
+  constexpr std::size_t n = 6;
+  bool negative_roundoff = false;
+  for (int k = 0; k < 20; ++k)
+  {
+    std::vector<double> sigma_t(n);
+    std::vector<std::vector<double>> transfer(n, std::vector<double>(n));
+    for (std::size_t from = 0; from < n; ++from)
+      for (std::size_t to = 0; to < n; ++to)
+      {
+        transfer[to][from] = 0.1 + 0.1 * static_cast<double>((7 * from + 3 * to + k * to) % 9);
+        sigma_t[from] += transfer[to][from];
+      }
+    const auto collapse = [&]
+    {
+      const auto xs = MakeXS(sigma_t, transfer);
+      return MakeTwoGridCollapsedInfo(
+        xs, xs.GetDiffusionCoefficient(false), EnergyCollapseScheme::JFULL, 0, n - 1);
+    };
+    const auto conservative = collapse();
+    EXPECT_NEAR(conservative.collapsed_sig_a, 0.0, 1.0e-13);
+    EXPECT_FALSE(conservative.negative_sig_a);
+    negative_roundoff = negative_roundoff or conservative.collapsed_sig_a < 0.0;
+
+    for (std::size_t from = 0; from < n; ++from)
+      transfer[(from + 1) % n][from] += 1.0e-10 * sigma_t[from];
+    EXPECT_TRUE(collapse().negative_sig_a);
+  }
+  // Otherwise, the test does not cover roundoff.
+  EXPECT_TRUE(negative_roundoff);
+}
+
 // Groups outside the reach of every cycle have exactly zero weight. Even
 // weak input from the cycle must survive, including through a chain of groups. A chain that only
 // feeds the cycle, as in the transposed matrix, has no weight.

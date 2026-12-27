@@ -141,6 +141,8 @@ MakeTwoGridCollapsedInfo(const MultiGroupXS& xs,
 
   double collapsed_D = 0.0;
   double collapsed_sig_a = 0.0;
+  // Sum of the magnitudes of the terms of collapsed_sig_a
+  double sig_a_magnitude = 0.0;
   std::vector<double> block_spectrum(n, 1.0);
 
   // Perform power iteration. Without group-to-group scattering within the groupset there is no
@@ -320,9 +322,13 @@ MakeTwoGridCollapsedInfo(const MultiGroupXS& xs,
     collapsed_D += diffusion_coeff[g] * block_spectrum[g];
 
     collapsed_sig_a += sigma_t[g] * block_spectrum[g];
+    sig_a_magnitude += std::fabs(sigma_t[g]) * block_spectrum[g];
 
     for (unsigned int gp = 0; gp < n; ++gp)
+    {
       collapsed_sig_a -= S(g, gp) * block_spectrum[gp];
+      sig_a_magnitude += std::fabs(S(g, gp)) * block_spectrum[gp];
+    }
   }
 
   // The spectrum is indexed by global group and is zero outside the groupset.
@@ -340,6 +346,11 @@ MakeTwoGridCollapsedInfo(const MultiGroupXS& xs,
   TwoGridCollapsedInfo tgci{};
   tgci.collapsed_D = collapsed_D;
   tgci.collapsed_sig_a = collapsed_sig_a;
+  // The error of a sum of n^2 + n products is at most about (n^2 + n) eps / 2 times the sum of
+  // their magnitudes.
+  tgci.negative_sig_a =
+    collapsed_sig_a <
+    -(n + 1.0) * (n + 1.0) * std::numeric_limits<double>::epsilon() * sig_a_magnitude;
   tgci.spectrum = spectrum;
   return tgci;
 }

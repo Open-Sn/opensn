@@ -34,6 +34,7 @@ TGDSA::Init(DiscreteOrdinatesProblem& do_problem, LBSGroupset& groupset)
 
     // Make TwoGridInfo
     groupset.tg_acceleration_info_.map_mat_id_2_tginfo.clear();
+    groupset.tg_acceleration_info_.has_negative_sig_a = false;
     for (const auto& mat_id_xs_pair : block_id_to_xs_map)
     {
       const auto& mat_id = mat_id_xs_pair.first;
@@ -55,6 +56,8 @@ TGDSA::Init(DiscreteOrdinatesProblem& do_problem, LBSGroupset& groupset)
                                  groupset.last_group,
                                  do_problem.GetDSATimeAbsorptionScale());
 
+      if (tginfo.negative_sig_a)
+        groupset.tg_acceleration_info_.has_negative_sig_a = true;
       groupset.tg_acceleration_info_.map_mat_id_2_tginfo.insert(
         std::make_pair(mat_id, std::move(tginfo)));
     }
