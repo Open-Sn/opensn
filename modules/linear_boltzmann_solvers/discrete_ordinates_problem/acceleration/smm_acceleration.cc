@@ -17,8 +17,12 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/smm_acceleration.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/solvers/pi_keigen_solver.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/iterative_methods/iteration_logging.h"
+#include <algorithm>
 #include <cmath>
+#include <numeric>
 #include <sstream>
+#include <stdexcept>
+#include <string>
 
 namespace opensn
 {
@@ -52,7 +56,8 @@ SMMAcceleration::SMMAcceleration(const InputParameters& params)
     pi_max_its_(params.GetParamValue<int>("pi_max_its")),
     pi_k_tol_(params.GetParamValue<double>("pi_k_tol")),
     psi_new_local_(do_problem_.GetPsiNewLocal()),
-    dimension_(0)
+    dimension_(0),
+    num_sym_components_(0)
 {
 }
 
@@ -105,8 +110,10 @@ SMMAcceleration::Initialize()
 
   // Specialized SMM data
   dimension_ = do_problem_.GetGrid()->GetDimension();
+  num_sym_components_ = dimension_ * (dimension_ + 1) / 2;
   ComputeAuxiliaryUnitCellMatrices();
   ComputeBoundaryFactors();
+  betas_.assign(bndry_nodes_.size() * num_groups, 0.0);
 
   // Create PWLC structure, if needed
   if (sdm_ == "pwlc")
@@ -116,9 +123,10 @@ SMMAcceleration::Initialize()
   }
 
   // Create tensor structure. Reset first: Initialize() runs again after the problem is rebuilt.
+  // The closure tensors are symmetric, so only the components (k, l) with k <= l are stored.
   tensor_uk_man_.Clear();
   for (unsigned int g = 0; g < num_groups; ++g)
-    tensor_uk_man_.AddUnknown(UnknownType::VECTOR_N, dimension_ * dimension_);
+    tensor_uk_man_.AddUnknown(UnknownType::VECTOR_N, num_sym_components_);
 
   const auto local_size = sdm.GetNumLocalDOFs(tensor_uk_man_);
   const auto global_size = sdm.GetNumGlobalDOFs(tensor_uk_man_);
@@ -304,19 +312,34 @@ SMMAcceleration::ComputeAuxiliaryUnitCellMatrices()
     const auto num_cell_nodes = cell_mapping.GetNumNodes();
     const auto qp_data = cell_mapping.MakeVolumetricFiniteElementData();
 
-    NDArray<double, 4> K(
-      std::array<size_t, 4>({num_cell_nodes, num_cell_nodes, dimension_, dimension_}), 0.);
+    // The stiffness of the off-diagonal component (k, l), k < l, is the sum of the (k, l) and
+    // (l, k) integrals. They differ, so one of them alone does not give the contraction with a
+    // symmetric tensor.
+    NDArray<double, 3> K(
+      std::array<size_t, 3>({num_cell_nodes, num_cell_nodes, num_sym_components_}), 0.);
     for (size_t i = 0; i < num_cell_nodes; ++i)
       for (size_t j = 0; j < num_cell_nodes; ++j)
       {
+        size_t s = 0;
         for (size_t k = 0; k < dimension_; ++k)
-          for (size_t l = 0; l < dimension_; ++l)
+        {
+          const auto dim_idx_k = dimension_ > 1 ? k : 2;
+          for (size_t l = k; l < dimension_; ++l, ++s)
+          {
+            const auto dim_idx_l = dimension_ > 1 ? l : 2;
             for (const auto& qp : qp_data.GetQuadraturePointIndices())
-              K(i, j, k, l) += (*swf)(qp_data.QPointXYZ(qp)) *
-                               qp_data.ShapeGrad(i, qp)[dimension_ > 1 ? k : 2] *
-                               qp_data.ShapeGrad(j, qp)[dimension_ > 1 ? l : 2] * qp_data.JxW(qp);
+            {
+              const auto& grad_i = qp_data.ShapeGrad(i, qp);
+              const auto& grad_j = qp_data.ShapeGrad(j, qp);
+              const double weight = (*swf)(qp_data.QPointXYZ(qp));
+              K(i, j, s) += weight * grad_i[dim_idx_k] * grad_j[dim_idx_l] * qp_data.JxW(qp);
+              if (l != k)
+                K(i, j, s) += weight * grad_i[dim_idx_l] * grad_j[dim_idx_k] * qp_data.JxW(qp);
+            }
+          }
+        }
       }
-    K_tensor_matrices_[cell->local_id] = K;
+    K_tensor_matrices_[cell->local_id] = std::move(K);
   }
 
   opensn::mpi_comm.barrier();
@@ -331,8 +354,38 @@ SMMAcceleration::ComputeBoundaryFactors()
   const auto& pwld = do_problem_.GetSpatialDiscretization();
   const auto num_groupsets = do_problem_.GetNumGroupsets();
 
+  // Collect the nodes on boundary faces. A node on several boundary faces is listed once.
+  size_t num_bndry_face_nodes = 0;
+  for (const auto& cell : grid->GetLocalCells())
+  {
+    const auto& cell_mapping = pwld.GetCellMapping(*cell);
+    for (size_t f = 0; f < cell->faces.size(); ++f)
+      if (not cell->faces[f].has_neighbor)
+        num_bndry_face_nodes += cell_mapping.GetNumFaceNodes(f);
+  }
+
+  bndry_nodes_.clear();
+  bndry_nodes_.reserve(num_bndry_face_nodes);
+  for (const auto& cell : grid->GetLocalCells())
+  {
+    const auto& cell_mapping = pwld.GetCellMapping(*cell);
+    for (size_t f = 0; f < cell->faces.size(); ++f)
+    {
+      if (cell->faces[f].has_neighbor)
+        continue;
+      const auto num_face_nodes = cell_mapping.GetNumFaceNodes(f);
+      for (size_t fi = 0; fi < num_face_nodes; ++fi)
+        bndry_nodes_.push_back(pwld.MapDOFLocal(*cell, cell_mapping.MapFaceNode(f, fi)));
+    }
+  }
+  std::sort(bndry_nodes_.begin(), bndry_nodes_.end());
+  bndry_nodes_.erase(std::unique(bndry_nodes_.begin(), bndry_nodes_.end()), bndry_nodes_.end());
+  bndry_nodes_.shrink_to_fit();
+
+  bndry_factors_.assign(bndry_nodes_.size() * num_groupsets, 0.0);
+
   // Loop over groupsets
-  int gs = 0;
+  size_t gs = 0;
   for (const auto& groupset : do_problem_.GetGroupsets())
   {
     const auto& quad = groupset.quadrature;
@@ -340,36 +393,54 @@ SMMAcceleration::ComputeBoundaryFactors()
     const auto& weights = quad->GetWeights();
     const auto wt_sum = std::accumulate(weights.begin(), weights.end(), 0.0);
 
-    // Loop over cells
+    // Loop over the cells with a boundary face
     for (const auto& cell : grid->GetLocalCells())
     {
+      if (std::all_of(cell->faces.begin(),
+                      cell->faces.end(),
+                      [](const auto& face) { return face.has_neighbor; }))
+        continue;
+
       const auto& cell_mapping = pwld.GetCellMapping(*cell);
 
-      // Loop over faces
-      int f = 0;
-      for (const auto& face : cell->faces)
+      // Loop over all faces, in order. A node is on several faces of its cell, and it keeps the
+      // factor of the last of them, so the interior faces are visited as well.
+      for (size_t f = 0; f < cell->faces.size(); ++f)
       {
+        const auto& face = cell->faces[f];
+
+        // Compute the diffusion boundary factor, or the quadrature integral of
+        // |\Omega \cdot \hat{n}| divided by the sum of the quadrature weights.
+        double val = 0.0;
+        for (size_t d = 0; d < num_gs_dirs; ++d)
+          val += quad->GetWeight(d) * std::fabs(quad->GetOmega(d).Dot(face.normal));
+        const double factor = val / wt_sum;
+
         const auto num_face_nodes = cell_mapping.GetNumFaceNodes(f);
         for (size_t fi = 0; fi < num_face_nodes; ++fi)
         {
-          const auto i = cell_mapping.MapFaceNode(f, fi);
-          const auto imap = pwld.MapDOFLocal(*cell, i);
-
-          if (bndry_factors_.count(imap) == 0)
-            bndry_factors_[imap].resize(num_groupsets, 0.0);
-
-          // Compute the diffusion boundary factor, or the quadrature integral of
-          // |\Omega \cdot \hat{n}| divided by the sum of the quadrature weights.
-          double val = 0.0;
-          for (size_t d = 0; d < num_gs_dirs; ++d)
-            val += quad->GetWeight(d) * std::fabs(quad->GetOmega(d).Dot(face.normal));
-          bndry_factors_[imap][gs] = val / wt_sum;
+          const auto node = pwld.MapDOFLocal(*cell, cell_mapping.MapFaceNode(f, fi));
+          const auto it = std::lower_bound(bndry_nodes_.begin(), bndry_nodes_.end(), node);
+          if (it != bndry_nodes_.end() and *it == node)
+          {
+            const auto bndry_node = static_cast<size_t>(it - bndry_nodes_.begin());
+            bndry_factors_[bndry_node * num_groupsets + gs] = factor;
+          }
         }
-        ++f;
       } // for face
     } // for cell
     ++gs;
   } // for groupset
+}
+
+size_t
+SMMAcceleration::BoundaryNodeIndex(const uint64_t node) const
+{
+  const auto it = std::lower_bound(bndry_nodes_.begin(), bndry_nodes_.end(), node);
+  if (it == bndry_nodes_.end() or *it != node)
+    throw std::logic_error(GetName() + ": local node " + std::to_string(node) +
+                           " is not on a boundary face.");
+  return static_cast<size_t>(it - bndry_nodes_.begin());
 }
 
 void
@@ -383,11 +454,15 @@ SMMAcceleration::AssembleDiffusionBCs() const
   const auto& diff_uk_man = diffusion_solver_->GetUnknownStructure();
 
   const auto num_gs_groups = front_gs_.GetNumGroups();
+  const auto num_groupsets = do_problem_.GetNumGroupsets();
+
+  // The entries of one face, which are added to the matrix before the next face is visited
+  std::vector<PetscInt> rows;
+  std::vector<PetscInt> cols;
+  std::vector<double> vals;
+  std::vector<double> face_factors;
 
   // Loop over cells
-  std::vector<int64_t> rows;
-  std::vector<int64_t> cols;
-  std::vector<double> vals;
   for (const auto& cell : grid->GetLocalCells())
   {
     const auto& cell_mapping = pwld.GetCellMapping(*cell);
@@ -412,6 +487,18 @@ SMMAcceleration::AssembleDiffusionBCs() const
           const auto& face_M = fe_values.intS_shapeI_shapeJ[f];
 
           const auto num_face_nodes = cell_mapping.GetNumFaceNodes(f);
+
+          // Boundary factors of the face nodes, for the first groupset
+          face_factors.resize(num_face_nodes);
+          for (size_t fj = 0; fj < num_face_nodes; ++fj)
+          {
+            const auto node = pwld.MapDOFLocal(*cell, cell_mapping.MapFaceNode(f, fj));
+            face_factors[fj] = bndry_factors_[BoundaryNodeIndex(node) * num_groupsets];
+          }
+
+          rows.clear();
+          cols.clear();
+          vals.clear();
           for (size_t fi = 0; fi < num_face_nodes; ++fi)
           {
             const auto i = cell_mapping.MapFaceNode(f, fi);
@@ -421,7 +508,7 @@ SMMAcceleration::AssembleDiffusionBCs() const
             {
               const auto j = cell_mapping.MapFaceNode(f, fj);
               const auto jmap = diff_sd.MapDOF(*cell, j, diff_uk_man, 0, 0);
-              const auto bfac = bndry_factors_.at(pwld.MapDOFLocal(*cell, j))[0];
+              const auto bfac = face_factors[fj];
 
               for (unsigned int gsg = 0; gsg < num_gs_groups; ++gsg)
               {
@@ -434,13 +521,16 @@ SMMAcceleration::AssembleDiffusionBCs() const
               }
             } // for face node fj
           } // for face node fi
+
+          // Add the contributions of this face to the diffusion solver matrix
+          diffusion_solver_->AddToMatrix(rows, cols, vals);
         } // if Robin boundary
       } // if boundary face
     } // for face
   } // for cell
 
-  // Add the contributions to the diffusion solver matrix
-  diffusion_solver_->AddToMatrix(rows, cols, vals);
+  // Collective, so every rank flushes once, whether or not it has a vacuum face
+  diffusion_solver_->FlushMatrixAssembly();
 }
 
 void
@@ -449,10 +539,13 @@ SMMAcceleration::ComputeClosures(const PsiLocalStorage& psi)
   const auto& grid = do_problem_.GetGrid();
   const auto& pwld = do_problem_.GetSpatialDiscretization();
   const auto& transport_views = do_problem_.GetCellTransportViews();
+  const auto num_groups = do_problem_.GetNumGroups();
+  const auto num_groupsets = do_problem_.GetNumGroupsets();
 
-  // Create a local tensor vector, set it to zero
-  auto local_tensors = tensors_->MakeLocalVector();
-  local_tensors.assign(local_tensors.size(), 0.0);
+  // Set the local tensors to zero. They are accumulated in place, and the ghost entries are
+  // overwritten when they are communicated below.
+  double* local_tensors = tensors_->GetData();
+  std::fill_n(local_tensors, tensors_->GetLocalSize(), 0.0);
 
   // Loop over groupsets
   int gs = 0;
@@ -493,15 +586,18 @@ SMMAcceleration::ComputeClosures(const PsiLocalStorage& psi)
                                             gsg,
                                             static_cast<std::uint32_t>(i));
 
+            // Symmetric components (k, l), k <= l, row by row. The first of each row is the
+            // diagonal one.
+            size_t s = 0;
             for (size_t k = 0; k < dimension_; ++k)
             {
               const auto dim_idx_k = dimension_ > 1 ? k : 2;
-              T[k * dimension_ + k] -= coeff / 3.0;
+              T[s] -= coeff / 3.0;
 
-              for (size_t l = 0; l < dimension_; ++l)
+              for (size_t l = k; l < dimension_; ++l, ++s)
               {
                 const auto dim_idx_l = dimension_ > 1 ? l : 2;
-                T[k * dimension_ + l] += coeff * omega[dim_idx_k] * omega[dim_idx_l];
+                T[s] += coeff * omega[dim_idx_k] * omega[dim_idx_l];
               }
             }
           } // for direction d
@@ -518,12 +614,12 @@ SMMAcceleration::ComputeClosures(const PsiLocalStorage& psi)
           for (size_t fi = 0; fi < num_face_nodes; ++fi)
           {
             const auto i = cell_mapping.MapFaceNode(f, fi);
-            const auto imap = pwld.MapDOFLocal(*cell, i);
-            const auto bfac = bndry_factors_[imap][gs];
+            const auto bndry_node = BoundaryNodeIndex(pwld.MapDOFLocal(*cell, i));
+            const auto bfac = bndry_factors_[bndry_node * num_groupsets + gs];
 
             // Reset boundary closures
-            betas_[imap].assign(do_problem_.GetNumGroups(), 0.0);
-            auto& beta = betas_[imap];
+            double* beta = &betas_[bndry_node * num_groups];
+            std::fill_n(beta, num_groups, 0.0);
 
             // Compute the boundary closure
             for (unsigned int gsg = 0; gsg < num_gs_groups; ++gsg)
@@ -553,9 +649,7 @@ SMMAcceleration::ComputeClosures(const PsiLocalStorage& psi)
     ++gs;
   } // for groupset
 
-  // Set the ghosted tensor vector with the local tensors, then
-  // communicate the ghosts
-  tensors_->Set(local_tensors);
+  // Communicate the ghosts
   tensors_->CommunicateGhostEntries();
 }
 
@@ -572,8 +666,13 @@ SMMAcceleration::ComputeSourceCorrection() const
 
   const auto first_grp = front_gs_.first_group;
   const auto num_gs_groups = front_gs_.GetNumGroups();
+  const auto num_groups = do_problem_.GetNumGroups();
 
-  auto tensors = tensors_->MakeGhostedLocalVector();
+  // Local tensors followed by the ghost tensors, which MapGhostToLocal indexes
+  const double* tensors = std::as_const(*tensors_).GetData();
+
+  // Positions of the nodes of a boundary face in the boundary closure storage
+  std::vector<size_t> face_bndry_nodes;
 
   // Create the output vector
   ParallelSTLVector output(
@@ -601,9 +700,10 @@ SMMAcceleration::ComputeSourceCorrection() const
 
       // Compute the volumetric correction term to the diffusion source
       // for this diffusion DoF. Unlike in many other areas of the codebase,
-      // these tensors are (dim x dim) instead of (3 x 3) so no special
-      // treatment is needed for the 1D case when only the z-component is
-      // present. The term is given by:
+      // these tensors have the components of the grid dimension instead of
+      // (3 x 3), stored as the dim (dim + 1) / 2 components of a symmetric
+      // tensor, so no special treatment is needed for the 1D case when only
+      // the z-component is present. The term is given by:
       // grad bi dot div(bj Tj) / sigma_tr
 
       for (size_t i = 0; i < num_cell_nodes; ++i)
@@ -620,10 +720,10 @@ SMMAcceleration::ComputeSourceCorrection() const
 
           // This adds the rank-2 tensor contraction (double dot product)
           // of the closure tensor and the tensor stiffness matrix for nodes
-          // i and j.
-          for (size_t k = 0; k < dimension_; ++k)
-            for (size_t l = 0; l < dimension_; ++l)
-              val += T[k * dimension_ + l] * K(i, j, k, l);
+          // i and j. The stiffness of an off-diagonal component is the sum
+          // of its two transposed entries.
+          for (size_t s = 0; s < num_sym_components_; ++s)
+            val += T[s] * K(i, j, s);
         } // for node j
 
         output.SetValue(imap, -val / sig_tr, VecOpType::ADD_VALUE);
@@ -684,14 +784,20 @@ SMMAcceleration::ComputeSourceCorrection() const
               const double* Tm = &tensors[jmmap];
               const double* Tp = &tensors[jpmap];
 
+              // sum_kl dT_kl n_l G_k with dT symmetric: an off-diagonal component
+              // multiplies n_l G_k + n_k G_l.
+              const auto& G = face_G(jm, i);
+              size_t s = 0;
               for (size_t k = 0; k < dimension_; ++k)
               {
                 const auto dim_idx_k = dimension_ > 1 ? k : 2;
-                for (size_t l = 0; l < dimension_; ++l)
+                for (size_t l = k; l < dimension_; ++l, ++s)
                 {
                   const auto dim_idx_l = dimension_ > 1 ? l : 2;
-                  const auto dT = Tm[k * dimension_ + l] - Tp[k * dimension_ + l];
-                  val += dT * normal[dim_idx_l] * face_G(jm, i)[dim_idx_k];
+                  const auto dT = Tm[s] - Tp[s];
+                  val += dT * normal[dim_idx_l] * G[dim_idx_k];
+                  if (l != k)
+                    val += dT * normal[dim_idx_k] * G[dim_idx_l];
                 }
               }
             } // for face node fj
@@ -727,13 +833,19 @@ SMMAcceleration::ComputeSourceCorrection() const
                 const auto jmap = pwld.MapDOFLocal(*cell, j, tensor_uk_man_, g, 0);
                 const double* Tm = &tensors[jmap];
 
+                // sum_kl T_kl G_l n_k with T symmetric: an off-diagonal component
+                // multiplies G_l n_k + G_k n_l.
+                const auto& G = face_G(im, j);
+                size_t s = 0;
                 for (size_t k = 0; k < dimension_; ++k)
                 {
                   const auto dim_idx_k = dimension_ > 1 ? k : 2;
-                  for (size_t l = 0; l < dimension_; ++l)
+                  for (size_t l = k; l < dimension_; ++l, ++s)
                   {
                     const auto dim_idx_l = dimension_ > 1 ? l : 2;
-                    val += Tm[k * dimension_ + l] * face_G(im, j)[dim_idx_l] * normal[dim_idx_k];
+                    val += Tm[s] * G[dim_idx_l] * normal[dim_idx_k];
+                    if (l != k)
+                      val += Tm[s] * G[dim_idx_k] * normal[dim_idx_l];
                   }
                 }
               } // for node j
@@ -764,6 +876,12 @@ SMMAcceleration::ComputeSourceCorrection() const
             continue;
 
           const auto& face_M = fe_values.intS_shapeI_shapeJ[f];
+
+          face_bndry_nodes.resize(num_face_nodes);
+          for (size_t fj = 0; fj < num_face_nodes; ++fj)
+            face_bndry_nodes[fj] =
+              BoundaryNodeIndex(pwld.MapDOFLocal(*cell, cell_mapping.MapFaceNode(f, fj)));
+
           for (unsigned int gsg = 0; gsg < num_gs_groups; ++gsg)
           {
             const auto g = first_grp + gsg;
@@ -776,8 +894,7 @@ SMMAcceleration::ComputeSourceCorrection() const
               for (size_t fj = 0; fj < num_face_nodes; ++fj)
               {
                 const auto j = cell_mapping.MapFaceNode(f, fj);
-                const auto jmap = pwld.MapDOFLocal(*cell, j);
-                val += betas_.at(jmap)[g] * face_M(i, j);
+                val += betas_[face_bndry_nodes[fj] * num_groups + g] * face_M(i, j);
               } // for face node fj
 
               output.SetValue(imap, -val, VecOpType::ADD_VALUE);
