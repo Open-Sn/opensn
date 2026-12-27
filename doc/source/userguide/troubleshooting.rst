@@ -101,6 +101,9 @@ structure. If a problem behaves strangely in parallel:
 - confirm the mesh partitions are what you expect
 - use ``AAH`` sweep type unless there is a specific reason to use ``CBC``
 - use only ``single`` angle aggregation on unstructured meshes
+- if a groupset with WGDSA takes more iterations on several ranks than on one,
+  compare ``lagged_unknowns`` in the two logs and see
+  :ref:`groupsets_dsa_lagged_fluxes`
 
 .. note::
 
