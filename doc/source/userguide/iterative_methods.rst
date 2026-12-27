@@ -1205,12 +1205,14 @@ groups of the groupset, and adds the solution times the spectrum to the scalar
 flux of each group. It acts after WGDSA when both are enabled. TGDSA requires a
 groupset with at least two groups and is not supported with CSDA.
 
-In adjoint mode, TGDSA uses the transpose of the forward correction (see
-:ref:`theory_two_grid`). The Richardson methods then usually need about as many
-sweeps as for the forward problem, but they can need more, and they can fail to
-converge, above all with TGDSA alone and fission close to critical. Use TGDSA
-together with WGDSA in adjoint problems. ``petsc_gmres`` or ``petsc_fgmres`` is
-the robust choice.
+In adjoint mode, TGDSA uses the transpose of the forward map from the residuals
+of the groups to their corrections (see :ref:`theory_two_grid`). The Richardson
+methods then usually need about as many sweeps as for the forward problem, but
+they can need more, and they can fail to converge, above all with TGDSA alone
+and fission close to critical. Use TGDSA together with WGDSA in adjoint
+problems. ``petsc_fgmres`` is the robust choice.
+With ``petsc_gmres`` and an iterative diffusion solve, the DSA tolerances must
+be tight enough (see ``petsc_fgmres`` above).
 
 TGDSA controls:
 
