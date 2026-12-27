@@ -688,31 +688,37 @@ energy shapes, such as the :math:`-\rho` mode above, contribute to the
 right-hand side and can change through the correction, but they are not
 specifically removed.
 
-A problem in adjoint mode uses the transpose of this correction. :math:`\xi`
-and :math:`\langle \sigma_a \rangle` are those of the forward transfer matrix, and
-:math:`\langle D \rangle` is collapsed with the same :math:`\xi`. The residual is
-weighted with :math:`\xi`, and every group of the groupset receives the same
-correction:
+A problem in adjoint mode uses the transpose of this correction. The diffusion
+operator and :math:`\xi` are those of the forward problem, the residual is
+weighted with :math:`\xi`, and every group receives the same correction:
 
 .. math:: -\nabla \cdot \langle D \rangle \nabla \theta + \langle \sigma_a \rangle \theta
           = \sum_g \xi_g \left[ B^T \left( \phi^{\dagger(\text{th}+1/2)}
           - \phi^{\dagger(\text{th})} \right) \right]_g \,, \qquad
           \phi^{\dagger(\text{th}+1)}_g = \phi^{\dagger(\text{th}+1/2)}_g + \theta \,.
 
-Let :math:`J` map an isotropic source to the scalar flux of the converged
-within-group transport solves, and let :math:`K` be the diffusion operator of
-:math:`\theta`. The iteration matrices of the forward and the adjoint problem are
+Let :math:`J` map the source moments to the flux moments of converged
+within-group transport solves, including the lagged angular fluxes, and let
+:math:`K` be the diffusion operator. The iteration matrices of the forward and
+the adjoint problem are then
 
 .. math:: I - (I + \xi K^{-1} 1^T B)(I - J B) \,, \qquad
-          I - (I + 1 K^{-1} \xi^T B^T)(I - J B^T) \,.
+          I - (I + 1 K^{-1} \xi^T B^T)(I - J B^T) \,,
 
-:math:`J` and :math:`K` are symmetric, so the two matrices have the same nonzero
-eigenvalues for any arrangement of materials. This equality holds only with
-converged within-group scattering, isotropic scattering, and no fission in the
-groupset. With one sweep per iteration, with P1 scattering data, or with fission,
-the adjoint iteration usually converges about as fast as the forward one, but it
-can be slower, and it can fail to converge where the forward iteration converges.
-Fission is not part of the residual of TGDSA in either mode.
+where :math:`B` acts on all scattering moments and the correction acts only on
+the scalar flux. They have the same eigenvalues for any arrangement of materials
+and any scattering order if the diffusion problem is solved exactly, the
+groupset has no fission, and the quadrature contains every direction with its
+opposite at equal weight and uses the standard moment operators. :math:`K` is
+then symmetric, and :math:`J` is symmetric up to the sign :math:`(-1)^\ell` of
+the moments of degree :math:`\ell`, which commutes with :math:`B` and with the
+correction.
+
+An iteration of OpenSn makes one sweep, followed by WGDSA and then TGDSA, so it
+is not this ideal iteration. In test problems, adjoint and forward sweep counts
+were usually close, but the adjoint iteration can be slower, and it can fail to
+converge where the forward iteration converges. The residual of TGDSA contains no
+fission in either mode.
 
 With a stationary inner iteration (``classic_richardson`` or
 ``petsc_richardson``), such a mode decays only at the rate set by its own

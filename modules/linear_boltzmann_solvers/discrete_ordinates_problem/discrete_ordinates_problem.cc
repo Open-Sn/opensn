@@ -1604,12 +1604,18 @@ DiscreteOrdinatesProblem::ComputeDSATimeAbsorptionScale() const
 std::vector<double>
 DiscreteOrdinatesProblem::GetDSADiffusionCoefficient(const MultiGroupXS& xs) const
 {
-  auto diffusion_coeff = xs.GetDiffusionCoefficient(options_.adjoint);
+  return GetDSADiffusionCoefficient(xs, options_.adjoint);
+}
+
+std::vector<double>
+DiscreteOrdinatesProblem::GetDSADiffusionCoefficient(const MultiGroupXS& xs, bool adjoint) const
+{
+  auto diffusion_coeff = xs.GetDiffusionCoefficient(adjoint);
   const auto it = dsa_void_length_.find(&xs);
   if (it == dsa_void_length_.end())
     return diffusion_coeff;
   // The void groups are taken from the current cross sections, which can change in place.
-  const auto& sigma_tr = xs.GetSigmaTransport(options_.adjoint);
+  const auto& sigma_tr = xs.GetSigmaTransport(adjoint);
   for (size_t g = 0; g < diffusion_coeff.size(); ++g)
     if (std::fabs(sigma_tr[g]) < options_.dsa_void_sigma_tr)
       diffusion_coeff[g] = it->second;
@@ -1634,11 +1640,13 @@ DiscreteOrdinatesProblem::BuildDSAVoidDiffusionCoefficients()
 
   const size_t num_materials = materials.size();
   const double sigma_tr_min = options_.dsa_void_sigma_tr;
+  // TGDSA uses the forward coefficient in adjoint mode too, so a group void in either mode counts.
   std::vector<char> has_void_group(num_materials, 0);
   for (size_t m = 0; m < num_materials; ++m)
-    for (const double sigma_tr : materials[m]->GetSigmaTransport(options_.adjoint))
-      if (std::fabs(sigma_tr) < sigma_tr_min)
-        has_void_group[m] = 1;
+    for (const bool adjoint : {false, options_.adjoint})
+      for (const double sigma_tr : materials[m]->GetSigmaTransport(adjoint))
+        if (std::fabs(sigma_tr) < sigma_tr_min)
+          has_void_group[m] = 1;
   // Every rank has the same materials, so every rank returns here or none does.
   if (std::none_of(has_void_group.begin(), has_void_group.end(), [](char v) { return v != 0; }))
     return;

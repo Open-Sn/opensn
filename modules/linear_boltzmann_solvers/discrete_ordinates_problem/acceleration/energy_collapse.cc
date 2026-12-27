@@ -58,8 +58,7 @@ MakeTwoGridCollapsedInfo(const MultiGroupXS& xs,
                          EnergyCollapseScheme scheme,
                          const unsigned int first_group,
                          const unsigned int last_group,
-                         const double time_absorption_scale,
-                         const bool adjoint)
+                         const double time_absorption_scale)
 {
   const std::string fname = "Two-grid energy collapse";
 
@@ -103,10 +102,10 @@ MakeTwoGridCollapsedInfo(const MultiGroupXS& xs,
   }
 
   // Make a Dense matrix from sparse transfer matrix
-  if (xs.GetTransferMatrices(adjoint).empty())
+  if (xs.GetTransferMatrices(false).empty())
     throw std::logic_error(fname + ": list of scattering matrices empty.");
 
-  const auto& isotropic_transfer_matrix = xs.GetTransferMatrix(0, adjoint);
+  const auto& isotropic_transfer_matrix = xs.GetTransferMatrix(0, false);
 
   DenseMatrix<double> S(n, n, 0.0);
   for (unsigned int i = 0; i < n; ++i)
@@ -304,8 +303,8 @@ MakeTwoGridCollapsedInfo(const MultiGroupXS& xs,
   {
     if (undefined_row < n)
       log.Log0Warning()
-        << fname << ": cannot form a nonnegative Jacobi iteration for "
-        << (adjoint ? "adjoint " : "") << "group " << first_group + undefined_row
+        << fname << ": cannot form a nonnegative Jacobi iteration for group "
+        << first_group + undefined_row
         << " with a nonpositive diagonal and nonzero incoming transfer. Using a flat "
            "two-grid spectrum.";
     else

@@ -107,6 +107,9 @@ public:
    */
   std::vector<double> GetDSADiffusionCoefficient(const MultiGroupXS& xs) const;
 
+  /// Returns the same for the given mode. TGDSA uses the forward coefficient in adjoint mode too.
+  std::vector<double> GetDSADiffusionCoefficient(const MultiGroupXS& xs, bool adjoint) const;
+
   /**
    * Rebuilds the WGDSA/TGDSA operators if the time absorption 1/(v theta dt) of the current
    * mode, time step, and theta differs from the one they were built with. Called before each

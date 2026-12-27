@@ -1207,12 +1207,10 @@ groupset with at least two groups and is not supported with CSDA.
 
 In adjoint mode, TGDSA uses the transpose of the forward correction (see
 :ref:`theory_two_grid`). The Richardson methods then usually need about as many
-sweeps as for the forward problem. The two rates are equal only with converged
-within-group scattering, isotropic scattering, and no fission in the groupset.
-Otherwise the adjoint iteration can be slower than the forward one, and it can
-fail to converge, above all with TGDSA alone and fission close to critical.
-Use TGDSA together with WGDSA in adjoint problems, because TGDSA alone can need
-many more sweeps. ``petsc_gmres`` or ``petsc_fgmres`` is the robust choice.
+sweeps as for the forward problem, but they can need more, and they can fail to
+converge, above all with TGDSA alone and fission close to critical. Use TGDSA
+together with WGDSA in adjoint problems. ``petsc_gmres`` or ``petsc_fgmres`` is
+the robust choice.
 
 TGDSA controls:
 
