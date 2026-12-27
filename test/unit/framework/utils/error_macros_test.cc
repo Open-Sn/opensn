@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 namespace
 {
@@ -80,11 +81,12 @@ TEST(CollectiveErrorTest, FindFirstRankErrorMarksACutMessage)
     const bool cut = last > 0 and length > limit;
     const auto expected = cut ? text.substr(0, limit - notice.size()) + notice : text;
 
-    const auto error = opensn::FindFirstRankError(
-      opensn::mpi_comm, opensn::mpi_comm.rank() == last ? text : std::string());
-    ASSERT_TRUE(error.has_value());
-    EXPECT_EQ(error->first, last);
-    EXPECT_EQ(error->second, expected);
+    const auto [rank, message] =
+      opensn::FindFirstRankError(opensn::mpi_comm,
+                                 opensn::mpi_comm.rank() == last ? text : std::string())
+        .value_or(std::pair(-1, std::string()));
+    EXPECT_EQ(rank, last);
+    EXPECT_EQ(message, expected);
   }
 }
 
@@ -111,9 +113,11 @@ TEST(CollectiveErrorTest, FindFirstRankErrorCutsBetweenCharacters)
       if (last > 0)
         expected += notice;
 
-      const auto error = opensn::FindFirstRankError(
-        opensn::mpi_comm, opensn::mpi_comm.rank() == last ? text : std::string());
-      ASSERT_TRUE(error.has_value());
-      EXPECT_EQ(error->second, expected);
+      const auto [rank, message] =
+        opensn::FindFirstRankError(opensn::mpi_comm,
+                                   opensn::mpi_comm.rank() == last ? text : std::string())
+          .value_or(std::pair(-1, std::string()));
+      EXPECT_EQ(rank, last);
+      EXPECT_EQ(message, expected);
     }
 }

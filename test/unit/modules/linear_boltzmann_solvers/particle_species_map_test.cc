@@ -1126,9 +1126,8 @@ TEST(ParticleSpeciesMapTest, OmittedGroupOfOneRankGivesTheSameBalanceTableOnEver
   constexpr double from_neutron = 0.0625, from_photon = 0.125;
   const std::vector<double> sigma_t3 = {1.0, 0.5, 0.25};
   const std::vector<Transfer> transfers = {{0, 0, 0, 0.5}, {0, 0, 1, 0.25}};
-  auto transfers3 = transfers;
-  transfers3.push_back({0, 0, 2, from_neutron});
-  transfers3.push_back({0, 1, 2, from_photon});
+  const std::vector<Transfer> transfers3 = {
+    {0, 0, 0, 0.5}, {0, 0, 1, 0.25}, {0, 0, 2, from_neutron}, {0, 1, 2, from_photon}};
   for (const bool typed : {true, false})
   {
     using Species = std::vector<std::string>;
