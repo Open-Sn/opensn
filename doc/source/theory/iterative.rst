@@ -707,10 +707,20 @@ groups. A correction would only decay there. Its change relative to the flux
 would stay constant, so the pointwise convergence test of
 ``classic_richardson`` would not pass. ``classic_richardson`` therefore leaves an
 adjoint flux that is exactly zero uncorrected. The PETSc methods use the
-correction as a linear preconditioner and test a residual norm, so they correct
-every group. The rule does not cover such a group when it starts from a nonzero
-flux, for example that of an earlier solve with another source or of a restart.
-It is then corrected, and ``classic_richardson`` may not converge.
+correction for every group in a preconditioner, which must be linear up to the
+tolerance of the diffusion solve, and test a residual norm. The rule does not
+cover such a group when it starts from a nonzero flux, for example that of an
+earlier solve with another source or of a restart. It is then corrected, and
+``classic_richardson`` may not converge.
+
+``classic_richardson`` leaves zeros uncorrected only if
+:math:`\langle \sigma_a \rangle` is nonnegative in every material of the
+problem. It can be negative in a material with more (n,2n) production than
+absorption, for example with a flat spectrum. :math:`K` need not be positive
+definite then, and with some groups uncorrected, the correction could cancel the
+change of the sweep in the others, so that a wrong flux repeats. Every group is
+corrected in this case, and the iteration with TGDSA can fail to converge in
+forward and in adjoint mode.
 
 Let :math:`J` map the source moments to the flux moments of converged
 within-group transport solves, including the lagged angular fluxes. The iteration
