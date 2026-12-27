@@ -3,8 +3,10 @@
 
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/acceleration/tgdsa.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/preconditioning/lbs_shell_operations.h"
 #include "modules/diffusion/diffusion_mip_solver.h"
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
+#include "framework/math/petsc_utils/petsc_utils.h"
 #include "framework/math/quadratures/angular/product_quadrature.h"
 #include "framework/mesh/logical_volume/rpp_logical_volume.h"
 #include "framework/parameters/parameter_block.h"
@@ -12,9 +14,11 @@
 #include "test/unit/common/mesh_builders.h"
 #include "test/unit/linear_boltzmann_solver/scoped_xs_file.h"
 #include <gtest/gtest.h>
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -145,14 +149,17 @@ MakeGrid()
 /// Returns `flux`, a flux block of the second groupset, with the TGDSA correction for the change
 /// `phi` of that block.
 std::vector<double>
-Correct(DiscreteOrdinatesProblem& problem, const std::vector<double>& phi, std::vector<double> flux)
+Correct(DiscreteOrdinatesProblem& problem,
+        const std::vector<double>& phi,
+        std::vector<double> flux,
+        bool keep_zeros)
 {
   const auto& groupset = problem.GetGroupsets().at(1);
   std::vector<double> theta;
   TGDSA::AssembleDeltaPhiVector(problem, groupset, phi, theta);
   groupset.tgdsa_solver->Assemble_b(theta);
   groupset.tgdsa_solver->Solve(theta);
-  TGDSA::DisassembleDeltaPhiVector(problem, groupset, theta, flux);
+  TGDSA::DisassembleDeltaPhiVector(problem, groupset, theta, flux, keep_zeros);
   return flux;
 }
 
@@ -162,7 +169,6 @@ Correct(DiscreteOrdinatesProblem& problem, const std::vector<double>& phi, std::
 // symmetric solve with the forward diffusion coefficients, the forward correction of b is xi P 1^T
 // B b and the adjoint correction of a is 1 P xi^T B^T a. In the inner product of the flux space,
 // therefore, <B^T a, forward correction of b> = <adjoint correction of a, B b> for all a and b.
-// The corrections are added to a flux of zero. With GMRES the adjoint one acts there too.
 TEST(TGDSATransposeTest, AdjointCorrectionIsTransposeOfForward)
 {
   const auto grid = MakeGrid();
@@ -194,8 +200,8 @@ TEST(TGDSATransposeTest, AdjointCorrectionIsTransposeOfForward)
     b[i] = 2.0 + std::cos(2.0 + 5.0 * static_cast<double>(i) + mpi_comm.rank());
   }
   const std::vector<double> zero(a.size(), 0.0);
-  const auto forward_of_b = Correct(*forward, b, zero);
-  const auto adjoint_of_a = Correct(*adjoint, a, zero);
+  const auto forward_of_b = Correct(*forward, b, zero, false);
+  const auto adjoint_of_a = Correct(*adjoint, a, zero, false);
 
   std::array<double, 2> local_products = {0.0, 0.0};
   for (const auto& cell : grid->GetLocalCells())
@@ -230,27 +236,39 @@ TEST(TGDSATransposeTest, AdjointCorrectionIsTransposeOfForward)
   EXPECT_NEAR(products[1] / products[0], 1.0, 1.0e-10);
 }
 
-// With Richardson iteration, an adjoint flux of exactly zero stays zero, and the other groups get
-// the full correction.
-TEST(TGDSATransposeTest, RichardsonKeepsZeroAdjointFlux)
+// With keep_zeros, a flux of exactly zero stays zero, and the other groups get the full correction.
+// The preconditioner is linear, so it corrects a zero entry with every method of the groupset. The
+// nonlinear k-eigenvalue solver also uses it, with any of them.
+TEST(TGDSATransposeTest, OnlyKeepZerosLeavesZeroFlux)
 {
   const auto grid = MakeGrid();
   const std::vector<std::shared_ptr<MultiGroupXS>> materials = {MakeXS(0), MakeXS(1)};
-  const auto gmres = MakeProblem(grid, materials, true, "petsc_gmres");
   constexpr std::size_t n = kNumGroups - kFirstGroup;
-  std::vector<double> flux(gmres->GetLocalNodeCount() * n, 1.0);
-  std::vector<double> change(flux.size(), 0.5);
-  for (std::size_t i = 1; i < flux.size(); i += n)
-    flux[i] = change[i] = 0.0;
-  const auto full = Correct(*gmres, change, flux);
-  for (const std::string method : {"classic_richardson", "petsc_richardson"})
+  for (const std::string method : {"classic_richardson", "petsc_richardson", "petsc_gmres"})
   {
     const auto problem = MakeProblem(grid, materials, true, method);
-    const auto corrected = Correct(*problem, change, flux);
+    std::vector<double> flux(problem->GetLocalNodeCount() * n, 0.5);
+    for (std::size_t i = 1; i < flux.size(); i += n)
+      flux[i] = 0.0;
+    const auto full = Correct(*problem, flux, flux, false);
+    const auto kept = Correct(*problem, flux, flux, true);
+
+    Vec vec = CreateVector(static_cast<int64_t>(flux.size()),
+                           static_cast<int64_t>(problem->GetGlobalNodeCount() * n));
+    {
+      ScopedVecArray<false> values(vec);
+      std::copy(flux.begin(), flux.end(), values.Get());
+      values.Restore();
+    }
+    ASSERT_EQ(WGDSA_TGDSA_PreConditionerMult2(problem->GetWGSContext(1), vec, vec), PETSC_SUCCESS);
+    ScopedVecArray<true> preconditioned(vec);
     for (std::size_t i = 0; i < flux.size(); ++i)
     {
       EXPECT_NE(full[i], flux[i]);
-      EXPECT_EQ(corrected[i], flux[i] == 0.0 ? 0.0 : full[i]);
+      EXPECT_EQ(kept[i], flux[i] == 0.0 ? 0.0 : full[i]);
+      EXPECT_DOUBLE_EQ(preconditioned.Get()[i], full[i]);
     }
+    preconditioned.Restore();
+    OpenSnPETScCall(VecDestroy(&vec));
   }
 }

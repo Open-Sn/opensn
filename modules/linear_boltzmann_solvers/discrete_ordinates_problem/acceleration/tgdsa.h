@@ -37,13 +37,15 @@ public:
                                      std::vector<double>& delta_phi_local);
 
   /**
-   * Adds a delta-phi vector to the first moment of the groupset's block of a flux-moment vector. In
-   * adjoint mode with Richardson iteration, entries that are exactly zero stay zero.
+   * Adds a delta-phi vector to the first moment of the groupset's block of a flux-moment vector.
+   * With `keep_zeros`, entries that are exactly zero stay zero. The correction is then not linear,
+   * so a preconditioner must not set it.
    */
   static void DisassembleDeltaPhiVector(DiscreteOrdinatesProblem& do_problem,
                                         const LBSGroupset& groupset,
                                         const std::vector<double>& delta_phi_local,
-                                        std::span<double> ref_phi_new);
+                                        std::span<double> ref_phi_new,
+                                        bool keep_zeros);
 
   /// Cleans up memory consuming items.
   static void CleanUp(LBSGroupset& groupset);

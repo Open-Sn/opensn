@@ -134,8 +134,11 @@ ClassicRichardson::Solve()
       TGDSA::AssembleDeltaPhiVector(do_problem, groupset, ComputePhiChange(), delta_phi);
       groupset.tgdsa_solver->Assemble_b(delta_phi);
       groupset.tgdsa_solver->Solve(delta_phi);
+      // An adjoint flux is exactly zero where particles cannot reach the adjoint source. A
+      // correction would only decay there, and the pointwise convergence test would not pass.
+      const bool keep_zeros = do_problem.GetOptions().adjoint;
       TGDSA::DisassembleDeltaPhiVector(
-        do_problem, groupset, delta_phi, do_problem.GetPhiNewLocal().Block(block));
+        do_problem, groupset, delta_phi, do_problem.GetPhiNewLocal().Block(block), keep_zeros);
     }
 
     if (correct_delayed_psi)

@@ -164,7 +164,8 @@ void
 TGDSA::DisassembleDeltaPhiVector(DiscreteOrdinatesProblem& do_problem,
                                  const LBSGroupset& groupset,
                                  const std::vector<double>& delta_phi_local,
-                                 std::span<double> ref_phi_new)
+                                 std::span<double> ref_phi_new,
+                                 const bool keep_zeros)
 {
 
   const auto grid = do_problem.GetGrid();
@@ -176,14 +177,6 @@ TGDSA::DisassembleDeltaPhiVector(DiscreteOrdinatesProblem& do_problem,
 
   const bool adjoint = do_problem.GetOptions().adjoint;
   const auto& map_mat_id_2_tginfo = groupset.tg_acceleration_info_.map_mat_id_2_tginfo;
-
-  // An adjoint flux is exactly zero where particles cannot reach the adjoint source. A correction
-  // would only decay there, and the pointwise convergence test of Richardson iteration would not
-  // pass. A Krylov method needs a linear preconditioner, so it corrects every group.
-  using IterativeMethod = LinearSystemSolver::IterativeMethod;
-  const bool keep_zeros =
-    adjoint and (groupset.iterative_method == IterativeMethod::CLASSIC_RICHARDSON or
-                 groupset.iterative_method == IterativeMethod::PETSC_RICHARDSON);
 
   for (const auto& cell : grid->GetLocalCells())
   {
