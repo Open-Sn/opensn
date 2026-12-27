@@ -1205,12 +1205,17 @@ groups of the groupset, and adds the solution times the spectrum to the scalar
 flux of each group. It acts after WGDSA when both are enabled. TGDSA requires a
 groupset with at least two groups and is not supported with CSDA.
 
-In adjoint mode, TGDSA uses the transpose of the forward map from the residuals
-of the groups to their corrections (see :ref:`theory_two_grid`). The Richardson
-methods then usually need about as many sweeps as for the forward problem, but
-they can need more, and they can fail to converge, above all with TGDSA alone
-and fission close to critical. Use TGDSA together with WGDSA in adjoint
-problems. ``petsc_fgmres`` is the robust choice.
+In adjoint mode with exact diffusion solves, TGDSA uses the transpose of the
+forward map from the residuals of the groups to their corrections (see
+:ref:`theory_two_grid`). The Richardson methods leave an adjoint flux that is
+exactly zero uncorrected, because the correction would keep them from
+converging. This does not help a group whose solution is zero but which starts
+from a nonzero flux. Before a solve with a new adjoint source on the same
+problem, call :py:meth:`pyopensn.solver.LBSProblem.ZeroPhi`. The Richardson
+methods usually need about as many sweeps as for the forward problem, but they
+can need more, and they can fail to converge, above all with TGDSA alone and
+fission close to critical. Use TGDSA together with WGDSA in adjoint problems.
+``petsc_fgmres`` is the robust choice.
 With ``petsc_gmres`` and an iterative diffusion solve, the DSA tolerances must
 be tight enough (see ``petsc_fgmres`` above).
 

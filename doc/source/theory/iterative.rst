@@ -688,17 +688,29 @@ energy shapes, such as the :math:`-\rho` mode above, contribute to the
 right-hand side and can change through the correction, but they are not
 specifically removed.
 
-With :math:`K` the diffusion operator of :math:`\theta`, this correction maps the
-residuals of the groups to their corrections by :math:`\xi K^{-1} 1^T`. A problem
-in adjoint mode uses the transpose of this map, :math:`1 K^{-1} \xi^T`, and the
-transposed scattering :math:`B^T` in the residuals. The diffusion operator and
-:math:`\xi` are those of the forward problem, the residuals are weighted with
-:math:`\xi`, and every group receives the same correction:
+With :math:`K` the diffusion operator of :math:`\theta`, solved exactly, this
+correction maps the residuals of the groups to their corrections by
+:math:`\xi K^{-1} 1^T`. A problem in adjoint mode uses the transpose of this map,
+:math:`1 K^{-1} \xi^T`, and the transposed scattering :math:`B^T` in the
+residuals. The diffusion operator and :math:`\xi` are those of the forward
+problem, the residuals are weighted with :math:`\xi`, and every group receives
+the same correction:
 
 .. math:: -\nabla \cdot \langle D \rangle \nabla \theta + \langle \sigma_a \rangle \theta
           = \sum_g \xi_g \left[ B^T \left( \phi^{\dagger(\text{th}+1/2)}
           - \phi^{\dagger(\text{th})} \right) \right]_g \,, \qquad
           \phi^{\dagger(\text{th}+1)}_g = \phi^{\dagger(\text{th}+1/2)}_g + \theta \,.
+
+The adjoint flux of a group is exactly zero where its particles cannot reach the
+adjoint source, for example in photon groups when the source is in neutron
+groups. A correction would only decay there. Its change relative to the flux
+would stay constant, so the pointwise convergence test of
+``classic_richardson`` would not pass. The Richardson methods therefore leave an
+adjoint flux that is exactly zero uncorrected. The Krylov methods need a linear
+preconditioner, so they correct every group. The rule does not cover such a
+group when it starts from a nonzero flux, for example that of an earlier solve
+with another source or of a restart. It is then corrected with every method, and
+``classic_richardson`` may not converge.
 
 Let :math:`J` map the source moments to the flux moments of converged
 within-group transport solves, including the lagged angular fluxes. The iteration
