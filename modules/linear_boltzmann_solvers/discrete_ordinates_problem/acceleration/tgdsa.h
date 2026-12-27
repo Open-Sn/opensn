@@ -45,7 +45,7 @@ public:
                                         const LBSGroupset& groupset,
                                         const std::vector<double>& delta_phi_local,
                                         std::span<double> ref_phi_new,
-                                        bool keep_zeros);
+                                        bool keep_zeros = false);
 
   /// Cleans up memory consuming items.
   static void CleanUp(LBSGroupset& groupset);

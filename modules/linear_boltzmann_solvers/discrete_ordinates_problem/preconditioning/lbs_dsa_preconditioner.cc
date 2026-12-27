@@ -102,7 +102,7 @@ ApplyDSAPreconditioner(WGSContext& gs_context, Vec phi_input, Vec pc_output)
     groupset.tgdsa_solver->Assemble_b(delta_phi_local);
     groupset.tgdsa_solver->Solve(delta_phi_local);
 
-    TGDSA::DisassembleDeltaPhiVector(do_problem, groupset, delta_phi_local, phi, false);
+    TGDSA::DisassembleDeltaPhiVector(do_problem, groupset, delta_phi_local, phi);
   }
 
   if (correct_delayed_psi)

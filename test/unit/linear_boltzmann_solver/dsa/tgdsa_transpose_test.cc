@@ -147,7 +147,7 @@ MakeGrid()
 }
 
 /// Returns `flux`, a flux block of the second groupset, with the TGDSA correction for the change
-/// `phi` of that block.
+/// `phi` of that block. Without `keep_zeros`, the call relies on the default.
 std::vector<double>
 Correct(DiscreteOrdinatesProblem& problem,
         const std::vector<double>& phi,
@@ -159,7 +159,10 @@ Correct(DiscreteOrdinatesProblem& problem,
   TGDSA::AssembleDeltaPhiVector(problem, groupset, phi, theta);
   groupset.tgdsa_solver->Assemble_b(theta);
   groupset.tgdsa_solver->Solve(theta);
-  TGDSA::DisassembleDeltaPhiVector(problem, groupset, theta, flux, keep_zeros);
+  if (keep_zeros)
+    TGDSA::DisassembleDeltaPhiVector(problem, groupset, theta, flux, true);
+  else
+    TGDSA::DisassembleDeltaPhiVector(problem, groupset, theta, flux);
   return flux;
 }
 
@@ -236,9 +239,10 @@ TEST(TGDSATransposeTest, AdjointCorrectionIsTransposeOfForward)
   EXPECT_NEAR(products[1] / products[0], 1.0, 1.0e-10);
 }
 
-// With keep_zeros, a flux of exactly zero stays zero, and the other groups get the full correction.
-// The preconditioner is linear, so it corrects a zero entry with every method of the groupset. The
-// nonlinear k-eigenvalue solver also uses it, with any of them.
+// By default, every group is corrected. With keep_zeros, a flux of exactly zero stays zero, and the
+// other groups get the full correction. The preconditioner is linear, so it corrects a zero entry
+// with every method of the groupset. The nonlinear k-eigenvalue solver also uses it, with any of
+// them.
 TEST(TGDSATransposeTest, OnlyKeepZerosLeavesZeroFlux)
 {
   const auto grid = MakeGrid();
