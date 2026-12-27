@@ -1912,15 +1912,19 @@ DiscreteOrdinatesProblem::BuildDSAVoidDiffusionCoefficients()
       continue;
     const auto& xs = *materials[m];
     const double length = max_length[m];
-    const auto& sigma_tr = xs.GetSigmaTransport(options_.adjoint);
-    const auto num_void_groups =
-      std::count_if(sigma_tr.begin(),
-                    sigma_tr.end(),
-                    [sigma_tr_min](double value) { return std::fabs(value) < sigma_tr_min; });
+    const auto count_void_groups = [&xs, sigma_tr_min](bool adjoint)
+    {
+      return std::ranges::count_if(xs.GetSigmaTransport(adjoint),
+                                   [sigma_tr_min](double value)
+                                   { return std::fabs(value) < sigma_tr_min; });
+    };
     log.Log0Verbose1() << "DSA void diffusion: material " << m << " (" << num_regions[m]
                        << " regions, V / S from " << min_length[m] << " to " << max_length[m]
-                       << ") uses D = " << length << " in " << num_void_groups
-                       << " groups with sigma_tr below " << sigma_tr_min;
+                       << ") uses D = " << length << " in " << count_void_groups(options_.adjoint)
+                       << " groups with sigma_tr below " << sigma_tr_min
+                       << (options_.adjoint and uses_tgdsa
+                             ? ", and TGDSA in " + std::to_string(count_void_groups(false))
+                             : "");
     dsa_void_length_.emplace(&xs, length);
   }
 }

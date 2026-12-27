@@ -91,9 +91,9 @@ public:
 
   /**
    * Returns the diffusion coefficient of a material for the diffusion acceleration methods (WGDSA,
-   * TGDSA, SCDSA, SMM, and CMFD), indexed by group. It is the material's own coefficient of the
-   * problem's mode (MultiGroupXS::GetDiffusionCoefficient), except in void groups, whose transport
-   * cross section of that mode is below the option dsa_void_sigma_tr in magnitude
+   * SCDSA, SMM, and CMFD, not TGDSA), indexed by group. It is the material's own coefficient of
+   * the problem's mode (MultiGroupXS::GetDiffusionCoefficient), except in void groups, whose
+   * transport cross section of that mode is below the option dsa_void_sigma_tr in magnitude
    * (LBSOptions::dsa_void_sigma_tr). There it is the largest V / S of the connected regions of the
    * material's cells. V is the volume of a region and S is the area of its faces that border
    * another material or a boundary that is not reflecting. Both carry the radial weight of the
@@ -111,7 +111,9 @@ public:
   /**
    * Returns the coefficient of GetDSADiffusionCoefficient for TGDSA, which uses the data of the
    * forward mode in adjoint mode too. In adjoint mode, call it only when a groupset uses TGDSA:
-   * otherwise a material that is void only in forward mode keeps its own coefficient.
+   * otherwise a material that is void only in forward mode keeps its own coefficient. After a
+   * change in place, and until the cross-section map is set again, the coefficient can depend on
+   * the mode, because the regions were found for different materials.
    */
   std::vector<double> GetTGDSADiffusionCoefficient(const MultiGroupXS& xs) const;
 

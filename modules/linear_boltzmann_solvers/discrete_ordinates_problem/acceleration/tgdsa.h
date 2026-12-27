@@ -16,10 +16,10 @@ class SpatialDiscretization;
 /**
  * Two-grid diffusion acceleration of the scattering between the groups of a groupset. In a forward
  * problem the residual is summed over the groups, and the correction is spread over them with the
- * two-grid spectrum of each material. A problem in adjoint mode uses the transpose of this map from
- * the residuals of the groups to their corrections: the residuals are weighted with the forward
- * spectrum, and every group receives the same correction. The diffusion operator is that of the
- * forward problem in both modes.
+ * two-grid spectrum of each material. With exact diffusion solves, a problem in adjoint mode uses
+ * the transpose of this map from the residuals of the groups to their corrections: the residuals
+ * are weighted with the forward spectrum, and every group receives the same correction. The
+ * diffusion operator is that of the forward problem in both modes.
  */
 class TGDSA
 {
@@ -36,7 +36,10 @@ public:
                                      std::span<const double> phi_in,
                                      std::vector<double>& delta_phi_local);
 
-  /// Disassembles a delta-phi vector on the first moment.
+  /**
+   * Adds a delta-phi vector to the first moment of the groupset's block of a flux-moment vector. In
+   * adjoint mode with Richardson iteration, entries that are exactly zero stay zero.
+   */
   static void DisassembleDeltaPhiVector(DiscreteOrdinatesProblem& do_problem,
                                         const LBSGroupset& groupset,
                                         const std::vector<double>& delta_phi_local,
