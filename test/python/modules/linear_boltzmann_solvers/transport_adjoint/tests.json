@@ -1650,13 +1650,16 @@
   },
   {
     "file": "adjoint_tgdsa_negative_absorption.py",
-    "comment": "TGDSA in a cell with multiplying transfers, whose collapsed absorption is negative. The adjoint flux of one group is zero. If it stayed uncorrected, classic Richardson iteration would repeat a wrong flux and report convergence, with one groupset or two, and with a wrong k-eigenvalue. A solve without a source converges",
+    "comment": "TGDSA in a cell with multiplying transfers, whose collapsed absorption is negative. The adjoint flux of one group is zero. If it stayed uncorrected, classic Richardson iteration would repeat a wrong flux and report convergence, with one groupset or two, and with a wrong k-eigenvalue. A solve without a source converges. With a positive collapsed absorption, the adjoint k-eigenvalue solve with WGDSA and TGDSA converges to the forward k in few sweeps",
     "num_procs": 1,
     "checks": [
       {"type": "KeyValuePair", "key": "ADJ_TGDSA_FALSE_CONVERGENCE=", "goldvalue": 0, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "ADJ_TGDSA_REFERENCE_UNCONVERGED=", "goldvalue": 0, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "ADJ_TGDSA_ZERO_SOURCE_UNCONVERGED=", "goldvalue": 0, "abs_tol": 0},
-      {"type": "KeyValuePair", "key": "ADJ_TGDSA_ZERO_SOURCE_MAX=", "goldvalue": 0.0, "abs_tol": 0}
+      {"type": "KeyValuePair", "key": "ADJ_TGDSA_ZERO_SOURCE_MAX=", "goldvalue": 0.0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "ADJ_TGDSA_POSITIVE_UNCONVERGED=", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "ADJ_TGDSA_POSITIVE_K_REL_DIFF=", "goldvalue": 0.0, "abs_tol": 1e-07},
+      {"type": "KeyValuePair", "key": "ADJ_TGDSA_POSITIVE_SWEEPS=", "goldvalue": 15, "abs_tol": 2}
     ]
   },
   {

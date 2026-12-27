@@ -16,10 +16,18 @@ The case also runs with two more groups in a second groupset, coupled both ways 
 and with each convergence check of the across-groupset iteration. The k-eigenvalue problem has
 fission neutrons in group 0 only. The references are the solutions without TGDSA, in forward mode
 for k.
+
+A second k-eigenvalue problem has self-scattering and a collapsed absorption that is positive. With
+WGDSA and TGDSA, its adjoint solve must converge to the forward k, in about a quarter of the sweeps
+that it needs without the correction of TGDSA.
   ADJ_TGDSA_FALSE_CONVERGENCE: the number of solves that report convergence with a wrong result.
   ADJ_TGDSA_REFERENCE_UNCONVERGED: the number of reference solves that do not converge.
   ADJ_TGDSA_ZERO_SOURCE_UNCONVERGED: 1 if a solve without a source does not converge.
   ADJ_TGDSA_ZERO_SOURCE_MAX: the largest magnitude of its flux.
+  ADJ_TGDSA_POSITIVE_UNCONVERGED: the number of solves of the second k-eigenvalue problem that do
+    not converge (the forward reference and the adjoint solve).
+  ADJ_TGDSA_POSITIVE_K_REL_DIFF: |k_adjoint / k_forward - 1|.
+  ADJ_TGDSA_POSITIVE_SWEEPS: the number of sweeps of the adjoint solve.
 """
 
 import os
@@ -38,17 +46,21 @@ from pyopensn.xs import MultiGroupXS
 # (from, to)
 TRANSFER = {(0, 1): 0.5, (0, 2): 0.5, (1, 3): 2.5, (2, 3): 2.5}
 TRANSFER_SECOND = {(4, 5): 0.3, (5, 4): 0.2, (0, 4): 0.1, (5, 2): 0.1}
+TRANSFER_POSITIVE = {
+    (0, 0): 0.4, (1, 1): 0.4, (2, 2): 0.4, (3, 3): 0.4,
+    (0, 1): 0.2, (1, 2): 0.2, (2, 3): 0.55, (3, 2): 0.55,
+}
 NU_SIGMA_F = [0.4, 0.1, 0.3, 0.0]
+NU_SIGMA_F_POSITIVE = [0.9, 0.4, 0.45, 0.45]
 
 
-def make_xs(num_groups, fission):
-    transfer = dict(TRANSFER) if num_groups == 4 else {**TRANSFER, **TRANSFER_SECOND}
+def make_xs(num_groups, transfer, nu_sigma_f):
     lines = [f"NUM_GROUPS {num_groups}", "NUM_MOMENTS 1", "SIGMA_T_BEGIN"]
     lines += [f"{group} 1.0" for group in range(num_groups)]
     lines += ["SIGMA_T_END"]
-    if fission:
+    if nu_sigma_f:
         for key, values in (
-            ("SIGMA_F", [value / 2.5 for value in NU_SIGMA_F]),
+            ("SIGMA_F", [value / 2.5 for value in nu_sigma_f]),
             ("NU", [2.5] * 4),
             ("CHI", [1.0, 0.0, 0.0, 0.0]),
         ):
@@ -67,7 +79,7 @@ def make_xs(num_groups, fission):
     return xs
 
 
-def make_problem(grid, num_groups, adjoint, tgdsa, source=None):
+def make_problem(grid, xs, num_groups, adjoint, tgdsa, wgdsa=False, source=None):
     groupsets = [
         {
             "groups_from_to": groups,
@@ -75,6 +87,8 @@ def make_problem(grid, num_groups, adjoint, tgdsa, source=None):
             "inner_linear_method": "classic_richardson",
             "l_abs_tol": 1.0e-8,
             "l_max_its": 10,
+            "apply_wgdsa": wgdsa,
+            "wgdsa_boundary_closure": "marshak",
             "apply_tgdsa": tgdsa and groups[0] == 0,
             "tgdsa_boundary_closure": "marshak",
         }
@@ -85,7 +99,7 @@ def make_problem(grid, num_groups, adjoint, tgdsa, source=None):
         mesh=grid,
         num_groups=num_groups,
         groupsets=groupsets,
-        xs_map=[{"block_ids": [0], "xs": make_xs(num_groups, source is None)}],
+        xs_map=[{"block_ids": [0], "xs": xs}],
         volumetric_sources=sources,
         options={
             "adjoint": adjoint,
@@ -97,7 +111,9 @@ def make_problem(grid, num_groups, adjoint, tgdsa, source=None):
 
 def solve(grid, source, tgdsa, check="residual"):
     """Return whether an adjoint solve reports convergence, and its flux."""
-    problem = make_problem(grid, len(source), True, tgdsa, source)
+    transfer = TRANSFER if len(source) == 4 else {**TRANSFER, **TRANSFER_SECOND}
+    xs = make_xs(len(source), transfer, None)
+    problem = make_problem(grid, xs, len(source), True, tgdsa, source=source)
     solver = SteadyStateSourceSolver(
         problem=problem, ags_convergence_check=check, max_ags_iterations=20
     )
@@ -106,13 +122,13 @@ def solve(grid, source, tgdsa, check="residual"):
     return solver.IsConverged(), np.array(problem.GetPhiNewLocal())
 
 
-def solve_k(grid, adjoint, tgdsa):
-    """Return whether a k-eigenvalue solve reports convergence, and k."""
-    problem = make_problem(grid, 4, adjoint, tgdsa)
+def solve_k(grid, xs, adjoint, tgdsa, wgdsa=False):
+    """Return whether a k-eigenvalue solve reports convergence, k, and the number of sweeps."""
+    problem = make_problem(grid, xs, 4, adjoint, tgdsa, wgdsa)
     solver = PowerIterationKEigenSolver(problem=problem, max_iters=20, k_tol=1.0e-8)
     solver.Initialize()
     solver.Execute()
-    return solver.IsConverged(), solver.GetEigenvalue()
+    return solver.IsConverged(), solver.GetEigenvalue(), solver.GetNumSweeps()
 
 
 if __name__ == "__main__":
@@ -132,13 +148,21 @@ if __name__ == "__main__":
             wrong = np.abs(phi - reference).max() > 1.0e-6 * np.abs(reference).max()
             false_convergence += int(converged and wrong)
 
-    converged, reference = solve_k(grid, False, False)
+    xs = make_xs(4, TRANSFER, NU_SIGMA_F)
+    converged, reference, _ = solve_k(grid, xs, False, False)
     reference_unconverged += not converged
-    converged, k_eff = solve_k(grid, True, True)
+    converged, k_eff, _ = solve_k(grid, xs, True, True)
     false_convergence += int(converged and abs(k_eff / reference - 1.0) > 1.0e-6)
     converged, phi = solve(grid, [0.0] * 4, True)
+
+    xs = make_xs(4, TRANSFER_POSITIVE, NU_SIGMA_F_POSITIVE)
+    forward_converged, k_forward, _ = solve_k(grid, xs, False, False, True)
+    adjoint_converged, k_adjoint, sweeps = solve_k(grid, xs, True, True, True)
 
     print(f"ADJ_TGDSA_FALSE_CONVERGENCE={false_convergence}")
     print(f"ADJ_TGDSA_REFERENCE_UNCONVERGED={reference_unconverged}")
     print(f"ADJ_TGDSA_ZERO_SOURCE_UNCONVERGED={int(not converged)}")
     print(f"ADJ_TGDSA_ZERO_SOURCE_MAX={np.abs(phi).max():.3e}")
+    print(f"ADJ_TGDSA_POSITIVE_UNCONVERGED={2 - forward_converged - adjoint_converged}")
+    print(f"ADJ_TGDSA_POSITIVE_K_REL_DIFF={abs(k_adjoint / k_forward - 1.0):.6e}")
+    print(f"ADJ_TGDSA_POSITIVE_SWEEPS={sweeps}")
