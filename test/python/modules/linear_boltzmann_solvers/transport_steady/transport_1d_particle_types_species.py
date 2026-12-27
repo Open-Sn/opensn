@@ -155,8 +155,8 @@ def make_problem(xs0, xs1, csda=False):
 
 
 def data_is(xs, species, sigma_a):
-    return xs.particle_types == species and all(
-        abs(value - ref) <= 1.0e-15 for value, ref in zip(xs.sigma_a, sigma_a))
+    return (xs.particle_types == species and len(xs.sigma_a) == len(sigma_a)
+            and all(abs(value - ref) <= 1.0e-15 for value, ref in zip(xs.sigma_a, sigma_a)))
 
 
 if __name__ == "__main__":

@@ -704,8 +704,9 @@ TEST(ParticleTypesTest, CrossingTransfersAreLeftOutOfTheAbsorption)
 }
 
 /// The reader keeps a given SIGMA_A. In a file with particle types it warns, once per file and on
-/// rank 0 only, when the values differ from the total minus the transfers to groups of the same
-/// species: the usual mistake is an absorption that is also net of the transfers to other species.
+/// rank 0 only, when the values differ, below or above, from the total minus the transfers to
+/// groups of the same species: the usual mistake is an absorption that is also net of the transfers
+/// to other species.
 TEST(ParticleTypesTest, WarnsOfAnAbsorptionNetOfCrossingTransfers)
 {
   const bool root = mpi_comm.rank() == 0;
@@ -720,6 +721,18 @@ TEST(ParticleTypesTest, WarnsOfAnAbsorptionNetOfCrossingTransfers)
   {
     EXPECT_TRUE(Contains(warnings[0], "opensn_species_absorption")) << warnings[0];
     EXPECT_TRUE(Names(warnings[0], {"group 0", "0.2", "0.5", "1 of 2 groups"}));
+  }
+
+  // A value above the inferred one warns too: 0.75 in the neutron group, where 0.5 is inferred. The
+  // warning names the cause of such a value, the extra neutrons of (n,xn) transfers.
+  const std::vector<double> above = {0.75, 0.08};
+  warnings = AbsorptionWarnings(NativeText(kH2SigmaT, above, kH2Transfers, kNP), sigma_a);
+  EXPECT_EQ(sigma_a, above);
+  ASSERT_EQ(warnings.size(), root ? 1U : 0U);
+  if (root)
+  {
+    EXPECT_TRUE(Names(warnings[0], {"group 0", "0.75", "0.5", "1 of 2 groups"}));
+    EXPECT_TRUE(Contains(warnings[0], "(n,xn)")) << warnings[0];
   }
 
   // Two groups differ, the second by more: one warning, which gives the larger difference.

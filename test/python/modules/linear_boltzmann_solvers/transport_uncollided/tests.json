@@ -5828,7 +5828,7 @@
         "type": "KeyValuePair",
         "key": "RBG_EXACT_OUTFLOW_MAX_ERR=",
         "goldvalue": 0.0,
-        "abs_tol": 0.01
+        "abs_tol": 0.005
       },
       {
         "type": "KeyValuePair",
@@ -5878,7 +5878,7 @@
         "type": "KeyValuePair",
         "key": "RBG_EXACT_OUTFLOW_MAX_ERR=",
         "goldvalue": 0.0,
-        "abs_tol": 0.01
+        "abs_tol": 0.005
       },
       {
         "type": "KeyValuePair",

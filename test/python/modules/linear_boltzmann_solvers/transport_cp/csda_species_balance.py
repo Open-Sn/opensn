@@ -319,10 +319,10 @@ def sign_case(out):
     _, table = solve(problem)
     species = judge("SIGN", table, ORDER, out, reflecting=True)
     if species:
-        split = max(abs(species["electron"]["csda_particle_deposition_rate"]),
-                    abs(species["photon"]["csda_particle_deposition_rate"]),
-                    err(species["positron"]["csda_particle_deposition_rate"],
-                        table["csda_particle_deposition_rate"]))
+        split = finite_max([abs(species["electron"]["csda_particle_deposition_rate"]),
+                            abs(species["photon"]["csda_particle_deposition_rate"]),
+                            err(species["positron"]["csda_particle_deposition_rate"],
+                                table["csda_particle_deposition_rate"])])
         out.append(f"CSS_SIGN_DEPOSITION_SPLIT={split:.6e}")
     out.append(f"CSS_SIGN_DEPOSITION={table['csda_particle_deposition_rate']:.12e}")
     return table

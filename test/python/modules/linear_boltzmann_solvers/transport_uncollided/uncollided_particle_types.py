@@ -50,9 +50,10 @@ runs on one rank. The H2 problem of every case is solved with its file. Checks, 
     species of FB, FS, and AB, at most 2e-14. The bound of 1e-10 is fixed: it
     does not depend on the balance of the total table, which holds the same uncollided rates and
     would share an error in them.
-  UPT_BALANCE_REFLECTING: the same for FR, 1.2e-3 with a bound of 2e-3. The
-    reflected image is projected with a quadrature and is not corrected for conservation, so its
-    removal and outflow do not add up to its source.
+  UPT_BALANCE_REFLECTING: the same for FR, 1.2e-3 with a bound of 2e-3. This is the projection
+    error on this mesh of the reflected image, whose flux is not corrected for conservation.
+    The one-group file has the same defect, to rounding, but also any error of the outflow,
+    so it is no reference for this check.
   UPT_IDENTITY_MAX: the largest error of the identities between species and total tables: the
     sums of the species' production, inflow, outflow and uncollided outflow against the totals
     and the species' absorption less their transfers against the total absorption (relative),

@@ -1140,6 +1140,8 @@ TEST(ParticleSpeciesMapTest, OmittedGroupOfOneRankGivesTheSameBalanceTableOnEver
       value = 1.0;
     const auto before = ComputeBalanceTable(*problem);
     EXPECT_FALSE(before.inactive_transfer_rate.has_value());
+    const size_t num_species = typed ? 2 : 0;
+    ASSERT_TRUE(OnEveryRank(before.species.size() == num_species));
 
     for (const int reloading_rank : last == 0 ? std::vector<int>{0} : std::vector<int>{0, last})
     {
@@ -1163,8 +1165,9 @@ TEST(ParticleSpeciesMapTest, OmittedGroupOfOneRankGivesTheSameBalanceTableOnEver
       EXPECT_NEAR(*table.inactive_transfer_rate, (from_neutron + from_photon) * volume, 1.0e-14);
       const double unabsorbed = typed ? from_neutron : from_neutron + from_photon;
       EXPECT_NEAR(table.balance, before.balance - unabsorbed * volume, 1.0e-14);
-      ASSERT_TRUE(OnEveryRank(table.species.size() == before.species.size()));
-      for (size_t s = 0; s < table.species.size(); ++s)
+      // The same number of iterations on every rank, since the loop makes collective calls.
+      ASSERT_TRUE(OnEveryRank(table.species.size() == num_species));
+      for (size_t s = 0; s < num_species; ++s)
       {
         const double inactive = s == 0 ? from_neutron * volume : 0.0;
         ASSERT_TRUE(OnEveryRank(table.species[s].inactive_transfer_rate.has_value()));

@@ -41,6 +41,7 @@ same text on every rank):
     (the new solve starts from the old flux, so it agrees to about 1e-13, not bitwise).
 """
 
+import math
 import os
 import struct
 import tempfile
@@ -226,7 +227,9 @@ ok = True
 for key in FIELDS:
     scale = max(abs(v) for v in first[key])
     worst = max(abs(a - b) for a, b in zip(after[key], expected[key])) / scale
-    ok = ok and scale > 0.0 and worst <= 1.0e-10
+    # max can pass over a NaN, so every value must be finite.
+    finite = all(math.isfinite(v) for v in first[key] + after[key] + expected[key])
+    ok = ok and finite and scale > 0.0 and worst <= 1.0e-10
     if comm.rank == 0:
         print(f"after SetXSMap {key}: largest |new - expected| / scale {worst:.3e}, "
               f"scale {scale:.6e}")
