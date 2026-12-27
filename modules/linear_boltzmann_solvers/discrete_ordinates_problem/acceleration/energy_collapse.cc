@@ -58,8 +58,7 @@ MakeTwoGridCollapsedInfo(const MultiGroupXS& xs,
                          EnergyCollapseScheme scheme,
                          const unsigned int first_group,
                          const unsigned int last_group,
-                         const double time_absorption_scale,
-                         const bool adjoint)
+                         const double time_absorption_scale)
 {
   const std::string fname = "Two-grid energy collapse";
 
@@ -103,10 +102,10 @@ MakeTwoGridCollapsedInfo(const MultiGroupXS& xs,
   }
 
   // Make a Dense matrix from sparse transfer matrix
-  if (xs.GetTransferMatrices(adjoint).empty())
+  if (xs.GetTransferMatrices(false).empty())
     throw std::logic_error(fname + ": list of scattering matrices empty.");
 
-  const auto& isotropic_transfer_matrix = xs.GetTransferMatrix(0, adjoint);
+  const auto& isotropic_transfer_matrix = xs.GetTransferMatrix(0, false);
 
   DenseMatrix<double> S(n, n, 0.0);
   for (unsigned int i = 0; i < n; ++i)
@@ -304,8 +303,8 @@ MakeTwoGridCollapsedInfo(const MultiGroupXS& xs,
   {
     if (undefined_row < n)
       log.Log0Warning()
-        << fname << ": cannot form a nonnegative Jacobi iteration for "
-        << (adjoint ? "adjoint " : "") << "group " << first_group + undefined_row
+        << fname << ": cannot form a nonnegative Jacobi iteration for group "
+        << first_group + undefined_row
         << " with a nonpositive diagonal and nonzero incoming transfer. Using a flat "
            "two-grid spectrum.";
     else
@@ -326,6 +325,31 @@ MakeTwoGridCollapsedInfo(const MultiGroupXS& xs,
       collapsed_sig_a -= S(g, gp) * block_spectrum[gp];
   }
 
+  // The sign of the collapsed absorption is taken from a second sum, in which the within-group
+  // scattering is first subtracted from the total. Its roundoff is then that of the removal, also
+  // where within-group scattering dominates. The n^2 products are off by at most about n^2 eps / 2
+  // times the sum of their magnitudes. In a material that only scatters, the total is itself a
+  // rounded sum of up to n transfers, off by at most about n eps / 2 times the total.
+  double removal_balance = 0.0;
+  double term_magnitude = 0.0;
+  double total = 0.0;
+  for (unsigned int g = 0; g < n; ++g)
+  {
+    const double removal = (sigma_t[g] - S(g, g)) * block_spectrum[g];
+    removal_balance += removal;
+    term_magnitude += std::fabs(removal);
+    total += sigma_t[g] * block_spectrum[g];
+    for (unsigned int gp = 0; gp < n; ++gp)
+      if (gp != g)
+      {
+        const double transfer = S(g, gp) * block_spectrum[gp];
+        removal_balance -= transfer;
+        term_magnitude += std::fabs(transfer);
+      }
+  }
+  const double sign_roundoff =
+    std::numeric_limits<double>::epsilon() * ((n + 1.0) * (n + 1.0) * term_magnitude + n * total);
+
   // The spectrum is indexed by global group and is zero outside the groupset.
   std::vector<double> spectrum(num_groups, 0.0);
   for (unsigned int g = 0; g < n; ++g)
@@ -341,6 +365,7 @@ MakeTwoGridCollapsedInfo(const MultiGroupXS& xs,
   TwoGridCollapsedInfo tgci{};
   tgci.collapsed_D = collapsed_D;
   tgci.collapsed_sig_a = collapsed_sig_a;
+  tgci.negative_sig_a = removal_balance < -sign_roundoff;
   tgci.spectrum = spectrum;
   return tgci;
 }

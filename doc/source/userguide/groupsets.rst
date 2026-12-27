@@ -606,11 +606,13 @@ form of :cite:t:`gs-ragusa_hanus_TG_2020`. Each groupset iteration lags the
 scattering between groups. The slowest error mode of that iteration in an infinite medium is flat in space
 with a fixed energy shape :math:`\xi_g`, the eigenvector of the largest
 eigenvalue of the infinite-medium iteration matrix. TGDSA solves one
-energy-collapsed diffusion problem for the amplitude of that mode and adds
-:math:`\xi_g` times the amplitude to each group's scalar flux. The spectrum, the
-collapsed diffusion coefficient, and the collapsed absorption cross section are
-computed per material when the groupset is initialized, assuming converged
-within-group scattering. TGDSA does not accelerate within-group scattering, so
+energy-collapsed diffusion problem for the amplitude of that mode. In a forward
+problem, the correction of a group's scalar flux is :math:`\xi_g` times the
+amplitude. In adjoint mode, :math:`\xi_g` weights the source of the diffusion
+problem, and the correction is its solution (see :ref:`theory_two_grid`). The
+spectrum, the collapsed diffusion coefficient, and the collapsed absorption
+cross section are computed per material when the groupset is initialized,
+assuming converged within-group scattering. TGDSA does not accelerate within-group scattering, so
 use it with WGDSA (recommended) when within-group scattering is strong.
 
 TGDSA removes only the slowest error mode, which has a single energy shape. In
@@ -696,9 +698,9 @@ With every upscatter cycle in one groupset, two layouts work well.
 
 * **One groupset for all groups.** This is the simplest layout. The two-grid
   spectrum is zero in every group that scattering from the upscattering groups
-  does not reach, so TGDSA corrects only the thermal groups. Every iteration
-  still sweeps the fast groups, although they converge in fewer iterations than
-  the thermal ones.
+  does not reach, so in a forward problem TGDSA corrects only the thermal
+  groups. Every iteration still sweeps the fast groups, although they converge
+  in fewer iterations than the thermal ones.
 * **A fast groupset and a thermal groupset.** The fast groupset holds the groups
   above the upscatter range, and the thermal groupset holds the rest. No
   neutron scatters from the thermal groupset into the fast one, so the fast

@@ -1544,7 +1544,7 @@
   },
   {
     "file": "adjoint_dsa_equivalence.py",
-    "comment": "With P1 scattering, WGDSA and TGDSA iterates of an adjoint problem equal those of the forward problem with transposed scattering, with lagged reflecting boundaries and broken cycles, so the adjoint diffusion coefficients use the transposed transport correction. The converged infinite medium is exact.",
+    "comment": "With P1 scattering, WGDSA iterates of an adjoint problem equal those of the forward problem with transposed scattering, with lagged reflecting boundaries and broken cycles, so the adjoint diffusion coefficients use the transposed transport correction. The infinite medium converged with WGDSA and TGDSA is exact, and TGDSA lowers the GMRES sweeps and the error of an unconverged Richardson solve.",
     "num_procs": 2,
     "checks": [
       {
@@ -1564,6 +1564,24 @@
         "key": "ADJ_DSA_INF_MEDIUM_REL_ERR=",
         "goldvalue": 0.0,
         "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ADJ_DSA_TGDSA_UNCONVERGED=",
+        "goldvalue": 0,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ADJ_DSA_TGDSA_GMRES_SWEEPS=",
+        "goldvalue": 25,
+        "abs_tol": 3
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ADJ_DSA_TGDSA_CLASSIC_ERR=",
+        "goldvalue": 0.006670525,
+        "abs_tol": 1e-06
       }
     ]
   },
@@ -1594,7 +1612,68 @@
         "key": "ADJ_DSA_INF_MEDIUM_REL_ERR=",
         "goldvalue": 0.0,
         "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ADJ_DSA_TGDSA_UNCONVERGED=",
+        "goldvalue": 0,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ADJ_DSA_TGDSA_GMRES_SWEEPS=",
+        "goldvalue": 25,
+        "abs_tol": 3
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "ADJ_DSA_TGDSA_CLASSIC_ERR=",
+        "goldvalue": 0.006670525,
+        "abs_tol": 1e-06
       }
+    ]
+  },
+  {
+    "file": "adjoint_tgdsa_sweeps.py",
+    "comment": "WGDSA and TGDSA in a 69-group HDPE/aluminum/HDPE slab, with vacuum boundaries and P0 scattering and with lagged reflecting boundaries and P1 scattering: the adjoint Richardson solves need as many sweeps as the forward ones (within max(2, 2%)), and the fluxes satisfy the duality relation, also with GMRES. When the adjoint TGDSA correction was not the transpose of the forward one, the vacuum case needed about 200 more sweeps",
+    "num_procs": 2,
+    "checks": [
+      {"type": "KeyValuePair", "key": "ADJ_TGDSA_UNCONVERGED=", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "ADJ_TGDSA_VACUUM_FORWARD_SWEEPS=", "goldvalue": 67, "abs_tol": 2},
+      {"type": "KeyValuePair", "key": "ADJ_TGDSA_VACUUM_EXTRA_SWEEPS=", "goldvalue": 0, "abs_tol": 2},
+      {"type": "KeyValuePair", "key": "ADJ_TGDSA_REFLECTING_FORWARD_SWEEPS=", "goldvalue": 63, "abs_tol": 2},
+      {"type": "KeyValuePair", "key": "ADJ_TGDSA_REFLECTING_EXTRA_SWEEPS=", "goldvalue": 0, "abs_tol": 2},
+      {"type": "KeyValuePair", "key": "ADJ_TGDSA_GMRES_FORWARD_SWEEPS=", "goldvalue": 41, "abs_tol": 2},
+      {"type": "KeyValuePair", "key": "ADJ_TGDSA_GMRES_ADJOINT_SWEEPS=", "goldvalue": 31, "abs_tol": 2},
+      {"type": "KeyValuePair", "key": "ADJ_TGDSA_DUALITY_REL_DIFF=", "goldvalue": 0.0, "abs_tol": 1e-06}
+    ]
+  },
+  {
+    "file": "adjoint_tgdsa_negative_absorption.py",
+    "comment": "TGDSA in a cell with multiplying transfers, whose collapsed absorption is negative. The adjoint flux of one group is zero. If it stayed uncorrected, classic Richardson iteration would repeat a wrong flux and report convergence, with one groupset or two, and with a wrong k-eigenvalue. A solve without a source converges. With a positive collapsed absorption, the adjoint k-eigenvalue solve with WGDSA and TGDSA converges to the forward k in few sweeps",
+    "num_procs": 1,
+    "checks": [
+      {"type": "KeyValuePair", "key": "ADJ_TGDSA_FALSE_CONVERGENCE=", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "ADJ_TGDSA_REFERENCE_UNCONVERGED=", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "ADJ_TGDSA_ZERO_SOURCE_UNCONVERGED=", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "ADJ_TGDSA_ZERO_SOURCE_MAX=", "goldvalue": 0.0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "ADJ_TGDSA_POSITIVE_UNCONVERGED=", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "ADJ_TGDSA_POSITIVE_K_REL_DIFF=", "goldvalue": 0.0, "abs_tol": 1e-07},
+      {"type": "KeyValuePair", "key": "ADJ_TGDSA_POSITIVE_SWEEPS=", "goldvalue": 15, "abs_tol": 2}
+    ]
+  },
+  {
+    "file": "adjoint_tgdsa_zero_group.py",
+    "comment": "WGDSA and TGDSA in a three-group slab whose adjoint source is in one of two coupled groups, and whose third group cannot scatter back. With classic Richardson iteration its adjoint flux stays exactly zero, and the solve needs fewer sweeps than with WGDSA alone. When TGDSA corrected every group, the flux of the third group decayed without end and the solve did not converge. PETSc Richardson does not leave that flux out and converges. One forward iteration checks that a forward solve corrects a flux that the sweep leaves at zero",
+    "num_procs": 2,
+    "checks": [
+      {"type": "KeyValuePair", "key": "ADJ_TGDSA_ZERO_GROUP_UNCONVERGED=", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "ADJ_TGDSA_ZERO_GROUP_MAX=", "goldvalue": 0.0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "ADJ_TGDSA_ZERO_GROUP_WGDSA_SWEEPS=", "goldvalue": 120, "abs_tol": 2},
+      {"type": "KeyValuePair", "key": "ADJ_TGDSA_ZERO_GROUP_SWEEPS=", "goldvalue": 111, "abs_tol": 2},
+      {"type": "KeyValuePair", "key": "ADJ_TGDSA_ZERO_GROUP_PETSC_SWEEPS=", "goldvalue": 93, "abs_tol": 2},
+      {"type": "KeyValuePair", "key": "ADJ_TGDSA_ZERO_GROUP_REL_DIFF=", "goldvalue": 0.0, "abs_tol": 1e-08},
+      {"type": "KeyValuePair", "key": "ADJ_TGDSA_ZERO_GROUP_FORWARD=", "goldvalue": 6.2686488, "abs_tol": 1e-06}
     ]
   },
   {

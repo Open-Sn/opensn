@@ -2,17 +2,18 @@
 # -*- coding: utf-8 -*-
 
 """
-WGDSA and TGDSA iterates of an adjoint problem equal those of the forward problem with transposed
-scattering (2 ranks).
+WGDSA iterates of an adjoint problem equal those of the forward problem with transposed scattering
+(2 ranks).
 
 An adjoint problem with transfer matrices S sweeps along the quadrature directions with S^T, so
 every iterate must equal the iterate of a forward problem given S^T directly: the same sweeps, the
 same WGDSA correction with the residual of the lagged angular fluxes (an opposing reflecting
-boundary, and cycles broken within and between partitions), and the same TGDSA spectrum. The
-diffusion coefficients enter every correction. They use the transport correction of the P1
-scattering, which is the in-scatter sum_g' S1[g][g'] for the adjoint and the out-scatter for the
-forward problem with S^T, the same values. The scattering is P1 with nonsymmetric up- and
-downscatter, so the forward coefficients of S differ.
+boundary, and cycles broken within and between partitions). The diffusion coefficients enter every
+correction. They use the transport correction of the P1 scattering, which is the in-scatter
+sum_g' S1[g][g'] for the adjoint and the out-scatter for the forward problem with S^T, the same
+values. The scattering is P1 with nonsymmetric up- and downscatter, so the forward coefficients of S
+differ. TGDSA is off in these cases. Its adjoint correction is the transpose of the forward one with
+S, not the forward correction with S^T, so only the converged fluxes agree.
 
 Each case runs exactly 5 inner iterations, so the comparison is between unconverged accelerated
 iterates. The adjoint flux moments are in the physical orientation, in which the P1 moments change
@@ -26,16 +27,22 @@ Each runs with classic Richardson and with GMRES.
   ADJ_DSA_MAX_REL_DIFF: max |(-1)^ell phi_adj - phi_fwd^T| / max |phi_fwd^T| over all cases (0 to
     roundoff; forward diffusion coefficients in adjoint mode gave about 1e-3).
   ADJ_DSA_SWEEP_MISMATCH: the number of cases with different sweep counts (0).
-The all-reflecting case is also converged and compared with the exact infinite-medium solution
-phi = (diag(sigma_t) - S0^T)^-1 q.
+An all-reflecting square of 40 cm with more upscatter is also converged with WGDSA and TGDSA and
+compared with the exact infinite-medium solution phi = (diag(sigma_t) - S0^T)^-1 q.
   ADJ_DSA_INF_MEDIUM_REL_ERR: the largest relative error of the group averages (0 to the solver
     tolerance 1e-12).
+  ADJ_DSA_TGDSA_UNCONVERGED: the number of these solves that do not converge (0).
+  ADJ_DSA_TGDSA_GMRES_SWEEPS: the sweeps of GMRES (70 without TGDSA).
+  ADJ_DSA_TGDSA_CLASSIC_ERR: the largest relative error of the group averages after 5 iterations of
+    classic Richardson (0.79 without TGDSA). With two groups, its converged sweep count is set by a
+    mode that TGDSA does not remove.
 With use_gpus=True the sweeps run on the GPU.
 """
 
 import os
 import sys
 
+import numpy as np
 from mpi4py import MPI
 
 rank = MPI.COMM_WORLD.rank
@@ -60,6 +67,8 @@ SIGMA_T = (1.0, 2.0)
 # S[ell][to][from], nonsymmetric, with up- and downscatter in both moments.
 S = (((0.60, 0.05), (0.38, 1.90)),
      ((0.20, 0.00), (0.15, 0.60)))
+# As S, with the upscatter that makes the iteration between the groups slow.
+S_SLOW = (((0.60, 0.095), S[0][1]), S[1])
 Q = (1.0, 0.5)
 MAX_ITS = 5
 NUM_GROUPS = 2
@@ -70,7 +79,7 @@ def get_option(name, default):
     return globals()[name] if name in globals() else default
 
 
-def write_xs(file_name, transpose):
+def write_xs(file_name, transfer, transpose=False):
     if rank == 0:
         lines = ["NUM_GROUPS 2", "NUM_MOMENTS 2", "SIGMA_T_BEGIN"]
         lines += [f"{g} {SIGMA_T[g]}" for g in range(2)]
@@ -78,8 +87,8 @@ def write_xs(file_name, transpose):
         for ell in range(2):
             for g_to in range(2):
                 for g_from in range(2):
-                    value = S[ell][g_from][g_to] if transpose else S[ell][g_to][g_from]
-                    lines.append(f"M_GFROM_GTO_VAL {ell} {g_from} {g_to} {value}")
+                    row, col = (g_from, g_to) if transpose else (g_to, g_from)
+                    lines.append(f"M_GFROM_GTO_VAL {ell} {g_from} {g_to} {transfer[ell][row][col]}")
         lines += ["TRANSFER_MOMENTS_END"]
         with open(file_name, "w") as f:
             f.write("\n".join(lines) + "\n")
@@ -92,9 +101,9 @@ def write_xs(file_name, transpose):
     return xs
 
 
-def ortho(nx, ny, linear=False):
-    xs_ = [i / nx for i in range(nx + 1)]
-    ys_ = [i / ny for i in range(ny + 1)]
+def ortho(nx, ny, linear=False, size=1.0):
+    xs_ = [size * i / nx for i in range(nx + 1)]
+    ys_ = [size * i / ny for i in range(ny + 1)]
     kwargs = {"partitioner": LinearGraphPartitioner()} if linear else {}
     return OrthogonalMeshGenerator(node_sets=[xs_, ys_], **kwargs).Execute()
 
@@ -107,7 +116,7 @@ def nonconvex():
     return grid
 
 
-def make_problem(grid, xs, adjoint, sources, reflecting, method, max_its, tol):
+def make_problem(grid, xs, adjoint, sources, reflecting, method, max_its, tol, tgdsa=False):
     return DiscreteOrdinatesProblem(
         mesh=grid,
         num_groups=2,
@@ -122,7 +131,7 @@ def make_problem(grid, xs, adjoint, sources, reflecting, method, max_its, tol):
                 "l_max_its": max_its,
                 "apply_wgdsa": True,
                 "wgdsa_l_abs_tol": 1.0e-13,
-                "apply_tgdsa": True,
+                "apply_tgdsa": tgdsa,
                 "tgdsa_l_abs_tol": 1.0e-13,
             }
         ],
@@ -145,7 +154,7 @@ def solve(problem):
     solver = SteadyStateSourceSolver(problem=problem)
     solver.Initialize()
     solver.Execute()
-    return solver.GetNumSweeps(), list(problem.GetPhiNewLocal())
+    return solver, list(problem.GetPhiNewLocal())
 
 
 def group_avg(problem, g):
@@ -158,8 +167,9 @@ def group_avg(problem, g):
 
 
 if __name__ == "__main__":
-    xs_s = write_xs("adjoint_dsa_equivalence_S.xs", transpose=False)
-    xs_st = write_xs("adjoint_dsa_equivalence_ST.xs", transpose=True)
+    xs_s = write_xs("adjoint_dsa_equivalence_S.xs", S)
+    xs_st = write_xs("adjoint_dsa_equivalence_ST.xs", S, transpose=True)
+    xs_slow = write_xs("adjoint_dsa_equivalence_slow.xs", S_SLOW)
     corner = RPPLogicalVolume(xmin=0.0, xmax=0.3, ymin=0.0, ymax=0.3, infz=True)
 
     def uniform_source():
@@ -182,10 +192,10 @@ if __name__ == "__main__":
         grid.SetUniformBlockID(0)
         grid.SetBlockIDFromLogicalVolume(corner, 1, True)
         for method in ("classic_richardson", "petsc_gmres"):
-            sweeps_adj, phi_adj = solve(
+            solver_adj, phi_adj = solve(
                 make_problem(grid, xs_s, True, make_source(), reflecting, method, MAX_ITS, 1e-14)
             )
-            sweeps_fwd, phi_fwd = solve(
+            solver_fwd, phi_fwd = solve(
                 make_problem(grid, xs_st, False, make_source(), reflecting, method, MAX_ITS, 1e-14)
             )
             scale = global_max(max(abs(v) for v in phi_fwd))
@@ -193,24 +203,33 @@ if __name__ == "__main__":
                 max(abs(moment_sign(k) * a - b) for k, (a, b) in enumerate(zip(phi_adj, phi_fwd)))
             )
             max_rel_diff = max(max_rel_diff, diff / scale)
-            sweep_mismatch += int(sweeps_adj != sweeps_fwd)
+            sweep_mismatch += int(solver_adj.GetNumSweeps() != solver_fwd.GetNumSweeps())
 
-    # Converged infinite medium: phi = (diag(sigma_t) - S0^T)^-1 q.
-    a00, a01 = SIGMA_T[0] - S[0][0][0], -S[0][1][0]
-    a10, a11 = -S[0][0][1], SIGMA_T[1] - S[0][1][1]
+    # Infinite medium: phi = (diag(sigma_t) - S0^T)^-1 q.
+    a00, a01 = SIGMA_T[0] - S_SLOW[0][0][0], -S_SLOW[0][1][0]
+    a10, a11 = -S_SLOW[0][0][1], SIGMA_T[1] - S_SLOW[0][1][1]
     det = a00 * a11 - a01 * a10
     exact = ((a11 * Q[0] - a01 * Q[1]) / det, (a00 * Q[1] - a10 * Q[0]) / det)
-    grid = ortho(10, 10)
+    grid = ortho(10, 10, size=40.0)
     grid.SetUniformBlockID(0)
-    grid.SetBlockIDFromLogicalVolume(corner, 1, True)
-    inf_err = 0.0
-    for method in ("classic_richardson", "petsc_gmres"):
-        problem = make_problem(grid, xs_s, True, uniform_source(), all_faces, method, 1000, 1e-12)
-        solve(problem)
-        for g in range(2):
-            inf_err = max(inf_err, abs(group_avg(problem, g) / exact[g] - 1.0))
+
+    def solve_inf(method, max_its):
+        problem = make_problem(
+            grid, xs_slow, True, uniform_source(), all_faces, method, max_its, 1e-12, tgdsa=True
+        )
+        solver, _ = solve(problem)
+        # np.max keeps a NaN, max can drop it.
+        return solver, np.max([abs(group_avg(problem, g) / exact[g] - 1.0) for g in range(2)])
+
+    classic, classic_err = solve_inf("classic_richardson", 1000)
+    gmres, gmres_err = solve_inf("petsc_gmres", 1000)
+    _, early_err = solve_inf("classic_richardson", MAX_ITS)
+    unconverged = (not classic.IsConverged()) + (not gmres.IsConverged())
 
     if rank == 0:
         print(f"ADJ_DSA_MAX_REL_DIFF={max_rel_diff:.6e}")
         print(f"ADJ_DSA_SWEEP_MISMATCH={sweep_mismatch}")
-        print(f"ADJ_DSA_INF_MEDIUM_REL_ERR={inf_err:.6e}")
+        print(f"ADJ_DSA_INF_MEDIUM_REL_ERR={np.max([classic_err, gmres_err]):.6e}")
+        print(f"ADJ_DSA_TGDSA_UNCONVERGED={unconverged}")
+        print(f"ADJ_DSA_TGDSA_GMRES_SWEEPS={gmres.GetNumSweeps()}")
+        print(f"ADJ_DSA_TGDSA_CLASSIC_ERR={early_err:.6e}")

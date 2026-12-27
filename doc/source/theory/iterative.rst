@@ -605,8 +605,9 @@ consists of the following steps:
       thermally-averaged properties) for the spatial shape of the
       corrective term :math:`\delta \phi`
 
-   #. by adding the corrective term with spectral weight to obtain an
-      accelerated multigroup flux iterate
+   #. in a forward problem, by adding the corrective term with spectral
+      weight to obtain an accelerated multigroup flux iterate (the adjoint
+      form is given below)
 
       .. math:: \phi^{\text{(th+1)}}_g = \phi^{\text{(th+1/2)}}_g + \xi_g \delta \phi \,,
 
@@ -675,9 +676,9 @@ material when the groupset is initialized. :math:`\phi^{(\text{th}+1/2)}`
 includes the within-group DSA correction when it is used, and the TGDSA
 correction is added after it. With a PETSc inner method, TGDSA is part of the
 preconditioner and acts on the vector that WGDSA returns. Like WGDSA, it
-corrects only the scalar flux and adds the isotropic correction
-:math:`\xi_g \theta` to the lagged angular fluxes. A problem in adjoint mode
-uses the transposed transfer matrix in :math:`A`, :math:`B` and the residual.
+corrects only the scalar flux and adds the isotropic correction to the lagged
+angular fluxes. The correction is :math:`\xi_g \theta` in a forward problem and
+:math:`\theta` itself in adjoint mode (see below).
 The diffusion problem for :math:`\theta` has the vacuum-boundary closure and the
 MIP penalty of WGDSA, selected by ``tgdsa_boundary_closure`` and
 ``tgdsa_h_perp_convention``. All reflecting boundaries, including those that lag
@@ -688,6 +689,65 @@ with spectrum :math:`\xi`. Error modes of the Jacobi iteration with other
 energy shapes, such as the :math:`-\rho` mode above, contribute to the
 right-hand side and can change through the correction, but they are not
 specifically removed.
+
+With :math:`K` the diffusion operator of :math:`\theta`, solved exactly, this
+correction maps the residuals of the groups to their corrections by
+:math:`\xi K^{-1} 1^T`. A problem in adjoint mode uses the transpose of this map,
+:math:`1 K^{-1} \xi^T`, and the transposed scattering :math:`B^T` in the
+residuals. The diffusion operator and :math:`\xi` are those of the forward
+problem, the residuals are weighted with :math:`\xi`, and the correction is the
+same for every group:
+
+.. math:: -\nabla \cdot \langle D \rangle \nabla \theta + \langle \sigma_a \rangle \theta
+          = \sum_g \xi_g \left[ B^T \left( \phi^{\dagger(\text{th}+1/2)}
+          - \phi^{\dagger(\text{th})} \right) \right]_g \,, \qquad
+          \phi^{\dagger(\text{th}+1)}_g = \phi^{\dagger(\text{th}+1/2)}_g + \theta \,.
+
+The adjoint flux of a group is exactly zero where its particles cannot reach the
+adjoint source, for example in photon groups when the source is in neutron
+groups. A correction would only decay there. Its change relative to the flux
+would stay constant, so the pointwise convergence test of
+``classic_richardson`` would not pass. ``classic_richardson`` therefore does
+not correct an adjoint flux that is exactly zero after the sweep and WGDSA. The
+PETSc methods apply TGDSA in their preconditioner without this rule, and their
+convergence test uses a residual norm. ``petsc_gmres`` and ``petsc_bicgstab``
+assume a linear preconditioner, and with the rule it would not be linear. A
+group whose solution is zero can start from a nonzero flux, for example that of
+an earlier solve with another source or of a restart. It can then be corrected,
+and ``classic_richardson`` may not converge.
+
+``classic_richardson`` leaves zeros in a groupset uncorrected only if the
+:math:`\langle \sigma_a \rangle` of that groupset is nonnegative up to roundoff
+in every material assigned to the problem, used or not. It can be negative in a
+material with more (n,2n) production than absorption, for example with a flat spectrum.
+:math:`K` need not be positive definite then, and with some groups uncorrected,
+the correction could cancel the change of the sweep in the others, so that a
+wrong flux repeats. Zeros in the groupset are corrected too in this case, and
+the iteration with TGDSA can fail to converge in forward and in adjoint mode.
+
+Let :math:`J` map the source moments to the flux moments of converged
+within-group transport solves, including the lagged angular fluxes. The iteration
+matrices of the forward and the adjoint problem are then
+
+.. math:: I - (I + \xi K^{-1} 1^T B)(I - J B) \,, \qquad
+          I - (I + 1 K^{-1} \xi^T B^T)(I - J B^T) \,,
+
+where :math:`B` acts on all scattering moments and the correction acts only on
+the scalar flux. They have the same eigenvalues for any arrangement of materials
+and any scattering order if the diffusion problem is solved exactly, the
+groupset has no fission, and the quadrature contains every direction with its
+opposite at equal weight and uses the standard moment operators. In the inner
+product weighted with the mass matrix and with :math:`2\ell+1` for the moments of
+degree :math:`\ell`, :math:`K^{-1}` is then symmetric, and :math:`J` is symmetric
+up to the sign :math:`(-1)^\ell` of the moments. :math:`B` and :math:`\xi`
+commute with the weights, and the sign commutes with :math:`B` and with the
+correction.
+
+An iteration of OpenSn makes one sweep, followed by WGDSA and then TGDSA, so it
+is not this ideal iteration. In test problems, adjoint and forward sweep counts
+were usually close, but the adjoint iteration can be slower, and it can fail to
+converge where the forward iteration converges. The residual of TGDSA contains no
+fission in either mode.
 
 With a stationary inner iteration (``classic_richardson`` or
 ``petsc_richardson``), such a mode decays only at the rate set by its own

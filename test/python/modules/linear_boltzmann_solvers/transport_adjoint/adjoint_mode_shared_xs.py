@@ -72,11 +72,10 @@ production weights the flux, the ratio does.
   tgdsa: the two-group medium of transport_tgdsa_two_group_infinite_medium.py, sigma_t = (1, 2),
     S = [[0.5, 0.09], [0.45, 1.9]], q = (1, 0), solved by classic Richardson with TGDSA alone (400
     iterations allowed) as there, in adjoint mode: an adjoint problem on its own cross sections, and
-    an adjoint problem built first and then a forward problem on one shared object. The two-grid
-    collapse and correction must use the transposed transfer matrix in the adjoint problems and
-    the forward one in the forward problem; a forward collapse makes the adjoint iteration
-    diverge. (WGDSA is left out: with WGDSA and TGDSA the adjoint iteration does not converge on
-    this medium.)
+    an adjoint problem built first and then a forward problem on one shared object. The adjoint
+    problems use the transposed transfer matrix and the transpose of the forward two-grid
+    correction, and the forward problem uses the forward ones. The forward correction with the
+    transposed matrix makes this adjoint iteration diverge.
 
 Checks of the scenarios:
   SHARED_XS_KEIGEN_<FA|AF>_K_<FWD|ADJ>_REL_ERR: |k / k_inf - 1|.

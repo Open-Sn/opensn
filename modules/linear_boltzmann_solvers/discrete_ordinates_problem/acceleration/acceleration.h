@@ -82,6 +82,8 @@ struct TwoGridCollapsedInfo
   double collapsed_D = 0.0;
   double collapsed_sig_a = 0.0;
   std::vector<double> spectrum;
+  /// Whether the collapsed absorption is negative by more than roundoff
+  bool negative_sig_a = false;
 };
 
 /**
@@ -89,23 +91,21 @@ struct TwoGridCollapsedInfo
  * [first_group, last_group] of the accelerated groupset. The returned spectrum is indexed by global
  * group and is zero outside that range. `dsa_diffusion_coeff` is the material's diffusion
  * coefficient for diffusion acceleration, indexed by global group (DiscreteOrdinatesProblem::
- * GetDSADiffusionCoefficient). It must have one entry per group of `xs`; std::logic_error is thrown
- * otherwise or when the group range is invalid.
+ * GetTGDSADiffusionCoefficient). It must have one entry per group of `xs`; std::logic_error is
+ * thrown otherwise or when the group range is invalid.
  *
  * `time_absorption_scale` is 1/(theta dt) for a time-dependent problem and 0 otherwise. The time
  * absorption 1/(v theta dt) that the theta scheme adds to the total cross section is included in
  * the collapse so that the diffusion operator matches the transport operator being accelerated.
  *
- * The collapse uses the transposed transfer matrix when `adjoint` is true, as a problem in adjoint
- * mode does, and the forward transfer matrix otherwise.
+ * The collapse uses the forward transfer matrix, also for a problem in adjoint mode (see TGDSA).
  */
 TwoGridCollapsedInfo MakeTwoGridCollapsedInfo(const MultiGroupXS& xs,
                                               const std::vector<double>& dsa_diffusion_coeff,
                                               EnergyCollapseScheme scheme,
                                               unsigned int first_group,
                                               unsigned int last_group,
-                                              double time_absorption_scale = 0.0,
-                                              bool adjoint = false);
+                                              double time_absorption_scale = 0.0);
 
 /**
  * Translates sweep boundary conditions to those of the diffusion correction in acceleration

@@ -6,6 +6,7 @@
 #include "framework/runtime.h"
 #include <gtest/gtest.h>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <filesystem>
 #include <fstream>
@@ -93,83 +94,156 @@ TEST(TwoGridSpectrumTest, TwoGroupPerronVector)
 }
 
 // An isolated, purely elastic group has zero removal. The regular pair still
-// determines the spectrum, including in the transposed problem.
+// determines the spectrum.
 TEST(TwoGridSpectrumTest, ElasticSpectator)
 {
   for (const double sigma : {0.0, 0.7})
   {
-    auto xs = MakeXS({1.0, 2.0, sigma}, {{0.5, 0.09, 0.0}, {0.45, 1.9, 0.0}, {0.0, 0.0, sigma}});
-    const auto forward =
+    const auto xs =
+      MakeXS({1.0, 2.0, sigma}, {{0.5, 0.09, 0.0}, {0.45, 1.9, 0.0}, {0.0, 0.0, sigma}});
+    const auto info =
       MakeTwoGridCollapsedInfo(xs, {2.0, 8.0, 9.0}, EnergyCollapseScheme::JFULL, 0, 2);
-    xs.SetAdjointMode(true);
-    const auto adjoint =
-      MakeTwoGridCollapsedInfo(xs, {2.0, 8.0, 9.0}, EnergyCollapseScheme::JFULL, 0, 2, 0.0, true);
-    ExpectSpectrum(forward.spectrum, {1.0 / 6.0, 5.0 / 6.0, 0.0});
-    ExpectSpectrum(adjoint.spectrum, {0.5, 0.5, 0.0});
-    EXPECT_DOUBLE_EQ(forward.spectrum[2], 0.0);
-    EXPECT_DOUBLE_EQ(adjoint.spectrum[2], 0.0);
-    EXPECT_NEAR(forward.collapsed_D, 7.0, 1.0e-10);
-    EXPECT_NEAR(adjoint.collapsed_D, 5.0, 1.0e-10);
+    ExpectSpectrum(info.spectrum, {1.0 / 6.0, 5.0 / 6.0, 0.0});
+    EXPECT_DOUBLE_EQ(info.spectrum[2], 0.0);
+    EXPECT_NEAR(info.collapsed_D, 7.0, 1.0e-10);
   }
 }
 
-// Transfer into a zero-removal group makes the forward Jacobi solve
-// undefined. After transposition the zero-removal row has no input.
-TEST(TwoGridSpectrumTest, ElasticReceiver)
+// Transfer into a zero-removal group makes the Jacobi solve undefined. A zero-removal group that
+// only feeds the pair has no input and no weight.
+TEST(TwoGridSpectrumTest, ElasticReceiverAndSource)
 {
-  auto xs = MakeXS({1.0, 2.0, 0.7}, {{0.5, 0.09, 0.0}, {0.45, 1.9, 0.0}, {0.01, 0.0, 0.7}});
-  const auto forward =
-    MakeTwoGridCollapsedInfo(xs, {2.0, 8.0, 9.0}, EnergyCollapseScheme::JFULL, 0, 2);
-  xs.SetAdjointMode(true);
-  const auto adjoint =
-    MakeTwoGridCollapsedInfo(xs, {2.0, 8.0, 9.0}, EnergyCollapseScheme::JFULL, 0, 2, 0.0, true);
-  ExpectSpectrum(forward.spectrum, {1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0});
-  ExpectSpectrum(adjoint.spectrum, {0.5, 0.5, 0.0});
+  const auto receiver =
+    MakeXS({1.0, 2.0, 0.7}, {{0.5, 0.09, 0.0}, {0.45, 1.9, 0.0}, {0.01, 0.0, 0.7}});
+  const auto source =
+    MakeXS({1.0, 2.0, 0.7}, {{0.5, 0.09, 0.01}, {0.45, 1.9, 0.0}, {0.0, 0.0, 0.7}});
+  const std::vector<double> diffusion = {2.0, 8.0, 9.0};
+  ExpectSpectrum(
+    MakeTwoGridCollapsedInfo(receiver, diffusion, EnergyCollapseScheme::JFULL, 0, 2).spectrum,
+    {1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0});
+  ExpectSpectrum(
+    MakeTwoGridCollapsedInfo(source, diffusion, EnergyCollapseScheme::JFULL, 0, 2).spectrum,
+    {1.0 / 6.0, 5.0 / 6.0, 0.0});
 }
 
-// Production of secondaries can give a negative Jacobi diagonal. Both
-// orientations here have nonzero input, violating the nonnegative-mode assumption.
+// Production of secondaries can give a negative Jacobi diagonal. With nonzero input it violates
+// the nonnegative-mode assumption.
 TEST(TwoGridSpectrumTest, MultiplyingReceiver)
 {
-  auto xs = MakeXS({1.0, 2.0, 0.7}, {{0.5, 0.09, 0.02}, {0.45, 1.9, 0.0}, {0.01, 0.0, 0.71}});
-  const auto forward =
+  const auto xs = MakeXS({1.0, 2.0, 0.7}, {{0.5, 0.09, 0.02}, {0.45, 1.9, 0.0}, {0.01, 0.0, 0.71}});
+  const auto info =
     MakeTwoGridCollapsedInfo(xs, {2.0, 8.0, 9.0}, EnergyCollapseScheme::JFULL, 0, 2);
-  xs.SetAdjointMode(true);
-  const auto adjoint =
-    MakeTwoGridCollapsedInfo(xs, {2.0, 8.0, 9.0}, EnergyCollapseScheme::JFULL, 0, 2, 0.0, true);
-  ExpectSpectrum(forward.spectrum, {1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0});
-  ExpectSpectrum(adjoint.spectrum, {1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0});
+  ExpectSpectrum(info.spectrum, {1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0});
+}
+
+// A conservative material has a collapsed absorption of zero up to roundoff, which does not count
+// as negative. A production that exceeds the absorption by 1e-10 of the total cross section does.
+TEST(TwoGridSpectrumTest, NegativeAbsorption)
+{
+  constexpr std::size_t n = 6;
+  bool negative_roundoff = false;
+  for (int k = 0; k < 20; ++k)
+  {
+    std::vector<double> sigma_t(n);
+    std::vector<std::vector<double>> transfer(n, std::vector<double>(n));
+    for (std::size_t from = 0; from < n; ++from)
+      for (std::size_t to = 0; to < n; ++to)
+      {
+        transfer[to][from] = 0.1 + 0.1 * static_cast<double>((7 * from + 3 * to + k * to) % 9);
+        sigma_t[from] += transfer[to][from];
+      }
+    const auto collapse = [&]
+    {
+      const auto xs = MakeXS(sigma_t, transfer);
+      return MakeTwoGridCollapsedInfo(
+        xs, xs.GetDiffusionCoefficient(false), EnergyCollapseScheme::JFULL, 0, n - 1);
+    };
+    const auto conservative = collapse();
+    EXPECT_NEAR(conservative.collapsed_sig_a, 0.0, 1.0e-13);
+    EXPECT_FALSE(conservative.negative_sig_a);
+    negative_roundoff = negative_roundoff or conservative.collapsed_sig_a < 0.0;
+
+    for (std::size_t from = 0; from < n; ++from)
+      transfer[(from + 1) % n][from] += 1.0e-10 * sigma_t[from];
+    EXPECT_TRUE(collapse().negative_sig_a);
+  }
+  // Otherwise, the test does not cover roundoff.
+  EXPECT_TRUE(negative_roundoff);
+}
+
+// Within-group scattering that dominates the total cross section must not hide a negative
+// absorption, and the rounding of such a total must not look like one.
+TEST(TwoGridSpectrumTest, NegativeAbsorptionBesideStrongSelfScatter)
+{
+  const auto collapse =
+    [](const std::vector<double>& sigma_t, const std::vector<std::vector<double>>& transfer)
+  {
+    const auto xs = MakeXS(sigma_t, transfer);
+    return MakeTwoGridCollapsedInfo(xs,
+                                    std::vector<double>(sigma_t.size(), 1.0),
+                                    EnergyCollapseScheme::JFULL,
+                                    0,
+                                    sigma_t.size() - 1);
+  };
+
+  // The removal is 1 in every group, so the collapsed absorption is (4 - 6) / 4 = -0.5.
+  constexpr double self = 562949953421312.0; // 2^49
+  EXPECT_TRUE(
+    collapse(
+      {1.0, 1.0, 1.0, self + 1.0},
+      {{0.0, 0.0, 0.0, 0.0}, {0.5, 0.0, 0.0, 0.0}, {0.5, 0.0, 0.0, 0.0}, {0.0, 2.5, 2.5, self}})
+      .negative_sig_a);
+
+  // Conservative materials whose total is the rounded sum of 1e-4 and 1000 times 1e-4 or more.
+  bool negative_roundoff = false;
+  for (int k = 0; k < 20; ++k)
+  {
+    const double a = 0.1 + 0.07 * k;
+    const double b = 0.2 + 0.03 * k;
+    const double removal_a = (a + 1.0e-4) - a;
+    const double removal_b = (b + 1.0e-4) - b;
+    negative_roundoff = negative_roundoff or removal_a + removal_b < 2.0e-4;
+    const auto info = collapse({a + 1.0e-4, b + 1.0e-4}, {{a, 1.0e-4}, {1.0e-4, b}});
+    EXPECT_TRUE(std::isfinite(info.collapsed_sig_a));
+    EXPECT_FALSE(info.negative_sig_a);
+  }
+  EXPECT_TRUE(negative_roundoff);
 }
 
 // Groups outside the reach of every cycle have exactly zero weight. Even
-// weak input from the cycle must survive, including through a chain of groups.
+// weak input from the cycle must survive, including through a chain of groups. A chain that only
+// feeds the cycle, as in the transposed matrix, has no weight.
 TEST(TwoGridSpectrumTest, AcyclicBranches)
 {
   for (const double feed : {0.0, 1.e-8, 1.e-24})
   {
-    auto xs = MakeXS({1., 1., 1., 1., 1.},
-                     {{0.5, 0.25, 0., 0., 0.},
-                      {0.25, 0.5, 0., 0., 0.},
-                      {feed, 0., 0.5, 0., 0.},
-                      {0., 0., 0.1, 0.5, 0.},
-                      {0., 0., 0., 0.05, 0.5}});
+    const std::vector<std::vector<double>> transfer = {{0.5, 0.25, 0., 0., 0.},
+                                                       {0.25, 0.5, 0., 0., 0.},
+                                                       {feed, 0., 0.5, 0., 0.},
+                                                       {0., 0., 0.1, 0.5, 0.},
+                                                       {0., 0., 0., 0.05, 0.5}};
+    auto transposed = transfer;
+    for (std::size_t g = 0; g < 5; ++g)
+      for (std::size_t gp = 0; gp < 5; ++gp)
+        transposed[g][gp] = transfer[gp][g];
+    const std::vector<double> sigma_t(5, 1.0);
     const std::vector<double> diffusion(5, 1.0);
-    const auto forward = MakeTwoGridCollapsedInfo(xs, diffusion, EnergyCollapseScheme::JFULL, 0, 4);
+    const auto downstream = MakeTwoGridCollapsedInfo(
+      MakeXS(sigma_t, transfer), diffusion, EnergyCollapseScheme::JFULL, 0, 4);
     // rho = 1/2. Each downstream component equals its driving transfer
     // times the preceding component divided by removal * rho = 1/4.
     const double x = 4.0 * feed;
     const double z = 2.0 + x * (1.0 + 0.4 + 0.08);
-    ExpectSpectrum(forward.spectrum, {1.0 / z, 1.0 / z, x / z, 0.4 * x / z, 0.08 * x / z});
-    EXPECT_NEAR(forward.spectrum[2], x / z, 1.e-10 * x);
-    EXPECT_NEAR(forward.spectrum[3], 0.4 * x / z, 1.e-10 * x);
-    EXPECT_NEAR(forward.spectrum[4], 0.08 * x / z, 1.e-10 * x);
+    ExpectSpectrum(downstream.spectrum, {1.0 / z, 1.0 / z, x / z, 0.4 * x / z, 0.08 * x / z});
+    EXPECT_NEAR(downstream.spectrum[2], x / z, 1.e-10 * x);
+    EXPECT_NEAR(downstream.spectrum[3], 0.4 * x / z, 1.e-10 * x);
+    EXPECT_NEAR(downstream.spectrum[4], 0.08 * x / z, 1.e-10 * x);
 
-    xs.SetAdjointMode(true);
-    const auto adjoint =
-      MakeTwoGridCollapsedInfo(xs, diffusion, EnergyCollapseScheme::JFULL, 0, 4, 0.0, true);
-    ExpectSpectrum(adjoint.spectrum, {0.5, 0.5, 0.0, 0.0, 0.0});
+    const auto upstream = MakeTwoGridCollapsedInfo(
+      MakeXS(sigma_t, transposed), diffusion, EnergyCollapseScheme::JFULL, 0, 4);
+    ExpectSpectrum(upstream.spectrum, {0.5, 0.5, 0.0, 0.0, 0.0});
     for (unsigned int g = 2; g < 5; ++g)
-      EXPECT_DOUBLE_EQ(adjoint.spectrum[g], 0.0);
+      EXPECT_DOUBLE_EQ(upstream.spectrum[g], 0.0);
   }
 }
 
