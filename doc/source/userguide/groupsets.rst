@@ -742,11 +742,12 @@ that depend on each other in a cycle for some sweep directions. ``AAH`` orders
 whole subdomains, so it lags angular fluxes between them. When the cells are
 optically thin and scattering is strong, an inner solve with WGDSA can then take
 more iterations on several ranks than on one. The converged solution is the
-same. To avoid lagged fluxes between ranks, use one of these settings:
+same. To reduce or remove the lagging between ranks, use one of these settings:
 
-* ``sweep_type="CBC"`` orders the cells instead of the subdomains. Between cells,
-  it lags angular fluxes only where the cells themselves form a cycle, which can
-  happen on distorted meshes. CBC does not support CSDA.
+* ``sweep_type="CBC"`` orders the cells instead of the subdomains. It lags no
+  angular flux between cells unless the cells themselves form a cycle, which can
+  happen on distorted meshes. It then lags the flux on some faces of that cycle,
+  within a rank or between ranks. CBC does not support CSDA.
 * On an orthogonal mesh, a
   :py:class:`pyopensn.mesh.KBAGraphPartitioner` with one cellset per rank gives
   subdomains without cyclic dependencies, so ``AAH`` lags no angular flux
