@@ -63,10 +63,10 @@ Checks (<case> as above):
     energy balance, and each value that a log check reads differs as much from the same entry of
     every later species.
 The ONE solve, and no other, logs its tables (compute_balance=True). The log checks read the
-electron's balances and the photon's particle balance and transfer (also printed as
-CSS_ONE_PHOTON_*), and the positron's energy balance (CSS_ONE_POSITRON_ENERGY_BALANCE). A log check
-passes on any later line that has its value, so no value may return in a later block: the zero
-balances of a converged solve would.
+balances of every species and the transfers of the photon and the positron (also printed as
+CSS_ONE_<species>_*). A log check passes on any later line that has its value, so the values differ,
+which the zero balances of a converged solve would not, and each entry that is read in one block is
+also read in every later block.
 """
 
 import math
@@ -426,8 +426,9 @@ def neg_case(out):
         q = sum(NEG_SOURCE[g] for g in groups) * NEG_LENGTH
         e = sum(NEG_ENERGY[g] * NEG_SOURCE[g] for g in groups) * NEG_LENGTH
         t = deficit["species"][s]
-        particle = -0.5 * q / (0.5 * q + t["inflow_rate"] + abs(t["cross_species_transfer_rate"]))
-        energy = -0.5 * e / (0.5 * e + t["csda_energy_inflow_rate"]
+        particle = -0.5 * q / (0.5 * q + abs(t["inflow_rate"])
+                               + abs(t["cross_species_transfer_rate"]))
+        energy = -0.5 * e / (0.5 * e + abs(t["csda_energy_inflow_rate"])
                              + abs(t["csda_energy_cross_species_transfer_rate"]))
         errors.append(abs(t["csda_particle_balance"] - particle))
         errors.append(abs(t["csda_energy_balance"] - energy))
@@ -449,7 +450,8 @@ def one_case(out):
                                               for v in others)
     for s, key in (("electron", "csda_particle_balance"), ("electron", "csda_energy_balance"),
                    ("photon", "cross_species_transfer_rate"), ("photon", "csda_particle_balance"),
-                   ("positron", "csda_energy_balance")):
+                   ("photon", "csda_energy_balance"), ("positron", "cross_species_transfer_rate"),
+                   ("positron", "csda_particle_balance"), ("positron", "csda_energy_balance")):
         value = species[s][key]
         distinct = distinct and all(abs(value - species[later][key]) > 1.0e-3 * abs(value)
                                     for later in ORDER[ORDER.index(s) + 1:])

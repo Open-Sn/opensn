@@ -30,7 +30,8 @@ TransientSolver (theta = 1/2) after its first step; "solve" is Execute or Advanc
   PTYPES_RL_<solver>_RESTORED_BITWISE: after a reload of the first file the table is bitwise the
     first one, so the refused calls changed nothing.
   PTYPES_RL_<solver>_SOLVES_AGAIN: the solve is then accepted, and the residual of each species in
-    its table (the balance, or the inventory residual of a step) is within 1e-9 of its rates.
+    its table is within 1e-9 of its scale: for the balance |production| + |inflow| + |transfer|, for
+    the inventory residual of a step the largest of dt times that sum and the two inventories.
   PTYPES_RL_INITIALIZE_REFUSED: Initialize of a second solver of the steady problem is refused after
     a reload with other species.
   PTYPES_RL_START_REFUSED: the balance table of an initialized transient before its first step is
@@ -59,6 +60,7 @@ if "opensn_console" not in globals():
     from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver, TransientSolver
 
 FIRST = ["neutron", "photon"]
+DT = 0.5
 # species after the reload: the first group that changes, its old species and its new one
 CHANGES = [(["neutron", "neutron"], ["group 1", "photon", "neutron"]),
            (["photon", "photon"], ["group 0", "neutron", "photon"]),
@@ -134,6 +136,15 @@ def flag(name, *values):
         print(f"PTYPES_RL_{name}={int(good)}")
 
 
+def residual_small(t):
+    gain = sum(abs(t[key]) for key in (
+        "production_rate", "inflow_rate", "cross_species_transfer_rate"))
+    if "inventory_residual" not in t:
+        return abs(t["balance"]) <= 1.0e-9 * gain
+    scale = max(abs(t["initial_inventory"]), abs(t["final_inventory"]), DT * gain)
+    return abs(t["inventory_residual"]) <= 1.0e-9 * scale
+
+
 def reload_solver(name, xs, problem, solver, solve):
     """The checks of a solver that has solved once."""
     first = solver.ComputeBalanceTable()
@@ -164,9 +175,7 @@ def reload_solver(name, xs, problem, solver, solve):
     solve()
     species = solver.ComputeBalanceTable()["species"]
     flag(f"{name}_SOLVES_AGAIN", sorted(species) == sorted(FIRST),
-         *(abs(t.get("inventory_residual", t["balance"])) <= 1.0e-9 * sum(abs(t[key]) for key in (
-             "production_rate", "inflow_rate", "cross_species_transfer_rate"))
-           for t in species.values()))
+         *(residual_small(t) for t in species.values()))
 
 
 def steady_solver(problem):
@@ -206,7 +215,7 @@ flag("UNTYPED", same, refused(solver.ComputeBalanceTable, parts), refused(solver
 # Transient
 xs = load_into(MultiGroupXS(), FIRST)
 problem = make_problem(xs, time_dependent=True)
-solver = TransientSolver(problem=problem, initial_state="zero", dt=0.5, theta=0.5, stop_time=5.0,
+solver = TransientSolver(problem=problem, initial_state="zero", dt=DT, theta=0.5, stop_time=5.0,
                          verbose=False)
 solver.Initialize()
 start = solver.ComputeBalanceTable()

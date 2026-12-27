@@ -32,6 +32,7 @@ Checks (per run):
     table of all groups.
   PTK_LABELS_CHANGE: 0 when PI from files without the PARTICLE_TYPES section takes as many
     iterations and has the same k and flux moments, bit for bit.
+  PTK_NEUTRONS_CONVERGED: 1 when NEUTRONS has converged.
   PTK_NEUTRONS_K_ERR, PTK_NEUTRONS_PHI_ERR: the relative difference of k, and the largest difference
     of a neutron flux moment over the largest one, between NEUTRONS and PI.
 
@@ -170,10 +171,12 @@ def neutrons_only(problem, solver):
     k, k_alone = solver.GetEigenvalue(), alone_solver.GetEigenvalue()
     phi, ref = list(problem.GetPhiNewLocal()), list(alone.GetPhiNewLocal())
     # Both list the groups of a node together, NUM_GROUPS here and the two neutron groups there.
-    pairs = zip((v for i, v in enumerate(phi) if i % NUM_GROUPS < 2), ref, strict=True)
-    difference = comm.allreduce(finite_max(abs(a - b) for a, b in pairs), op=MPI.MAX)
+    neutrons = [v for i, v in enumerate(phi) if i % NUM_GROUPS < 2]
+    difference = finite_max(abs(a - b) for a, b in zip(neutrons, ref))
+    difference = comm.allreduce(difference if len(neutrons) == len(ref) else math.inf, op=MPI.MAX)
     scale = comm.allreduce(finite_max(abs(v) for v in ref), op=MPI.MAX)
-    return [("NEUTRONS_K_ERR", abs(k - k_alone) / abs(k_alone)),
+    return [("NEUTRONS_CONVERGED", int(alone_solver.IsConverged())),
+            ("NEUTRONS_K_ERR", abs(k - k_alone) / abs(k_alone)),
             ("NEUTRONS_PHI_ERR", difference / scale)]
 
 
@@ -224,7 +227,7 @@ def judge(name, problem, solver, out):
         found = {"absorption": t["absorption_rate"], "production": t["production_rate"],
                  "transfer": t["cross_species_transfer_rate"],
                  "leakage": t["outflow_rate"] - t["inflow_rate"]}
-        rates += [abs(found[key] - value) / (abs(value) or production)
+        rates += [abs(found[key] - value) / (abs(value) or abs(production))
                   for key, value in ref[s].items()]
     sums = {key: sum(t[key] for t in species.values()) for key in next(iter(species.values()), {})}
     # The absorption of the total table leaves out the transfers between the species.

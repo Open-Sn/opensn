@@ -402,7 +402,7 @@ def integral_case(case, materials, source, boundary, groupsets, adjoint=False):
     lines.append(f"PTB_{case}_INTEGRAL_MAX_ERR={rates_max_err(table, ref):.6e}")
     if case == "MIX":
         share = finite_max([err(table["species"].get(s, table)["inflow_rate"]
-                                / table["inflow_rate"], ref)
+                                / abs(table["inflow_rate"]), ref)
                             for s, ref in (("photon", 0.1), ("neutron", 0.5), ("electron", 0.4))])
         lines.append(f"PTB_MIX_INFLOW_MAX_ERR={share:.6e}")
     return lines

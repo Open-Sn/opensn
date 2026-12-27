@@ -16,7 +16,7 @@ Cases, slabs [0, 10] cm:
   THETA: three steps of 0.5 from a zero flux, the last with theta = 1 and the others with
     theta = 1/2, reflecting faces, a neutron group that feeds a photon group, a neutron source of 1,
     and fission with one precursor family.
-  INF: the same without fission, BDF2 with the steps 0.5, 0.25, 0.5, 0.8, and 0.3. The flux is
+  INF: the same without fission, BDF2 with the steps 0.5, 0.25, 0.5, 0.8, 0.3, and 0.3. The flux is
     uniform and follows the 2 x 2 recurrence, solved by hand.
   VAC: two neutron groups and a photon group in the groupsets (0, 0) and (1, 2), vacuum faces, BDF2.
     The steady state of a neutron source decays without it over the steps 0.2, 0.3, 0.1, 0.24, and
@@ -298,8 +298,8 @@ def inf_case():
     solver = TransientSolver(problem=problem, initial_state="zero", dt=0.5, stop_time=1.0e9,
                              time_scheme="bdf2", verbose=False, **AGS)
     solver.Initialize()
-    return bdf2_steps(Judge(TWO_GROUPS), problem, solver, (0.5, 0.25, 0.5, 0.8, 0.3), [0.0, 0.0],
-                      [LENGTH, 0.0], hand_step)
+    return bdf2_steps(Judge(TWO_GROUPS), problem, solver, (0.5, 0.25, 0.5, 0.8, 0.3, 0.3),
+                      [0.0, 0.0], [LENGTH, 0.0], hand_step)
 
 
 def vac_case():

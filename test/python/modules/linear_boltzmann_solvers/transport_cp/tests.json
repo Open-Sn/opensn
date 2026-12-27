@@ -878,6 +878,9 @@
       {"type": "FloatCompare", "key": "CSDA energy balance", "wordnum": 7, "gold": 0.204655, "rel_tol": 1e-06, "skip_lines_until": "Balance table, electron:"},
       {"type": "FloatCompare", "key": "Cross-species transfer rate", "wordnum": 7, "gold": -0.5829515, "rel_tol": 1e-06, "skip_lines_until": "Balance table, photon:"},
       {"type": "FloatCompare", "key": "CSDA particle balance", "wordnum": 7, "gold": 0.07130772, "rel_tol": 1e-06, "skip_lines_until": "Balance table, photon:"},
+      {"type": "FloatCompare", "key": "CSDA energy balance", "wordnum": 7, "gold": 0.07130772, "rel_tol": 1e-06, "skip_lines_until": "Balance table, photon:"},
+      {"type": "FloatCompare", "key": "Cross-species transfer rate", "wordnum": 7, "gold": 0.747876, "rel_tol": 1e-06, "skip_lines_until": "Balance table, positron:"},
+      {"type": "FloatCompare", "key": "CSDA particle balance", "wordnum": 7, "gold": 0.2243488, "rel_tol": 1e-06, "skip_lines_until": "Balance table, positron:"},
       {"type": "FloatCompare", "key": "CSDA energy balance", "wordnum": 7, "gold": 0.1920651, "rel_tol": 1e-06, "skip_lines_until": "Balance table, positron:"}
     ]
   },
