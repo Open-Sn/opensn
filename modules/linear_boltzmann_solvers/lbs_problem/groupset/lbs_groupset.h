@@ -106,8 +106,8 @@ public:
   struct TwoGridAccelerationInfo
   {
     std::map<unsigned int, TwoGridCollapsedInfo> map_mat_id_2_tginfo;
-    /// Whether the collapsed absorption of a material is negative. The map holds every material of
-    /// the problem on every rank, so all ranks agree.
+    /// Whether the collapsed absorption of any material assigned to the problem is negative, used
+    /// by a cell or not. Every rank holds all assigned materials, so all ranks agree.
     bool has_negative_sig_a = false;
     EnergyCollapseScheme scheme = EnergyCollapseScheme::JFULL;
   } tg_acceleration_info_;

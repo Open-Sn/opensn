@@ -1209,13 +1209,22 @@ In adjoint mode with exact diffusion solves, TGDSA uses the transpose of the
 forward map from the residuals of the groups to their corrections (see
 :ref:`theory_two_grid`). ``classic_richardson`` leaves an adjoint flux that is
 exactly zero uncorrected, because the correction would keep it from converging.
+The exception is a problem with a material, used or not, whose collapsed
+absorption is negative, as strong (n,2n) production can make it. Every group is
+corrected then, and TGDSA can fail to converge.
 This does not help a group whose solution is zero but which starts from a
 nonzero flux, so use a new problem for a new adjoint source. The Richardson
 methods usually need about as many sweeps as for the forward problem, but they
 can need more, and they can fail to converge, above all with TGDSA alone and
 fission close to critical. With TGDSA alone, ``petsc_richardson`` can need
-thousands of sweeps when the adjoint flux of some groups is zero. Use TGDSA
-together with WGDSA in adjoint problems. ``petsc_fgmres`` is the robust choice.
+thousands of sweeps when the adjoint flux of some groups is zero. Without WGDSA,
+Richardson iteration with TGDSA can also report convergence with a wrong flux, in
+forward and in adjoint mode: in a group that hardly converges by itself, the flux
+can change by less than the tolerance per sweep right after a correction that is
+far from its solution. This was seen in a group with a scattering ratio of
+0.99999 or more in a cell 1e6 mean free paths thick. Use TGDSA together with
+WGDSA in adjoint problems, since WGDSA accelerates each group by itself.
+``petsc_fgmres`` is the robust choice.
 With ``petsc_gmres`` and an iterative diffusion solve, the DSA tolerances must
 be tight enough (see ``petsc_fgmres`` above).
 

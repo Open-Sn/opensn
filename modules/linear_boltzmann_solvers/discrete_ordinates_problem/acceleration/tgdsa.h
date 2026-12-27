@@ -19,7 +19,9 @@ class SpatialDiscretization;
  * two-grid spectrum of each material. With exact diffusion solves, a problem in adjoint mode uses
  * the transpose of this map from the residuals of the groups to their corrections: the residuals
  * are weighted with the forward spectrum, and every group receives the same correction. The
- * diffusion operator is that of the forward problem in both modes.
+ * diffusion operator is that of the forward problem in both modes. ClassicRichardson makes an
+ * exception: it leaves an adjoint flux of exactly zero uncorrected, unless the collapsed absorption
+ * of a material assigned to the problem is negative.
  */
 class TGDSA
 {

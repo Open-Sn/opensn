@@ -714,13 +714,13 @@ earlier solve with another source or of a restart. It is then corrected, and
 ``classic_richardson`` may not converge.
 
 ``classic_richardson`` leaves zeros uncorrected only if
-:math:`\langle \sigma_a \rangle` is nonnegative in every material of the
-problem. It can be negative in a material with more (n,2n) production than
-absorption, for example with a flat spectrum. :math:`K` need not be positive
-definite then, and with some groups uncorrected, the correction could cancel the
-change of the sweep in the others, so that a wrong flux repeats. Every group is
-corrected in this case, and the iteration with TGDSA can fail to converge in
-forward and in adjoint mode.
+:math:`\langle \sigma_a \rangle` is nonnegative up to roundoff in every
+material assigned to the problem, used or not. It can be negative in a material
+with more (n,2n) production than absorption, for example with a flat spectrum.
+:math:`K` need not be positive definite then, and with some groups uncorrected,
+the correction could cancel the change of the sweep in the others, so that a
+wrong flux repeats. Every group is corrected in this case, and the iteration with
+TGDSA can fail to converge in forward and in adjoint mode.
 
 Let :math:`J` map the source moments to the flux moments of converged
 within-group transport solves, including the lagged angular fluxes. The iteration
