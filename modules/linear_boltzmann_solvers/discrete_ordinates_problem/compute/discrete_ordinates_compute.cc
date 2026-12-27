@@ -35,66 +35,6 @@ ComputeSignedRelativeBalance(const double gain, const double balance)
 }
 
 /**
- * Integral over boundary face `f` of the incoming angular flux of groupset-local group `g`. The
- * incoming angular flux is the one the last solve recorded (RecordBoundaryInflow()), which is what
- * its sweeps used and so matches their outflow tallies. Without a record, it is read from the
- * boundary as it is now, except that with source moments the sweeps apply no boundary source, so
- * a boundary that is not reflecting contributes zero.
- */
-double
-GetInflow(const DiscreteOrdinatesProblem& do_problem,
-          const Cell& cell,
-          const CellMapping& cell_mapping,
-          const CellFace& face,
-          const std::shared_ptr<AngularQuadrature> quadrature,
-          SweepBoundary& boundary,
-          unsigned int f,
-          int gs_id,
-          unsigned int g)
-{
-  const auto& fe_vals = do_problem.GetUnitCellMatrices().at(cell.local_id);
-  const auto& int_f_shape_i = fe_vals.intS_shapeI[f];
-  const unsigned int num_face_nodes = cell_mapping.GetNumFaceNodes(f);
-  const size_t num_angles = quadrature->GetNumAngles();
-  const bool has_record = do_problem.HasBoundaryInflow();
-
-  // A mixed angular flux makes the caller throw after its reduction, so the inflow is not needed.
-  // A step that failed while recording may also have left the record incomplete.
-  if (do_problem.IsAngularFluxMixed())
-    return 0.0;
-  if (not has_record and do_problem.GetOptions().use_src_moments and not boundary.IsReflecting())
-    return 0.0;
-
-  double inflow = 0.0;
-  for (size_t n = 0; n < num_angles; ++n)
-  {
-    const auto& omega = quadrature->GetOmega(n);
-    const auto& weight = quadrature->GetWeight(n);
-    const double mu = omega.Dot(face.normal);
-
-    if (mu >= 0.0)
-      continue;
-
-    for (unsigned int fi = 0; fi < num_face_nodes; ++fi)
-    {
-      const unsigned int i = cell_mapping.MapFaceNode(f, fi);
-      double psi_inc = 0.0;
-      if (has_record)
-        psi_inc = do_problem.GetBoundaryInflow(
-          static_cast<unsigned int>(gs_id), cell.local_id, f, fi, static_cast<unsigned int>(n), g);
-      else
-      {
-        const double* psi_ptr = boundary.PsiIncoming(cell.local_id, f, fi, n, gs_id, g);
-        psi_inc = (psi_ptr != nullptr) ? *psi_ptr : 0.0;
-      }
-      inflow += mu * weight * int_f_shape_i(i) * psi_inc;
-    }
-  }
-
-  return inflow;
-}
-
-/**
  * Throws on every rank if the flag that ends `global` after a sum reduction shows that the stored
  * angular flux mixes two time levels on any rank (IsAngularFluxMixed()).
  */
@@ -736,6 +676,57 @@ ComputeBalance(DiscreteOrdinatesProblem& do_problem, double scaling_factor)
   LogBalanceTable(table, do_problem.IsTimeDependent() ? do_problem.GetTimeStep() : 0.0);
 }
 
+double
+ComputeBoundaryFaceInflow(const DiscreteOrdinatesProblem& do_problem,
+                          const LBSGroupset& groupset,
+                          const Cell& cell,
+                          const unsigned int face,
+                          const unsigned int gsg)
+{
+  // A mixed angular flux makes the caller throw after its reduction, so the inflow is not needed.
+  // A step that failed while recording may also have left the record incomplete.
+  if (do_problem.IsAngularFluxMixed())
+    return 0.0;
+
+  const auto& cell_face = cell.faces[face];
+  auto& boundary = *do_problem.GetSweepBoundaries().at(cell_face.neighbor_id);
+  const bool has_record = do_problem.HasBoundaryInflow();
+  if (not has_record and do_problem.GetOptions().use_src_moments and not boundary.IsReflecting())
+    return 0.0;
+
+  const auto& cell_mapping = do_problem.GetSpatialDiscretization().GetCellMapping(cell);
+  const auto& int_f_shape_i = do_problem.GetUnitCellMatrices().at(cell.local_id).intS_shapeI[face];
+  const unsigned int num_face_nodes = cell_mapping.GetNumFaceNodes(face);
+  const auto& quadrature = *groupset.quadrature;
+  const auto gs_id = static_cast<unsigned int>(groupset.id);
+
+  double inflow = 0.0;
+  for (size_t n = 0; n < quadrature.GetNumAngles(); ++n)
+  {
+    const double mu = quadrature.GetOmega(n).Dot(cell_face.normal);
+    if (mu >= 0.0)
+      continue;
+    const double weight = quadrature.GetWeight(n);
+
+    for (unsigned int fi = 0; fi < num_face_nodes; ++fi)
+    {
+      const unsigned int i = cell_mapping.MapFaceNode(face, fi);
+      double psi_inc = 0.0;
+      if (has_record)
+        psi_inc = do_problem.GetBoundaryInflow(
+          gs_id, cell.local_id, face, fi, static_cast<unsigned int>(n), gsg);
+      else
+      {
+        const double* psi_ptr = boundary.PsiIncoming(cell.local_id, face, fi, n, groupset.id, gsg);
+        psi_inc = (psi_ptr != nullptr) ? *psi_ptr : 0.0;
+      }
+      inflow += mu * weight * int_f_shape_i(i) * psi_inc;
+    }
+  }
+
+  return inflow;
+}
+
 std::vector<double>
 ComputeLeakage(DiscreteOrdinatesProblem& do_problem,
                const unsigned int groupset_id,
@@ -747,22 +738,16 @@ ComputeLeakage(DiscreteOrdinatesProblem& do_problem,
   do_problem.PublishOutflowForHost();
 
   const auto& grid = do_problem.GetGrid();
-  const auto& sdm = do_problem.GetSpatialDiscretization();
   const auto& groupset = do_problem.GetGroupset(groupset_id);
   do_problem.SynchronizeCBCDReflectingFlux(groupset.id, std::span(&boundary_id, 1));
-  const auto& cell_transport_views = do_problem.GetCellTransportViews();
   const auto& cell_outflow_views = do_problem.GetCellOutflowViews();
-  const auto& sweep_boundaries = do_problem.GetSweepBoundaries();
-  const auto& quad = groupset.quadrature;
   const auto num_gs_groups = groupset.GetNumGroups();
   const auto gsi = groupset.first_group;
 
   std::vector<double> local_leakage(num_gs_groups, 0.0);
   for (const auto& cell : grid->GetLocalCells())
   {
-    const auto& transport_view = cell_transport_views[cell->local_id];
     const auto& outflow_view = cell_outflow_views[cell->local_id];
-    const auto& cell_mapping = sdm.GetCellMapping(*cell);
 
     for (unsigned int f = 0; f < cell->faces.size(); ++f)
     {
@@ -770,14 +755,11 @@ ComputeLeakage(DiscreteOrdinatesProblem& do_problem,
 
       if (not face.has_neighbor && face.neighbor_id == boundary_id)
       {
-        auto& bndry = *sweep_boundaries.at(face.neighbor_id);
-
         for (unsigned int gsg = 0; gsg < num_gs_groups; ++gsg)
         {
           auto g = gsi + gsg;
           local_leakage[gsg] += outflow_view.Get(f, g);
-          local_leakage[gsg] +=
-            GetInflow(do_problem, *cell, cell_mapping, face, quad, bndry, f, groupset.id, gsg);
+          local_leakage[gsg] += ComputeBoundaryFaceInflow(do_problem, groupset, *cell, f, gsg);
         }
       }
     }
@@ -813,11 +795,8 @@ ComputeLeakage(DiscreteOrdinatesProblem& do_problem, const std::vector<uint64_t>
   do_problem.PublishOutflowForHost();
 
   const auto num_groups = do_problem.GetNumGroups();
-  const auto& sdm = do_problem.GetSpatialDiscretization();
   const auto& groupsets = do_problem.GetGroupsets();
-  const auto& cell_transport_views = do_problem.GetCellTransportViews();
   const auto& cell_outflow_views = do_problem.GetCellOutflowViews();
-  const auto& sweep_boundaries = do_problem.GetSweepBoundaries();
 
   std::map<uint64_t, std::vector<double>> local_leakage;
   for (const auto& bid : boundary_ids)
@@ -828,13 +807,9 @@ ComputeLeakage(DiscreteOrdinatesProblem& do_problem, const std::vector<uint64_t>
   for (const auto& groupset : groupsets)
   {
     do_problem.SynchronizeCBCDReflectingFlux(groupset.id, boundary_ids);
-    const auto& quad = groupset.quadrature;
-
     for (const auto& cell : grid->GetLocalCells())
     {
-      const auto& transport_view = cell_transport_views[cell->local_id];
       const auto& outflow_view = cell_outflow_views[cell->local_id];
-      const auto& cell_mapping = sdm.GetCellMapping(*cell);
 
       for (unsigned int f = 0; f < cell->faces.size(); ++f)
       {
@@ -842,14 +817,12 @@ ComputeLeakage(DiscreteOrdinatesProblem& do_problem, const std::vector<uint64_t>
 
         if (not face.has_neighbor && requested_ids.count(face.neighbor_id))
         {
-          auto& bndry = *sweep_boundaries.at(face.neighbor_id);
-
           for (unsigned int g = 0; g < groupset.GetNumGroups(); ++g)
           {
             auto group_num = groupset.first_group + g;
             local_leakage[face.neighbor_id][group_num] += outflow_view.Get(f, group_num);
             local_leakage[face.neighbor_id][group_num] +=
-              GetInflow(do_problem, *cell, cell_mapping, face, quad, bndry, f, groupset.id, g);
+              ComputeBoundaryFaceInflow(do_problem, groupset, *cell, f, g);
           }
         }
       }

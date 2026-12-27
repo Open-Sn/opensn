@@ -6,6 +6,7 @@
 #include "framework/math/spatial_weight_function.h"
 #include "framework/runtime.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/compute/discrete_ordinates_compute.h"
 #include <cstdint>
 #include <limits>
 #include <memory>
@@ -13,63 +14,6 @@
 
 namespace opensn
 {
-
-namespace
-{
-
-/**
- * Integral of the incoming angular flux over a boundary face for group `g`. With a `record`, the
- * incoming angular flux is the one the last solve recorded, which is what its sweeps used and so
- * matches the outflow tallies of those sweeps. Without one, it is read from the boundary.
- */
-double
-ComputeInflow(const DiscreteOrdinatesProblem* record,
-              bool boundary_sources_suppressed,
-              const LBSGroupset& groupset,
-              const Cell& cell,
-              const CellMapping& cell_mapping,
-              SweepBoundary& bndry,
-              const std::vector<Vector<double>>& IntS_shapeI,
-              const CellFace& face,
-              unsigned int face_idx,
-              unsigned int g)
-{
-  // Without a record, the boundary is read as it is now. With source moments the sweeps apply no
-  // boundary source, so a boundary that is not reflecting contributed zero.
-  if (record == nullptr and boundary_sources_suppressed and not bndry.IsReflecting())
-    return 0.0;
-
-  double inflow = 0;
-  const auto gsg = g - groupset.first_group;
-  const auto& omegas = groupset.quadrature->GetOmegas();
-  const auto num_face_nodes = cell_mapping.GetNumFaceNodes(face_idx);
-  for (unsigned int n = 0; n < omegas.size(); ++n)
-  {
-    const double wt = groupset.quadrature->GetWeight(n);
-    const double mu = omegas[n].Dot(face.normal);
-    if (mu >= 0.)
-      continue;
-
-    for (unsigned int fi = 0; fi < num_face_nodes; ++fi)
-    {
-      const auto i = cell_mapping.MapFaceNode(face_idx, fi);
-      const auto& IntFi_shapeI = IntS_shapeI[face_idx](i);
-
-      double psi = 0.0;
-      if (record != nullptr)
-        psi = record->GetBoundaryInflow(groupset.id, cell.local_id, face_idx, fi, n, gsg);
-      else
-      {
-        const double* psi_ptr = bndry.PsiIncoming(cell.local_id, face_idx, fi, n, groupset.id, gsg);
-        psi = (psi_ptr != nullptr) ? *psi_ptr : 0.0;
-      }
-      inflow += mu * wt * psi * IntFi_shapeI;
-    }
-  }
-  return inflow;
-}
-
-} // namespace
 
 InputParameters
 SurfacePostprocessor::GetInputParameters()
@@ -348,24 +292,14 @@ void
 SurfacePostprocessor::AccumulateLocalCurrents(const std::vector<SideFace>& side_faces,
                                               double* values)
 {
-  const auto& sdm = do_problem_->GetSpatialDiscretization();
-  const auto& grid = sdm.GetGrid();
-  const auto& sweep_boundaries = do_problem_->GetSweepBoundaries();
+  const auto& grid = do_problem_->GetGrid();
   const auto& cell_outflow_views = do_problem_->GetCellOutflowViews();
-  const auto& unit_cell_matrices = do_problem_->GetUnitCellMatrices();
   const auto& groupsets = do_problem_->GetGroupsets();
-  const DiscreteOrdinatesProblem* record =
-    do_problem_->HasBoundaryInflow() ? do_problem_.get() : nullptr;
-  const bool boundary_sources_suppressed = do_problem_->GetOptions().use_src_moments;
 
   for (const auto [cell_id, face_idx] : side_faces)
   {
     const auto& cell = grid->GetLocalCell(cell_id);
-    const auto& cell_mapping = sdm.GetCellMapping(cell);
     const auto& outflow_view = cell_outflow_views[cell.local_id];
-    const auto& IntS_shapeI = unit_cell_matrices[cell.local_id].intS_shapeI;
-    const auto& face = cell.faces[face_idx];
-    auto& bndry = *sweep_boundaries.at(face.neighbor_id);
     for (std::size_t k = 0; k < groups_.size(); ++k)
     {
       const auto g = groups_[k];
@@ -375,16 +309,11 @@ SurfacePostprocessor::AccumulateLocalCurrents(const std::vector<SideFace>& side_
       if (current_type_ != CurrentType::INCOMING)
         current += outflow_view.Get(face_idx, g);
       if (current_type_ != CurrentType::OUTGOING)
-        current += ComputeInflow(record,
-                                 boundary_sources_suppressed,
-                                 groupset,
-                                 cell,
-                                 cell_mapping,
-                                 bndry,
-                                 IntS_shapeI,
-                                 face,
-                                 face_idx,
-                                 g);
+        current += ComputeBoundaryFaceInflow(*do_problem_,
+                                             groupset,
+                                             cell,
+                                             static_cast<unsigned int>(face_idx),
+                                             g - groupset.first_group);
 
       switch (value_type_)
       {
