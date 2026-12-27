@@ -45,22 +45,41 @@ constexpr std::array<Transfer, 2> kTransfer = {{{{{0.3, 0.0, 0.0, 0.0, 0.0},
                                                   {0.2, 0.5, 0.1, 0.2, 0.0},
                                                   {0.0, 0.2, 0.3, 0.3, 0.2},
                                                   {0.3, 0.0, 0.1, 0.2, 0.7}}}}};
+/// P1 transfer, which enters only the diffusion coefficients: sigma_t minus the column sum in
+/// forward mode, and minus the row sum in adjoint mode. In material 1 this difference is 1/32 for
+/// group 3 in forward mode, below the void limit of the problem, and above the limit otherwise.
+constexpr std::array<Transfer, 2> kTransferP1 = {{{{{0.0, 0.0, 0.0, 0.0, 0.0},
+                                                    {0.0, 0.1, 0.0, 0.0, 0.0},
+                                                    {0.0, 0.0, 0.1, 0.0, 0.0},
+                                                    {0.0, 0.0, 0.0, 0.1, 0.0},
+                                                    {0.0, 0.0, 0.0, 0.4, 0.2}}},
+                                                  {{{0.0, 0.0, 0.0, 0.0, 0.0},
+                                                    {0.0, 0.1, 0.0, 0.25, 0.0},
+                                                    {0.0, 0.0, 0.1, 0.25, 0.0},
+                                                    {0.0, 0.0, 0.0, 0.46875, 0.0},
+                                                    {0.0, 0.0, 0.0, 0.0, 0.2}}}}};
 
 std::shared_ptr<MultiGroupXS>
-MakeXS(const Transfer& transfer)
+MakeXS(std::size_t material)
 {
   const auto path = std::filesystem::temp_directory_path() /
-                    ("opensn_tgdsa_transpose_" + std::to_string(getpid()) + ".xs");
+                    ("opensn_tgdsa_transpose_r" + std::to_string(mpi_comm.rank()) + "_" +
+                     std::to_string(getpid()) + ".xs");
   const test::ScopedXSFile file(path);
   {
     std::ofstream out(path);
-    out << "NUM_GROUPS " << kNumGroups << "\nNUM_MOMENTS 1\nSIGMA_T_BEGIN\n";
+    out << "NUM_GROUPS " << kNumGroups << "\nNUM_MOMENTS 2\nSIGMA_T_BEGIN\n";
     for (int g = 0; g < kNumGroups; ++g)
       out << g << " 1.0\n";
     out << "SIGMA_T_END\nTRANSFER_MOMENTS_BEGIN\n";
-    for (int to = 0; to < kNumGroups; ++to)
-      for (int from = 0; from < kNumGroups; ++from)
-        out << "M_GFROM_GTO_VAL 0 " << from << " " << to << " " << transfer[to][from] << "\n";
+    for (int ell = 0; ell < 2; ++ell)
+    {
+      const auto& transfer = ell == 0 ? kTransfer[material] : kTransferP1[material];
+      for (int to = 0; to < kNumGroups; ++to)
+        for (int from = 0; from < kNumGroups; ++from)
+          out << "M_GFROM_GTO_VAL " << ell << " " << from << " " << to << " " << transfer[to][from]
+              << "\n";
+    }
     out << "TRANSFER_MOMENTS_END\n";
   }
   return std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromOpenSn(path.string()));
@@ -95,6 +114,7 @@ MakeProblem(const std::shared_ptr<Mesh>& grid,
   }
   ParameterBlock options("options");
   options.AddParameter("adjoint", adjoint);
+  options.AddParameter("dsa_void_sigma_tr", 0.05);
   ParameterBlock params;
   params.AddParameter("mesh", grid);
   params.AddParameter("num_groups", kNumGroups);
@@ -121,9 +141,9 @@ Correction(DiscreteOrdinatesProblem& problem, const std::vector<double>& phi)
 } // namespace
 
 // With B the scattering between the groups of the groupset, xi the forward spectrum, and P the
-// symmetric diffusion solve, the forward correction of b is xi P 1^T B b and the adjoint correction
-// of a is 1 P xi^T B^T a. In the inner product of the flux space, therefore,
-// <B^T a, forward correction of b> = <adjoint correction of a, B b> for all a and b.
+// symmetric solve with the forward diffusion coefficients, the forward correction of b is xi P 1^T
+// B b and the adjoint correction of a is 1 P xi^T B^T a. In the inner product of the flux space,
+// therefore, <B^T a, forward correction of b> = <adjoint correction of a, B b> for all a and b.
 TEST(TGDSATransposeTest, AdjointCorrectionIsTransposeOfForward)
 {
   auto grid = BuildLineMesh(6.0, 12, 0.0);
@@ -136,8 +156,7 @@ TEST(TGDSATransposeTest, AdjointCorrectionIsTransposeOfForward)
   grid->SetBlockIDFromLogicalVolume(*RPPLogicalVolume::Create(box), 1, true);
 
   // Both problems share the cross sections, and both exist before either is used.
-  const std::vector<std::shared_ptr<MultiGroupXS>> materials = {MakeXS(kTransfer[0]),
-                                                                MakeXS(kTransfer[1])};
+  const std::vector<std::shared_ptr<MultiGroupXS>> materials = {MakeXS(0), MakeXS(1)};
   const auto forward = MakeProblem(grid, materials, false);
   const auto adjoint = MakeProblem(grid, materials, true);
 
@@ -147,8 +166,8 @@ TEST(TGDSATransposeTest, AdjointCorrectionIsTransposeOfForward)
   std::vector<double> b(a.size());
   for (std::size_t i = 0; i < a.size(); ++i)
   {
-    a[i] = std::sin(1.0 + 7.0 * static_cast<double>(i) + mpi_comm.rank());
-    b[i] = std::cos(2.0 + 5.0 * static_cast<double>(i) + mpi_comm.rank());
+    a[i] = 2.0 + std::sin(1.0 + 7.0 * static_cast<double>(i) + mpi_comm.rank());
+    b[i] = 2.0 + std::cos(2.0 + 5.0 * static_cast<double>(i) + mpi_comm.rank());
   }
   const auto forward_of_b = Correction(*forward, b);
   const auto adjoint_of_a = Correction(*adjoint, a);
@@ -165,6 +184,10 @@ TEST(TGDSATransposeTest, AdjointCorrectionIsTransposeOfForward)
     {
       // Each cell uses the spectrum of its own material. Only that of material 0 omits group 1.
       EXPECT_EQ(forward_of_b[dof(i, 1)] == 0.0, cell->block_id == 0);
+      // The adjoint correction is the same in every group, with or without a weight.
+      EXPECT_NE(adjoint_of_a[dof(i, 1)], 0.0);
+      for (int g = 2; g < kNumGroups; ++g)
+        EXPECT_DOUBLE_EQ(adjoint_of_a[dof(i, g)], adjoint_of_a[dof(i, 1)]);
       for (std::size_t j = 0; j < num_nodes; ++j)
         for (int g = kFirstGroup; g < kNumGroups; ++g)
           for (int gp = kFirstGroup; gp < kNumGroups; ++gp)
@@ -179,6 +202,5 @@ TEST(TGDSATransposeTest, AdjointCorrectionIsTransposeOfForward)
   }
   std::array<double, 2> products{};
   mpi_comm.all_reduce(local_products.data(), 2, products.data(), mpi::op::sum<double>());
-  EXPECT_GT(std::fabs(products[0]), 1.0e-3);
   EXPECT_NEAR(products[1] / products[0], 1.0, 1.0e-10);
 }

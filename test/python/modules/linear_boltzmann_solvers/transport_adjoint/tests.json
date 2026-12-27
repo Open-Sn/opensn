@@ -1599,11 +1599,16 @@
   },
   {
     "file": "adjoint_tgdsa_sweeps.py",
-    "comment": "WGDSA and TGDSA in a 69-group HDPE/aluminum/HDPE slab: the adjoint solve needs as many sweeps as the forward one within a factor of 1.2 (67 each), and the fluxes satisfy the duality relation. When the adjoint TGDSA correction was not the transpose of the forward one, the factor was 3.9",
+    "comment": "WGDSA and TGDSA in a 69-group HDPE/aluminum/HDPE slab, with vacuum boundaries and P0 scattering and with lagged reflecting boundaries and P1 scattering: the adjoint Richardson solves need as many sweeps as the forward ones (within max(2, 2%)), and the fluxes satisfy the duality relation, also with GMRES. When the adjoint TGDSA correction was not the transpose of the forward one, the vacuum case needed about 200 more sweeps",
     "num_procs": 2,
     "checks": [
-      {"type": "KeyValuePair", "key": "ADJ_TGDSA_CONVERGED=", "goldvalue": 1, "abs_tol": 0},
-      {"type": "KeyValuePair", "key": "ADJ_TGDSA_SWEEP_RATIO=", "goldvalue": 1.0, "abs_tol": 0.2},
+      {"type": "KeyValuePair", "key": "ADJ_TGDSA_UNCONVERGED=", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "ADJ_TGDSA_VACUUM_FORWARD_SWEEPS=", "goldvalue": 67, "abs_tol": 2},
+      {"type": "KeyValuePair", "key": "ADJ_TGDSA_VACUUM_EXTRA_SWEEPS=", "goldvalue": 0, "abs_tol": 2},
+      {"type": "KeyValuePair", "key": "ADJ_TGDSA_REFLECTING_FORWARD_SWEEPS=", "goldvalue": 63, "abs_tol": 2},
+      {"type": "KeyValuePair", "key": "ADJ_TGDSA_REFLECTING_EXTRA_SWEEPS=", "goldvalue": 0, "abs_tol": 2},
+      {"type": "KeyValuePair", "key": "ADJ_TGDSA_GMRES_FORWARD_SWEEPS=", "goldvalue": 41, "abs_tol": 2},
+      {"type": "KeyValuePair", "key": "ADJ_TGDSA_GMRES_EXTRA_SWEEPS=", "goldvalue": -10, "abs_tol": 2},
       {"type": "KeyValuePair", "key": "ADJ_TGDSA_DUALITY_REL_DIFF=", "goldvalue": 0.0, "abs_tol": 1e-06}
     ]
   },
