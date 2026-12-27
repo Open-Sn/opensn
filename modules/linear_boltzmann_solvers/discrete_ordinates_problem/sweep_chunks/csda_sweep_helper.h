@@ -36,14 +36,12 @@ struct CSDALocalSolveContext
   const DenseMatrix<double>* Amat = nullptr;
   const DenseMatrix<double>* M = nullptr;
   const Vector<double>* v = nullptr;
-  const Cell* cell = nullptr;
   const CellMapping* cell_mapping = nullptr;
   const std::span<const FaceOrientation>* face_orientations = nullptr;
   const std::vector<double>* face_mu_values = nullptr;
   const std::vector<Vector<double>>* int_f_shape_i = nullptr;
-  const CellLBSView* cell_transport_view = nullptr;
-  const AngleSet* angle_set = nullptr;
-  int ni_preloc_face_counter = -1;
+  /// First groupset group of the upwind slope on each incoming face. A null pointer means zero.
+  const std::vector<const double*>* upwind_slopes = nullptr;
   const CSDAMaterialData* csda_data = nullptr;
   DenseMatrix<double>* Aext = nullptr;
   Vector<double>* b_ext = nullptr;
@@ -81,30 +79,12 @@ HasCSDAInflow(const CSDAMaterialData& data, const size_t g)
          g < data.species->size() and (*data.species)[g] == (*data.species)[g - 1];
 }
 
-template <class PsiEPtrAt>
-inline void
-StoreOutgoingCSDASlope(const bool should_store,
-                       const std::vector<double>& psiE_gsg,
-                       PsiEPtrAt psiE_ptr_at)
-{
-  if (not should_store)
-    return;
-
-  double* psiE = psiE_ptr_at();
-  if (not psiE)
-    return;
-
-  for (size_t gsg = 0; gsg < psiE_gsg.size(); ++gsg)
-    psiE[gsg] = psiE_gsg[gsg];
-}
-
-template <class SourceAt, class FluxAt, class FluxSet, class UpwindSlopeAt>
+template <class SourceAt, class FluxAt, class FluxSet>
 inline void
 SolveCSDALocalSystem(const CSDALocalSolveContext& ctx,
                      SourceAt source_at,
                      FluxAt flux_at,
-                     FluxSet flux_set,
-                     UpwindSlopeAt upwind_slope_at)
+                     FluxSet flux_set)
 {
   const auto& csda_data = *ctx.csda_data;
   auto& Aext = *ctx.Aext;
@@ -113,17 +93,15 @@ SolveCSDALocalSystem(const CSDALocalSolveContext& ctx,
   const auto& Amat = *ctx.Amat;
   const auto& M = *ctx.M;
   const auto& v = *ctx.v;
-  const auto& cell = *ctx.cell;
   const auto& cell_mapping = *ctx.cell_mapping;
   const auto& face_orientations = *ctx.face_orientations;
   const auto& face_mu_values = *ctx.face_mu_values;
   const auto& int_f_shape_i = *ctx.int_f_shape_i;
-  const auto& cell_transport_view = *ctx.cell_transport_view;
+  const auto& upwind_slopes = *ctx.upwind_slopes;
   const size_t gsg = ctx.gsg;
   const size_t gs_gi = ctx.gs_gi;
   const double sigma_tg = ctx.sigma_tg;
   const double cell_volume = ctx.cell_volume;
-  const int ni_preloc_face_counter = ctx.ni_preloc_face_counter;
 
   // Even in a void, charged groups must advect their incoming energy slope.
   // With zero stopping power the slope equation is pure spatial transport and
@@ -133,7 +111,7 @@ SolveCSDALocalSystem(const CSDALocalSolveContext& ctx,
   const double Sg = csda_active ? (*csda_data.stopping_power)[gs_gi + gsg] : 0.0;
   const double dEg = csda_active ? csda_data.delta_e->at(gs_gi + gsg) : 1.0;
   const size_t cell_num_nodes = cell_mapping.GetNumNodes();
-  const size_t cell_num_faces = cell.faces.size();
+  const size_t cell_num_faces = face_mu_values.size();
 
   for (size_t i = 0; i < cell_num_nodes; ++i)
   {
@@ -162,61 +140,28 @@ SolveCSDALocalSystem(const CSDALocalSolveContext& ctx,
 
   double slope_stream_coeff = 0.0;
   double slope_rhs_stream = 0.0;
+  for (size_t f = 0; f < cell_num_faces; ++f)
   {
-    int in_face_counter_slope = -1;
-    int preloc_face_counter_slope = ni_preloc_face_counter;
-    for (size_t f = 0; f < cell_num_faces; ++f)
+    const auto orientation = face_orientations[f];
+    const bool is_incoming = (orientation == FaceOrientation::INCOMING);
+    const bool is_outgoing = (orientation == FaceOrientation::OUTGOING);
+    if (not is_incoming and not is_outgoing)
+      continue;
+
+    const size_t num_face_nodes = cell_mapping.GetNumFaceNodes(f);
+    double face_area = 0.0;
+    for (size_t fi = 0; fi < num_face_nodes; ++fi)
     {
-      const auto orientation = face_orientations[f];
-      const bool is_incoming = (orientation == FaceOrientation::INCOMING);
-      const bool is_outgoing = (orientation == FaceOrientation::OUTGOING);
-      if (not is_incoming and not is_outgoing)
-        continue;
+      const int i = cell_mapping.MapFaceNode(f, fi);
+      face_area += int_f_shape_i[f](i);
+    }
 
-      const auto& cell_face = cell.faces[f];
-      const bool is_local_face = cell_transport_view.IsFaceLocal(f);
-      const bool is_boundary_face = not cell_face.has_neighbor;
-
-      if (is_incoming)
-      {
-        if (is_local_face)
-          ++in_face_counter_slope;
-        else if (not is_boundary_face)
-          ++preloc_face_counter_slope;
-      }
-
-      const size_t num_face_nodes = cell_mapping.GetNumFaceNodes(f);
-      double face_area = 0.0;
-      for (size_t fi = 0; fi < num_face_nodes; ++fi)
-      {
-        const int i = cell_mapping.MapFaceNode(f, fi);
-        face_area += int_f_shape_i[f](i);
-      }
-
-      if (is_outgoing)
-      {
-        slope_stream_coeff += face_mu_values[f] * face_area;
-      }
-      else
-      {
-        double psiE_upwind = 0.0;
-        if (is_local_face)
-        {
-          psiE_upwind =
-            upwind_slope_at(true, false, f, in_face_counter_slope, preloc_face_counter_slope, gsg);
-        }
-        else if (not is_boundary_face)
-        {
-          psiE_upwind =
-            upwind_slope_at(false, false, f, in_face_counter_slope, preloc_face_counter_slope, gsg);
-        }
-        else if (ctx.angle_set->GetBoundaries().at(cell_face.neighbor_id)->IsReflecting())
-        {
-          psiE_upwind =
-            upwind_slope_at(false, true, f, in_face_counter_slope, preloc_face_counter_slope, gsg);
-        }
-        slope_rhs_stream += (-face_mu_values[f]) * face_area * psiE_upwind;
-      }
+    if (is_outgoing)
+      slope_stream_coeff += face_mu_values[f] * face_area;
+    else
+    {
+      const double psiE_upwind = upwind_slopes[f] ? upwind_slopes[f][gsg] : 0.0;
+      slope_rhs_stream += (-face_mu_values[f]) * face_area * psiE_upwind;
     }
   }
 

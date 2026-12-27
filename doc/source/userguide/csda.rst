@@ -246,7 +246,6 @@ Current restrictions are:
 * It is not supported with k-eigenvalue solvers.
 * It is not supported with a precomputed uncollided flux.
 * It is not supported with GPU sweeps.
-* It is not supported with ``sweep_type="CBC"``.
 * It is not supported with two-grid DSA (``apply_tgdsa`` in any groupset). The
   two-grid operator omits the CSDA slowing-down term. Within-group DSA is
   supported; see `Within-Group DSA`_.

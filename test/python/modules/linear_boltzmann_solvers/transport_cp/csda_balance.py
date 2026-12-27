@@ -16,6 +16,9 @@ active CSDA slowing-down from the sourced group: both downstream fluxes must be
 zero. Acceptance is 1e-9 for a 1e-12 iterative tolerance; no discretization
 error enters these conservation identities or the spatially uniform threshold
 solution.
+
+``sweep_type`` (console argument) selects the sweep, "AAH" by default or "CBC". The claims above
+hold for both.
 """
 
 import math
@@ -38,6 +41,7 @@ from pyopensn.source import VolumetricSource
 from pyopensn.xs import MultiGroupXS
 
 comm = MPI.COMM_WORLD
+SWEEP_TYPE = globals().get("sweep_type", "AAH")
 
 # ComputeBalanceTable returns only these entries when CSDA is enabled.
 CSDA_BALANCE_KEYS = {
@@ -141,6 +145,7 @@ def run_case(threshold=False, reflecting=True, rebuild=False):
         volumetric_sources=[source(2.0)],
         boundary_conditions=[{"name": name, "type": boundary} for name in ("zmin", "zmax")],
         options={"csda_enabled": True},
+        sweep_type=SWEEP_TYPE,
     )
     solver = SteadyStateSourceSolver(problem=problem)
     solver.Initialize()

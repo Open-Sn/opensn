@@ -25,6 +25,9 @@ group averages against the exact reference. After three iterations with
 boundaries that lag their incoming flux, the correction includes the inward
 partial current of the change of the lagged flux. Without that boundary source
 the error after three iterations is about four times larger.
+
+`sweep_type` (console argument) selects the sweep, "AAH" by default or "CBC".
+Both must give the same exact reference.
 """
 
 import math
@@ -193,6 +196,7 @@ if __name__ == "__main__":
             "csda_enabled": True,
             "field_function_prefix": "synth2d_csda",
         },
+        sweep_type=globals().get("sweep_type", "AAH"),
     )
 
     solver = SteadyStateSourceSolver(problem=problem, compute_balance=True)

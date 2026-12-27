@@ -88,10 +88,11 @@ Device CBC applies the limit to each control message and each payload chunk.
 
 The ``max_mpi_outstanding_sends`` problem option limits how many sweep messages
 each rank may have posted and not yet completed in a CPU AAH or CBC sweep. Messages
-beyond the limit wait in a queue and are posted as earlier ones complete. With
-CSDA, the angular-flux message and its energy-derivative partner count as two
-sends and are posted together. A pair is posted when no other send is
-outstanding, so with CSDA a limit of 1 allows 2 posted sends. The default, 0, sets no limit. Use the option
+beyond the limit wait in a queue and are posted as earlier ones complete. In a
+CSDA problem, an AAH sweep sends the angular flux and the energy slope in two
+messages. They count as two sends and are posted together. A pair is posted when
+no other send is outstanding, so a limit of 1 then allows 2 posted sends. A CBC
+sweep sends both in one message. The default, 0, sets no limit. Use the option
 when the network runs out of transmit resources. On Slingshot, MPICH then warns
 that OFI is failing to make progress on posting a send because of rendezvous
 message resource exhaustion, and a run can hang. Set the limit a little below

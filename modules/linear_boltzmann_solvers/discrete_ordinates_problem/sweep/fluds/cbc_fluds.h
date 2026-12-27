@@ -14,7 +14,13 @@
 namespace opensn
 {
 
-/// Host CBC FLUDS.
+/**
+ * Host CBC FLUDS.
+ *
+ * For a CSDA problem, every bank and send buffer also holds the energy slopes. Each direction of a
+ * face node then has the angular flux of all groups, followed by the energy slope of all groups.
+ * GetDirectionStride returns the number of values for one direction. Messages carry both.
+ */
 class CBC_FLUDS : public FLUDS
 {
 public:
@@ -34,14 +40,22 @@ public:
    * \param num_groups Number of energy groups in the groupset.
    * \param num_angles Number of directions in the angle set.
    * \param common_data Finalized face metadata. The metadata and its SPDS must outlive this FLUDS.
+   * \param csda_enabled Whether to store the energy slopes after the angular fluxes.
    */
   CBC_FLUDS(unsigned int num_groups,
             std::size_t num_angles,
-            const CBC_FLUDSCommonData& common_data);
+            const CBC_FLUDSCommonData& common_data,
+            bool csda_enabled = false);
 
   CBC_FLUDS(const CBC_FLUDS&) = delete;
 
   const CBC_FLUDSCommonData& GetCommonData() const;
+
+  /// Number of values for one direction of a face node, including any energy slopes.
+  std::size_t GetDirectionStride() const { return direction_stride_; }
+
+  /// Number of values for one face node, over all directions of the angle set.
+  std::size_t GetFaceNodeStride() const { return face_node_stride_; }
 
   /**
    * Return a pointer to the first group at an ordinary local incoming face node.
@@ -195,6 +209,14 @@ public:
   void CorrectNewDelayedAngularFlux(const DelayedFluxCorrection& correction) override;
 
   /**
+   * Add a nodal value to the new lagged energy slopes, as CorrectNewDelayedAngularFlux does for the
+   * angular flux. This function does nothing if the FLUDS has no energy slopes.
+   *
+   * \param correction Function of local cell ID, face, face node, and group index.
+   */
+  void AddToNewDelayedAngularSlope(const DelayedFluxCorrection& correction) override;
+
+  /**
    * Tally the nodal inward partial current from lagged angular flux on local and nonlocal faces.
    * Sum \f$ -w_n (\Omega_n \cdot \hat{n}) \delta\psi_n \f$ over the directions in this angle set.
    * Use the outward normal of the receiving face. The tally uses only this rank's values.
@@ -225,11 +247,11 @@ public:
   void PublishIncomingNonlocalPsi(std::size_t incoming_face_slot);
 
   /**
-   * Return the number of angular flux values for an ordinary incoming nonlocal face.
+   * Return the number of values for an ordinary incoming nonlocal face, including energy slopes.
    *
    * \param cell_local_id Local downwind cell ID.
    * \param face_id Incoming face index in that cell.
-   * \return Face-node count times the group count times the direction count in the angle set.
+   * \return Face-node count times the face-node stride.
    */
   std::size_t GetIncomingNonlocalPsiSize(std::uint32_t cell_local_id, unsigned int face_id) const;
 
@@ -243,8 +265,16 @@ private:
    */
   std::size_t AngularFluxOffset(std::size_t node, std::size_t as_ss_idx) const noexcept
   {
-    return node * num_groups_and_angles_ + as_ss_idx * num_groups_;
+    return node * face_node_stride_ + as_ss_idx * direction_stride_;
   }
+
+  /**
+   * Add a nodal value to the new lagged values of each direction.
+   *
+   * \param correction Function of local cell ID, face, face node, and group index.
+   * \param group_offset Offset of the first group in the values of a direction.
+   */
+  void AddToNewDelayedValues(const DelayedFluxCorrection& correction, std::size_t group_offset);
 
 protected:
   std::vector<SimdVector<double>> delayed_remote_sends_;
@@ -253,6 +283,10 @@ protected:
    * The problem keeps this metadata valid for the lifetime of this FLUDS.
    */
   const CBC_FLUDSCommonData& common_data_;
+  /// Number of values for one direction of a face node.
+  const std::size_t direction_stride_;
+  /// Number of values for one face node.
+  const std::size_t face_node_stride_;
   /// Slot bank for ordinary local faces and ordinary incoming nonlocal faces.
   SimdVector<double> ordinary_psi_data_;
   /// Ordinary bank offsets in doubles, indexed by logical receive ID.

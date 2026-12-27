@@ -48,6 +48,76 @@
     ]
   },
   {
+    "file": "csda_annihilation_restart.py",
+    "comment": "Restart data restore the CSDA energy slope and annihilation source with the CBC sweep",
+    "num_procs": 2,
+    "weight_class": "short",
+    "args": ["sweep_type=\"CBC\""],
+    "outfileprefix": "csda_annihilation_restart_cbc",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "CSDA_RESTART_MAX_ERROR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-08
+      }
+    ]
+  },
+  {
+    "file": "csda_cbc_cycles.py",
+    "comment": "CBC sweeps with energy slopes on lagged local faces match AAH, close the balances, and give the exact infinite-medium flux with WGDSA",
+    "num_procs": 1,
+    "weight_class": "short",
+    "outfileprefix": "csda_cbc_cycles_np1",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "CSDA_CBC_AAH_DIFFERENCE=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "CSDA_CBC_BALANCE_ERROR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "CSDA_CBC_INFINITE_MEDIUM_ERROR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      }
+    ]
+  },
+  {
+    "file": "csda_cbc_cycles.py",
+    "comment": "CBC sweeps with energy slopes on lagged faces between ranks match AAH, close the balances, and give the exact infinite-medium flux with WGDSA",
+    "num_procs": 4,
+    "weight_class": "short",
+    "outfileprefix": "csda_cbc_cycles_np4",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "CSDA_CBC_AAH_DIFFERENCE=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "CSDA_CBC_BALANCE_ERROR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "CSDA_CBC_INFINITE_MEDIUM_ERROR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      }
+    ]
+  },
+  {
     "file": "csda_material_cutoff.py",
     "comment": "Each material emits two photons per positron crossing any of its local cutoffs",
     "num_procs": 1,
@@ -132,6 +202,22 @@
     "file": "csda_balance.py",
     "num_procs": 4,
     "outfileprefix": "csda_balance_np4",
+    "checks": [
+      {
+        "type": "KeyValuePair",
+        "key": "CSDA_BALANCE_MAX_ERROR=",
+        "goldvalue": 0.0,
+        "abs_tol": 1e-09
+      }
+    ]
+  },
+  {
+    "file": "csda_balance.py",
+    "comment": "CSDA conservation and signed residuals with the CBC sweep",
+    "weight_class": "short",
+    "args": ["sweep_type=\"CBC\""],
+    "num_procs": 4,
+    "outfileprefix": "csda_balance_cbc_np4",
     "checks": [
       {
         "type": "KeyValuePair",
@@ -355,6 +441,23 @@
       "max_its=3"
     ],
     "outfileprefix": "transport_2d_cepxs_synthetic_csda_infinite_medium_wgdsa_its3",
+    "num_procs": 1,
+    "checks": [
+      {
+        "type": "FloatCompare",
+        "key": "MAX_GROUP_AVG_REL_ERR",
+        "wordnum": 1,
+        "gold": 0.0,
+        "abs_tol": 1.5e-02
+      }
+    ]
+  },
+  {
+    "file": "transport_2d_cepxs_synthetic_csda_infinite_medium.py",
+    "comment": "CSDA WGDSA with the lagged reflecting-boundary residual and the CBC sweep, against the exact infinite-medium reference after 3 iterations",
+    "weight_class": "short",
+    "args": ["apply_wgdsa=True", "max_its=3", "sweep_type=\"CBC\""],
+    "outfileprefix": "transport_2d_cepxs_synthetic_csda_infinite_medium_wgdsa_its3_cbc",
     "num_procs": 1,
     "checks": [
       {
