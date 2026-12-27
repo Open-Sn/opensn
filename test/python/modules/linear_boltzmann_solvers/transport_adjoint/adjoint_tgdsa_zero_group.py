@@ -8,8 +8,8 @@ A 20 cm slab in vacuum has three groups. Groups 0 and 1 scatter into each other,
 into group 2, which scatters only within itself. The adjoint source is in group 0, so the adjoint
 flux of group 2 is zero. A correction there would only decay from one iteration to the next, and
 the pointwise convergence test of classic Richardson iteration would not pass, so that method
-leaves the zero flux alone. PETSc Richardson tests a residual norm and corrects every group. A
-forward solve has to correct zero fluxes too: with the source in group 0, the first sweep leaves
+leaves the zero flux alone. PETSc Richardson tests a residual norm and corrects zeros too. A
+forward solve also has to correct them: with the source in group 0, the first sweep leaves
 the flux of group 1 at zero, and only the TGDSA correction changes it in that iteration.
   ADJ_TGDSA_ZERO_GROUP_UNCONVERGED: the number of solves that do not converge.
   ADJ_TGDSA_ZERO_GROUP_MAX: the largest magnitude of the flux of group 2 with classic Richardson

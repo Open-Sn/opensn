@@ -138,8 +138,8 @@ ClassicRichardson::Solve()
       // correction would only decay there, and the pointwise convergence test would not pass.
       // If the collapsed absorption of a material is negative in this groupset, the diffusion
       // operator need not be positive definite. With zeros left uncorrected, the correction can
-      // then cancel the change of the sweep in the other groups, and a wrong flux repeats. Every
-      // group of the groupset is corrected in this case.
+      // then cancel the change of the sweep in the other groups, and a wrong flux repeats. Zeros
+      // are corrected too in this case.
       const bool keep_zeros =
         do_problem.GetOptions().adjoint and not groupset.tg_acceleration_info_.has_negative_sig_a;
       TGDSA::DisassembleDeltaPhiVector(

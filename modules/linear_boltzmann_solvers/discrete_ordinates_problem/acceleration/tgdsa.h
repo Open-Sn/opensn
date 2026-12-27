@@ -18,10 +18,11 @@ class SpatialDiscretization;
  * problem the residual is summed over the groups, and the correction is spread over them with the
  * two-grid spectrum of each material. With exact diffusion solves, a problem in adjoint mode uses
  * the transpose of this map from the residuals of the groups to their corrections: the residuals
- * are weighted with the forward spectrum, and every group receives the same correction. The
+ * are weighted with the forward spectrum, and the correction is the same for every group. The
  * diffusion operator is that of the forward problem in both modes. ClassicRichardson makes an
  * exception: it leaves an adjoint flux of exactly zero uncorrected, unless the absorption of a
- * material assigned to the problem, collapsed over the groupset being solved, is negative.
+ * material assigned to the problem, collapsed over the groupset being solved, is negative beyond
+ * roundoff.
  */
 class TGDSA
 {

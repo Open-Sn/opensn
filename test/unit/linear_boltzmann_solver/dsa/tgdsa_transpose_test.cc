@@ -239,10 +239,10 @@ TEST(TGDSATransposeTest, AdjointCorrectionIsTransposeOfForward)
   EXPECT_NEAR(products[1] / products[0], 1.0, 1.0e-10);
 }
 
-// By default, every group is corrected. With keep_zeros, a flux of exactly zero stays zero, and the
-// other groups get the full correction. The preconditioner is linear, so it corrects a zero entry
-// with every method of the groupset. The nonlinear k-eigenvalue solver also uses it, with any of
-// them.
+// By default, a flux of zero is corrected too. With keep_zeros, it stays zero, and the other groups
+// get the full correction. The preconditioner does not keep zeros, whatever the method of the
+// groupset. GMRES and BiCGStab assume a linear one, and the nonlinear k-eigenvalue solver uses it
+// with any of the methods.
 TEST(TGDSATransposeTest, OnlyKeepZerosLeavesZeroFlux)
 {
   const auto grid = MakeGrid();

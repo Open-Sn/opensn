@@ -107,8 +107,9 @@ public:
   {
     std::map<unsigned int, TwoGridCollapsedInfo> map_mat_id_2_tginfo;
     EnergyCollapseScheme scheme = EnergyCollapseScheme::JFULL;
-    /// Whether the absorption collapsed over this groupset is negative for any material assigned to
-    /// the problem, used by a cell or not. Every rank holds all assigned materials, so all agree.
+    /// Whether the absorption collapsed over this groupset is negative beyond roundoff for any
+    /// material assigned to the problem, used by a cell or not. Every rank holds all assigned
+    /// materials, so all ranks agree.
     bool has_negative_sig_a = false;
   } tg_acceleration_info_;
 

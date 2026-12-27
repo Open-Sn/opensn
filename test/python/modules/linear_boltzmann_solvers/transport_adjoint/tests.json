@@ -1664,7 +1664,7 @@
   },
   {
     "file": "adjoint_tgdsa_zero_group.py",
-    "comment": "WGDSA and TGDSA in a three-group slab whose adjoint source is in one of two coupled groups, and whose third group cannot scatter back. With classic Richardson iteration its adjoint flux stays exactly zero, and the solve needs fewer sweeps than with WGDSA alone. When TGDSA corrected every group, the flux of the third group decayed without end and the solve did not converge. PETSc Richardson corrects every group and converges. One forward iteration checks that a forward solve corrects a flux that the sweep leaves at zero",
+    "comment": "WGDSA and TGDSA in a three-group slab whose adjoint source is in one of two coupled groups, and whose third group cannot scatter back. With classic Richardson iteration its adjoint flux stays exactly zero, and the solve needs fewer sweeps than with WGDSA alone. When TGDSA corrected every group, the flux of the third group decayed without end and the solve did not converge. PETSc Richardson does not leave that flux out and converges. One forward iteration checks that a forward solve corrects a flux that the sweep leaves at zero",
     "num_procs": 2,
     "checks": [
       {"type": "KeyValuePair", "key": "ADJ_TGDSA_ZERO_GROUP_UNCONVERGED=", "goldvalue": 0, "abs_tol": 0},

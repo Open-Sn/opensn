@@ -695,8 +695,8 @@ correction maps the residuals of the groups to their corrections by
 :math:`\xi K^{-1} 1^T`. A problem in adjoint mode uses the transpose of this map,
 :math:`1 K^{-1} \xi^T`, and the transposed scattering :math:`B^T` in the
 residuals. The diffusion operator and :math:`\xi` are those of the forward
-problem, the residuals are weighted with :math:`\xi`, and every group receives
-the same correction:
+problem, the residuals are weighted with :math:`\xi`, and the correction is the
+same for every group:
 
 .. math:: -\nabla \cdot \langle D \rangle \nabla \theta + \langle \sigma_a \rangle \theta
           = \sum_g \xi_g \left[ B^T \left( \phi^{\dagger(\text{th}+1/2)}
@@ -707,14 +707,14 @@ The adjoint flux of a group is exactly zero where its particles cannot reach the
 adjoint source, for example in photon groups when the source is in neutron
 groups. A correction would only decay there. Its change relative to the flux
 would stay constant, so the pointwise convergence test of
-``classic_richardson`` would not pass. ``classic_richardson`` therefore leaves an
-adjoint flux that is exactly zero uncorrected. The PETSc methods test a residual
-norm and correct every group. ``petsc_gmres`` and ``petsc_bicgstab`` also assume
-a linear preconditioner, and a correction that leaves zeros is not linear.
-``petsc_fgmres`` permits a preconditioner that changes. The rule does not
-cover such a group when it starts from a nonzero flux, for example that of an
-earlier solve with another source or of a restart. It is then corrected, and
-``classic_richardson`` may not converge.
+``classic_richardson`` would not pass. ``classic_richardson`` therefore does
+not correct an adjoint flux that is exactly zero after the sweep and WGDSA. The
+PETSc methods apply TGDSA in their preconditioner without this rule, and their
+convergence test uses a residual norm. ``petsc_gmres`` and ``petsc_bicgstab``
+assume a linear preconditioner, and with the rule it would not be linear. A
+group whose solution is zero can start from a nonzero flux, for example that of
+an earlier solve with another source or of a restart. It can then be corrected,
+and ``classic_richardson`` may not converge.
 
 ``classic_richardson`` leaves zeros in a groupset uncorrected only if the
 :math:`\langle \sigma_a \rangle` of that groupset is nonnegative up to roundoff
@@ -722,7 +722,7 @@ in every material assigned to the problem, used or not. It can be negative in a
 material with more (n,2n) production than absorption, for example with a flat spectrum.
 :math:`K` need not be positive definite then, and with some groups uncorrected,
 the correction could cancel the change of the sweep in the others, so that a
-wrong flux repeats. Every group of the groupset is corrected in this case, and
+wrong flux repeats. Zeros in the groupset are corrected too in this case, and
 the iteration with TGDSA can fail to converge in forward and in adjoint mode.
 
 Let :math:`J` map the source moments to the flux moments of converged
