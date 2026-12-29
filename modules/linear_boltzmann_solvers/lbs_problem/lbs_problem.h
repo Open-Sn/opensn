@@ -142,6 +142,15 @@ public:
    */
   void ZeroPhi();
   /**
+   * Eigenvalue that belongs to the flux in the problem: the result of the last k-eigenvalue solve,
+   * or the value read with a restart. A solver that continues from the flux starts from it, because
+   * a different value would scale the fission source inconsistently with the flux. ZeroPhi() resets
+   * it to one.
+   */
+  double GetKEigenvalue() const { return k_eigenvalue_; }
+  /// Set the eigenvalue that belongs to the flux. It must be positive and finite.
+  void SetKEigenvalue(double k_eff);
+  /**
    * Number of times the scalar flux was reset to zero by ZeroPhi(), for example by SetAdjoint() or
    * by a transient solver that starts from a zero state. A solver that holds an initial guess in
    * the problem compares it to tell whether the guess is still there.
@@ -769,6 +778,7 @@ private:
   bool built_ = false;
   bool initial_condition_loaded_ = false;
   std::uint64_t num_solution_resets_ = 0;
+  double k_eigenvalue_ = 1.0;
   /**
    * Identity of the restarts that this problem writes: a run ID, which rank 0 chooses at the
    * first write, and a generation that counts the writes. Every rank holds the same values, and

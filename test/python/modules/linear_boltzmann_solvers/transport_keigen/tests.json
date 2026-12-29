@@ -2203,8 +2203,19 @@
     ]
   },
   {
+    "file": "cmfd_single_fissile_cell.py",
+    "comment": "CMFD with fission in a single coarse cell: k equals the independently computed eigenvalue of the discrete problem, and no correction is skipped, although the k of the first coarse iteration equals the upper bound that would shift the coarse operator",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "CONVERGED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "K_ERROR", "goldvalue": 0, "abs_tol": 1e-8},
+      {"type": "KeyValuePair", "key": "SKIPPED_CORRECTIONS", "goldvalue": 0, "abs_tol": 0}
+    ]
+  },
+  {
     "file": "cmfd_inactive_groups.py",
-    "comment": "CMFD accelerates slabs with groups that no fission chain supplies: an adjoint group without a source, and fissile groups that nothing feeds",
+    "comment": "CMFD accelerates slabs with groups that no fission chain supplies: an adjoint group without a source, fissile groups that nothing feeds, and a group that only scatters",
     "num_procs": 2,
     "weight_class": "short",
     "checks": [
@@ -2213,7 +2224,25 @@
       {"type": "KeyValuePair", "key": "CMFD_ONE_WAY_BALANCE", "goldvalue": 0, "abs_tol": 1e-07},
       {"type": "KeyValuePair", "key": "CMFD_ONE_WAY_ACCELERATED", "goldvalue": 1, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "CMFD_UNFED_K_ERROR", "goldvalue": 0, "abs_tol": 1e-08},
-      {"type": "KeyValuePair", "key": "CMFD_UNFED_MAX_FLUX", "goldvalue": 0, "abs_tol": 0}
+      {"type": "KeyValuePair", "key": "CMFD_UNFED_MAX_FLUX", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CMFD_SCATTERING_GROUP_CONVERGED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CMFD_SCATTERING_GROUP_K_ERROR", "goldvalue": 0, "abs_tol": 1e-09}
+    ]
+  },
+  {
+    "file": "keigen_starting_flux.py",
+    "comment": "Every k-eigenvalue solve starts from a flat flux by default, so repeated solves after a change of the cross sections find the analytic fundamental eigenvalue. reset_phi0=False and restarts continue from the given flux",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "CHANGED_XS_K_ERROR", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "CONTINUED_FLUX_REJECTED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "MOVED_FISSION_K_ERROR", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "CHANGED_BOUNDARIES_K_ERROR", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "REPEATED_SOLVE_REPEATS", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "RESET_PHI0_FALSE_CONTINUES", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "RESTART_K_ERROR", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "RESTART_ONLY_FIRST_SOLVE", "goldvalue": 1, "abs_tol": 0}
     ]
   },
   {

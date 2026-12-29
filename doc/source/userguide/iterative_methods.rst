@@ -1328,7 +1328,7 @@ What it does:
   :math:`100\epsilon`, about ``2.2e-14``, also passes its test, because
   round-off cannot resolve smaller changes
 - checks a converged solution for a higher mode, unless it is unaccelerated
-  and started from a fission source of one sign, and, with acceleration, with
+  and started from a flat flux, and, with acceleration, with
   one power iteration without acceleration (see :ref:`keigen-solution-checks`)
 
 ``k_tol`` is the tolerance on the estimated relative error of the eigenvalue.

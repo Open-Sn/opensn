@@ -966,32 +966,35 @@ CMFDAcceleration::PostPowerIteration()
   // convergent Neumann series sum_n (B / k_s)^n A^-1 of nonnegative terms. Every iterate then
   // stays nonnegative, and the iteration converges to the fundamental mode. The first iteration
   // is unshifted, B applied to the restricted transport flux of the active groups, which the
-  // certificate makes positive. Its Collatz-Wielandt upper bound is the shift of all further
-  // iterations. With an exact solve the shift is therefore at least k_0 without a margin
-  // chosen by hand. The computed solve is inexact, so the computed bound can fall below k_0 by
-  // the error of that solve. The shifted iteration then still converges to the eigenvalue nearest
-  // the shift, which is k_0 unless the gap to k_1 is as small as that error, but its iterates need
-  // not stay nonnegative. An iterate whose
-  // production is not positive fails the eigensolve, and a coarse value that is not positive
-  // skips the correction (nonpositive_coarse_ratio), so such a shift never gives a correction
-  // with a negative ratio. The closer the transport iterate is to the fundamental mode, the closer
-  // the bound is to k_0 and the faster the shifted iteration converges. A shifted operator near
-  // singularity does not spoil the iterates: inverse iteration with a backward stable solver gives
-  // an accurate eigenvector direction however close the shift is (Peters and Wilkinson, Inverse
-  // iteration, ill-conditioned equations and Newton's method, SIAM Review 21, 1979; Ipsen,
-  // Computing an eigenvector with inverse iteration, SIAM Review 39, 1997). If the bounds coincide
-  // to round-off, the start is already an eigenvector and the shift would make the operator
-  // singular, so the iteration stays unshifted. For a reducible B the upper bound can equal k_0
-  // while the lower bound is smaller (A = I, F = diag(2, 1), x = (1, 1)). The shifted operator is
-  // then singular, exactly or to round-off. An exactly singular system can have no solution: its
-  // solve fails the backward-error test, and the correction is skipped.
+  // certificate makes positive. Its Collatz-Wielandt upper bound, raised by the round-off allowance
+  // kRoundoffRelativeChange, is the shift of all further iterations. The bound can equal k_0 to
+  // round-off: for a start that is already an eigenvector, for fission in a single coarse value,
+  // and for a reducible B (A = I, F = diag(2, 1), x = (1, 1)). A shift at such a bound would make
+  // the operator singular, exactly or to round-off. The allowance keeps the shift above k_0 there.
+  // An inexact solve can still put the computed bound below k_0 by more than the allowance. The
+  // shifted iteration then still converges to the eigenvalue nearest the shift, which is k_0 unless
+  // the gap to k_1 is as small as the error of that solve, but its iterates need not stay
+  // nonnegative. An iterate whose production is not positive fails the eigensolve, and a coarse
+  // value that is not positive skips the correction (nonpositive_coarse_ratio), so such a shift
+  // never gives a correction with a negative ratio. The closer the transport iterate is to the
+  // fundamental mode, the closer the bound is to k_0 and the faster the shifted iteration
+  // converges. A shifted operator near singularity does not spoil the iterates: inverse iteration
+  // with a backward stable solver gives an accurate eigenvector direction however close the shift
+  // is (Peters and Wilkinson, Inverse iteration, ill-conditioned equations and Newton's method,
+  // SIAM Review 21, 1979; Ipsen, Computing an eigenvector with inverse iteration, SIAM Review 39,
+  // 1997).
+  //
+  // The iteration carries the gap 1/k - 1/k_s, whose update is a ratio of productions. The
+  // difference of the two rounded values can be zero once k agrees with k_s to round-off, and the
+  // next source would then divide by zero.
   double k_shift = std::numeric_limits<double>::infinity();
+  double inverse_k_gap = 1.0 / k_eff;
   int shifted_iterations = 0;
   if (not coarse_eigensolve_failed)
     SetShiftedOperator(k_shift);
   for (int m = 0; m < coarse_pi_max_its and not coarse_eigensolve_failed; ++m)
   {
-    const double k_source = 1.0 / (1.0 / k_eff - 1.0 / k_shift);
+    const double k_source = 1.0 / inverse_k_gap;
     coarse_phi = SolveCoarseSystem(k_source, coarse_phi_m);
     coarse_ksp_iterations += last_ksp_iterations_;
     coarse_pi_iterations = m + 1;
@@ -1008,9 +1011,8 @@ CMFDAcceleration::PostPowerIteration()
       coarse_eigensolve_failed = true;
       break;
     }
-    const double k_eff_new =
-      1.0 / (1.0 / k_shift +
-             (1.0 / k_eff - 1.0 / k_shift) * coarse_production_old / coarse_production_new);
+    inverse_k_gap *= coarse_production_old / coarse_production_new;
+    const double k_eff_new = 1.0 / (1.0 / k_shift + inverse_k_gap);
     if (not std::isfinite(k_eff_new) or k_eff_new <= 0.0)
     {
       coarse_eigensolve_failed = true;
@@ -1027,11 +1029,11 @@ CMFDAcceleration::PostPowerIteration()
 
     if (std::isinf(k_shift))
     {
-      // Collatz-Wielandt bounds of the start: (B x)_i / x_i = k_source coarse_phi_i / x_i. The
-      // start is positive on the active groups by the certificate.
+      // Collatz-Wielandt upper bound of the start: (B x)_i / x_i = k_source coarse_phi_i / x_i.
+      // The start is positive on the active groups by the certificate.
       // A ratio that is not finite, from a zero value of a later unshifted iterate, gives no
       // bound, and the iteration stays unshifted.
-      double local_bounds[2] = {std::numeric_limits<double>::infinity(), 0.0};
+      double local_bound = 0.0;
       int local_bounded = 1;
       for (std::size_t i = 0; i < coarse_phi.size(); ++i)
       {
@@ -1040,19 +1042,16 @@ CMFDAcceleration::PostPowerIteration()
         const double ratio = k_source * coarse_phi[i] / coarse_phi_m[i];
         if (not std::isfinite(ratio))
           local_bounded = 0;
-        local_bounds[0] = std::min(local_bounds[0], ratio);
-        local_bounds[1] = std::max(local_bounds[1], ratio);
+        local_bound = std::max(local_bound, ratio);
       }
       int bounded = 0;
-      double lower_bound = 0.0;
       double upper_bound = 0.0;
       opensn::mpi_comm.all_reduce(local_bounded, bounded, mpi::op::min<int>());
-      opensn::mpi_comm.all_reduce(local_bounds[0], lower_bound, mpi::op::min<double>());
-      opensn::mpi_comm.all_reduce(local_bounds[1], upper_bound, mpi::op::max<double>());
-      if (bounded != 0 and upper_bound - lower_bound >
-                             ConvergenceRateEstimator::kRoundoffRelativeChange * upper_bound)
+      opensn::mpi_comm.all_reduce(local_bound, upper_bound, mpi::op::max<double>());
+      if (bounded != 0)
       {
-        k_shift = upper_bound;
+        k_shift = upper_bound * (1.0 + ConvergenceRateEstimator::kRoundoffRelativeChange);
+        inverse_k_gap = 1.0 / k_eff_new - 1.0 / k_shift;
         SetShiftedOperator(k_shift);
         // The shifted iteration converges at another rate.
         rate_estimator = ConvergenceRateEstimator();
@@ -2543,12 +2542,11 @@ CMFDAcceleration::LinearSolveAccepted(Mat op, Vec b, Vec x) const
   OpenSnPETScCall(VecNorm(x, NORM_2, &solution_norm));
   OpenSnPETScCall(MatNorm(op, NORM_FROBENIUS, &operator_norm));
   OpenSnPETScCall(VecDestroy(&residual));
-  const double backward_error =
-    static_cast<double>(residual_norm) /
-    (static_cast<double>(operator_norm) * static_cast<double>(solution_norm) +
-     static_cast<double>(rhs_norm));
-  return std::isfinite(backward_error) and (backward_error <= linear_rel_tol_ or
-                                            static_cast<double>(residual_norm) <= linear_abs_tol_);
+  // The product instead of the quotient also accepts the exact zero solution of a zero right side.
+  const double scale = static_cast<double>(operator_norm) * static_cast<double>(solution_norm) +
+                       static_cast<double>(rhs_norm);
+  return std::isfinite(scale) and (static_cast<double>(residual_norm) <= linear_rel_tol_ * scale or
+                                   static_cast<double>(residual_norm) <= linear_abs_tol_);
 }
 
 void
@@ -2832,8 +2830,12 @@ CMFDAcceleration::ApplyFluxCorrection(std::span<const double> transport_phi_new,
   // from converging. The lagged angular fluxes that the next sweep reads, at opposing reflecting
   // boundaries and where a sweep cycle is broken, are scaled by the same ratios, so that the
   // corrected iterate describes one angular flux.
-  const auto fine_cell_ratios = CMFDComputeFineCellRatios(
+  auto fine_cell_ratios = CMFDComputeFineCellRatios(
     do_problem_, num_groups_, group_aggregation_size_, coarse_mesh_, coarse_phi_new_, coarse_phi);
+  // The computed ratio is one where the restricted transport flux is exactly zero.
+  for (std::size_t i = 0; i < fine_cell_ratios.size(); ++i)
+    if (not active_groups_[i % num_coarse_groups_])
+      fine_cell_ratios[i] = 0.0;
   CMFDApplyFineCellRatios(do_problem_,
                           first_group_,
                           num_groups_,

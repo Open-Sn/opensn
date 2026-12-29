@@ -6,6 +6,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/solvers/discrete_ordinates_solver.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/compute/discrete_ordinates_compute.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/wgs_context.h"
+#include <cstdint>
 #include <limits>
 #include <span>
 #include <utility>
@@ -82,6 +83,10 @@ protected:
   const unsigned int sweeps_per_update_;
   double F_prev_;
   bool reset_phi0_;
+  /// Whether a restart was read and no Execute() has used it yet.
+  bool restart_pending_ = false;
+  /// The problem's GetNumSolutionResets() after the restart read.
+  std::uint64_t restart_solution_resets_ = 0;
   unsigned int num_power_iterations_ = 0;
   /// Rate of the last Execute() that returned. NaN before the first, or if it measured none.
   double convergence_rate_ = std::numeric_limits<double>::quiet_NaN();

@@ -11,6 +11,9 @@
 #include <cassert>
 #include <cmath>
 #include <cstdint>
+#include <limits>
+#include <map>
+#include <set>
 #include <unordered_map>
 #include <utility>
 
@@ -218,6 +221,183 @@ ComputeMinoritySignFissionFraction(const LBSProblem& lbs_problem,
   mpi_comm.all_reduce(local_sums, 2, global_sums, mpi::op::sum<double>());
   const double total = global_sums[0] + global_sums[1];
   return total > 0.0 ? std::min(global_sums[0], global_sums[1]) / total : 0.0;
+}
+
+LargestKEigenvalueCheck
+CheckLargestKEigenvalue(const LBSProblem& lbs_problem,
+                        const GroupsetBlockedSpan<const double>& phi,
+                        const double k_eff)
+{
+  // A flux is unresolved if it is at most this fraction of the average flux.
+  constexpr double unresolved_fraction = 1.0e-6;
+  // The eigenvalue of the unresolved part must be below k_eff by this fraction, which is much
+  // larger than the error of a converged k_eff. Without it, round-off decides for a part whose own
+  // eigenvalue equals k_eff. It applies to fission only, because a part without fission has no
+  // eigenvalue, however little it absorbs.
+  constexpr double margin = 1.0e-3;
+  // Each iteration follows the unresolved neutrons through one more collision.
+  constexpr int max_iterations = 100;
+
+  const auto& cell_transport_views = lbs_problem.GetCellTransportViews();
+  const auto& unit_cell_matrices = lbs_problem.GetUnitCellMatrices();
+  const auto phi_group_blocks = phi.GetGroupBlocks(lbs_problem.GetFluxMomentLayout());
+  const auto& local_cells = lbs_problem.GetGrid()->GetLocalCells();
+  const unsigned int num_groups = lbs_problem.GetNumGroups();
+
+  // The magnitude of the flux and the volume of all cells.
+  double local_sums[2] = {0.0, 0.0};
+  for (const auto& cell : local_cells)
+  {
+    const auto& transport_view = cell_transport_views[cell->local_id];
+    const auto& intV_shapeI = unit_cell_matrices[cell->local_id].intV_shapeI;
+    for (int i = 0; i < transport_view.GetNumNodes(); ++i)
+    {
+      local_sums[1] += intV_shapeI(i);
+      for (unsigned int g = 0; g < num_groups; ++g)
+        local_sums[0] +=
+          intV_shapeI(i) * std::fabs(phi_group_blocks[g][transport_view.MapBlockDOF(i, 0, g)]);
+    }
+  }
+  double global_sums[2] = {0.0, 0.0};
+  mpi_comm.all_reduce(local_sums, 2, global_sums, mpi::op::sum<double>());
+  const double threshold = unresolved_fraction * global_sums[0] / global_sums[1];
+
+  // The different combinations of a material and its unresolved groups.
+  std::set<std::pair<const MultiGroupXS*, std::vector<unsigned int>>> unresolved_parts;
+  bool negative_flux = false;
+  for (const auto& cell : local_cells)
+  {
+    const auto& transport_view = cell_transport_views[cell->local_id];
+    std::vector<unsigned int> groups;
+    for (unsigned int g = 0; g < num_groups; ++g)
+    {
+      bool unresolved = false;
+      for (int i = 0; i < transport_view.GetNumNodes(); ++i)
+      {
+        const double value = phi_group_blocks[g][transport_view.MapBlockDOF(i, 0, g)];
+        unresolved = unresolved or not(value > threshold);
+        negative_flux = negative_flux or value < -threshold;
+      }
+      if (unresolved)
+        groups.push_back(g);
+    }
+    if (not groups.empty())
+      unresolved_parts.emplace(&transport_view.GetXS(), std::move(groups));
+  }
+
+  // Entry (gp, g) of a material is the number of neutrons that a collision in group gp emits into
+  // group g, with the fission neutrons divided by (1 - margin) k_eff. The adjoint problem has the
+  // same eigenvalues, so the forward data serve both modes.
+  const bool delayed_production = UseDelayedNeutronProduction(lbs_problem);
+  struct Emission
+  {
+    std::vector<double> neutrons;
+    std::vector<bool> has_fission;
+  };
+  std::map<const MultiGroupXS*, Emission> emissions;
+  for (const auto& part : unresolved_parts)
+  {
+    const auto& xs = *part.first;
+    auto& emission = emissions[&xs];
+    if (not emission.neutrons.empty())
+      continue;
+    emission.neutrons.assign(static_cast<std::size_t>(num_groups) * num_groups, 0.0);
+    emission.has_fission.assign(emission.neutrons.size(), false);
+    for (unsigned int g = 0; g < num_groups; ++g)
+    {
+      if (xs.IsFissionable())
+        for (unsigned int gp = 0; gp < num_groups; ++gp)
+        {
+          double production = xs.GetProductionMatrix(false)[g][gp];
+          if (delayed_production)
+            production += ComputeDelayedFissionProduction(xs, g, gp);
+          emission.neutrons[gp * num_groups + g] += production / ((1.0 - margin) * k_eff);
+          emission.has_fission[gp * num_groups + g] = production != 0.0;
+        }
+      if (not xs.GetTransferMatrices(false).empty())
+        for (const auto& [_, gp, value] : xs.GetTransferMatrices(false).front().Row(g))
+          if (gp < num_groups)
+            emission.neutrons[gp * num_groups + g] += value;
+    }
+    for (unsigned int gp = 0; gp < num_groups; ++gp)
+      for (unsigned int g = 0; g < num_groups; ++g)
+        if (emission.neutrons[gp * num_groups + g] != 0.0)
+          emission.neutrons[gp * num_groups + g] /= xs.GetSigmaTotal()[gp];
+  }
+
+  // Only groups that fission neutrons can reach and from which they can cause fission again can
+  // belong to a chain reaction. The others, such as groups that only scatter, sustain nothing. Both
+  // sets grow by one collision per pass. The last entry of the reduced vector is the negative-flux
+  // flag.
+  std::vector<int> reached(2 * static_cast<std::size_t>(num_groups) + 1, 0);
+  for (std::size_t size = 0;;)
+  {
+    std::vector<int> local_reached(reached);
+    local_reached.back() = negative_flux ? 1 : 0;
+    for (const auto& [xs, groups] : unresolved_parts)
+    {
+      const auto& emission = emissions.at(xs);
+      for (const auto gp : groups)
+        for (const auto g : groups)
+        {
+          if (emission.neutrons[gp * num_groups + g] == 0.0)
+            continue;
+          const bool fission = emission.has_fission[gp * num_groups + g];
+          if (fission or reached[gp] != 0)
+            local_reached[g] = 1;
+          if (fission or reached[num_groups + g] != 0)
+            local_reached[num_groups + gp] = 1;
+        }
+    }
+    mpi_comm.all_reduce(local_reached, reached, mpi::op::max<int>());
+    const auto new_size = static_cast<std::size_t>(std::count(reached.begin(), reached.end(), 1));
+    if (new_size == size)
+      break;
+    size = new_size;
+  }
+  const auto passed = reached.back() != 0 ? LargestKEigenvalueCheck::PASSED_WITH_NEGATIVE_FLUX
+                                          : LargestKEigenvalueCheck::PASSED;
+  const auto in_chain = [&](const unsigned int g)
+  { return reached[g] != 0 and reached[num_groups + g] != 0; };
+
+  // Iterate on an importance per group.
+  std::vector<double> importance(num_groups, 1.0);
+  std::vector<double> local_emitted(num_groups);
+  std::vector<double> emitted(num_groups);
+  for (int iteration = 0; iteration < max_iterations; ++iteration)
+  {
+    std::fill(local_emitted.begin(), local_emitted.end(), 0.0);
+    for (const auto& [xs, groups] : unresolved_parts)
+    {
+      const auto& emission = emissions.at(xs);
+      for (const auto gp : groups)
+      {
+        if (not in_chain(gp))
+          continue;
+        double sum = 0.0;
+        for (const auto g : groups)
+          if (in_chain(g))
+            sum += emission.neutrons[gp * num_groups + g] * importance[g];
+        local_emitted[gp] = std::max(local_emitted[gp], sum);
+      }
+    }
+    mpi_comm.all_reduce(
+      local_emitted.data(), static_cast<int>(num_groups), emitted.data(), mpi::op::max<double>());
+    bool subcritical = true;
+    bool finite = true;
+    for (unsigned int g = 0; g < num_groups; ++g)
+    {
+      subcritical = subcritical and emitted[g] <= importance[g];
+      importance[g] = 1.0 + emitted[g];
+      finite = finite and std::isfinite(importance[g]);
+    }
+    if (subcritical)
+      return passed;
+    // The importance of a strongly supercritical part overflows.
+    if (not finite)
+      break;
+  }
+  return LargestKEigenvalueCheck::FAILED;
 }
 
 double

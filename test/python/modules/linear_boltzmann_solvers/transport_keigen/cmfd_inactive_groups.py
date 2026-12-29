@@ -22,6 +22,10 @@ fission neutrons would hold k near its starting value for thousands of accelerat
 second case starts from two unaccelerated iterations between reflecting boundaries, so its lagged
 angular fluxes are nonzero at the start. The corrections must set the flux of the unfed groups to
 exactly zero.
+
+Scattering group: In a homogeneous slab with reflecting boundaries, group 0 only feeds itself, with
+k = 0.25 / (1 - 0.5) = 0.5. Nothing feeds group 1, which scatters with a ratio of 0.9995 and does
+not fission. It cannot sustain a chain reaction, so the solve must be reported as converged.
 """
 
 import numpy as np
@@ -150,3 +154,19 @@ cases = [(solve_unfed(1, reflecting, False)[0], *solve_unfed(groups, reflecting,
          for groups, reflecting in ((2, False), (3, True))]
 Log(f"CMFD_UNFED_K_ERROR {max(abs(k - k_ref) for k_ref, k, _ in cases)}")
 Log(f"CMFD_UNFED_MAX_FLUX {max(flux for _, _, flux in cases)}")
+
+problem = DiscreteOrdinatesProblem(
+    mesh=grid, num_groups=2,
+    groupsets=[dict(groups_from_to=(0, 1), angular_quadrature=quad,
+                    inner_linear_method="petsc_gmres", l_abs_tol=1.e-12, l_max_its=200)],
+    xs_map=[dict(block_ids=[0],
+                 xs=material("scattering_group", [.1, 0.], [(0, 0, .25)], [.5, .9995]))],
+    boundary_conditions=[dict(name=name, type="reflecting") for name in ("zmin", "zmax")],
+    options=dict(verbose_inner_iterations=False, verbose_outer_iterations=False))
+solver = PowerIterationKEigenSolver(
+    problem=problem, k_tol=1.e-10, max_iters=100,
+    acceleration=CMFDAcceleration(problem=problem, coarse_mesh="identity"))
+solver.Initialize()
+solver.Execute()
+Log(f"CMFD_SCATTERING_GROUP_CONVERGED {int(solver.IsConverged())}")
+Log(f"CMFD_SCATTERING_GROUP_K_ERROR {abs(solver.GetEigenvalue() - .5)}")

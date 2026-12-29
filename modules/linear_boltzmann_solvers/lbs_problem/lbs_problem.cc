@@ -1768,7 +1768,17 @@ LBSProblem::ZeroPhi()
 {
   phi_old_local_.Fill(0.0);
   phi_new_local_.Fill(0.0);
+  k_eigenvalue_ = 1.0;
   ++num_solution_resets_;
+}
+
+void
+LBSProblem::SetKEigenvalue(const double k_eff)
+{
+  OpenSnInvalidArgumentIf(not std::isfinite(k_eff) or k_eff <= 0.0,
+                          GetName() + ": the k-eigenvalue " + std::to_string(k_eff) +
+                            " is not finite and positive.");
+  k_eigenvalue_ = k_eff;
 }
 
 void

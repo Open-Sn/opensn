@@ -411,7 +411,7 @@ unknowns and the coarse linear solver.
 ``verbose=True`` adds stable ``CMFD_ACCEL`` lines for the first iterations and every 25th one:
 
 * the coarse-mesh statistics and the coarse-cell optical thickness along each axis,
-* a ``CMFD coarse operator`` line with the counts of the certificate: restricted fluxes that are
+* a ``CMFD coarse operator`` line with the counts of the operator checks: restricted fluxes that are
   not positive, closures that are not finite, operator entries with the wrong sign for an
   M-matrix, entries of the M-matrix witness :math:`y = A^{-1}\mathbf{1}` or :math:`Ay` that are not
   positive, whether the solve of :math:`Ay = \mathbf{1}` was accepted, and production entries
@@ -428,7 +428,9 @@ through a chain of scattering transfers. The flux of every other group is zero i
 mode. For example, if neutrons produce photons and photons cannot produce neutrons, the adjoint flux
 of the photon groups is zero. A fissile group that neither fission nor scattering feeds also has zero
 flux. An applied correction sets the flux of these groups to zero, so their part of the starting
-flux does not delay convergence. The power iteration still tests the full transport solution.
+flux does not delay convergence. The power iteration still tests the full transport solution. If the
+cross sections change so that fission supplies such a group, do not continue from this flux (see
+:ref:`keigen-starting-flux`).
 
 OpenSn determines the active groups at the start of each solve using the current forward or adjoint
 cross sections of all materials on the mesh. The decision is global across MPI ranks and
@@ -460,7 +462,7 @@ are:
 ``coarse_linear_solve_not_converged``
   A coarse linear solve failed: its backward error exceeds the relative tolerance of the linear
   solver, and its residual norm exceeds the absolute tolerance. This includes
-  the solve of the M-matrix witness, whose failure leaves the certificate undecided. Use
+  the solve of the M-matrix witness, whose failure leaves the check undecided. Use
   ``petsc_options`` for a stronger solver, or reduce the coarse system with fewer coarse groups or
   larger coarse cells.
 

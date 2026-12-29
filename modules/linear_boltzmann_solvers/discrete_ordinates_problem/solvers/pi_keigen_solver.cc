@@ -100,7 +100,11 @@ PowerIterationKEigenSolver::GetInputParameters()
     "iteration, and the PETSc methods make additional sweeps. Zero, the default, selects 1. "
     "Applies only with CMFD acceleration.");
   params.ConstrainParameterRange("sweeps_per_update", AllowableRangeLowLimit::New(0));
-  params.AddOptionalParameter("reset_phi0", true, "If true, reinitializes scalar fluxes to 1.0");
+  params.AddOptionalParameter("reset_phi0",
+                              true,
+                              "If true, every Execute() starts from a flat flux of 1.0, unless it "
+                              "resumes a restart. If false, it continues from the flux in the "
+                              "problem.");
   params.ChangeExistingParamToOptional("max_ags_iterations",
                                        1,
                                        "Maximum number of across-groupset iterations per power "
@@ -181,14 +185,9 @@ PowerIterationKEigenSolver::InitializeSolver()
 
   const auto scopes = PrepareProblem();
   const auto& options = do_problem_->GetOptions();
-  bool restart_successful = false;
-  if (not options.restart.read_path.empty())
-    restart_successful = ReadRestartData();
-
-  if (reset_phi0_ and not restart_successful)
-    LBSVecOps::SetPhiVectorScalarValues(*do_problem_, PhiSTLOption::PHI_OLD, 1.0);
-
-  F_prev_ = ComputeFissionProduction(*do_problem_, phi_old_local_.ConstBlocks());
+  // A restart supplies the flux and eigenvalue at the start of the next Execute().
+  restart_pending_ = not options.restart.read_path.empty() and ReadRestartData();
+  restart_solution_resets_ = do_problem_->GetNumSolutionResets();
 }
 
 void
@@ -219,16 +218,29 @@ PowerIterationKEigenSolver::ExecuteSolver()
   // that the next verification follows further convergence of the accelerated iteration.
   double tolerance_scale = 1.0;
 
-  // A problem setter after Initialize() can change the flux or the fission operator. SetAdjoint
-  // zeroes the flux, and SetXSMap changes the fission production of the same flux. The first
-  // eigenvalue update is therefore measured from the production of the current flux. A flux
-  // without fission production starts again from the flat guess of Initialize().
+  // Every solve starts from a flat flux by default. The flux of an earlier solve can lack the
+  // fundamental mode of this one after a change of the problem, for example in energy groups that
+  // no other group feeds. The iteration would then converge to the eigenvalue of another mode. A
+  // reset of the problem's flux after the restart was read, such as SetAdjoint(), discards the
+  // restart.
+  const bool from_restart =
+    restart_pending_ and do_problem_->GetNumSolutionResets() == restart_solution_resets_;
+  restart_pending_ = false;
+  bool flat_start = reset_phi0_ and not from_restart;
+  if (flat_start)
+    SetFlatFlux();
+  // The first eigenvalue update is measured from the production of the starting flux with the
+  // current cross sections. A flux without fission production cannot start the iteration.
   F_prev_ = ComputeFissionProduction(*do_problem_, phi_old_local_.ConstBlocks());
   if (not(F_prev_ > 0.0) or not std::isfinite(F_prev_))
   {
-    LBSVecOps::SetPhiVectorScalarValues(*do_problem_, PhiSTLOption::PHI_OLD, 1.0);
+    flat_start = true;
+    SetFlatFlux();
     F_prev_ = ComputeFissionProduction(*do_problem_, phi_old_local_.ConstBlocks());
   }
+  // The eigenvalue that belongs to the starting flux: one for a flat flux, otherwise that of the
+  // solve or restart that the flux comes from.
+  k_eff_ = do_problem_->GetKEigenvalue();
   // A start whose fission source has one sign has a nonzero component along the fundamental mode
   // when its adjoint is positive. Plain power iteration is linear, so that component grows relative
   // to every other mode and the iteration cannot converge to a higher mode. The fundamental-mode
@@ -262,8 +274,7 @@ PowerIterationKEigenSolver::ExecuteSolver()
     }
   };
 
-  // The first change is measured from the current eigenvalue: 1.0 for a new solver, otherwise the
-  // result of the previous solve or the restart value.
+  // The first change is measured from the eigenvalue that belongs to the starting flux.
   double k_eff_prev = k_eff_;
   double k_eff_change = 1.0;
   // A failed check that is not final makes the last changes those of a power iteration without
@@ -565,7 +576,19 @@ PowerIterationKEigenSolver::ExecuteSolver()
     converged = false;
     final_status = IterationStatus::FAILED;
   }
+  // The flux of an earlier solve or a restart can have almost no component along the fundamental
+  // mode. The iteration then meets its tolerances on another mode before that component has grown.
+  // An acceleration can also remove that component. If groups form sets that do not supply each
+  // other, the coarse solution has flux only in the set with the largest coarse eigenvalue, which
+  // need not be the set with the largest transport eigenvalue in the first iterations.
+  if (converged and (acceleration_ or not flat_start) and
+      not CheckLargestEigenvalue(phi_new_local_.ConstBlocks(), k_eff_))
+  {
+    converged = false;
+    final_status = IterationStatus::FAILED;
+  }
   converged_ = converged;
+  do_problem_->SetKEigenvalue(k_eff_);
 
   // If restarts are enabled, always write a restart dump upon convergence or
   // when we reach the iteration limit
@@ -846,7 +869,8 @@ PowerIterationKEigenSolver::SetLBSScatterSource(std::span<const double> input,
 bool
 PowerIterationKEigenSolver::ReadRestartData()
 {
-  return do_problem_->ReadRestartData(
+  k_eff_ = 1.0;
+  const bool success = do_problem_->ReadRestartData(
     [this](hid_t file_id)
     {
       bool success = true;
@@ -861,6 +885,9 @@ PowerIterationKEigenSolver::ReadRestartData()
         success &= H5ReadAttribute<double>(file_id, "Fprev", F_prev_);
       return success;
     });
+  if (success)
+    do_problem_->SetKEigenvalue(k_eff_);
+  return success;
 }
 
 bool

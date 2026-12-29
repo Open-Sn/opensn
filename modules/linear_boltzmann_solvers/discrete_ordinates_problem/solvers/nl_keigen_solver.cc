@@ -40,7 +40,11 @@ NonLinearKEigenSolver::GetInputParameters()
   params.AddOptionalParameter("l_max_its", 50, "Linear maximum iterations");
   params.AddOptionalParameter("l_gmres_restart_intvl", 30, "GMRES restart interval");
   params.AddOptionalParameter("l_gmres_breakdown_tol", 0.1, "GMRES breakdown tolerance");
-  params.AddOptionalParameter("reset_phi0", true, "If true, reinitializes scalar fluxes to 1.0");
+  params.AddOptionalParameter("reset_phi0",
+                              true,
+                              "If true, every Execute() starts from a flat flux of 1.0, unless it "
+                              "resumes a restart. If false, it continues from the flux in the "
+                              "problem.");
   params.AddOptionalParameter("num_initial_power_iterations",
                               0,
                               "The number of initial power iterations to execute before entering "
@@ -113,20 +117,22 @@ NonLinearKEigenSolver::InitializeSolver()
   // A restart supplies the initial guess of the next Execute: the flux and, if the file has one,
   // the eigenvalue. Power iteration writes the same data, so either solver can resume the other.
   restart_pending_ = false;
-  restart_k_eff_ = 1.0;
+  double restart_k_eff = 1.0;
   if (not do_problem_->GetOptions().restart.read_path.empty())
     restart_pending_ = do_problem_->ReadRestartData(
-      [this](hid_t file_id)
+      [this, &restart_k_eff](hid_t file_id)
       {
         if (H5Aexists(file_id, "keff") <= 0)
           return true;
-        if (not H5ReadAttribute<double>(file_id, "keff", restart_k_eff_))
+        if (not H5ReadAttribute<double>(file_id, "keff", restart_k_eff))
           return false;
-        OpenSnInvalidArgumentIf(not std::isfinite(restart_k_eff_) or restart_k_eff_ <= 0.0,
+        OpenSnInvalidArgumentIf(not std::isfinite(restart_k_eff) or restart_k_eff <= 0.0,
                                 GetName() + ": the restart eigenvalue keff = " +
-                                  std::to_string(restart_k_eff_) + " is not finite and positive.");
+                                  std::to_string(restart_k_eff) + " is not finite and positive.");
         return true;
       });
+  if (restart_pending_)
+    do_problem_->SetKEigenvalue(restart_k_eff);
   restart_solution_resets_ = do_problem_->GetNumSolutionResets();
 }
 
@@ -145,11 +151,16 @@ NonLinearKEigenSolver::ExecuteSolver()
   const bool from_restart =
     restart_pending_ and do_problem_->GetNumSolutionResets() == restart_solution_resets_;
   restart_pending_ = false;
-  if (reset_phi0_ and not from_restart)
-    LBSVecOps::SetPhiVectorScalarValues(*do_problem_, PhiSTLOption::PHI_OLD, 1.0);
+  const auto FissionProduction = [this]
+  { return ComputeFissionProduction(*do_problem_, do_problem_->GetPhiOldLocal().ConstBlocks()); };
+  // A flux without fission production, such as that after SetAdjoint(), cannot start the solve.
+  const double starting_production = FissionProduction();
+  if ((reset_phi0_ and not from_restart) or not(starting_production > 0.0) or
+      not std::isfinite(starting_production))
+    SetFlatFlux();
 
   const auto sweep_buffers = PrepareSweepBuffers();
-  double initial_k_eff = from_restart ? restart_k_eff_ : 1.0;
+  double initial_k_eff = do_problem_->GetKEigenvalue();
   if (num_initial_power_its_ > 0)
   {
     CALI_CXX_MARK_SCOPE("InitialPowerIteration");
@@ -161,8 +172,7 @@ NonLinearKEigenSolver::ExecuteSolver()
                          initial_k_eff);
   }
 
-  const double production =
-    ComputeFissionProduction(*do_problem_, do_problem_->GetPhiOldLocal().ConstBlocks());
+  const double production = FissionProduction();
   OpenSnLogicalErrorIf(production <= 0.0 or not std::isfinite(production),
                        GetName() +
                          ": Initial guess has non-positive or non-finite fission production.");
@@ -185,6 +195,7 @@ NonLinearKEigenSolver::ExecuteSolver()
 
   const auto& options = do_problem_->GetOptions();
   const double k_eff = nl_context_->kresid_func_context.k_eff;
+  do_problem_->SetKEigenvalue(k_eff);
   if (options.use_precursors)
   {
     ComputePrecursors(*do_problem_);

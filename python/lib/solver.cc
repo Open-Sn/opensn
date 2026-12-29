@@ -3407,7 +3407,9 @@ WrapNLKEigen(py::module& slv)
     l_gmres_breakdown_tol: float, default=0.1
         GMRES breakdown tolerance.
     reset_phi0: bool, default=True
-        If true, reinitializes scalar fluxes to 1.0.
+        If true, every :meth:`Execute` starts from scalar fluxes of 1.0, except the first one after
+        a restart was read. If false, it continues from the flux in the problem, or from fluxes of
+        1.0 if that flux has no fission production.
     num_initial_power_iterations: int, default=0
         Number of initial power iterations before the non-linear solve.
     compute_balance: bool, default=False
@@ -3599,9 +3601,9 @@ WrapPIteration(py::module& slv)
         level ``100 * eps`` (about ``2.2e-14``), which also passes. A cell whose previous
         source is not positive adds nothing to the sum but counts as a cell. This test is applied
         in addition to the ``k_tol`` test, because k can settle while the flux shape still
-        changes. It needs a positive, finite fission production: a starting flux without one,
-        such as a zero flux with ``reset_phi0=False``, raises an error when
-        :meth:`Execute` starts. ``0`` disables the test.
+        changes. A starting flux without a positive, finite fission production, such
+        as a zero flux with ``reset_phi0=False``, is replaced by a flat flux when :meth:`Execute`
+        starts. ``0`` disables the test.
     flux_tol: float, default = 1.0e-6
         Tolerance on the estimated error of the flux, used only with CMFD acceleration. The
         relative L2 change of all flux moments, each iterate divided by its total fission
@@ -3621,7 +3623,12 @@ WrapPIteration(py::module& slv)
         costs about as much as a sweep, or when the power iteration oscillates with one. Applies
         only with :class:`pyopensn.solver.CMFDAcceleration`; other acceleration methods reject it.
     reset_phi0: bool, default=True
-        If true, reinitializes scalar fluxes to 1.0.
+        If true, every :meth:`Execute` starts from scalar fluxes of 1.0 and a k-eigenvalue of 1.0,
+        except the first one after a restart was read. If false, it continues from the flux in the
+        problem and the eigenvalue of the solve that computed it. Use false only when the previous
+        solution is a good guess. After a change of the problem that moves the fission to energy
+        groups or regions where the previous flux is negligible, the solve can stop at a smaller
+        eigenvalue. :meth:`IsConverged` then returns False.
     compute_balance: bool, default=False
         If true, print the balance table, with production scaled by ``1/k_eff``, after
         :meth:`Execute` completes.
@@ -3717,6 +3724,11 @@ WrapPIteration(py::module& slv)
     start is not checked: with a discretization that preserves positivity it cannot converge to a
     higher mode, and with one that does not, the check would report its fundamental mode as a
     higher mode.
+
+    An accelerated solve, or one that continued from an earlier flux or a restart, may find a
+    smaller eigenvalue. The cells and groups without positive flux must therefore not be able to
+    sustain ``k_eff`` on their own. Otherwise ``k_eff`` may not be the largest eigenvalue, and the
+    solve warns, and this method returns False. The user guide describes the check.
     )"
   );
   pi_k_eigen_solver.def(
@@ -3999,7 +4011,7 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
     eigensolve does not converge within 1000 iterations, or that gives an invalid k or a
     non-finite flux, is skipped and the unaccelerated transport update is used for that power
     iteration. A discontinuous transport discretization can give negative cell fluxes and partial
-    currents in optically thick transport cells, which prevents the certificate. A transport update
+    currents in optically thick transport cells, which prevents the certification. A transport update
     whose fission production is not positive, or whose flux is not finite, cannot be corrected,
     and the power iteration stops without converging.
 

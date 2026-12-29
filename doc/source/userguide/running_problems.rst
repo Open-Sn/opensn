@@ -351,6 +351,9 @@ problem data and solver state in mind. If a change affects the transport
 operator or the source model, make sure the updated objects are set on the
 problem before executing the next solve.
 
+By default a k-eigenvalue solver starts every solve from a flat flux.
+:ref:`keigen-starting-flux` explains when to continue from the previous solution.
+
 Practical advice
 ================
 

@@ -87,11 +87,27 @@ protected:
   [[nodiscard]] ScopedRestore PrepareSweepBuffers() const;
 
   /**
+   * Sets the old scalar flux to one and all other flux moments and lagged angular fluxes to zero,
+   * so that the next solve does not depend on an earlier one, even one that failed.
+   */
+  void SetFlatFlux() const;
+
+  /**
    * Returns whether `phi` can be the fundamental k-eigenvalue mode: the fraction of the cell
    * fission productions with the less common sign is at most kFundamentalModeTolerance. Otherwise
    * warns on rank 0 that the solution is a higher mode. Collective.
    */
   bool CheckFundamentalMode(const GroupsetBlockedSpan<const double>& phi) const;
+
+  /**
+   * Returns whether CheckLargestKEigenvalue() passes for the solution `phi` and `k_eff`. Unlike
+   * CheckFundamentalMode(), it also detects a higher mode that has no flux in the cells or groups
+   * of the fundamental mode. A flux that is negative in some cells must also pass
+   * CheckFundamentalMode(). Warns on rank 0 if it fails, or if it passes with a negative fission
+   * source in some cells. A higher mode with a negative flux nearly always has one, while a small
+   * negative flux at a node of a thick cell does not show a higher mode. Collective.
+   */
+  bool CheckLargestEigenvalue(const GroupsetBlockedSpan<const double>& phi, double k_eff) const;
 
   /**
    * Largest fraction of the cell fission production that may have the less common sign before a

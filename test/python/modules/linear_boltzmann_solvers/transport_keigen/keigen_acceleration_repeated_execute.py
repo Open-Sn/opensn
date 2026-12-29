@@ -8,7 +8,7 @@ leave the problem's within-group solve settings unchanged.
 A 2D XY quarter core (reflecting xmin/ymin, vacuum elsewhere, 8x8 cells) is solved with
 PowerIterationKEigenSolver and each of SCDSA (pwld) and CMFD (identity coarse mesh):
 
-1. Execute() twice: the second solve starts from the converged flux and must return the same k.
+1. Execute() twice: the second solve starts from a flat flux again and must return the same k.
    SCDSA uses an AAH sweep with l_max_its=2, which must still be accepted the second time.
 2. SetXSMap() to a material with different scattering and fission, then Execute() again: the
    acceleration operators must be rebuilt from the new cross sections, so k must equal the k of a

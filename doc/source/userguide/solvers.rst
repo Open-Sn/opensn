@@ -980,7 +980,8 @@ The constructor takes:
   acceleration (default ``1.0e-6``, ``0`` disables the test): the relative L2
   change of all flux moments, normalized by the total fission production,
   divided by :math:`1-\rho` (see :doc:`cmfd_acceleration`)
-* ``reset_phi0``: whether to reset scalar fluxes to 1.0 before solving
+* ``reset_phi0``: whether every ``Execute()`` starts from a flat flux, the default,
+  or continues from the flux in the problem (see :ref:`keigen-starting-flux`)
 * ``max_ags_iterations``, ``ags_tolerance``, ``ags_convergence_check`` and
   ``ags_groupset_order``: the across-groupset (AGS) controls, used only with
   more than one groupset. ``max_ags_iterations`` defaults to ``1`` per power
@@ -1024,7 +1025,7 @@ How It Operates
 
 At a high level, the solver:
 
-1. optionally resets the starting scalar flux
+1. sets the starting flux (see :ref:`keigen-starting-flux`)
 2. forms the fission source from the current iterate
 3. solves the transport problem with the problem's AGS/groupset iteration
 4. updates ``k_eff``
@@ -1073,6 +1074,33 @@ own AGS settings.
 
 Balance reporting with :py:meth:`ComputeBalanceTable` uses
 ``1 / k_eff`` scaling on the production term.
+
+.. _keigen-starting-flux:
+
+Starting flux
+-------------
+
+With ``reset_phi0=True``, the default, every ``Execute()`` starts from a flat flux and ``k_eff = 1``.
+A second ``Execute()``, for example after ``SetXSMap``, therefore gives the same result as a new
+problem with these cross sections. If a restart file was read, the first ``Execute()`` resumes from
+it, and later ones start from a flat flux.
+
+With ``reset_phi0=False``, ``Execute()`` continues from the flux in the problem and the eigenvalue
+of the solve that computed it, or from a flat flux if the flux has no fission production, as after
+``SetAdjoint``. This saves iterations when the previous solution is a good guess, as in these cases:
+
+* a sequence of solves with small changes of the cross sections, such as thermal feedback
+* another ``Execute()`` after the solve stopped at ``max_iters``
+
+Do not use it, or a restart file from another problem, when a change of the cross sections or
+boundary conditions can move the fission to other energy groups or regions. The old solution can have
+almost no flux there, and the iteration can then stop at a smaller eigenvalue. Power iteration checks
+for this and then reports the solve as not converged, as described in :ref:`keigen-solution-checks`.
+The nonlinear solver does not check for it.
+
+Do not continue from a solve that warned that ``k_eff`` may not be the largest eigenvalue either. Its
+flux is close to a smaller eigenvalue, and the iteration can stay there for thousands of iterations.
+Start again with ``reset_phi0=True``.
 
 .. _keigen-flux-normalization:
 
@@ -1135,6 +1163,29 @@ converged:
   thick cells, or compare ``k_eff`` with an unaccelerated power iteration from
   the flat start, which converges to the fundamental mode but may need many
   more iterations.
+* **Largest eigenvalue.** An accelerated power iteration, and any power iteration
+  that continues from an earlier flux or a restart, can converge to a mode that
+  has no flux in the cells and energy groups of the fundamental mode. OpenSn
+  takes the cells and groups whose scalar flux at some node is not above
+  :math:`10^{-6}` of the average over the problem, and uses the cross sections to
+  test whether they could sustain ``k_eff`` on their own. Groups that cannot be
+  part of a chain of fissions, such as groups that only scatter, do not count.
+  If the cells and groups cannot sustain it, the solve passes. Otherwise it is
+  reported as not converged. See :ref:`theory_largest_eigenvalue`.
+
+  The check assumes that the discretization keeps the flux positive, which it
+  does not guarantee in optically thick cells. A smaller eigenvalue can then
+  pass in rare cases. If the flux is negative in some cells, OpenSn therefore
+  also requires that at most 0.1% of the fission production has the opposite sign
+  of the rest. If the solution passes but the fission source of some cells is
+  negative, OpenSn warns. Refine these cells.
+
+  The check neglects leakage, so it can also reject a correct solution.
+  This happens when fissile material has almost no flux but could sustain
+  ``k_eff`` in an infinite medium, for example a fissile region far from the core
+  or behind a thick shield, or energy groups that fission on their own. Compare
+  ``k_eff`` with a power iteration without acceleration from a flat flux in such
+  cases.
 * **Fixed point of the power iteration.** When an accelerated power iteration
   meets its criteria, one power iteration without acceleration must change
   ``k_eff`` and the fission source by at most twice ``k_tol`` and
@@ -1299,8 +1350,8 @@ the nonlinear solve of the last :py:meth:`Execute` converged, and
 of the initial power iterations.
 
 Invalid numerical states that are not valid solver iterates, such as
-non-positive or non-finite fission production in the initial or final state, are
-treated as errors. Invalid states encountered inside the SNES residual are
+non-positive or non-finite fission production of the flat starting flux or the
+final state, are treated as errors. Invalid states encountered inside the SNES residual are
 reported to PETSc as function-domain errors so the PETSc line search can
 backtrack or terminate with the appropriate SNES reason.
 

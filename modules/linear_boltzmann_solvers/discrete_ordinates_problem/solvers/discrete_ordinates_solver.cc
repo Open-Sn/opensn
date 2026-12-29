@@ -7,6 +7,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/wgs_context.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/iterative_methods/iteration_logging.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/compute/lbs_compute.h"
+#include "modules/linear_boltzmann_solvers/lbs_problem/vecops/lbs_vecops.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/sweep_wgs_context.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/sweep_chunk.h"
 #include "framework/logging/log.h"
@@ -239,6 +240,42 @@ DiscreteOrdinatesSolver::CheckTransportSolveConverged(const std::string& what) c
     log.Log0Warning() << GetName() << ": " << what << " did not converge ("
                       << FormatIterationSummary(label, summary)
                       << "). Increase the iteration limit or loosen the tolerance.";
+  return false;
+}
+
+void
+DiscreteOrdinatesSolver::SetFlatFlux() const
+{
+  do_problem_->ZeroPhi();
+  do_problem_->ZeroIncomingDelayedPsi();
+  LBSVecOps::SetPhiVectorScalarValues(*do_problem_, PhiSTLOption::PHI_OLD, 1.0);
+}
+
+bool
+DiscreteOrdinatesSolver::CheckLargestEigenvalue(const GroupsetBlockedSpan<const double>& phi,
+                                                const double k_eff) const
+{
+  const auto result = CheckLargestKEigenvalue(*do_problem_, phi, k_eff);
+  if (result == LargestKEigenvalueCheck::PASSED)
+    return true;
+  if (result == LargestKEigenvalueCheck::PASSED_WITH_NEGATIVE_FLUX)
+  {
+    if (not CheckFundamentalMode(phi))
+      return false;
+    if (ComputeMinoritySignFissionFraction(*do_problem_, phi) > 0.0)
+      log.Log0Warning()
+        << GetName()
+        << ": The fission source is negative in some cells. The check that k_eff is "
+           "the largest eigenvalue passed, but it is not a proof for a negative "
+           "flux. Refine optically thick cells.";
+    return true;
+  }
+  log.Log0Warning() << GetName() << ": k_eff = " << k_eff
+                    << " may not be the largest eigenvalue. The cells and groups in which the "
+                       "solution has no positive flux could sustain a larger one on their own. The "
+                       "solve is reported as not converged. Compare with a power iteration without "
+                       "acceleration from a flat flux (reset_phi0=True), which converges to the "
+                       "largest eigenvalue.";
   return false;
 }
 

@@ -46,9 +46,9 @@ constexpr double kEigenvalues[] = {1.0894423366,
                                    0.9544115420,
                                    0.9465432532};
 
-/// Loads a one-group material from the text of its sigma_t, scattering, and fission blocks.
+/// Loads a material from the text of its sigma_t, scattering, and fission blocks.
 std::shared_ptr<MultiGroupXS>
-MakeXS(const std::string& blocks)
+MakeXS(const std::string& blocks, const unsigned int num_groups = 1)
 {
   const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
   const auto path = std::filesystem::temp_directory_path() /
@@ -56,17 +56,19 @@ MakeXS(const std::string& blocks)
                      std::to_string(now) + ".xs");
   {
     std::ofstream out(path);
-    out << "NUM_GROUPS 1\nNUM_MOMENTS 1\n" << blocks;
+    out << "NUM_GROUPS " << num_groups << "\nNUM_MOMENTS 1\n" << blocks;
   }
   auto xs = std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromOpenSn(path.string()));
   std::filesystem::remove(path);
   return xs;
 }
 
-/// Two fuel slabs (sigma_t 1, sigma_s 0.7, nu sigma_f 0.33) coupled through a scatterer (sigma_t
-/// 1, sigma_s 0.9), solved with converged GMRES inner iterations.
+/// Two slabs of `fuel` coupled through a slab of `scatterer`, solved with converged GMRES inner
+/// iterations.
 std::shared_ptr<DiscreteOrdinatesProblem>
-MakeTwoSlabProblem()
+MakeTwoSlabProblem(const std::shared_ptr<MultiGroupXS>& fuel,
+                   const std::shared_ptr<MultiGroupXS>& scatterer,
+                   const int num_groups)
 {
   auto grid = BuildLineMesh(kLength, kNumCells, 0.0);
   for (auto& cell : grid->GetLocalCells())
@@ -74,7 +76,7 @@ MakeTwoSlabProblem()
       (cell->centroid.z > kLeftFuelEnd and cell->centroid.z < kRightFuelStart) ? 1 : 0;
 
   ParameterBlock groupset("0");
-  groupset.AddParameter(ParameterBlock("groups_from_to", std::vector<int>{0, 0}));
+  groupset.AddParameter(ParameterBlock("groups_from_to", std::vector<int>{0, num_groups - 1}));
   groupset.AddParameter(
     "angular_quadrature",
     std::shared_ptr<AngularQuadrature>(std::make_shared<GLProductQuadrature1DSlab>(16, 0)));
@@ -85,15 +87,6 @@ MakeTwoSlabProblem()
   groupsets.ChangeToArray();
   groupsets.AddParameter(groupset);
 
-  const auto fuel = MakeXS("SIGMA_T_BEGIN\n0 1.0\nSIGMA_T_END\n"
-                           "SIGMA_F_BEGIN\n0 0.132\nSIGMA_F_END\n"
-                           "NU_PROMPT_BEGIN\n0 2.5\nNU_PROMPT_END\n"
-                           "CHI_PROMPT_BEGIN\n0 1.0\nCHI_PROMPT_END\n"
-                           "TRANSFER_MOMENTS_BEGIN\nM_GFROM_GTO_VAL 0 0 0 0.7\n"
-                           "TRANSFER_MOMENTS_END\n");
-  const auto scatterer = MakeXS("SIGMA_T_BEGIN\n0 1.0\nSIGMA_T_END\n"
-                                "TRANSFER_MOMENTS_BEGIN\nM_GFROM_GTO_VAL 0 0 0 0.9\n"
-                                "TRANSFER_MOMENTS_END\n");
   ParameterBlock xs_map("xs_map");
   xs_map.ChangeToArray();
   for (const auto& [block, xs] :
@@ -107,7 +100,7 @@ MakeTwoSlabProblem()
 
   ParameterBlock params;
   params.AddParameter("mesh", grid);
-  params.AddParameter("num_groups", 1);
+  params.AddParameter("num_groups", num_groups);
   params.AddParameter(groupsets);
   params.AddParameter(xs_map);
   ParameterBlock options("options");
@@ -118,11 +111,28 @@ MakeTwoSlabProblem()
   return DiscreteOrdinatesProblem::Create(params);
 }
 
-/// Sets every node of the scalar flux to `value(z)` at its cell's centroid.
+/// The one-group problem of kEigenvalues: fuel with sigma_t 1, sigma_s 0.7, and nu sigma_f 0.33,
+/// and a scatterer with sigma_t 1 and sigma_s 0.9.
+std::shared_ptr<DiscreteOrdinatesProblem>
+MakeTwoSlabProblem()
+{
+  const auto fuel = MakeXS("SIGMA_T_BEGIN\n0 1.0\nSIGMA_T_END\n"
+                           "SIGMA_F_BEGIN\n0 0.132\nSIGMA_F_END\n"
+                           "NU_PROMPT_BEGIN\n0 2.5\nNU_PROMPT_END\n"
+                           "CHI_PROMPT_BEGIN\n0 1.0\nCHI_PROMPT_END\n"
+                           "TRANSFER_MOMENTS_BEGIN\nM_GFROM_GTO_VAL 0 0 0 0.7\n"
+                           "TRANSFER_MOMENTS_END\n");
+  const auto scatterer = MakeXS("SIGMA_T_BEGIN\n0 1.0\nSIGMA_T_END\n"
+                                "TRANSFER_MOMENTS_BEGIN\nM_GFROM_GTO_VAL 0 0 0 0.9\n"
+                                "TRANSFER_MOMENTS_END\n");
+  return MakeTwoSlabProblem(fuel, scatterer, 1);
+}
+
+/// Sets every node of the scalar flux to `value(z, g)` at its cell's centroid.
 void
 SetPhi(DiscreteOrdinatesProblem& problem,
        GroupsetBlockedVector& phi,
-       const std::function<double(double)>& value)
+       const std::function<double(double, unsigned int)>& value)
 {
   const auto data = phi.Data();
   const auto& views = problem.GetCellTransportViews();
@@ -130,8 +140,18 @@ SetPhi(DiscreteOrdinatesProblem& problem,
   {
     const auto& view = views[cell->local_id];
     for (int i = 0; i < view.GetNumNodes(); ++i)
-      data[view.MapDOF(i, 0, 0)] = value(cell->centroid.z);
+      for (unsigned int g = 0; g < problem.GetNumGroups(); ++g)
+        data[view.MapDOF(i, 0, g)] = value(cell->centroid.z, g);
   }
+}
+
+/// Sets every node of the scalar flux to `value(z)` at its cell's centroid, in every group.
+void
+SetPhi(DiscreteOrdinatesProblem& problem,
+       GroupsetBlockedVector& phi,
+       const std::function<double(double)>& value)
+{
+  SetPhi(problem, phi, [&value](const double z, unsigned int) { return value(z); });
 }
 
 /// Positive in the left fuel slab and negative in the right one, like the second mode.
@@ -194,6 +214,131 @@ TEST(KEigenFundamentalModeTest, MinoritySignFissionFraction)
   EXPECT_EQ(ComputeMinoritySignFissionFraction(*problem, phi.ConstBlocks()), 0.0);
 }
 
+// The fuel has nu sigma_f = 0.33 and sigma_t - sigma_s = 0.3, so any part of it sustains at most
+// k = 1.1. The scatterer does not fission, so it sustains nothing.
+TEST(KEigenFundamentalModeTest, LargestEigenvalueCheck)
+{
+  auto problem = MakeTwoSlabProblem();
+  auto& phi = problem->GetPhiNewLocal();
+  const auto Check = [&](const double k_eff)
+  { return CheckLargestKEigenvalue(*problem, phi.ConstBlocks(), k_eff); };
+
+  SetPhi(*problem, phi, [](double) { return 1.0; });
+  EXPECT_EQ(Check(0.1), LargestKEigenvalueCheck::PASSED);
+
+  SetPhi(*problem,
+         phi,
+         [](const double z) { return z > kLeftFuelEnd and z < kRightFuelStart ? 0.0 : 1.0; });
+  EXPECT_EQ(Check(0.1), LargestKEigenvalueCheck::PASSED);
+
+  // The result does not depend on how small the negative or the vanishing part is. A k_eff that
+  // equals the eigenvalue of that part must fail, whatever the round-off.
+  for (const double right : {-0.9, -1.0e-9, 0.0, 1.0e-9})
+  {
+    SetPhi(*problem, phi, [right](const double z) { return z > kRightFuelStart ? right : 1.0; });
+    EXPECT_EQ(Check(1.09), LargestKEigenvalueCheck::FAILED);
+    EXPECT_EQ(Check(1.1), LargestKEigenvalueCheck::FAILED);
+    EXPECT_EQ(Check(1.11),
+              right < -0.1 ? LargestKEigenvalueCheck::PASSED_WITH_NEGATIVE_FLUX
+                           : LargestKEigenvalueCheck::PASSED);
+  }
+
+  // A flux without a positive part resolves nothing.
+  SetPhi(*problem, phi, [](double) { return -1.0; });
+  EXPECT_EQ(Check(1.09), LargestKEigenvalueCheck::FAILED);
+}
+
+// In the fuel, group 1 fissions and emits into group 0. That sustains a chain reaction only if
+// neutrons return from group 0 to group 1, here by scattering in the other material. No single cell
+// contains the whole chain. The chain sustains k = 0.9 * 0.5 / (1 - 0.6) = 1.125 without leakage.
+TEST(KEigenFundamentalModeTest, LargestEigenvalueCheckFollowsChainsAcrossCells)
+{
+  const auto fuel = MakeXS("SIGMA_T_BEGIN\n0 1.0\n1 1.0\nSIGMA_T_END\n"
+                           "SIGMA_F_BEGIN\n0 0.0\n1 0.2\nSIGMA_F_END\n"
+                           "PRODUCTION_MATRIX_BEGIN\nGPRIME_G_VAL 0 1 0.5\n"
+                           "PRODUCTION_MATRIX_END\n"
+                           "TRANSFER_MOMENTS_BEGIN\nM_GFROM_GTO_VAL 0 1 1 0.6\n"
+                           "TRANSFER_MOMENTS_END\n",
+                           2);
+  for (const bool returns : {true, false})
+  {
+    const auto scatterer =
+      MakeXS("SIGMA_T_BEGIN\n0 1.0\n1 1.0\nSIGMA_T_END\n"
+             "TRANSFER_MOMENTS_BEGIN\nM_GFROM_GTO_VAL 0 0 " +
+               std::string(returns ? "1" : "0") + " 0.9\nTRANSFER_MOMENTS_END\n",
+             2);
+    auto problem = MakeTwoSlabProblem(fuel, scatterer, 2);
+    auto& phi = problem->GetPhiNewLocal();
+    SetPhi(*problem, phi, [](const double z) { return z < kLeftFuelEnd ? 1.0 : 0.0; });
+    const auto Check = [&](const double k_eff)
+    { return CheckLargestKEigenvalue(*problem, phi.ConstBlocks(), k_eff); };
+    EXPECT_EQ(Check(1.2), LargestKEigenvalueCheck::PASSED);
+    EXPECT_EQ(Check(1.12),
+              returns ? LargestKEigenvalueCheck::FAILED : LargestKEigenvalueCheck::PASSED);
+    EXPECT_EQ(Check(0.1),
+              returns ? LargestKEigenvalueCheck::FAILED : LargestKEigenvalueCheck::PASSED);
+  }
+}
+
+// Fission in group 1 emits into group 0, which scatters into group 1. Group 1 has no fission
+// source, but more neutrons scatter into it, 0.9 + 0.5, than its total cross section of 1. The
+// chain sustains k = 0.5 * 0.9 / (1 - 0.5) = 0.9. A balance of each group alone, with equal fluxes,
+// gives only 0.5 if it leaves out group 1 for its missing fission source.
+TEST(KEigenFundamentalModeTest, LargestEigenvalueCheckCountsInScattering)
+{
+  const auto fuel = MakeXS("SIGMA_T_BEGIN\n0 1.0\n1 1.0\nSIGMA_T_END\n"
+                           "SIGMA_F_BEGIN\n0 0.0\n1 0.2\nSIGMA_F_END\n"
+                           "PRODUCTION_MATRIX_BEGIN\nGPRIME_G_VAL 0 1 0.5\n"
+                           "PRODUCTION_MATRIX_END\n"
+                           "TRANSFER_MOMENTS_BEGIN\nM_GFROM_GTO_VAL 0 0 1 0.9\n"
+                           "M_GFROM_GTO_VAL 0 1 1 0.5\nTRANSFER_MOMENTS_END\n",
+                           2);
+  auto problem = MakeTwoSlabProblem(fuel, fuel, 2);
+  auto& phi = problem->GetPhiNewLocal();
+  SetPhi(*problem, phi, [](const double z) { return z < kLeftFuelEnd ? 1.0 : 0.0; });
+  const auto Check = [&](const double k_eff)
+  { return CheckLargestKEigenvalue(*problem, phi.ConstBlocks(), k_eff); };
+  EXPECT_EQ(Check(0.7), LargestKEigenvalueCheck::FAILED);
+  EXPECT_EQ(Check(0.89), LargestKEigenvalueCheck::FAILED);
+  EXPECT_EQ(Check(0.95), LargestKEigenvalueCheck::PASSED);
+}
+
+// Group 1 only scatters. However little it absorbs, it sustains no chain reaction, also if fission
+// neutrons reach it. A total scattering cross section can exceed the total one by the rounding of
+// the data. If group 1 also fissions into itself, it sustains k = 1e-4 / 2e-4 = 0.5.
+TEST(KEigenFundamentalModeTest, LargestEigenvalueCheckIgnoresScatteringGroups)
+{
+  const auto Check = [](const std::string& scattering, const std::string& into, const double k_eff)
+  {
+    const auto fuel = MakeXS("SIGMA_T_BEGIN\n0 1.0\n1 1.0\nSIGMA_T_END\n"
+                             "SIGMA_F_BEGIN\n0 0.1\n1 0.00004\nSIGMA_F_END\n"
+                             "PRODUCTION_MATRIX_BEGIN\nGPRIME_G_VAL 0 0 0.25\n" +
+                               into +
+                               "PRODUCTION_MATRIX_END\n"
+                               "TRANSFER_MOMENTS_BEGIN\nM_GFROM_GTO_VAL 0 0 0 0.5\n"
+                               "M_GFROM_GTO_VAL 0 1 1 " +
+                               scattering + "\nTRANSFER_MOMENTS_END\n",
+                             2);
+    auto problem = MakeTwoSlabProblem(fuel, fuel, 2);
+    auto& phi = problem->GetPhiNewLocal();
+    SetPhi(*problem, phi, [](double, const unsigned int g) { return g == 0 ? 1.0 : 0.0; });
+    return CheckLargestKEigenvalue(*problem, phi.ConstBlocks(), k_eff);
+  };
+  for (const std::string scattering : {"0.998", "0.9995", "0.9999999", "1.0", "1.000001"})
+  {
+    EXPECT_EQ(Check(scattering, "", 0.5), LargestKEigenvalueCheck::PASSED) << scattering;
+    EXPECT_EQ(Check(scattering, "GPRIME_G_VAL 1 0 0.1\n", 0.5), LargestKEigenvalueCheck::PASSED)
+      << scattering;
+  }
+  const std::string fission = "GPRIME_G_VAL 1 1 0.0001\n";
+  EXPECT_EQ(Check("0.9998", fission, 0.51), LargestKEigenvalueCheck::PASSED);
+  EXPECT_EQ(Check("0.9998", fission, 0.5), LargestKEigenvalueCheck::FAILED);
+  EXPECT_EQ(Check("0.9998", fission, 0.49), LargestKEigenvalueCheck::FAILED);
+  // The importance overflows within a few iterations.
+  EXPECT_EQ(Check("0.9998", fission, 1.0e-12), LargestKEigenvalueCheck::FAILED);
+  EXPECT_EQ(Check("0.9998", fission, 1.0e-300), LargestKEigenvalueCheck::FAILED);
+}
+
 // Newton's method converges to an eigenpair near its start. From a flux that changes sign between
 // the slabs it finds a higher mode (the fifth, at the time of writing), whose fission production
 // changes sign, and the nonlinear solve itself converges. The solver must not report convergence.
@@ -218,6 +363,19 @@ TEST(KEigenFundamentalModeTest, NonlinearSolverRejectsHigherMode)
     distance_to_higher_mode = std::min(distance_to_higher_mode, std::fabs(k - kEigenvalues[i]));
   EXPECT_LT(distance_to_higher_mode, 1.0e-8) << "k = " << k;
   EXPECT_FALSE(solver->IsConverged());
+}
+
+// SetAdjoint() and ZeroPhi() leave a zero flux, from which the solver cannot continue. It then
+// starts from a flat flux, as power iteration does.
+TEST(KEigenFundamentalModeTest, NonlinearSolverReplacesZeroStart)
+{
+  auto problem = MakeTwoSlabProblem();
+  problem->ZeroPhi();
+  auto solver = MakeNonlinearSolver(problem, false);
+  solver->Initialize();
+  solver->Execute();
+  EXPECT_TRUE(solver->IsConverged());
+  EXPECT_NEAR(solver->GetEigenvalue(), kEigenvalues[0], 1.0e-8);
 }
 
 // A higher eigenpair is a fixed point of power iteration. Started from the higher mode that

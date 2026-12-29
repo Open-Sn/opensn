@@ -44,8 +44,7 @@ PowerIterationKEigen(LBSProblem& lbs_problem,
   auto ags_solver = do_problem->GetAGSSolver();
   const auto& groupsets = lbs_problem.GetGroupsets();
 
-  k_eff = 1.0;
-  double k_eff_prev = 1.0;
+  double k_eff_prev = k_eff;
   double k_eff_change = 1.0;
   double F_prev = ComputeFissionProduction(lbs_problem, phi_old_local.ConstBlocks());
 
