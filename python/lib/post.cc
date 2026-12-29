@@ -13,6 +13,22 @@
 namespace opensn
 {
 
+namespace
+{
+
+/// Copies a 2D array to a new NumPy array, which later changes of `values` do not affect.
+py::array_t<double>
+CopyToNumPy(const NDArray<double, 2>& values)
+{
+  const auto dims = values.dimension();
+  const std::vector<py::ssize_t> shape(dims.begin(), dims.end());
+  py::array_t<double> copy(shape);
+  std::copy_n(values.data(), values.size(), copy.mutable_data());
+  return copy;
+}
+
+} // namespace
+
 // Wrap post processors
 void
 WrapPostprocessors(py::module& post)
@@ -98,21 +114,17 @@ WrapPostprocessors(py::module& post)
     "GetValue",
     [](VolumePostprocessor& self)
     {
-      const auto& arr = self.GetValue();
-      auto dims = arr.dimension();
-
-      return py::array_t<double>(
-        {dims[0], dims[1]},
-        {dims[1] * sizeof(double), sizeof(double)},
-        arr.data(),
-        py::cast(self)
-      );
+      // A copy, so that a later Execute does not change an array the caller holds.
+      return CopyToNumPy(self.GetValue());
     },
     R"(
     Returns the value of the postprocessor.
 
     Rows correspond to the spatial restriction (i.e. logical volumes, if specified)
     Columns correspond to the energy restrictions (i.e. groups, or groups within a groupset if specified)
+
+    The result is a copy of the values of the last :meth:`Execute`. A later :meth:`Execute` does
+    not change an array returned earlier.
     )"
   );
 
@@ -282,15 +294,9 @@ WrapPostprocessors(py::module& post)
     "GetValue",
     [](CrossSectionSensitivityPostprocessor& self)
     {
-      const auto& arr = self.GetValue();
-      const auto dims = arr.dimension();
-
       // A copy, so that a later Execute or ApplyKEigenvalueScaling does not change an array the
       // caller holds.
-      py::array_t<double> values(std::vector<py::ssize_t>{static_cast<py::ssize_t>(dims[0]),
-                                                          static_cast<py::ssize_t>(dims[1])});
-      std::copy_n(arr.data(), arr.size(), values.mutable_data());
-      return values;
+      return CopyToNumPy(self.GetValue());
     },
     R"(
     Returns the sensitivity values as a 2D array indexed as ``result[region][column]``.

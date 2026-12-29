@@ -517,7 +517,9 @@ Results
 -------
 
 After calling ``Execute()``, retrieve results with ``GetValue()``. The return
-value is a 2D array indexed as ``result[region][group]``:
+value is a 2D array indexed as ``result[region][group]``. It is a copy of the
+values of the last ``Execute()``, so a later ``Execute()`` does not change an
+array returned earlier:
 
 .. code-block:: python
 
