@@ -10,6 +10,8 @@ VolumePostprocessor selection and cross-section multipliers on a fuel/moderator 
 - A logical volume that selects no cells, an unknown cross-section name, and a known cross
   section that no material defines (stopping_power) are rejected on every rank.
 - The moderator's empty sigma_f is returned to Python as an empty array.
+- An array returned by GetValue keeps its values when Execute runs again after the source is
+  doubled, while a new GetValue returns twice the values, because the problem is linear.
 """
 
 import os
@@ -107,9 +109,23 @@ if __name__ == "__main__":
         global_sum(empty_rejected + unknown_rejected + absent_rejected) == 3 * size
     )
 
+    kept = fuel_only.GetValue()
+    problem.SetVolumetricSources(
+        clear_volumetric_sources=True,
+        volumetric_sources=[VolumetricSource(block_ids=[0, 1], group_strength=[2.0])],
+    )
+    solver.Execute()
+    fuel_only.Execute()
+    new_rate = float(fuel_only.GetValue()[0][0])
+    value_is_copy = int(
+        float(kept[0][0]) == fuel_rate and abs(new_rate / fuel_rate - 2.0) < 1.0e-8
+    )
+    copied_everywhere = int(global_sum(value_is_copy) == size)
+
     if rank == 0:
         print(f"PP_SIGMA_F_WHOLE_OVER_FUEL={whole_rate / fuel_rate:.12e}")
         print(f"PP_SIGMA_F_OVER_FISSION_RATE={whole_rate / fission_rate:.12e}")
         print(f"PP_POSITIVE_FISSION_RATE={int(fission_rate > 0.0)}")
         print(f"PP_REJECTIONS_ON_ALL_RANKS={rejected_everywhere}")
         print(f"PP_MODERATOR_EMPTY_SIGMA_F={moderator_has_no_sigma_f}")
+        print(f"PP_GETVALUE_IS_COPY={copied_everywhere}")

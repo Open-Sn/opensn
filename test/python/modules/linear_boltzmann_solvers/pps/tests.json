@@ -71,7 +71,7 @@
   },
   {
     "file": "volume_postprocessor_selection.py",
-    "comment": "VolumePostprocessor: sigma_f multiplier over fuel/moderator equals the fuel-only integral and ComputeFissionRate; empty selections, unknown cross sections, and a cross section no material defines are rejected on every rank; an empty XS property is returned to Python as an empty array",
+    "comment": "VolumePostprocessor: sigma_f multiplier over fuel/moderator equals the fuel-only integral and ComputeFissionRate; empty selections, unknown cross sections, and a cross section no material defines are rejected on every rank; an empty XS property is returned to Python as an empty array; an array returned by GetValue is not changed by a later Execute",
     "num_procs": 2,
     "weight_class": "short",
     "checks": [
@@ -102,6 +102,12 @@
       {
         "type": "KeyValuePair",
         "key": "PP_MODERATOR_EMPTY_SIGMA_F=",
+        "goldvalue": 1,
+        "abs_tol": 0
+      },
+      {
+        "type": "KeyValuePair",
+        "key": "PP_GETVALUE_IS_COPY=",
         "goldvalue": 1,
         "abs_tol": 0
       }
