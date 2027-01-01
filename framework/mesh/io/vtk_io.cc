@@ -25,6 +25,7 @@
 #include <vtkMultiBlockDataSet.h>
 #include <vtkCompositeDataIterator.h>
 #include <vtkExodusIIWriter.h>
+#include <vtkObjectFactory.h>
 #include <vtkModelMetadata.h>
 #include <algorithm>
 #include <array>
@@ -33,6 +34,7 @@
 #include <iomanip>
 #include <map>
 #include <limits>
+#include <memory>
 #include <numeric>
 #include <utility>
 
@@ -644,6 +646,24 @@ SetBoundaryIDsFromBlocks(std::shared_ptr<UnpartitionedMesh> mesh,
   } // for boundary_block
 }
 
+// VTK 9.3 through 9.7 allocate these maps lazily for node and side sets but omit
+// their cleanup in ~vtkExodusIIWriter. Clear the pointers before base destruction.
+class ExodusWriter final : public vtkExodusIIWriter
+{
+public:
+  static ExodusWriter* New();
+
+protected:
+  ~ExodusWriter() override
+  {
+    using IdMap = std::map<vtkIdType, vtkIdType>;
+    const std::unique_ptr<IdMap> nodes(std::exchange(this->LocalNodeIdMap, nullptr));
+    const std::unique_ptr<IdMap> elements(std::exchange(this->LocalElementIdMap, nullptr));
+  }
+};
+
+vtkStandardNewMacro(ExodusWriter);
+
 // SourceElementSide is zero-based. vtkExodusIIWriter converts VTK hex and
 // wedge side indices to Exodus order, but passes the other indices through.
 int
@@ -676,56 +696,11 @@ GetExportSide(vtkCell* element, const CellFace& face)
   return -1;
 }
 
-} // namespace
-
-std::shared_ptr<UnpartitionedMesh>
-MeshIO::FromExodusII(const UnpartitionedMesh::Options& options)
+// Hold references to the leaf grids across subsequent updates of the reader.
+std::vector<vtkUGridPtrAndName>
+GetExodusBlocks(vtkExodusIIReader& reader)
 {
-  log.Log() << "Reading ExodusII file: " << options.file_name;
-
-  std::shared_ptr<UnpartitionedMesh> mesh = std::make_shared<UnpartitionedMesh>();
-
-  // Read the file
-  auto reader = vtkSmartPointer<vtkExodusIIReader>::New();
-  reader->SetFileName(options.file_name.c_str());
-
-  if (not reader->CanReadFile(options.file_name.c_str()))
-    throw std::logic_error("Unable to read file-type with this routine");
-
-  reader->UpdateInformation();
-  if (not options.block_id_fieldname.empty() and options.block_id_fieldname != "BlockID")
-    reader->SetElementResultArrayStatus(options.block_id_fieldname.c_str(), 1);
-
-  // Exodus ships boundary-ids via SideSets and NodeSets. This allows
-  // it to be read from the file. Here we have to enable the reader
-  // to process this because it does not do it by default.
-  reader->SetAllArrayStatus(vtkExodusIIReader::NODE_SET, 1);
-  reader->SetAllArrayStatus(vtkExodusIIReader::NODE_SET_CONN, 1);
-  reader->SetAllArrayStatus(vtkExodusIIReader::SIDE_SET, 1);
-  reader->SetAllArrayStatus(vtkExodusIIReader::SIDE_SET_CONN, 1);
-
-  // The exodusII file format ships blocks of elements
-  // together with their points/vertices as self-contained (localized)
-  // unstructured meshes. To relate these localized blocks to the original
-  // mesh, where are the blocks formed a whole, we need to know the mapping
-  // from block-local ids to the original ids. This information can
-  // be derived from the GlobalNodeID arrays loaded onto point-data and
-  // cell-data. Again, this information is not read by default so we have to
-  // turn this on.
-  reader->SetGenerateGlobalNodeIdArray(true);
-  reader->SetGenerateGlobalElementIdArray(true);
-  reader->Update();
-
-  // Get all the grid blocks
-  // This part was quite difficult. I eventually found how to do
-  // this from this post:
-  // https://public.kitware.com/pipermail/vtkusers/2010-December/064921.html
-  // It indicated that all exodus formats are read with a single
-  // top level vtkMultiBlockDataSet (Level 1). Each of the blocks in
-  // level 2 is also of type vtkMultiBlockDataSet. The level 2 block that has
-  // the actual elements is also split into blocks but these, level 3,
-  // blocks each contain a structure castable to vtkUnstructuredGrid.
-  auto* multiblock = reader->GetOutput();
+  auto* multiblock = reader.GetOutput();
 
   std::vector<vtkUGridPtrAndName> grid_blocks;
   auto iter_a = vtkSmartPointer<vtkCompositeDataIterator>::Take(multiblock->NewIterator());
@@ -748,7 +723,48 @@ MeshIO::FromExodusII(const UnpartitionedMesh::Options& options)
 
     iter_a->GoToNextItem();
   }
+  return grid_blocks;
+}
 
+} // namespace
+
+std::shared_ptr<UnpartitionedMesh>
+MeshIO::FromExodusII(const UnpartitionedMesh::Options& options)
+{
+  log.Log() << "Reading ExodusII file: " << options.file_name;
+
+  std::shared_ptr<UnpartitionedMesh> mesh = std::make_shared<UnpartitionedMesh>();
+
+  // Read the file
+  auto reader = vtkSmartPointer<vtkExodusIIReader>::New();
+  reader->SetFileName(options.file_name.c_str());
+
+  if (not reader->CanReadFile(options.file_name.c_str()))
+    throw std::logic_error("Unable to read file-type with this routine");
+
+  reader->UpdateInformation();
+  if (not options.block_id_fieldname.empty() and options.block_id_fieldname != "BlockID")
+    reader->SetElementResultArrayStatus(options.block_id_fieldname.c_str(), 1);
+
+  // VTK can copy a node set's size from the element ID array, reading past its end
+  // when the set has more nodes than the mesh has elements. Read node sets separately.
+  reader->SetAllArrayStatus(vtkExodusIIReader::NODE_SET_CONN, 0);
+  reader->SetAllArrayStatus(vtkExodusIIReader::SIDE_SET, 1);
+  reader->SetAllArrayStatus(vtkExodusIIReader::SIDE_SET_CONN, 1);
+
+  // The exodusII file format ships blocks of elements
+  // together with their points/vertices as self-contained (localized)
+  // unstructured meshes. To relate these localized blocks to the original
+  // mesh, where are the blocks formed a whole, we need to know the mapping
+  // from block-local ids to the original ids. This information can
+  // be derived from the GlobalNodeID arrays loaded onto point-data and
+  // cell-data. Again, this information is not read by default so we have to
+  // turn this on.
+  reader->SetGenerateGlobalNodeIdArray(true);
+  reader->SetGenerateGlobalElementIdArray(true);
+  reader->Update();
+
+  auto grid_blocks = GetExodusBlocks(*reader);
   // Get the main + bndry blocks
   const int max_dimension = FindHighestDimension(grid_blocks);
   log.Log0Verbose1() << "Maximum dimension : " << max_dimension << "\n";
@@ -756,6 +772,21 @@ MeshIO::FromExodusII(const UnpartitionedMesh::Options& options)
     GetBlocksOfDesiredDimension(grid_blocks, max_dimension);
   std::vector<vtkUGridPtrAndName> bndry_grid_blocks =
     GetBlocksOfDesiredDimension(grid_blocks, max_dimension - 1);
+
+  // Only a 1D mesh has zero-dimensional boundaries. Keep the global node IDs for
+  // matching endpoints. Node sets follow side sets, as in the reader's output, so
+  // the node set names an endpoint that both kinds of set cover.
+  if (max_dimension == 1 and reader->GetNumberOfNodeSetArrays() > 0)
+  {
+    reader->SetGenerateGlobalElementIdArray(false);
+    reader->SetAllArrayStatus(vtkExodusIIReader::ELEM_BLOCK_ELEM_CONN, 0);
+    reader->SetAllArrayStatus(vtkExodusIIReader::SIDE_SET_CONN, 0);
+    reader->SetAllArrayStatus(vtkExodusIIReader::NODE_SET_CONN, 1);
+    reader->Update();
+    auto node_blocks = GetExodusBlocks(*reader);
+    auto endpoints = GetBlocksOfDesiredDimension(node_blocks, 0);
+    bndry_grid_blocks.insert(bndry_grid_blocks.end(), endpoints.begin(), endpoints.end());
+  }
 
   // Process blocks
   SetBlockIDArrays(domain_grid_blocks);
@@ -1310,7 +1341,7 @@ MeshIO::ToExodusII(const std::shared_ptr<Mesh>& grid,
     main_block->GetMetaData(next_block++)->Set(vtkCompositeDataSet::NAME(), "Side Sets");
   }
 
-  vtkNew<vtkExodusIIWriter> writer;
+  vtkNew<ExodusWriter> writer;
   writer->SetBlockIdArrayName("BlockID");
 
   writer->SetFileName(file_name.c_str());

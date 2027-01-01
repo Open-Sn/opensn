@@ -36,8 +36,8 @@ struct TetrahedronFace
   size_t origin = 0;
   Vector3 normal;
   double height = 0.0;
-  // 8 eps |a| |b| / |height|. Multiplied by |p - v_o|, this bounds the rounding error.
-  double rounding = 0.0;
+  // Defer division by |height| until the constructor has validated all four faces.
+  double rounding_numerator = 0.0;
 };
 
 std::array<TetrahedronFace, 4>
@@ -64,8 +64,8 @@ TetrahedronFaces(const std::vector<Vector3>& nodes)
     faces[i].origin = face[origin];
     faces[i].normal = a.Cross(b);
     faces[i].height = (nodes[i] - o).Dot(faces[i].normal);
-    faces[i].rounding = 8.0 * std::numeric_limits<double>::epsilon() * a.Norm() * b.Norm() /
-                        std::fabs(faces[i].height);
+    faces[i].rounding_numerator =
+      8.0 * std::numeric_limits<double>::epsilon() * a.Norm() * b.Norm();
   }
   return faces;
 }
@@ -86,7 +86,8 @@ TetrahedronValues(const std::vector<Vector3>& nodes,
   {
     const auto offset = point - nodes[faces[i].origin];
     values[i] = offset.Dot(faces[i].normal) / faces[i].height;
-    if (values[i] < -(1.e-12 + faces[i].rounding * offset.Norm()))
+    const double rounding = faces[i].rounding_numerator / std::fabs(faces[i].height);
+    if (values[i] < -(1.e-12 + rounding * offset.Norm()))
       return {};
   }
 
