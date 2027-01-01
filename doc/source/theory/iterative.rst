@@ -1698,14 +1698,14 @@ Notes:
    outward; the correction of a cell needs only the corrected leakage of the
    cells upwind of it, a few numbers per face and group. With
    ``conservation_correction=False`` the projected flux of every cell is kept as
-   it is, no leakage is exchanged and no cell order is needed. Only this mode
-   runs on several MPI ranks, and only with the material-hull tracer
-   (``ray_tracer="material_hull"``); with the cell walk it requires one rank
-   too. Each rank then traces its own cells without communication. The
-   correction, when it is enabled, is split by energy group: each of the first
-   :math:`\min(\text{groups}, \text{ranks})` ranks corrects the cells of all
-   ranks in its own range of groups, in an order that depends only on the mesh,
-   so the result does not depend on the partitioning.
+   it is, no leakage is exchanged and no cell order is needed. Several MPI ranks
+   are supported only when every cell is ray traced with the material-hull
+   tracer (``ray_tracer="material_hull"``), with or without the correction; the
+   cell walk requires one rank. Each rank then traces its own cells without
+   communication. The correction, when it is enabled, is split by energy group:
+   each of the first :math:`\min(\text{groups}, \text{ranks})` ranks corrects
+   the cells of all ranks in its own range of groups, in an order that depends
+   only on the mesh, so the result does not depend on the partitioning.
 
 #. Near a localized source the uncollided flux varies too steeply for the
    far-field treatment, and the cells that contain the source need a

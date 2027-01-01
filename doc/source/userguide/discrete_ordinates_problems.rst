@@ -671,19 +671,20 @@ against the material hull (``method="ray_trace"`` and
 ``ray_tracer="material_hull"``), on any number of MPI ranks. The other values of
 these two options, described below, require exactly one rank.
 
-Rays that are traced through the cells use exact geometric predicates, so a ray
-cannot be lost between cells of a conforming mesh whatever the cell shapes,
-sizes, or coordinates. A convex cell is traced as one piece. Any other cell is
-traced through the tetrahedra formed by an interior point of the cell and the
-triangles of its faces (a triangular face as it is, a face with more vertices as
-the triangles between two consecutive vertices and the face centroid), which
-requires the cell to be star-shaped about that point. The tracer searches for
-such a point, starting from the average of the cell points. The uncollided
-problem rejects a mesh with a cell that is not star-shaped about any point. Such
-cells are also the source of the mesh quality warning about negative-volume
-sub-elements. A ray that passes exactly through an edge or a vertex, or along a
-face, is traced with its ends displaced by a few units in the last place of the
-coordinates, which changes the traced lengths by that much.
+With ``ray_tracer="cell_walk"``, rays are traced through the cells with exact
+geometric predicates, so a ray cannot be lost between cells of a conforming mesh
+whatever the cell shapes, sizes, or coordinates. A convex cell is traced as one
+piece. Any other cell is traced through the tetrahedra formed by an interior
+point of the cell and the triangles of its faces (a triangular face as it is, a
+face with more vertices as the triangles between two consecutive vertices and
+the face centroid), which requires the cell to be star-shaped about that point.
+The tracer searches for such a point, starting from the average of the cell
+points. The cell walk rejects a mesh with a cell that is not star-shaped about
+any point; the material-hull tracer has no such restriction. Such cells are also
+the source of the mesh quality warning about negative-volume sub-elements. A ray
+that passes exactly through an edge or a vertex, or along a face, is traced with
+its ends displaced by a few units in the last place of the coordinates, which
+changes the traced lengths by that much.
 
 The solver reports progress every 5 percent by default. Set
 ``progress_interval`` on :py:class:`pyopensn.solver.UncollidedSolver` to
