@@ -358,6 +358,12 @@ public:
   /// Assigns a string value.
   Varying& operator=(const std::string& value);
 
+#ifdef DOXYGEN_SHOULD_SKIP_THIS
+  // Doxygen gives the three enable_if overloads the same anchor. Document their common interface.
+  /// Assigns a bool, integer, or floating-point value and returns a reference to this object.
+  template <typename T>
+  Varying& operator=(const T& value);
+#else
   /// Assigns a bool value.
   template <typename T, std::enable_if_t<IsBool<T>::value, bool> = true>
   Varying& operator=(const T& value)
@@ -387,6 +393,7 @@ public:
 
     return *this;
   }
+#endif
 
   /// Equality operator
   bool operator==(const Varying& that) const { return *data_ == *that.data_; }
