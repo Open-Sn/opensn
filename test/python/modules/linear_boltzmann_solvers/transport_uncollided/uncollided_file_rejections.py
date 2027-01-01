@@ -42,6 +42,8 @@ def make_uncollided_file(grid, xs, scattering_order, file_name, diagnostics_file
         groupsets=[{"groups_from_to": [0, 0]}],
         xs_map=[{"block_ids": [0], "xs": xs}],
         point_sources=[PointSource(location=[0.13, -0.22, 1.05], strength=[1.0])],
+        method="sweep",
+        ray_tracer="cell_walk",
         near_source=[whole_domain],
         scattering_order=scattering_order,
     )

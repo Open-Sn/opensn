@@ -115,6 +115,8 @@ def solve(grid, xs, adjoint, tag):
         groupsets=[{"groups_from_to": [0, 1]}],
         xs_map=[{"block_ids": [0], "xs": xs}],
         point_sources=[PointSource(location=list(POINT), strength=STRENGTH)],
+        method="sweep",
+        ray_tracer="cell_walk",
         near_source=[
             RPPLogicalVolume(
                 xmin=POINT[0] - 0.6,

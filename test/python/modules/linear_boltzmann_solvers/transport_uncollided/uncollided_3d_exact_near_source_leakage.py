@@ -80,6 +80,7 @@ def relative_errors(grid, exact_near_source_leakage, points, file_name):
         groupsets=[{"groups_from_to": [0, 0]}],
         xs_map=[{"block_ids": [0], "xs": xs}],
         point_sources=[PointSource(location=list(SOURCE), strength=[1.0])],
+        method="sweep",
         near_source=[near_source_region],
         scattering_order=0,
         exact_near_source_leakage=exact_near_source_leakage,

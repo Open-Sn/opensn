@@ -105,11 +105,8 @@ def solve(grid, xs, adjoint):
         scattering_order=0,
         options={"adjoint": adjoint},
         ray_tracer=ray_tracer,
-        **(
-            {"method": "ray_trace"}
-            if method == "ray_trace"
-            else {"near_source": [near_source(location)]}
-        ),
+        method=method,
+        **({"near_source": [near_source(location)]} if method == "sweep" else {}),
     )
     generation = UncollidedSolver(problem=generator, file_name=file_name)
     generation.Initialize()

@@ -1470,12 +1470,12 @@ WrapLBS(py::module& slv)
         numbers between 1 and 4096. The cost of the volumetric sources is
         proportional to the number of directions; the error is that of the
         angular quadrature of a flux with the edges of the sources in it.
-    near_source : List[pyopensn.logvol.LogicalVolume]
+    near_source : List[pyopensn.logvol.LogicalVolume], default=[]
         Near-source ray-traced region for each point source, in the same order
         as ``point_sources``. With ``method='sweep'`` this list is required
         whenever point sources are provided. Its length must equal the number
         of point sources, and every point source must lie in its corresponding
-        region. With ``method='ray_trace'`` it must be omitted.
+        region. With ``method='ray_trace'``, the default, it must be omitted.
     scattering_order : int, default=0
         Maximum spherical-harmonic order written to the HDF5 file. It must be
         at least the scattering order of the collided problem that consumes
@@ -1489,16 +1489,16 @@ WrapLBS(py::module& slv)
         sensitive to where the source lies in its cell. Each treated cell costs
         additional ray tracing. Non-convex cells keep the quadrature
         treatment.
-    method : {'sweep', 'ray_trace'}, default='sweep'
-        Treatment of the cells outside the near-source regions. ``'sweep'``
-        solves the advection-removal equation of the uncollided flux in them
-        with a sweep from the source outward. ``'ray_trace'`` ray traces every
-        cell and applies the conservation correction of the near-source cells
-        to all of them, from the source outward; there is then no sweep and no
+    method : {'sweep', 'ray_trace'}, default='ray_trace'
+        How the uncollided flux of the cells is computed. ``'ray_trace'`` ray
+        traces every cell and applies the conservation correction to all of
+        them, from the source outward; there is then no sweep and no
         near-source region. Its cost is that of tracing every volume and face
         quadrature point of the mesh for every source, which
         ``ray_tracer='material_hull'`` keeps independent of the number of cells
-        along each path.
+        along each path. ``'sweep'`` ray traces and corrects only the cells of
+        the near-source regions, and solves the advection-removal equation of
+        the uncollided flux in the others with a sweep from the source outward.
     conservation_correction : bool, default=True
         Scale the flux and the outgoing leakage of each ray-traced cell by one
         factor per group so that the cell balances what enters it, from the
@@ -1511,7 +1511,7 @@ WrapLBS(py::module& slv)
         cell with a poor outgoing leakage, for instance one cut by the edge of
         a beam, no longer changes the cells downwind of it, and the
         correction's pass over all cells is not made.
-    ray_tracer : {'cell_walk', 'material_hull'}, default='cell_walk'
+    ray_tracer : {'cell_walk', 'material_hull'}, default='material_hull'
         How the optical depth between a point and a source is computed.
         ``'cell_walk'`` follows the path from cell to cell, at a cost
         proportional to the number of cells along it. ``'material_hull'``
@@ -1593,10 +1593,10 @@ WrapLBS(py::module& slv)
     Notes
     -----
     Point sources and volumetric sources given by blocks are supported by the
-    uncollided generator. Uncollided generation must run on a Cartesian three-dimensional mesh. It
-    requires exactly one MPI rank, except with ``method='ray_trace'`` and
-    ``ray_tracer='material_hull'``, which run on any number of ranks and give
-    a result that does not depend on the partitioning.
+    uncollided generator. Uncollided generation must run on a Cartesian three-dimensional mesh.
+    With the default ``method='ray_trace'`` and ``ray_tracer='material_hull'`` it runs on any
+    number of MPI ranks and gives a result that does not depend on the partitioning. The other
+    values of these options require exactly one rank.
 
     Point-source placement affects spatial accuracy. The cell containing a
     source is represented by its exact cell average, but a source close to an

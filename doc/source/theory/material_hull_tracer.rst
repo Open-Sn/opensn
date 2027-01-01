@@ -340,10 +340,10 @@ pass over the triangles followed by a sort.
 Use in the uncollided problem
 -----------------------------
 
-``UncollidedProblem`` uses the tracer when ``ray_tracer="material_hull"``. The
-hull, the tracer, the total cross section of each hull material and the hull
-material of each cell are built at the start of ``Execute``, once for all
-sources. For each source, ``FindEndPointExclusions`` gives the triangles to
+``UncollidedProblem`` uses the tracer when ``ray_tracer="material_hull"``, the
+default. The hull, the tracer, the total cross section of each hull material and
+the hull material of each cell are built at the start of ``Execute``, once for
+all sources. For each source, ``FindEndPointExclusions`` gives the triangles to
 ignore and the material at the source is that of its cell.
 
 ``RaytraceLineInto`` computes the optical depth of one path either with
@@ -517,7 +517,7 @@ More things make the run collective:
   any number of ranks; without the correction no order is needed and a cycle is
   no error.
 
-The default method keeps its own correction loop, because the corrected leakage
+``method="sweep"`` keeps its own correction loop, because the corrected leakage
 of a near-source cell also feeds the sweep of the bulk cells next to it; it
 calls the same ``CorrectCellBalance``, on batches of at most 16384 cells taken
 in sweep order. A batch is traced on the threads and corrected before the next
@@ -544,7 +544,7 @@ the source as an error. What is gained is that the leakage error of a cell is
 no longer handed to the cells downwind of it as inflow, where it changes the
 scale factor of cells whose projected flux was accurate, and that the pass over
 all cells is gone. The switch requires ``method="ray_trace"``:
-with the default method the corrected leakage of the near-source cells is the
+with ``method="sweep"`` the corrected leakage of the near-source cells is the
 inflow of the swept cells, and ``CheckConfigurationErrors`` rejects it. The
 diagnostics file then has no scale factors and no balance residuals. A
 residual of the uncorrected flux would need, for each cell, the leakage of the

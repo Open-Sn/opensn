@@ -95,6 +95,7 @@ if __name__ == "__main__":
         groupsets=[{"groups_from_to": [0, 0]}],
         xs_map=[{"block_ids": [0], "xs": xs}],
         point_sources=[point_source],
+        method="sweep",
         near_source=[near_source_region],
         exact_near_source_leakage=True,
         boundary_conditions=boundary_conditions,

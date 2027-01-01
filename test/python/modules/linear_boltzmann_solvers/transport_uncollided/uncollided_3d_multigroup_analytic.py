@@ -56,6 +56,7 @@ def solve(grid, xs_map, num_groups, source, strength, sample_points, file_name):
         groupsets=[{"groups_from_to": [0, num_groups - 1]}],
         xs_map=xs_map,
         point_sources=[PointSource(location=list(source), strength=strength)],
+        method="sweep",
         near_source=[near_source_region],
         scattering_order=0,
         ray_tracer=ray_tracer,

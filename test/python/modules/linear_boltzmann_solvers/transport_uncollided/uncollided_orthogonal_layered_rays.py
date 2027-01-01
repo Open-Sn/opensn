@@ -99,7 +99,9 @@ def exact_escape(num_panels=24):
 
 
 def near_source_or_method(near_source):
-    return {"method": "ray_trace"} if method == "ray_trace" else {"near_source": near_source}
+    if method == "ray_trace":
+        return {"method": "ray_trace"}
+    return {"method": "sweep", "near_source": near_source}
 
 
 def outflow(exact_near_source_leakage):

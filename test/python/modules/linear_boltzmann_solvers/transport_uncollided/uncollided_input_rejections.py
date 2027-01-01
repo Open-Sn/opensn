@@ -42,6 +42,8 @@ if __name__ == "__main__":
             num_groups=1,
             groupsets=[{"groups_from_to": [0, 0]}],
             xs_map=[{"block_ids": [0], "xs": xs}],
+            method="sweep",
+            ray_tracer="cell_walk",
             near_source=[whole_domain],
         )
     except Exception as error:
@@ -57,6 +59,8 @@ if __name__ == "__main__":
             groupsets=[{"groups_from_to": [0, 0]}],
             xs_map=[{"block_ids": [0], "xs": xs}],
             point_sources=[PointSource(location=[0.25, -0.2, 0.3], strength=[1.0])],
+            method="sweep",
+            ray_tracer="cell_walk",
             near_source=[],
         )
     except Exception as error:
@@ -73,6 +77,8 @@ if __name__ == "__main__":
             groupsets=[{"groups_from_to": [0, 0]}],
             xs_map=[{"block_ids": [0], "xs": xs}],
             point_sources=[PointSource(location=[0.0, 0.25, 0.3], strength=[1.0])],
+            method="sweep",
+            ray_tracer="cell_walk",
             near_source=[whole_domain],
         )
     except Exception as error:
@@ -91,6 +97,8 @@ if __name__ == "__main__":
             groupsets=[{"groups_from_to": [0, 0]}],
             xs_map=[{"block_ids": [0], "xs": xs}],
             point_sources=[PointSource(location=[0.0, 0.25, -1.0 + 5.0e-7], strength=[1.0])],
+            method="sweep",
+            ray_tracer="cell_walk",
             near_source=[whole_domain],
         )
     except Exception as error:
@@ -111,6 +119,8 @@ if __name__ == "__main__":
             point_sources=[
                 PointSource(location=[0.25, -0.2, 0.3], strength_function=lambda group, time: 1.0)
             ],
+            method="sweep",
+            ray_tracer="cell_walk",
             near_source=[whole_domain],
         )
     except Exception as error:
@@ -126,6 +136,8 @@ if __name__ == "__main__":
                 groupsets=[{"groups_from_to": [0, 0]}],
                 xs_map=[{"block_ids": [0], "xs": xs}],
                 point_sources=[PointSource(location=[0.25, -0.2, 0.3], strength=[1.0], **window)],
+                method="sweep",
+                ray_tracer="cell_walk",
                 near_source=[whole_domain],
             )
         except Exception as error:
@@ -142,6 +154,8 @@ if __name__ == "__main__":
             groupsets=[{"groups_from_to": [0, 0]}],
             xs_map=[{"block_ids": [0], "xs": xs}],
             point_sources=[PointSource(location=[0.25, -0.2, 0.0], strength=[1.0])],
+            method="sweep",
+            ray_tracer="cell_walk",
             near_source=[whole_domain],
         )
     except Exception as error:
@@ -182,6 +196,8 @@ if __name__ == "__main__":
             groupsets=[{"groups_from_to": [0, 0]}],
             xs_map=[{"block_ids": [0], "xs": xs}],
             point_sources=[PointSource(location=[0.25, -0.2, 0.3], strength=[1.0])],
+            method="sweep",
+            ray_tracer="cell_walk",
             near_source=[whole_domain],
             conservation_correction=False,
         )

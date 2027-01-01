@@ -637,6 +637,8 @@ def run_first_collision(results, fission=None, prefix="SHARED_XS_FIRST_COLLISION
         groupsets=[{"groups_from_to": [0, 1]}],
         xs_map=[{"block_ids": [0], "xs": xs}],
         point_sources=[PointSource(location=[0.14, -0.19, 0.07], strength=[1.0, 0.5])],
+        method="sweep",
+        ray_tracer="cell_walk",
         near_source=[
             RPPLogicalVolume(
                 xmin=-1.01, xmax=1.01, ymin=-1.01, ymax=1.01, zmin=-1.01, zmax=1.01

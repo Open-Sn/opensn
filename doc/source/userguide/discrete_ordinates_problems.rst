@@ -666,22 +666,24 @@ OpenSn transport calculations. Construct the problem and solver, then call
 
 Uncollided generation is restricted to three-dimensional Cartesian meshes and
 to steady sources: a point source is given by ``strength``, without a
-``strength_function`` or a start or end time. It runs with exactly one MPI rank,
-except with ``method="ray_trace"`` and ``ray_tracer="material_hull"``, which run
-on any number of ranks (see below). Rays are traced through the cells with exact
-geometric predicates, so a ray cannot be lost between cells of a conforming
-mesh whatever the cell shapes, sizes, or coordinates. A convex cell is traced as
-one piece. Any other cell is traced through the tetrahedra formed by an interior
-point of the cell and the triangles of its faces (a triangular face as it is, a
-face with more vertices as the triangles between two consecutive vertices and
-the face centroid), which requires the cell to be star-shaped about that point.
-The tracer searches for such a point, starting from the average of the cell
-points. The uncollided problem rejects a mesh with a cell that is not star-shaped
-about any point. Such cells are also the source of the mesh
-quality warning about negative-volume sub-elements. A ray that passes exactly
-through an edge or a vertex, or along a face, is traced with its ends displaced
-by a few units in the last place of the coordinates, which changes the traced
-lengths by that much.
+``strength_function`` or a start or end time. By default every cell is ray traced
+against the material hull (``method="ray_trace"`` and
+``ray_tracer="material_hull"``), on any number of MPI ranks. The other values of
+these two options, described below, require exactly one rank.
+
+Rays that are traced through the cells use exact geometric predicates, so a ray
+cannot be lost between cells of a conforming mesh whatever the cell shapes,
+sizes, or coordinates. A convex cell is traced as one piece. Any other cell is
+traced through the tetrahedra formed by an interior point of the cell and the
+triangles of its faces (a triangular face as it is, a face with more vertices as
+the triangles between two consecutive vertices and the face centroid), which
+requires the cell to be star-shaped about that point. The tracer searches for
+such a point, starting from the average of the cell points. The uncollided
+problem rejects a mesh with a cell that is not star-shaped about any point. Such
+cells are also the source of the mesh quality warning about negative-volume
+sub-elements. A ray that passes exactly through an edge or a vertex, or along a
+face, is traced with its ends displaced by a few units in the last place of the
+coordinates, which changes the traced lengths by that much.
 
 The solver reports progress every 5 percent by default. Set
 ``progress_interval`` on :py:class:`pyopensn.solver.UncollidedSolver` to
@@ -705,7 +707,6 @@ and to the bulk-sweep group solve. The result does not depend on the number of t
 .. code-block:: python
 
    from pyopensn.aquad import GLCProductQuadrature3DXYZ
-   from pyopensn.logvol import RPPLogicalVolume
    from pyopensn.solver import (
        DiscreteOrdinatesProblem,
        SteadyStateSourceSolver,
@@ -714,14 +715,6 @@ and to the bulk-sweep group solve. The result does not depend on the number of t
    )
    from pyopensn.source import PointSource
 
-   near_source = RPPLogicalVolume(
-       xmin=-0.25,
-       xmax=0.25,
-       ymin=-0.25,
-       ymax=0.25,
-       zmin=-0.25,
-       zmax=0.25,
-   )
    point_source = PointSource(
        location=[0.01, 0.02, 0.03],
        strength=[1.0],
@@ -734,7 +727,6 @@ and to the bulk-sweep group solve. The result does not depend on the number of t
        groupsets=[{"groups_from_to": [0, 0]}],
        xs_map=xs_map,
        point_sources=[point_source],
-       near_source=[near_source],
        scattering_order=1,
    )
    uncollided_solver = UncollidedSolver(
@@ -773,27 +765,29 @@ source and any incoming-flux boundary; see `Supported problem mode`_.
 Ray tracers
 -----------
 
-The near-source region, the cells next to the source and the image sources are
-ray traced: the flux at a quadrature point is the point kernel attenuated by the
-optical depth of the straight path to the source. ``ray_tracer`` selects how
-that optical depth is computed. Both tracers use the same quadrature points,
-the same projection and the same conservation correction.
+The cells, or with ``method="sweep"`` those of the near-source regions, and the
+image sources are ray traced: the flux at a quadrature point is the point kernel
+attenuated by the optical depth of the straight path to the source.
+``ray_tracer`` selects how that optical depth is computed. Both tracers use the
+same quadrature points, the same projection and the same conservation
+correction.
 
-``ray_tracer="cell_walk"`` (default)
+``ray_tracer="cell_walk"``
    The path is followed from cell to cell and the total cross section of each
    cell is multiplied by the chord through it. The cost of a path grows with
    the number of cells it crosses.
 
-``ray_tracer="material_hull"``
+``ray_tracer="material_hull"`` (default)
    Cross sections are constant in a block, so only the faces across which the
    block id changes, and the domain boundary, change the optical depth. These
    faces, the *material hull*, are extracted once and a path is intersected
    with them only. With the default BVH backend the cost of a path typically
    grows with the logarithm of the number of hull triangles and with the number
    of interfaces it crosses, not with the number of cells; the ``"brute_force"``
-   backend tests every hull triangle. Prefer it when the near-source region is
-   large, when there are reflecting boundaries, whose image sources are traced
-   from every cell, or when the mesh is fine compared with the material regions.
+   backend tests every hull triangle. The gain over the cell walk is largest when
+   every cell is ray traced, when there are reflecting boundaries, whose image
+   sources are traced from every cell, and when the mesh is fine compared with the
+   material regions.
 
    A point source may lie on the domain boundary but not on a face between two
    block ids, nor within :math:`10^{-6}` of one, where the mesh places it on
@@ -831,9 +825,8 @@ meant for verification. See :ref:`material-hull-tracer` for the method.
        groupsets=[{"groups_from_to": [0, 0]}],
        xs_map=xs_map,
        point_sources=[point_source],
-       near_source=[near_source],
        scattering_order=1,
-       ray_tracer="material_hull",
+       ray_tracer="cell_walk",
    )
 
 :doc:`../tutorials/workflows/data_reuse/uncollided/uncollided` generates the
@@ -843,37 +836,55 @@ their cost.
 Ray tracing every cell
 ----------------------
 
-By default (``method="sweep"``) only the cells of the near-source regions are
-ray traced, and the uncollided flux in the other cells comes from a sweep of
-the advection-removal equation from the source outward. With
-``method="ray_trace"`` there is no sweep and no near-source region: every cell
-is ray traced and then corrected for conservation, from the source outward,
-exactly as the near-source cells are. ``near_source`` must then be omitted.
+By default (``method="ray_trace"``) every cell is ray traced and then corrected
+for conservation, from the source outward. There is no near-source region, and
+``near_source`` must be omitted. With ``method="sweep"`` only the cells of the
+near-source regions are ray traced and corrected, and the uncollided flux in
+the other cells comes from a sweep of the advection-removal equation from the
+source outward. ``near_source`` then gives the region of each point source:
 
 .. code-block:: python
 
+   from pyopensn.logvol import RPPLogicalVolume
+
+   near_source = RPPLogicalVolume(
+       xmin=-0.25,
+       xmax=0.25,
+       ymin=-0.25,
+       ymax=0.25,
+       zmin=-0.25,
+       zmax=0.25,
+   )
    uncollided = UncollidedProblem(
        mesh=mesh,
        num_groups=1,
        groupsets=[{"groups_from_to": [0, 0]}],
        xs_map=xs_map,
        point_sources=[point_source],
+       near_source=[near_source],
        scattering_order=1,
-       method="ray_trace",
-       ray_tracer="material_hull",
+       method="sweep",
+       ray_tracer="cell_walk",
    )
 
-The flux in every cell is then the projection of the exact point kernel, scaled
-so that the cell balance closes, instead of the solution of a discretized
-equation. This removes the numerical diffusion of the sweep, at the cost of
-tracing every volume and face quadrature point of the mesh for every source:
-about 130 points for a tetrahedron and 340 for a hexahedron. Use it with
-``ray_tracer="material_hull"``, whose cost per path does not grow with the
-number of cells the path crosses.
+.. note::
+
+   ``method="sweep"`` and ``ray_tracer="cell_walk"`` were the defaults in
+   earlier versions. An input written for them that gives ``near_source`` and
+   not ``method`` is now rejected. Remove ``near_source`` to ray trace every
+   cell, or set both options as above to keep the earlier results.
+
+With ``method="ray_trace"`` the flux in every cell is the projection of the
+exact point kernel, scaled so that the cell balance closes, instead of the
+solution of a discretized equation. This removes the numerical diffusion of the
+sweep, at the cost of tracing every volume and face quadrature point of the mesh
+for every source: about 130 points for a tetrahedron and 340 for a hexahedron.
+Use it with ``ray_tracer="material_hull"``, whose cost per path does not grow
+with the number of cells the path crosses.
 
 :doc:`../tutorials/workflows/data_reuse/uncollided/uncollided` and
 :doc:`../tutorials/workflows/data_reuse/uncollided/dog_leg_duct` compare this
-method with the default sweep against analytic and exact solutions, and
+method with the sweep against analytic and exact solutions, and
 :doc:`../tutorials/workflows/data_reuse/uncollided/collided` shows the effect on
 the total flux of a collided solve.
 
@@ -1161,7 +1172,6 @@ vacuum for instance, is rejected.
        groupsets=groupsets,
        xs_map=xs_map,
        point_sources=point_sources,
-       near_source=near_source_regions,
        boundary_conditions=boundary_conditions,
        scattering_order=scattering_order,
    )
@@ -1266,13 +1276,13 @@ image source to the evaluation point, and projecting that product onto the
 PWLD basis. This uses the analytic ray direction rather than the collided
 problem's :math:`S_n` angular quadrature.
 
-Serial generation and parallel reuse
-------------------------------------
+Generation and parallel reuse
+-----------------------------
 
-Uncollided generation must run with exactly one MPI rank, unless every cell is
-ray traced against the material hull (``method="ray_trace"`` with
-``ray_tracer="material_hull"``), which runs on any number of ranks; see
-`Ray tracing every cell`_. In both cases the resulting HDF5 file is
+With the default options, which ray trace every cell against the material hull,
+uncollided generation runs on any number of MPI ranks; see `Ray tracing every
+cell`_. With ``method="sweep"`` or ``ray_tracer="cell_walk"`` it must run with
+exactly one rank. In both cases the resulting HDF5 file is
 partition-independent: every rank in the collided calculation reads the same
 file and extracts the cells it owns. Consequently, the collided calculation may
 use one or multiple MPI ranks, whatever the number of ranks that generated the

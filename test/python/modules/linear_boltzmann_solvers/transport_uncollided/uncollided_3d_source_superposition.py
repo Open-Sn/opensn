@@ -37,6 +37,8 @@ def solve_scalar_flux(grid, xs, whole_domain, sources, file_name):
             PointSource(location=list(source), strength=[strength])
             for source, strength in sources
         ],
+        method="sweep",
+        ray_tracer="cell_walk",
         near_source=[whole_domain] * len(sources),
         scattering_order=0,
     )

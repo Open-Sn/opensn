@@ -97,6 +97,8 @@ if __name__ == "__main__":
         groupsets=[{"groups_from_to": [0, 0]}],
         xs_map=[{"block_ids": [0], "xs": xs}],
         point_sources=[PointSource(location=[0.3, 0.4, 0.35], strength=[1.0])],
+        method="sweep",
+        ray_tracer="cell_walk",
         near_source=[
             RPPLogicalVolume(
                 xmin=-0.01, xmax=1.01, ymin=-0.01, ymax=1.01, zmin=-0.01, zmax=1.01

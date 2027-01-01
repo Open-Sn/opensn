@@ -46,6 +46,8 @@ if __name__ == "__main__":
             groupsets=[{"groups_from_to": [0, 0]}],
             xs_map=[{"block_ids": [0], "xs": xs}],
             point_sources=[PointSource(location=[0.0, 0.0, 1.05], strength=[1.0])],
+            method="sweep",
+            ray_tracer="cell_walk",
             near_source=[whole_domain],
         )
         solver = UncollidedSolver(
