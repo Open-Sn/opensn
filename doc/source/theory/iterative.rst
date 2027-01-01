@@ -1787,16 +1787,19 @@ Notes:
    cell subtends at the source, computed exactly from the cell's faces. It
    equals :math:`S` for a source inside the cell, which must then be the only
    cell that contains it. A source on a vacuum boundary may belong to several
-   cells, for example at a corner of the domain where several cells meet. Each
-   of them receives :math:`S\,\Omega_c/(4\pi)`, and the faces between them,
-   whose planes contain the source, carry no current. The remaining fraction
-   leaves the domain directly and is counted as outflow. A source may also
-   lie on :math:`k` reflecting planes. Its image across such a plane coincides
-   with it, so none is made: the source has the strength :math:`S` of the whole
-   source, of which :math:`2^{-k} S` is emitted into the domain and is its
-   production rate. The fraction :math:`2^{-k} - \sum_c \Omega_c/(4\pi)`
-   leaves through vacuum boundaries that contain the source, and is zero at the
-   corner of three reflecting planes.
+   cells, for example at a corner of the domain where several cells meet. With
+   the material-hull tracer, the default, these cells must all have the same
+   block id; the cell walk (``ray_tracer="cell_walk"``), which requires one
+   rank, has no such restriction. Each of the cells receives
+   :math:`S\,\Omega_c/(4\pi)`, and the faces between them, whose planes contain
+   the source, carry no current. The remaining fraction leaves the domain
+   directly and is counted as outflow. A source may also lie on :math:`k`
+   reflecting planes. Its image across such a plane coincides with it, so none
+   is made: the source has the strength :math:`S` of the whole source, of which
+   :math:`2^{-k} S` is emitted into the domain and is its production rate. The
+   fraction :math:`2^{-k} - \sum_c \Omega_c/(4\pi)` leaves through vacuum
+   boundaries that contain the source, and is zero at the corner of three
+   reflecting planes.
 
    When the source is close to an edge or vertex of its cell, it is also close
    to the cells that share that edge or vertex. Their quadrature leakages are
@@ -1844,17 +1847,17 @@ Notes:
    sources, for example at volume-quadrature points. Those quadrature points
    and the spatial mesh should be selected together so the point sources do
    not lie close to cell boundaries. Convergence must be checked with respect
-   to both discretizations. The uncollided problem uses explicit point sources
-   and must run with exactly one MPI rank, except when every cell is ray traced
-   with the material-hull tracer, the default (``method="ray_trace"`` and
-   ``ray_tracer="material_hull"``), as described above. On each rank, physical
-   sources are processed sequentially. ``OPENSN_NUM_THREADS`` parallelizes the
-   bulk sweep over energy groups, and the ray tracing of the near-source region
-   and reflected-image projection over cells. The conservation correction of the
-   near-source cells, which depends on the corrected leakages of their upstream
-   cells and so follows the cells from the source outward, and moment
-   accumulation remain single-threaded. The resulting HDF5 file can be used by a
-   subsequent collided calculation on the same mesh with one or more MPI ranks.
+   to both discretizations. By default, the uncollided problem ray traces every
+   cell with the material-hull tracer and runs on any number of MPI ranks. With
+   ``method="sweep"`` or ``ray_tracer="cell_walk"`` it must run with exactly one
+   rank. On each rank, physical sources are processed sequentially.
+   ``OPENSN_NUM_THREADS`` parallelizes the bulk sweep over energy groups, and
+   the ray tracing of the near-source region and reflected-image projection over
+   cells. The conservation correction of the near-source cells, which depends on
+   the corrected leakages of their upstream cells and so follows the cells from
+   the source outward, and moment accumulation remain single-threaded. The
+   resulting HDF5 file can be used by a subsequent collided calculation on the
+   same mesh with one or more MPI ranks.
 
 #. Planar, mutually orthogonal reflecting symmetry boundaries are represented
    by image sources; no image is made across a plane that contains the source.
