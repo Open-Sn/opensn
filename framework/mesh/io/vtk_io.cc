@@ -25,6 +25,7 @@
 #include <vtkMultiBlockDataSet.h>
 #include <vtkCompositeDataIterator.h>
 #include <vtkExodusIIWriter.h>
+#include <vtkObjectFactory.h>
 #include <vtkModelMetadata.h>
 #include <algorithm>
 #include <array>
@@ -33,6 +34,7 @@
 #include <iomanip>
 #include <map>
 #include <limits>
+#include <memory>
 #include <numeric>
 #include <utility>
 
@@ -643,6 +645,24 @@ SetBoundaryIDsFromBlocks(std::shared_ptr<UnpartitionedMesh> mesh,
     ++bndry_id;
   } // for boundary_block
 }
+
+// VTK 9.3 through 9.7 allocate these maps lazily for node and side sets but omit
+// their cleanup in ~vtkExodusIIWriter. Clear the pointers before base destruction.
+class ExodusWriter final : public vtkExodusIIWriter
+{
+public:
+  static ExodusWriter* New();
+
+protected:
+  ~ExodusWriter() override
+  {
+    using IdMap = std::map<vtkIdType, vtkIdType>;
+    const std::unique_ptr<IdMap> nodes(std::exchange(this->LocalNodeIdMap, nullptr));
+    const std::unique_ptr<IdMap> elements(std::exchange(this->LocalElementIdMap, nullptr));
+  }
+};
+
+vtkStandardNewMacro(ExodusWriter);
 
 // SourceElementSide is zero-based. vtkExodusIIWriter converts VTK hex and
 // wedge side indices to Exodus order, but passes the other indices through.
@@ -1310,7 +1330,7 @@ MeshIO::ToExodusII(const std::shared_ptr<Mesh>& grid,
     main_block->GetMetaData(next_block++)->Set(vtkCompositeDataSet::NAME(), "Side Sets");
   }
 
-  vtkNew<vtkExodusIIWriter> writer;
+  vtkNew<ExodusWriter> writer;
   writer->SetBlockIdArrayName("BlockID");
 
   writer->SetFileName(file_name.c_str());
