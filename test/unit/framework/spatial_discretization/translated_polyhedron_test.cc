@@ -5,6 +5,7 @@
 #include "framework/mesh/mesh/mesh.h"
 #include "gtest/gtest.h"
 #include <array>
+#include <cfenv>
 #include <limits>
 #include <memory>
 #include <stdexcept>
@@ -160,6 +161,12 @@ TEST(PieceWiseLinearPolyhedronMapping, DegenerateTetrahedronThrows)
   cell.faces[2].vertex_ids = {1, 2, 3};
   cell.faces[3].vertex_ids = {0, 3, 2};
   cell.ComputeGeometricInfo(grid.get());
+  // Reject the cell before computing any quotient with a zero denominator.
+  std::fenv_t env;
+  ASSERT_EQ(std::feholdexcept(&env), 0);
   EXPECT_THROW(PieceWiseLinearPolyhedronMapping(cell, grid, volume, surface),
                std::invalid_argument);
+  const int exceptions = std::fetestexcept(FE_DIVBYZERO | FE_INVALID);
+  EXPECT_EQ(std::fesetenv(&env), 0);
+  EXPECT_EQ(exceptions, 0);
 }
