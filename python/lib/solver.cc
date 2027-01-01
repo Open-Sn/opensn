@@ -3477,6 +3477,12 @@ WrapNLKEigen(py::module& slv)
     whose importance varies by less than a factor of 999 over the fissile cells, and it also fires
     for a fundamental mode whose discontinuous discretization is negative in optically thick cells.
     The user guide explains how to decide.
+
+    A converged solve is also tested for a smaller eigenvalue. OpenSn projects the neutron
+    balance onto the computed flux and warns if the projected problem suggests that ``k_eff`` is
+    not the largest eigenvalue. The warning recommends a power iteration without acceleration from
+    a flat flux that reads no restart. It does not change the value that this method returns. See
+    :ref:`keigen-solution-checks`.
     )"
   );
   non_linear_k_eigen_solver.def(
@@ -3730,6 +3736,13 @@ WrapPIteration(py::module& slv)
     eigenvalue, and the solve warns. The warning does not change the value that this method
     returns, because the test neglects leakage and can also fail for the largest eigenvalue. A
     solve can therefore return True with this warning. The user guide describes the check.
+
+    If that test does not warn, a converged solve gets a second one. It projects the neutron
+    balance onto the computed flux and warns if the projected problem suggests that ``k_eff`` is
+    not the largest eigenvalue. This warning does not change the value that this method returns
+    either. A power iteration without acceleration that starts from a flat flux gets only this
+    second test. It can stop at a smaller eigenvalue if its iterations do not converge the
+    scattering source, for example between groupsets. See :ref:`keigen-solution-checks`.
     )"
   );
   pi_k_eigen_solver.def(

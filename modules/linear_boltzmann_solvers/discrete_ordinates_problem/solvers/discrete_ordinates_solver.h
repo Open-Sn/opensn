@@ -93,6 +93,25 @@ protected:
   void SetFlatFlux() const;
 
   /**
+   * Warn on rank zero when the projected neutron balance suggests a non-dominant solution.
+   * Collective. Call after convergence, before reorienting an adjoint solution. Do not call it
+   * after CheckLargestEigenvalue() has warned, so that a solve warns once.
+   *
+   * \param nonlinear Whether to probe unresolved fuel in a Newton solution.
+   * \param previous Flux moments at the start of the last plain power iteration, borrowed
+   * for this call. Pass null on all ranks for a nonlinear or accelerated solve.
+   * \param steady_decay Whether recent estimates indicate geometric decay of the global
+   * flux change. Used only when the growing region accounts for the positive change in fuel.
+   * \param flat_power_iteration Whether the solve is an unaccelerated power iteration from a flat
+   * flux, which the warning recommends as the comparison for every other solve. The warning then
+   * advises to converge the scattering source in each power iteration instead.
+   */
+  void ObserveKEigenvalue(bool nonlinear,
+                          const std::vector<double>* previous = nullptr,
+                          bool steady_decay = false,
+                          bool flat_power_iteration = false) const;
+
+  /**
    * Returns whether `phi` can be the fundamental k-eigenvalue mode: the fraction of the cell
    * fission productions with the less common sign is at most kFundamentalModeTolerance. Otherwise
    * warns on rank 0 that the solution is a higher mode. Collective.
@@ -109,8 +128,11 @@ protected:
    * negative fission source in some cells. A higher mode with a negative flux nearly always has
    * one, while a small negative flux at a node of a thick cell does not show a higher mode.
    * Collective.
+   *
+   * \return Whether the check failed and warned that `k_eff` may not be the largest eigenvalue,
+   * on every rank.
    */
-  void CheckLargestEigenvalue(const GroupsetBlockedSpan<const double>& phi, double k_eff) const;
+  bool CheckLargestEigenvalue(const GroupsetBlockedSpan<const double>& phi, double k_eff) const;
 
   /**
    * Largest fraction of the cell fission production that may have the less common sign before a

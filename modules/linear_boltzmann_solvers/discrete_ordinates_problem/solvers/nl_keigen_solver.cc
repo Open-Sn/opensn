@@ -211,6 +211,9 @@ NonLinearKEigenSolver::ExecuteSolver()
 
   do_problem_->RecordBoundaryInflow();
 
+  if (IsConverged())
+    ObserveKEigenvalue(/*nonlinear=*/true);
+
   // The adjoint is solved by sweeping the forward directions; map it to the physical adjoint.
   if (options.adjoint)
     do_problem_->ReorientAdjointSolution();

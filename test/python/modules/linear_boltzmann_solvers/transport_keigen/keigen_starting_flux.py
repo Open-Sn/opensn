@@ -196,3 +196,16 @@ problem.SetXSMap(xs_map=[dict(block_ids=[0], xs=dominant)])
 errors.append(abs(execute(solver) - .9))
 Log(f"RESTART_K_ERROR {max(errors)}")
 Log(f"RESTART_ONLY_FIRST_SOLVE {int(resumes and starts_flat)}")
+
+# A resolved but very small group can escape the existing unresolved-flux check. The first
+# solution has phi_1 / phi_0 = 1e-6 / 0.5 = 2e-6. With the transfer removed, the exact
+# reflecting-slab eigenvalues are 0.25 / 0.5 and 5.0125e-5 / 1e-4. A continued PI can meet
+# its tolerances near the smaller one. Require advice even on convergence. The 1e-8 margin
+# for the nearest mode exceeds the k tolerance but is small compared with the 0.00125 gap.
+seed = material("seed", (.25, 0.), [(0, 0, .5), (1, 1, .5), (0, 1, 1.e-6)])
+target = material("target", (.25, 5.0125e-5), [(0, 0, .5), (1, 1, .9999)])
+problem = make_problem(seed, deterministic_sweeps=True)
+execute(make_solver(problem, "power"))
+problem.SetXSMap(xs_map=[dict(block_ids=[0], xs=target)])
+k = execute(make_solver(problem, "power", name="ResolvedGroup", reset_phi0=False))
+Log(f"RESOLVED_GROUP_MODE_ERROR {min(abs(k - .5), abs(k - .50125))}")

@@ -23,12 +23,14 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <iomanip>
 #include <limits>
 #include <memory>
 #include <optional>
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -77,25 +79,35 @@ MakeXS(const std::string& blocks, const unsigned int num_groups = 1)
   return xs;
 }
 
-/// A slab with vacuum on both sides, solved with converged GMRES inner iterations. The block id of
-/// a cell of `grid` is the index of its material in `materials`.
+/// A slab solved with converged GMRES inner iterations, with vacuum on both sides or, with
+/// `reflecting`, reflecting boundaries. The block id of a cell of `grid` is the index of its
+/// material in `materials`. All groups are in one groupset or, with `one_groupset_per_group`, each
+/// group is in its own.
 std::shared_ptr<DiscreteOrdinatesProblem>
 MakeSlabProblem(const std::shared_ptr<Mesh>& grid,
                 const std::vector<std::shared_ptr<MultiGroupXS>>& materials,
                 const int num_groups,
-                const unsigned int num_polar)
+                const unsigned int num_polar,
+                const bool reflecting = false,
+                const bool one_groupset_per_group = false)
 {
-  ParameterBlock groupset("0");
-  groupset.AddParameter(ParameterBlock("groups_from_to", std::vector<int>{0, num_groups - 1}));
-  groupset.AddParameter(
-    "angular_quadrature",
-    std::shared_ptr<AngularQuadrature>(std::make_shared<GLProductQuadrature1DSlab>(num_polar, 0)));
-  groupset.AddParameter("inner_linear_method", std::string("petsc_gmres"));
-  groupset.AddParameter("l_max_its", 200);
-  groupset.AddParameter("l_abs_tol", 1.0e-10);
+  const auto quadrature =
+    std::shared_ptr<AngularQuadrature>(std::make_shared<GLProductQuadrature1DSlab>(num_polar, 0));
   ParameterBlock groupsets("groupsets");
   groupsets.ChangeToArray();
-  groupsets.AddParameter(groupset);
+  const int num_groupsets = one_groupset_per_group ? num_groups : 1;
+  for (int gs = 0; gs < num_groupsets; ++gs)
+  {
+    ParameterBlock groupset(std::to_string(gs));
+    groupset.AddParameter(ParameterBlock(
+      "groups_from_to",
+      one_groupset_per_group ? std::vector<int>{gs, gs} : std::vector<int>{0, num_groups - 1}));
+    groupset.AddParameter("angular_quadrature", quadrature);
+    groupset.AddParameter("inner_linear_method", std::string("petsc_gmres"));
+    groupset.AddParameter("l_max_its", 200);
+    groupset.AddParameter("l_abs_tol", 1.0e-10);
+    groupsets.AddParameter(groupset);
+  }
 
   ParameterBlock xs_map("xs_map");
   xs_map.ChangeToArray();
@@ -112,6 +124,19 @@ MakeSlabProblem(const std::shared_ptr<Mesh>& grid,
   params.AddParameter("num_groups", num_groups);
   params.AddParameter(groupsets);
   params.AddParameter(xs_map);
+  if (reflecting)
+  {
+    ParameterBlock boundaries("boundary_conditions");
+    boundaries.ChangeToArray();
+    for (const auto* name : {"zmin", "zmax"})
+    {
+      ParameterBlock boundary(std::to_string(boundaries.GetNumParameters()));
+      boundary.AddParameter("name", std::string(name));
+      boundary.AddParameter("type", std::string("reflecting"));
+      boundaries.AddParameter(boundary);
+    }
+    params.AddParameter(boundaries);
+  }
   ParameterBlock options("options");
   options.AddParameter("use_precursors", false);
   options.AddParameter("verbose_inner_iterations", false);
@@ -120,17 +145,27 @@ MakeSlabProblem(const std::shared_ptr<Mesh>& grid,
   return DiscreteOrdinatesProblem::Create(params);
 }
 
-/// Two slabs of `fuel` coupled through a slab of `scatterer`.
+/// Two slabs of `fuel` coupled through a slab of `scatterer`. The right slab is of `right_fuel` if
+/// it is given.
 std::shared_ptr<DiscreteOrdinatesProblem>
 MakeTwoSlabProblem(const std::shared_ptr<MultiGroupXS>& fuel,
                    const std::shared_ptr<MultiGroupXS>& scatterer,
-                   const int num_groups)
+                   const int num_groups,
+                   const std::shared_ptr<MultiGroupXS>& right_fuel = nullptr,
+                   const bool reflecting = false)
 {
   auto grid = BuildLineMesh(kLength, kNumCells, 0.0);
   for (auto& cell : grid->GetLocalCells())
+  {
     cell->block_id =
       (cell->centroid.z > kLeftFuelEnd and cell->centroid.z < kRightFuelStart) ? 1 : 0;
-  return MakeSlabProblem(grid, {fuel, scatterer}, num_groups, 16);
+    if (right_fuel and cell->centroid.z > kRightFuelStart)
+      cell->block_id = 2;
+  }
+  std::vector<std::shared_ptr<MultiGroupXS>> materials{fuel, scatterer};
+  if (right_fuel)
+    materials.push_back(right_fuel);
+  return MakeSlabProblem(grid, materials, num_groups, 16, reflecting);
 }
 
 /// A material that only absorbs.
@@ -169,21 +204,27 @@ MakeThickAbsorberProblem(const std::shared_ptr<MultiGroupXS>& absorber)
   return MakeSlabProblem(grid, MakeThickAbsorberMaterials(absorber), 1, 4);
 }
 
-/// The one-group problem of kEigenvalues: fuel with sigma_t 1, sigma_s 0.7, and nu sigma_f 0.33,
-/// and a scatterer with sigma_t 1 and sigma_s 0.9.
+/// One-group fuel with sigma_t 1, sigma_s 0.7, and nu sigma_f 0.33.
+std::shared_ptr<MultiGroupXS>
+MakeReferenceFuel()
+{
+  return MakeXS("SIGMA_T_BEGIN\n0 1.0\nSIGMA_T_END\n"
+                "SIGMA_F_BEGIN\n0 0.132\nSIGMA_F_END\n"
+                "NU_PROMPT_BEGIN\n0 2.5\nNU_PROMPT_END\n"
+                "CHI_PROMPT_BEGIN\n0 1.0\nCHI_PROMPT_END\n"
+                "TRANSFER_MOMENTS_BEGIN\nM_GFROM_GTO_VAL 0 0 0 0.7\n"
+                "TRANSFER_MOMENTS_END\n");
+}
+
+/// The one-group problem of kEigenvalues: the fuel of MakeReferenceFuel() and a scatterer with
+/// sigma_t 1 and sigma_s 0.9.
 std::shared_ptr<DiscreteOrdinatesProblem>
 MakeTwoSlabProblem()
 {
-  const auto fuel = MakeXS("SIGMA_T_BEGIN\n0 1.0\nSIGMA_T_END\n"
-                           "SIGMA_F_BEGIN\n0 0.132\nSIGMA_F_END\n"
-                           "NU_PROMPT_BEGIN\n0 2.5\nNU_PROMPT_END\n"
-                           "CHI_PROMPT_BEGIN\n0 1.0\nCHI_PROMPT_END\n"
-                           "TRANSFER_MOMENTS_BEGIN\nM_GFROM_GTO_VAL 0 0 0 0.7\n"
-                           "TRANSFER_MOMENTS_END\n");
   const auto scatterer = MakeXS("SIGMA_T_BEGIN\n0 1.0\nSIGMA_T_END\n"
                                 "TRANSFER_MOMENTS_BEGIN\nM_GFROM_GTO_VAL 0 0 0 0.9\n"
                                 "TRANSFER_MOMENTS_END\n");
-  return MakeTwoSlabProblem(fuel, scatterer, 1);
+  return MakeTwoSlabProblem(MakeReferenceFuel(), scatterer, 1);
 }
 
 /// Sets every node of the scalar flux to `value(z, g)` at its cell's centroid.
@@ -265,6 +306,40 @@ CaptureExecution(Solver& solver)
   }
   return testing::internal::GetCapturedStdout();
 }
+
+/// Expects that `text`, the log of one solve, holds exactly one warning that k_eff may not be the
+/// largest eigenvalue, with `reason` and `advice`, on rank 0 and none on the other ranks. Expects
+/// no such warning on any rank if `reason` is empty.
+void
+ExpectAdvisory(const std::string& text,
+               const std::string& reason,
+               const std::string& advice = "reset_phi0=True")
+{
+  const std::string warning = "may not be the largest eigenvalue";
+  const auto first = text.find(warning);
+  if (mpi_comm.rank() != 0 or reason.empty())
+    EXPECT_EQ(first, std::string::npos) << text;
+  else
+  {
+    ASSERT_NE(first, std::string::npos) << text;
+    EXPECT_EQ(text.find(warning, first + 1), std::string::npos) << text;
+    EXPECT_NE(text.find(reason), std::string::npos) << text;
+    EXPECT_NE(text.find(advice), std::string::npos) << text;
+  }
+}
+
+/// Runs only the projected neutron balance check of a nonlinear solve, on the flux and the
+/// eigenvalue that the problem holds.
+class ProjectedBalanceCheck : public DiscreteOrdinatesSolver
+{
+public:
+  explicit ProjectedBalanceCheck(const InputParameters& params) : DiscreteOrdinatesSolver(params) {}
+
+protected:
+  void CheckRequirements(std::vector<std::string>& /*errors*/) const override {}
+  void InitializeSolver() override {}
+  void ExecuteSolver() override { ObserveKEigenvalue(/*nonlinear=*/true); }
+};
 
 /// Runs PowerIterationKEigen() from a flat flux, as a solver does. `k_eff` holds the value given
 /// to the helper on entry and its result afterwards. With `initial_k_eff`, the helper starts from
@@ -511,7 +586,8 @@ TEST(KEigenFundamentalModeTest, PowerIterationChecksTwoSignedStart)
 // It converges to the largest eigenvalue whether it starts flat or continues from the positive
 // solution with a thin absorber. The continued solve also runs the check of the largest eigenvalue.
 // That check passes and must only warn that it is not a proof for a negative fission source. It
-// must not report the solve as not converged. The flat start is not checked and does not warn.
+// must not report the solve as not converged. The flat start is checked by the projected neutron
+// balance only and does not warn.
 TEST(KEigenFundamentalModeTest, LargestEigenvalueCheckDoesNotChangeStatus)
 {
   const auto thin = MakeAbsorber("0.05");
@@ -624,4 +700,305 @@ TEST(KEigenFundamentalModeTest, LargestEigenvalueCheckFollowsLongChains)
   SetPhi(*broken_problem, broken_phi, [](const double z) { return z < kLeftFuelEnd ? 1.0 : 0.0; });
   EXPECT_EQ(CheckLargestKEigenvalue(*broken_problem, broken_phi.ConstBlocks(), 1.0e-3 * chain_k),
             LargestKEigenvalueCheck::PASSED);
+}
+
+TEST(KEigenWarningTest, EqualChainsAndRepeatedExecution)
+{
+  // Identical uncoupled groups have the same exact fundamental k as the one-group slab.
+  const auto fuel = MakeXS("SIGMA_T_BEGIN\n0 1\n1 1\nSIGMA_T_END\n"
+                           "SIGMA_F_BEGIN\n0 0.132\n1 0.132\nSIGMA_F_END\n"
+                           "PRODUCTION_MATRIX_BEGIN\nGPRIME_G_VAL 0 0 0.33\n"
+                           "GPRIME_G_VAL 1 1 0.33\nPRODUCTION_MATRIX_END\n"
+                           "TRANSFER_MOMENTS_BEGIN\nM_GFROM_GTO_VAL 0 0 0 0.7\n"
+                           "M_GFROM_GTO_VAL 0 1 1 0.7\nTRANSFER_MOMENTS_END\n",
+                           2);
+  const auto scatterer = MakeXS("SIGMA_T_BEGIN\n0 1\n1 1\nSIGMA_T_END\n"
+                                "TRANSFER_MOMENTS_BEGIN\nM_GFROM_GTO_VAL 0 0 0 0.9\n"
+                                "M_GFROM_GTO_VAL 0 1 1 0.9\nTRANSFER_MOMENTS_END\n",
+                                2);
+  const auto problem = MakeTwoSlabProblem(fuel, scatterer, 2);
+  const auto pi = MakePowerIterationSolver(problem, false, 1);
+  pi->Initialize();
+  ExpectAdvisory(CaptureExecution(*pi), ""); // Automatic flat fallback.
+  ExpectAdvisory(CaptureExecution(*pi), "");
+  EXPECT_FALSE(pi->IsConverged());
+  EXPECT_EQ(pi->GetNumPowerIterations(), 1);
+  problem->ZeroPhi();
+  ExpectAdvisory(CaptureExecution(*pi), "");
+  const auto nonlinear = MakeNonlinearSolver(problem, true);
+  nonlinear->Initialize();
+  ExpectAdvisory(CaptureExecution(*nonlinear), "");
+  EXPECT_TRUE(nonlinear->IsConverged());
+  EXPECT_NEAR(nonlinear->GetEigenvalue(), kEigenvalues[0], 1.0e-8);
+}
+
+// The spatially constant mode of group 0 has k = 1. Groups 1 and 2 each lose 2e-4
+// per collision but exchange 1.9999e-4. Their symmetric mode therefore has k = yield/1e-8.
+// Its residual at k = 1 is small even for a large error. The topology and starting flux
+// are identical on both sides of the advisory margin.
+TEST(KEigenWarningTest, ScatteringCycle)
+{
+  for (const auto& [yield, warn] : std::vector<std::pair<std::string, bool>>{
+         {"8e-9", false}, {"1.0005e-8", false}, {"1.002e-8", true}, {"1.2e-8", true}})
+  {
+    SCOPED_TRACE(yield);
+    std::ostringstream data;
+    data << "SIGMA_T_BEGIN\n0 1\n1 1\n2 1\nSIGMA_T_END\n"
+            "SIGMA_F_BEGIN\n0 0.2\n1 4e-9\n2 4e-9\nSIGMA_F_END\n"
+            "PRODUCTION_MATRIX_BEGIN\nGPRIME_G_VAL 0 0 0.5\nGPRIME_G_VAL 1 1 "
+         << yield << "\nGPRIME_G_VAL 2 2 " << yield
+         << "\nPRODUCTION_MATRIX_END\n"
+            "TRANSFER_MOMENTS_BEGIN\nM_GFROM_GTO_VAL 0 0 0 0.5\n"
+            "M_GFROM_GTO_VAL 0 1 1 0.9998\nM_GFROM_GTO_VAL 0 2 2 0.9998\n"
+            "M_GFROM_GTO_VAL 0 1 2 0.00019999\nM_GFROM_GTO_VAL 0 2 1 0.00019999\n"
+            "TRANSFER_MOMENTS_END\n";
+    const auto fuel = MakeXS(data.str(), 3);
+    const auto problem = MakeTwoSlabProblem(fuel, fuel, 3, nullptr, true);
+    ParameterBlock params;
+    params.AddParameter("problem", std::shared_ptr<Problem>(problem));
+    const auto solver = NonLinearKEigenSolver::Create(params);
+    solver->Initialize();
+    ExpectAdvisory(CaptureExecution(*solver), warn ? "projected neutron balance" : "");
+    EXPECT_TRUE(solver->IsConverged());
+    // The default nonlinear tolerances are 1e-8, far tighter than the 0.1% margin.
+    EXPECT_NEAR(solver->GetEigenvalue(), 1., 1.e-6);
+  }
+}
+
+// The change on the left decays geometrically and hides growth on the right. Use the
+// LD-S16 assembly of kEigenvalues with scatterer sigma_s = 0.2 and right nu sigma_f = 0.332.
+// The two largest eigenvalues are 1.0953045045 and 1.0879868393. The iterate stops near
+// the second one. Allow twice the stopping tolerance near k = 1.
+TEST(KEigenWarningTest, DecayMasksLocalizedGrowth)
+{
+  const auto scatterer = MakeXS("SIGMA_T_BEGIN\n0 1.0\nSIGMA_T_END\n"
+                                "TRANSFER_MOMENTS_BEGIN\nM_GFROM_GTO_VAL 0 0 0 0.2\n"
+                                "TRANSFER_MOMENTS_END\n");
+  const auto right =
+    MakeXS("SIGMA_T_BEGIN\n0 1\nSIGMA_T_END\n"
+           "SIGMA_F_BEGIN\n0 0.1328\nSIGMA_F_END\n"
+           "PRODUCTION_MATRIX_BEGIN\nGPRIME_G_VAL 0 0 0.332\nPRODUCTION_MATRIX_END\n"
+           "TRANSFER_MOMENTS_BEGIN\nM_GFROM_GTO_VAL 0 0 0 0.7\n"
+           "TRANSFER_MOMENTS_END\n");
+  const auto problem = MakeTwoSlabProblem(MakeReferenceFuel(), scatterer, 1, right);
+  SetPhi(
+    *problem, problem->GetPhiOldLocal(), [](double z) { return z < kLeftFuelEnd ? 1.0 : 0.0; });
+  ParameterBlock params;
+  params.AddParameter("problem", std::shared_ptr<Problem>(problem));
+  params.AddParameter("reset_phi0", false);
+  params.AddParameter("k_tol", 1.e-5);
+  params.AddParameter("flux_tol", 0.0);
+  params.AddParameter("fission_source_tol", 0.0);
+  params.AddParameter("max_iters", 600);
+  const auto solver = PowerIterationKEigenSolver::Create(params);
+  solver->Initialize();
+  ExpectAdvisory(CaptureExecution(*solver), "projected neutron balance");
+  EXPECT_TRUE(solver->IsConverged());
+  EXPECT_NEAR(solver->GetEigenvalue(), 1.0879868393, 2.e-5);
+}
+
+// The initial flux is an exact reflecting eigenmode with k = 0.5 / (1 - 0.5) = 1.
+// Group 1 has no flux. Averaging its two fuels would hide the more reactive right slab.
+// With T the LD-S16 response to an isotropic nodal source, including both reflections,
+// diagonalizing (I - 0.5 T)^(-1) T F independently gives group 1 eigenvalues up to
+// 0.9983934064 and 1.3977490472 for right production 0.5 and 0.7 respectively.
+TEST(KEigenWarningTest, UnpopulatedGroupInDifferentFuels)
+{
+  const auto Fuel = [](double production)
+  {
+    return MakeXS("SIGMA_T_BEGIN\n0 1\n1 1\nSIGMA_T_END\n"
+                  "SIGMA_F_BEGIN\n0 0.2\n1 " +
+                    std::to_string(production / 2.5) +
+                    "\nSIGMA_F_END\n"
+                    "PRODUCTION_MATRIX_BEGIN\nGPRIME_G_VAL 0 0 0.5\nGPRIME_G_VAL 1 1 " +
+                    std::to_string(production) +
+                    "\nPRODUCTION_MATRIX_END\n"
+                    "TRANSFER_MOMENTS_BEGIN\nM_GFROM_GTO_VAL 0 0 0 0.5\n"
+                    "M_GFROM_GTO_VAL 0 1 1 0.5\nTRANSFER_MOMENTS_END\n",
+                  2);
+  };
+  const auto left = Fuel(0.05);
+  for (const bool warn : {false, true})
+  {
+    const auto right = Fuel(warn ? 0.7 : 0.5);
+    const auto problem = MakeTwoSlabProblem(left, left, 2, right, true);
+    SetPhi(*problem,
+           problem->GetPhiOldLocal(),
+           [](double, unsigned int g) { return g == 0 ? 1.0 : 0.0; });
+    const auto solver = MakeNonlinearSolver(problem, false);
+    solver->Initialize();
+    ExpectAdvisory(CaptureExecution(*solver), warn ? "projected neutron balance" : "");
+    EXPECT_TRUE(solver->IsConverged());
+    // Allow the 1e-10 nonlinear and inner tolerances to accumulate over the reflecting sweeps.
+    EXPECT_NEAR(solver->GetEigenvalue(), 1.0, 1.e-8);
+  }
+}
+
+// Group 0 holds the mode that was found, a flat flux with k = 0.5 / (1 - 0.5) = 1 in a reflecting
+// slab. Group 1 is four decades smaller, which is resolved, and has the eigenvalue
+// production / (1 - 0.5) on its own: 1.3, so that k is not the largest eigenvalue, or 0.9. Group 2
+// holds only round-off flux. It is positive in the left and middle slabs and negative in the right
+// slab, the only one in which it fissions. Its integral over the slab is positive, so its
+// production is negative. That must not make the balance of the other groups inconclusive.
+TEST(KEigenWarningTest, RoundOffGroupKeepsEvidence)
+{
+  for (const auto& [production, warn] :
+       std::vector<std::pair<std::string, bool>>{{"0.65", true}, {"0.45", false}})
+  {
+    SCOPED_TRACE(production);
+    const auto Fuel = [&production](const bool group_2_fissions)
+    {
+      return MakeXS("SIGMA_T_BEGIN\n0 1\n1 1\n2 1\nSIGMA_T_END\n"
+                    "SIGMA_F_BEGIN\n0 0.2\n1 " +
+                      std::to_string(std::stod(production) / 2.5) + "\n2 " +
+                      (group_2_fissions ? "0.04" : "0") +
+                      "\nSIGMA_F_END\n"
+                      "PRODUCTION_MATRIX_BEGIN\nGPRIME_G_VAL 0 0 0.5\nGPRIME_G_VAL 1 1 " +
+                      production + "\n" + (group_2_fissions ? "GPRIME_G_VAL 0 2 0.1\n" : "") +
+                      "PRODUCTION_MATRIX_END\n"
+                      "TRANSFER_MOMENTS_BEGIN\nM_GFROM_GTO_VAL 0 0 0 0.5\n"
+                      "M_GFROM_GTO_VAL 0 1 1 0.5\nM_GFROM_GTO_VAL 0 2 2 0.5\n"
+                      "TRANSFER_MOMENTS_END\n",
+                    3);
+    };
+    const auto left = Fuel(false);
+    const auto problem = MakeTwoSlabProblem(left, left, 3, Fuel(true), true);
+    SetPhi(*problem,
+           problem->GetPhiNewLocal(),
+           [](const double z, const unsigned int g)
+           {
+             if (g == 2)
+               return z < kRightFuelStart ? 2.0e-13 : -1.0e-13;
+             return g == 0 ? 1.0 : 1.0e-4;
+           });
+    problem->SetKEigenvalue(1.0);
+    ParameterBlock params;
+    params.AddParameter("name", std::string("ProjectedBalanceCheck"));
+    params.AddParameter("problem", std::shared_ptr<Problem>(problem));
+    const auto check = CreateObject<ProjectedBalanceCheck>("ProjectedBalanceCheck", params);
+    check->Initialize();
+    ExpectAdvisory(CaptureExecution(*check), warn ? "projected neutron balance" : "");
+  }
+}
+
+// Uncoupled groups in a reflecting slab have the eigenvalues 0.25 / 0.5 = 0.5 and 0.45 / 0.5 = 0.9.
+// A power iteration that continues from a flux of 1e-20 in group 1 meets its tolerances at
+// k = 0.5. That flux is below the cutoff of the largest-eigenvalue check, which warns. The
+// projected balance of group 1 shows the same, but one warning per solve is enough.
+TEST(KEigenWarningTest, OneWarningPerSolve)
+{
+  const auto fuel = MakeXS("SIGMA_T_BEGIN\n0 1\n1 1\nSIGMA_T_END\n"
+                           "SIGMA_F_BEGIN\n0 0.1\n1 0.18\nSIGMA_F_END\n"
+                           "PRODUCTION_MATRIX_BEGIN\nGPRIME_G_VAL 0 0 0.25\n"
+                           "GPRIME_G_VAL 1 1 0.45\nPRODUCTION_MATRIX_END\n"
+                           "TRANSFER_MOMENTS_BEGIN\nM_GFROM_GTO_VAL 0 0 0 0.5\n"
+                           "M_GFROM_GTO_VAL 0 1 1 0.5\nTRANSFER_MOMENTS_END\n",
+                           2);
+  const auto problem = MakeTwoSlabProblem(fuel, fuel, 2, nullptr, true);
+  SetPhi(*problem,
+         problem->GetPhiOldLocal(),
+         [](double, const unsigned int g) { return g == 0 ? 1.0 : 1.0e-20; });
+  const auto solver = MakePowerIterationSolver(problem, false);
+  solver->Initialize();
+  const auto text = CaptureExecution(*solver);
+  EXPECT_TRUE(solver->IsConverged());
+  EXPECT_NEAR(solver->GetEigenvalue(), 0.5, 1.0e-8);
+  const std::string warning = "may not be the largest eigenvalue";
+  const auto first = text.find(warning);
+  if (mpi_comm.rank() != 0)
+    EXPECT_EQ(first, std::string::npos) << text;
+  else
+  {
+    ASSERT_NE(first, std::string::npos) << text;
+    EXPECT_EQ(text.find(warning, first + 1), std::string::npos) << text;
+    EXPECT_NE(text.find("could sustain a larger one"), std::string::npos) << text;
+    EXPECT_EQ(text.find("projected neutron balance"), std::string::npos) << text;
+  }
+}
+
+// Group 0 sustains k = 0.5 / (1 - 0.5) = 1 in a reflecting slab. Groups 1 and 2 fission with the
+// yield pair_k * r and scatter into each other with the probability 1 - r. A neutron of the pair is
+// therefore lost with the probability r per collision, and the pair sustains k = pair_k. Groups 3
+// and 4 do not fission and scatter into each other with the probability 0.6. With every group in
+// its own groupset, a power iteration makes one pass through the groupsets, which does not
+// converge the scattering of the pair. Its flux then changes by a factor of about
+// 1 + (pair_k / k - 1) r per power iteration, far less than any tolerance. The flux of groups 3 and
+// 4 decays quickly from the flat start. That decay sets the convergence rate while the change of
+// the flux falls below the tolerances, so an unaccelerated power iteration from a flat flux meets
+// them at k = 1 although the pair sustains 1.5. The projected neutron balance must warn about it
+// and advise to converge the scattering. It must not change the solution or its status. It must
+// stay quiet when the pair sustains only 0.5. It must also stay quiet when the groups are in one
+// groupset, in which the same iteration finds k = 1.5. A power iteration that continues from the
+// flat solution of a fuel with k = 1 in every group stops at k = 1 as well. Its warning advises a
+// flat start and, because the groups are in several groupsets, to converge the scattering between
+// them.
+TEST(KEigenWarningTest, FlatPowerIterationWithLaggedScattering)
+{
+  constexpr double r = 1.0e-7;
+  const auto Fuel = [](const std::vector<double>& production,
+                       const std::vector<std::tuple<int, int, double>>& transfers)
+  {
+    std::ostringstream data;
+    data << std::setprecision(17) << "SIGMA_T_BEGIN\n0 1\n1 1\n2 1\n3 1\n4 1\nSIGMA_T_END\n"
+         << "SIGMA_F_BEGIN\n";
+    for (std::size_t g = 0; g < production.size(); ++g)
+      data << g << " " << production[g] / 2.5 << "\n";
+    data << "SIGMA_F_END\nPRODUCTION_MATRIX_BEGIN\n";
+    for (std::size_t g = 0; g < production.size(); ++g)
+      if (production[g] > 0.0)
+        data << "GPRIME_G_VAL " << g << " " << g << " " << production[g] << "\n";
+    data << "PRODUCTION_MATRIX_END\nTRANSFER_MOMENTS_BEGIN\n";
+    for (const auto& [from, to, value] : transfers)
+      data << "M_GFROM_GTO_VAL 0 " << from << " " << to << " " << value << "\n";
+    data << "TRANSFER_MOMENTS_END\n";
+    return MakeXS(data.str(), 5);
+  };
+  const auto Target = [&](const double pair_k)
+  {
+    return Fuel({0.5, pair_k * r, pair_k * r, 0.0, 0.0},
+                {{0, 0, 0.5}, {1, 2, 1.0 - r}, {2, 1, 1.0 - r}, {3, 4, 0.6}, {4, 3, 0.6}});
+  };
+  struct Case
+  {
+    double pair_k;
+    bool one_groupset_per_group;
+    bool continued;
+    double k_eff;
+    std::string advice; // Empty if the solve must not warn.
+  };
+  for (const auto& [pair_k, one_groupset_per_group, continued, k_eff, advice] :
+       {Case{1.5, true, false, 1.0, "l_abs_tol"},
+        Case{0.5, true, false, 1.0, ""},
+        Case{1.5, false, false, 1.5, ""},
+        Case{1.5, true, true, 1.0, "ags_tolerance"}})
+  {
+    SCOPED_TRACE("pair_k = " + std::to_string(pair_k) +
+                 (one_groupset_per_group ? ", one groupset per group" : ", one groupset") +
+                 (continued ? ", continued" : ", flat start"));
+    const auto grid = BuildLineMesh(4.0, 8, 0.0);
+    grid->SetUniformBlockID(0);
+    const auto target = Target(pair_k);
+    const auto seed_fuel = Fuel({0.5, 0.5, 0.5, 0.5, 0.5},
+                                {{0, 0, 0.5}, {1, 1, 0.5}, {2, 2, 0.5}, {3, 3, 0.5}, {4, 4, 0.5}});
+    const auto problem =
+      MakeSlabProblem(grid, {continued ? seed_fuel : target}, 5, 4, true, one_groupset_per_group);
+    if (continued)
+    {
+      const auto seed = MakePowerIterationSolver(problem, true, 500);
+      seed->Initialize();
+      ExpectAdvisory(CaptureExecution(*seed), "");
+      ASSERT_TRUE(seed->IsConverged());
+      ASSERT_NEAR(seed->GetEigenvalue(), 1.0, 1.0e-8);
+      problem->SetBlockID2XSMap({{0, target}});
+    }
+    const auto solver = MakePowerIterationSolver(problem, not continued, 500);
+    solver->Initialize();
+    const auto text = CaptureExecution(*solver);
+    EXPECT_TRUE(solver->IsConverged()) << text;
+    EXPECT_NEAR(solver->GetEigenvalue(), k_eff, 1.0e-6) << text;
+    ExpectAdvisory(text, advice.empty() ? "" : "projected neutron balance", advice);
+    // The advice after a flat start must not be to run the very iteration that just warned.
+    const bool advises_flat_start = continued and not advice.empty() and mpi_comm.rank() == 0;
+    EXPECT_EQ(text.find("reset_phi0=True") != std::string::npos, advises_flat_start) << text;
+  }
 }

@@ -283,6 +283,8 @@ PowerIterationKEigenSolver::ExecuteSolver()
   bool changes_from_check = false;
   bool previous_k_change_converged = false;
   ConvergenceRateEstimator rate_estimator;
+  double previous_rate = std::numeric_limits<double>::quiet_NaN();
+  double earlier_rate = previous_rate;
   std::vector<double> phi_previous;
   DelayedAngularFluxes delayed_psi_previous;
   std::vector<double> outflows_previous;
@@ -388,6 +390,9 @@ PowerIterationKEigenSolver::ExecuteSolver()
     // production-normalized flux, which is smoother than the k sequence. The change must pass in
     // two consecutive iterations: a single small change also occurs where a non-monotone k sequence
     // turns around (accelerated iterations can overshoot), which is not convergence.
+    earlier_rate = previous_rate;
+    previous_rate = rate_estimator.HasRate() ? rate_estimator.GetRate()
+                                             : std::numeric_limits<double>::quiet_NaN();
     rate_estimator.Update(
       NormalizedFluxChange(phi_previous,
                            production_previous,
@@ -585,8 +590,9 @@ PowerIterationKEigenSolver::ExecuteSolver()
   // warns if the solution does not rule this out. It neglects leakage and cannot show that k is
   // wrong, so it never changes the status of the solve. The check of the fundamental mode above
   // alone decides whether a solution with a negative fission source is reported as converged.
-  if (converged and (acceleration_ or not flat_start))
-    CheckLargestEigenvalue(phi_new_local_.ConstBlocks(), k_eff_);
+  const bool flat_power_iteration = acceleration_ == nullptr and flat_start;
+  const bool warned = converged and not flat_power_iteration and
+                      CheckLargestEigenvalue(phi_new_local_.ConstBlocks(), k_eff_);
   converged_ = converged;
   do_problem_->SetKEigenvalue(k_eff_);
 
@@ -597,6 +603,27 @@ PowerIterationKEigenSolver::ExecuteSolver()
 
   if (not angular_flux_discarded)
     do_problem_->RecordBoundaryInflow();
+
+  // The projected neutron balance is a second test. It also covers an unaccelerated power
+  // iteration from a flat flux, which the check above leaves out. Such an iteration can meet its
+  // tolerances before a slowly growing mode appears if it does not converge the scattering between
+  // groupsets. One warning that k may not be the largest eigenvalue is enough, so the test runs
+  // only if the check above did not warn.
+  if (converged and not warned)
+  {
+    // A dim region filling in during geometric decay can look supercritical if isolated.
+    // Compare the last three estimates of the remaining-error multiplier 1/(1-rho).
+    // A short history gives no evidence of steady decay. The global rates are
+    // retained only for this Execute and have no influence on iteration.
+    const double tolerance = 1.e-3 * (1.0 - convergence_rate);
+    const bool steady_decay = convergence_rate < 1.0 and
+                              std::abs(previous_rate - convergence_rate) <= tolerance and
+                              std::abs(earlier_rate - convergence_rate) <= tolerance;
+    ObserveKEigenvalue(/*nonlinear=*/false,
+                       acceleration_ ? nullptr : &phi_previous,
+                       steady_decay,
+                       flat_power_iteration);
+  }
 
   // The adjoint is solved by sweeping the forward directions; map it to the physical adjoint
   // after the final restart dump so that restart data holds the iterate.

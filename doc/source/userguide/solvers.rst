@@ -1095,13 +1095,14 @@ of the solve that computed it, or from a flat flux if the flux has no fission pr
 
 Do not use it, or a restart file from another problem, when a change of the cross sections or
 boundary conditions can move the fission to other energy groups or regions. The old solution can have
-almost no flux there, and the iteration can then stop at a smaller eigenvalue. Power iteration checks
-for this and warns, as described in :ref:`keigen-solution-checks`. The solve can still be reported as
-converged. The nonlinear solver does not check for it.
+almost no flux there, and the iteration can then stop at a smaller eigenvalue. Power iteration and
+the nonlinear solver test a converged solve for this and warn, as described in
+:ref:`keigen-solution-checks`. The solve can still be reported as converged.
 
 Do not continue from a solve that warned that ``k_eff`` may not be the largest eigenvalue either. Its
 flux can be close to a smaller eigenvalue, and the iteration can stay there for thousands of iterations.
-Start again with ``reset_phi0=True``.
+Check ``k_eff`` with a power iteration without acceleration from a flat flux. Use ``reset_phi0=True``
+and leave ``read_restart_path`` empty.
 
 .. _keigen-flux-normalization:
 
@@ -1131,8 +1132,8 @@ Checks of a k-Eigenvalue Solution
 ---------------------------------
 
 A solve that meets its convergence criteria is checked. A failed check reports
-the solve as not converged, except for the check of the largest eigenvalue,
-which warns:
+the solve as not converged, except for the two checks of the largest eigenvalue,
+which only warn:
 
 * **Fundamental mode.** The fundamental mode is the only one whose fission
   source has one sign everywhere. If more than 0.1% of the fission production
@@ -1163,8 +1164,7 @@ which warns:
   so no threshold separates both cases. When a solve is reported as not
   converged for this reason, decide which case applies. Refine the optically
   thick cells, or compare ``k_eff`` with an unaccelerated power iteration from
-  the flat start, which converges to the fundamental mode but may need many
-  more iterations.
+  the flat start. Closely spaced eigenvalues can require many more iterations.
 * **Largest eigenvalue.** An accelerated power iteration, and any power iteration
   that continues from an earlier flux or a restart, can converge to a mode that
   has no flux in the cells and energy groups of the fundamental mode. OpenSn
@@ -1193,6 +1193,47 @@ which warns:
   warning therefore does not show that ``k_eff`` is wrong. After it, compare
   ``k_eff`` with a power iteration without acceleration from a flat flux
   (``reset_phi0=True``) that reads no restart file.
+* **Projected neutron balance.** This check also looks for a smaller
+  eigenvalue, and it also only warns. It leaves ``IsConverged()``, the solution
+  and the restart file unchanged. It applies to every converged nonlinear solve
+  and power iteration, including a power iteration without acceleration from a
+  flat flux, which the previous check leaves out. Power iteration runs it only
+  if the previous check did not warn, so a solve prints at most one of the two
+  warnings.
+
+  OpenSn projects the neutron balance onto the computed flux. It keeps the
+  spatial distribution of each energy group and lets the groups change
+  amplitude independently. The warning means that this reduced problem suggests
+  a discrepancy of more than 0.1% in the largest multiplication factor. This
+  can happen even when the total neutron balance closes. For example, a tiny
+  group or a dim region of fuel can keep multiplying while the change in
+  ``k_eff`` is already small. No extra sweeps are performed. For a nonlinear
+  solve, OpenSn also checks whether groups with negligible or negative average
+  flux in a fuel cell could support a larger eigenvalue in an infinite medium
+  of that material. For a power iteration without acceleration that continued
+  from an earlier flux, OpenSn checks growing fuel regions and discounts growth
+  consistent with steady decay of the flux change.
+
+  For an independent comparison, omit acceleration, set ``reset_phi0=True``,
+  clear ``read_restart_path`` and allow the flux shape to converge. Keep
+  ``fission_source_tol`` enabled. Tighten the inner solves if needed. Compare
+  both ``k_eff`` and the distribution of fission.
+
+  That comparison can stop at a smaller eigenvalue itself if its power
+  iterations do not converge the scattering source. The mode of the largest
+  eigenvalue then grows so slowly that the tolerances are met first. This
+  happens when groups that scatter into each other are in different groupsets
+  and a power iteration does not converge the iteration between them, or when
+  the inner iterations stop early. A power iteration without acceleration from
+  a flat flux that gets the warning is such a solve. Solve the groups that
+  scatter into each other in one groupset, or converge the iterations between
+  the groupsets (``max_ags_iterations``, ``ags_tolerance``) and within them
+  (``l_max_its``, ``l_abs_tol``). See :doc:`iterative_best_practices`.
+
+  The 0.1% margin applies to a reduced problem. A weak fuel region may lose
+  neutrons to its surroundings, so an accurate result can still trigger the
+  warning. A quiet run can miss a spatial mode or a mode lost when more than
+  128 groups are combined into bins. See :ref:`theory_keigen_advisory`.
 * **Fixed point of the power iteration.** When an accelerated power iteration
   meets its criteria, one power iteration without acceleration must change
   ``k_eff``, the fission source and the production-normalized flux by at most
@@ -1225,7 +1266,7 @@ which warns:
   problem against an analytic, manufactured, or independently computed
   reference.
 
-A failed check warns. Except for the check of the largest eigenvalue, it also leaves
+A failed check warns. Except for the two checks of the largest eigenvalue, it also leaves
 :py:meth:`pyopensn.solver.PowerIterationKEigenSolver.IsConverged` (or
 :py:meth:`pyopensn.solver.NonLinearKEigenSolver.IsConverged`) False.
 
@@ -1298,8 +1339,17 @@ As with power iteration, the flux scale is arbitrary; see
 :ref:`keigen-flux-normalization`.
 
 Newton's method converges to an eigenpair near its starting flux, which need
-not be the fundamental mode. A converged solve is checked for a higher mode as
-described in :ref:`keigen-solution-checks`.
+not be the fundamental mode. Nothing in the method prefers the largest
+eigenvalue, so the nonlinear solver cannot guarantee it, whatever its
+tolerances. A converged solve is checked for a higher mode and for a smaller
+eigenvalue as described in :ref:`keigen-solution-checks`. The check for a
+smaller eigenvalue only warns. After that warning, compare with a power
+iteration without acceleration from a flat flux that reads no restart.
+
+The nonlinear tolerances bound the residual, not the error of the flux, so an
+energy group that loses few neutrons to absorption, leakage or scattering to
+other groups needs tighter ``nl_abs_tol`` and ``nl_rel_tol``, or its flux can
+be far from converged, and even negative, when the solve stops.
 
 .. _nlke-restart-options:
 

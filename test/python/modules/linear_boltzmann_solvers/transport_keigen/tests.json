@@ -2265,6 +2265,30 @@
     ]
   },
   {
+    "file": "keigen_warning.py",
+    "comment": "A dim region can sustain a larger mode even while k settles. Exercise continued PI, a change from water to MOX in continued Newton, and a power iteration from a flat flux whose groupsets lag a scattering cycle. Check the advice, discrete LD-S4 eigenvalues and independent convergence status. Each of these three solves warns exactly once. The converged fundamental solution of the short gap and the three power iterations from a flat flux that supply starting solutions do not warn",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {"type": "StrCompare", "key": "Gap4: The projected neutron balance", "count": 0},
+      {"type": "StrCompare", "key": "Gap100: The projected neutron balance", "count": 1},
+      {"type": "StrCompare", "key": "GrowingFuel: The projected neutron balance", "count": 1},
+      {"type": "StrCompare", "key": "LaggedScattering: The projected neutron balance", "count": 1},
+      {"type": "StrCompare", "key": "may not be the largest eigenvalue", "count": 3},
+      {"type": "StrCompare", "key": "unaccelerated power iteration from a flat flux"},
+      {"type": "StrCompare", "key": "l_abs_tol)."},
+      {"type": "KeyValuePair", "key": "LAGGED_SCATTERING_K_ERROR", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "LAGGED_SCATTERING_CONVERGED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "GROWING_FUEL_MODE_ERROR", "goldvalue": 0, "abs_tol": 5e-6},
+      {"type": "KeyValuePair", "key": "GROWING_FUEL_CONVERGED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "GAP_4_K", "goldvalue": 0.8795895542, "abs_tol": 1e-7},
+      {"type": "KeyValuePair", "key": "GAP_4_CONVERGED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "GAP_100_K", "goldvalue": 0.4848184338, "abs_tol": 1e-7},
+      {"type": "KeyValuePair", "key": "GAP_100_CONVERGED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "ErrorCode", "error_code": 0}
+    ]
+  },
+  {
     "file": "keigen_starting_flux.py",
     "comment": "Every k-eigenvalue solve starts from a flat flux by default, so repeated solves after a change of the cross sections find the analytic fundamental eigenvalue. reset_phi0=False and restarts continue from the given flux. A continued power iteration that stays at a smaller eigenvalue warns. The nonlinear solver is set up again after a change of the boundary conditions",
     "num_procs": 2,
@@ -2279,7 +2303,9 @@
       {"type": "KeyValuePair", "key": "REPEATED_SOLVE_REPEATS", "goldvalue": 1, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "RESET_PHI0_FALSE_CONTINUES", "goldvalue": 1, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "RESTART_K_ERROR", "goldvalue": 0, "abs_tol": 1e-09},
-      {"type": "KeyValuePair", "key": "RESTART_ONLY_FIRST_SOLVE", "goldvalue": 1, "abs_tol": 0}
+      {"type": "KeyValuePair", "key": "RESTART_ONLY_FIRST_SOLVE", "goldvalue": 1, "abs_tol": 0},
+      {"type": "StrCompare", "key": "ResolvedGroup: The projected neutron balance"},
+      {"type": "KeyValuePair", "key": "RESOLVED_GROUP_MODE_ERROR", "goldvalue": 0, "abs_tol": 1e-08}
     ]
   },
   {

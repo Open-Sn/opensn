@@ -792,7 +792,8 @@ cell and group whose scalar flux at some node is at most :math:`10^{-6}` of the 
 over the problem, summed over groups. A larger :math:`U` never accepts a higher mode, but the check
 can then fail for a fundamental mode. The proof holds for an exact solution. A converged solution has a small
 error, and a part of the fundamental mode that is larger than the cutoff and still grows is part of
-that error. The convergence tests of the power iteration must detect it.
+that error. The convergence tests of the power iteration can miss it.
+See :ref:`theory_keigen_advisory` for the additional warning after convergence.
 
 The proof assumes a nonnegative discrete :math:`M_k`. Anisotropic scattering and discontinuous
 elements in optically thick cells do not guarantee this. The check is then not a proof, and a higher
@@ -804,6 +805,149 @@ is reported as converged.
 A failed check does not prove a larger eigenvalue. The test neglects leakage out of :math:`U`, so
 :math:`U` can fail it and still sustain less than :math:`k`. OpenSn therefore warns when the check
 fails and does not change the status of the solve.
+
+.. _theory_keigen_advisory:
+
+Projected neutron balance
+-------------------------
+
+The projected neutron balance check in :ref:`keigen-solution-checks` asks
+whether the reported :math:`k` is consistent with the largest multiplication
+factor of a smaller problem. It runs for every converged nonlinear solve and
+power iteration. Power iteration runs it only if the check above did not warn.
+That check does not run for a power iteration without acceleration from a flat
+flux, so this one is its only test for a smaller eigenvalue. Such an iteration
+amplifies the mode of the largest eigenvalue by :math:`k_1/k` per iteration if
+each iteration solves the scattering exactly. If an iteration only makes a
+limited number of passes through the groupsets or of inner iterations, the
+scattering source lags, and a mode sustained by groups that scatter into each
+other and lose few neutrons grows by a factor close to one instead. The
+convergence tests can then pass at a smaller eigenvalue.
+Keep the returned spatial distribution within each energy group
+and allow the groups to change amplitude independently. This is important
+when a tiny component nearly balances scattering. Even a large error in its
+multiplication can make a negligible contribution to the global residual.
+
+Let :math:`p_{cj}=\int_c\phi_j\,dV` for cell :math:`c` and group :math:`j`.
+Let :math:`J_j` sum the outgoing partial currents integrated
+over nonreflecting exterior faces in group :math:`j`. The projected loss and
+production rates are
+
+.. math::
+
+   A_{ij} &= \delta_{ij} J_j +
+      \sum_c (\delta_{ij}\Sigma_{t,cj} - S_{c,ij})\,p_{cj}, \\
+   B_{ij} &= \sum_c F_{c,ij}\,p_{cj}.
+
+:math:`S` is the zeroth scattering moment, :math:`F` the production matrix
+including delayed production once when enabled. Both use the orientation of
+the solve, with destination rows and incident columns. The cross sections
+have units of inverse length. Each entry is a rate in the normalization of
+the iterate. Preserve the signs of the cell integrals and currents so that a
+negative tail in an absorber contributes the correct loss. After summation,
+reverse both columns of a group with negative integrated flux, one in each
+table. This orients the projection along a positive total flux for that
+group. A group that holds only round-off flux can have rates of either sign,
+and they carry no evidence. If a column has a rate of the wrong sign and all
+of its rates are at most :math:`10^{-6}` of the total production, with losses
+multiplied by :math:`k`, set both of its columns to zero. A remaining negative
+entry of the production table makes the whole-domain test inconclusive.
+Interior currents cancel upon integration.
+Reflection has no net leakage. The eigenproblem has no external source.
+
+For a positive exact solution with nonnegative outgoing currents,
+:math:`A\mathbf{1}=B\mathbf{1}/k`. Suppose that :math:`A` is a nonsingular
+M-matrix (nonpositive off-diagonals and nonnegative inverse) and
+:math:`B\ge0`. Then the spectral radius of :math:`A^{-1}B` is :math:`k`,
+since its row sums are :math:`k`. More generally, for a trial value
+:math:`q>0`, :math:`A-B/q` is a nonsingular M-matrix precisely when
+:math:`q>\rho(A^{-1}B)`. Indeed a positive vector that the difference maps
+to a strictly positive vector gives a strict upper bound by multiplication
+with :math:`A^{-1}`. Conversely, above the spectral radius the geometric
+series for :math:`(I-A^{-1}B/q)^{-1}` has nonnegative terms.
+
+OpenSn tests at :math:`q=k/(1\mp 0.001)`. It warns if the projected problem
+is supercritical at the upper value or subcritical at the lower one. This
+uses the same fractional margin as the unresolved-flux check. Consider a
+homogeneous reflecting problem with positive integrated flux in every
+group. Before group coarsening, the projection multiplies each column of
+both infinite-medium matrices by the same group-dependent factor. This
+invertible change of variables preserves the eigenvalues, even for almost
+disconnected scattering cycles. Combining groups can lose this property.
+In a finite system the projection retains measured leakage and the spatial
+weighting of each material.
+
+The implementation tests the signs of the pivots without computing any
+eigenvalue. A positive pivot preserves nonpositive off-diagonals in the
+Schur complement. All pivots are positive exactly for a nonsingular M-matrix.
+Columns are normalized by their largest magnitude. A zero column contributes
+no information and is replaced by its unit column. A nonfinite entry,
+positive off-diagonal or marginal pivot makes that test inconclusive. For
+:math:`n` projected groups the pivot tolerance is :math:`64 n\epsilon`
+with double precision machine epsilon. Before scaling, the full-domain
+tests also allow this fraction of each loss entry for round-off. This is a
+numerical safeguard, not a condition number estimate.
+
+A nonlinear solve may leave whole groups without a measurable shape.
+For each fissile cell, form the set of groups whose signed cell-average
+flux is at most :math:`10^{-6}` times the domain average of the sum of
+absolute nodal scalar fluxes, integrated with the same volume weights.
+For this set, test the upper trial value again with unit flux in each
+selected group, retaining only the corresponding rows and columns of
+:math:`D-S-F/q`, where :math:`D` is diagonal with the total cross sections.
+Require positive production within the set. This is a local infinite-medium
+test. A common volume factor cancels. Combining materials can hide a
+multiplying region behind greater losses elsewhere, so each material and
+group subset is tested separately. Consecutive cells with the same material
+and subset share the calculation. The test neglects leakage, so it may
+warn about a small or remote fuel region that cannot sustain the mode
+in the actual geometry. A mode that requires coupling between different
+materials can escape it.
+
+A plain continued power iteration also supplies its preceding flux. A
+spatially localized mode can grow while leaving the whole-domain balance
+nearly unchanged. Repeat the upper test on fissile cells where the integral
+of scalar flux summed over groups was positive and increased by a factor
+greater than :math:`1/(1-0.001)`. Require more than :math:`10^{-6}` of
+the domain's projected production in those cells. The cutoff suppresses
+noise in dim tails. A weak region can also fill in as the iterate approaches
+the dominant mode at a steady rate. Use only the whole-domain projection
+when steady decay is observed and the growing region accounts for almost
+all positive change in fuel. For this comparison sum the positive changes
+of the cell integrals defined above over fissile cells. The sum outside
+the region must be at most 0.001 times the sum inside. This guards against
+assigning the decay of a different part of the solution to this region.
+
+Specifically, let :math:`\rho` be the last measured convergence
+rate of the normalized flux. Require :math:`\rho<1` and each of the preceding
+two measured rates to differ from it by at most
+:math:`0.001(1-\rho)` to infer steady decay. This tests the stability of
+the factor used in the remaining-error estimate. A shorter history gives
+no such evidence. These two scalars belong to the current execution only.
+
+The restricted balance omits exchange across the cut.
+A growing region can be fed by other regions or lose neutrons to them,
+so this projection can warn even at an accurate :math:`k`. Conversely, steady
+decay of the global change can conceal growth in a small region. An accelerated
+step and a Newton step have different update maps and do not supply this
+plain power comparison.
+
+Only owned cells enter the sums. Above 128 groups, first reduce the row sums
+and separate groups with a surplus at the upper trial value from the rest.
+Distribute up to 128 bins proportionally between the two sets, preserving
+group order within each. Sum both rows and columns in each bin. This limits
+storage to three tables of at most 128 squared doubles and vectors linear
+in the number of groups. One reduction to rank zero supplies the projected
+rates and, for a nonlinear solve, the local test flags. Nonlinear solves
+also reduce two scalars to obtain the flux cutoff. The check requires
+no extra transport application or mesh-sized history.
+
+Projection is a diagnostic. It can miss a mode with a different spatial
+shape or one hidden by group coarsening. An absent group supplies no
+measured shape. For power iteration the existing unresolved-flux check
+remains important there.
+Signed discretizations, inexact boundary currents and
+near-singular matrices also limit the interpretation of these tests.
 
 Acceleration of Power Iterations
 --------------------------------
