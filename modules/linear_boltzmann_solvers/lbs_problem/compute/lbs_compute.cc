@@ -12,7 +12,6 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
-#include <map>
 #include <set>
 #include <unordered_map>
 #include <utility>
@@ -285,45 +284,41 @@ CheckLargestKEigenvalue(const LBSProblem& lbs_problem,
       unresolved_parts.emplace(&transport_view.GetXS(), std::move(groups));
   }
 
-  // Entry (gp, g) of a material is the number of neutrons that a collision in group gp emits into
-  // group g, with the fission neutrons divided by (1 - margin) k_eff. The adjoint problem has the
-  // same eigenvalues, so the forward data serve both modes.
+  // A collision in group gp of a material emits neutrons into group g by scattering and by fission,
+  // with the fission neutrons divided by (1 - margin) k_eff. The adjoint problem has the same
+  // eigenvalues, so the forward data serve both modes. The emissions are read from the cross
+  // sections each time. A table of them would take the square of the number of groups for each
+  // material. ForEachEmission calls visit(gp, g, neutrons, fission) for the scattering and for the
+  // fission from gp into g, for each pair of unresolved groups of a part. The neutrons are per
+  // unit flux, not yet divided by the total cross section of gp.
   const bool delayed_production = UseDelayedNeutronProduction(lbs_problem);
-  struct Emission
+  const double fission_scale = 1.0 / ((1.0 - margin) * k_eff);
+  std::vector<char> in_part(num_groups, 0);
+  const auto ForEachEmission =
+    [&](const MultiGroupXS& xs, const std::vector<unsigned int>& groups, const auto& visit)
   {
-    std::vector<double> neutrons;
-    std::vector<bool> has_fission;
-  };
-  std::map<const MultiGroupXS*, Emission> emissions;
-  for (const auto& part : unresolved_parts)
-  {
-    const auto& xs = *part.first;
-    auto& emission = emissions[&xs];
-    if (not emission.neutrons.empty())
-      continue;
-    emission.neutrons.assign(static_cast<std::size_t>(num_groups) * num_groups, 0.0);
-    emission.has_fission.assign(emission.neutrons.size(), false);
-    for (unsigned int g = 0; g < num_groups; ++g)
+    for (const auto g : groups)
+      in_part[g] = 1;
+    const auto& transfer = xs.GetTransferMatrices(false);
+    for (const auto g : groups)
     {
+      if (not transfer.empty())
+        for (const auto& [_, gp, value] : transfer.front().Row(g))
+          if (gp < num_groups and in_part[gp] != 0 and value != 0.0)
+            visit(static_cast<unsigned int>(gp), g, value, false);
       if (xs.IsFissionable())
-        for (unsigned int gp = 0; gp < num_groups; ++gp)
+        for (const auto gp : groups)
         {
           double production = xs.GetProductionMatrix(false)[g][gp];
           if (delayed_production)
             production += ComputeDelayedFissionProduction(xs, g, gp);
-          emission.neutrons[gp * num_groups + g] += production / ((1.0 - margin) * k_eff);
-          emission.has_fission[gp * num_groups + g] = production != 0.0;
+          if (production != 0.0)
+            visit(gp, g, fission_scale * production, true);
         }
-      if (not xs.GetTransferMatrices(false).empty())
-        for (const auto& [_, gp, value] : xs.GetTransferMatrices(false).front().Row(g))
-          if (gp < num_groups)
-            emission.neutrons[gp * num_groups + g] += value;
     }
-    for (unsigned int gp = 0; gp < num_groups; ++gp)
-      for (unsigned int g = 0; g < num_groups; ++g)
-        if (emission.neutrons[gp * num_groups + g] != 0.0)
-          emission.neutrons[gp * num_groups + g] /= xs.GetSigmaTotal()[gp];
-  }
+    for (const auto g : groups)
+      in_part[g] = 0;
+  };
 
   // Only groups that fission neutrons can reach and from which they can cause fission again can
   // belong to a chain reaction. The others, such as groups that only scatter, sustain nothing. Both
@@ -335,20 +330,15 @@ CheckLargestKEigenvalue(const LBSProblem& lbs_problem,
     std::vector<int> local_reached(reached);
     local_reached.back() = negative_flux ? 1 : 0;
     for (const auto& [xs, groups] : unresolved_parts)
-    {
-      const auto& emission = emissions.at(xs);
-      for (const auto gp : groups)
-        for (const auto g : groups)
-        {
-          if (emission.neutrons[gp * num_groups + g] == 0.0)
-            continue;
-          const bool fission = emission.has_fission[gp * num_groups + g];
-          if (fission or reached[gp] != 0)
-            local_reached[g] = 1;
-          if (fission or reached[num_groups + g] != 0)
-            local_reached[num_groups + gp] = 1;
-        }
-    }
+      ForEachEmission(*xs,
+                      groups,
+                      [&](const unsigned int gp, const unsigned int g, double, const bool fission)
+                      {
+                        if (fission or reached[gp] != 0)
+                          local_reached[g] = 1;
+                        if (fission or reached[num_groups + g] != 0)
+                          local_reached[num_groups + gp] = 1;
+                      });
     mpi_comm.all_reduce(local_reached, reached, mpi::op::max<int>());
     const auto new_size = static_cast<std::size_t>(std::count(reached.begin(), reached.end(), 1));
     if (new_size == size)
@@ -364,21 +354,25 @@ CheckLargestKEigenvalue(const LBSProblem& lbs_problem,
   std::vector<double> importance(num_groups, 1.0);
   std::vector<double> local_emitted(num_groups);
   std::vector<double> emitted(num_groups);
+  std::vector<double> part_emitted(num_groups, 0.0);
   for (int iteration = 0; iteration < max_iterations; ++iteration)
   {
     std::fill(local_emitted.begin(), local_emitted.end(), 0.0);
     for (const auto& [xs, groups] : unresolved_parts)
     {
-      const auto& emission = emissions.at(xs);
+      ForEachEmission(*xs,
+                      groups,
+                      [&](const unsigned int gp, const unsigned int g, const double neutrons, bool)
+                      {
+                        if (in_chain(gp) and in_chain(g))
+                          part_emitted[gp] += neutrons * importance[g];
+                      });
       for (const auto gp : groups)
       {
-        if (not in_chain(gp))
-          continue;
-        double sum = 0.0;
-        for (const auto g : groups)
-          if (in_chain(g))
-            sum += emission.neutrons[gp * num_groups + g] * importance[g];
-        local_emitted[gp] = std::max(local_emitted[gp], sum);
+        if (part_emitted[gp] != 0.0)
+          local_emitted[gp] =
+            std::max(local_emitted[gp], part_emitted[gp] / xs->GetSigmaTotal()[gp]);
+        part_emitted[gp] = 0.0;
       }
     }
     mpi_comm.all_reduce(

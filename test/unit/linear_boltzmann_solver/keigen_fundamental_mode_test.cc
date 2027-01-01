@@ -26,6 +26,7 @@
 #include <limits>
 #include <memory>
 #include <optional>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -577,4 +578,50 @@ TEST(KEigenFundamentalModeTest, PowerIterationHelperStartsFromOne)
   EXPECT_NEAR(Run(0.0, 0.25), k_eff, 1.0e-8);
   for (const double invalid : {0.0, -1.0, nan, infinity})
     EXPECT_THROW(Run(1.0, invalid), std::invalid_argument) << invalid;
+}
+
+// Every group scatters into the next one, and the last group fissions into the first, so a chain
+// of fissions passes through all 40 groups and no group sustains one on its own. A fission neutron
+// reaches the last group with probability 0.95^39 and produces 2 neutrons there, so the chain
+// sustains k = 2 * 0.95^39 = 0.2706 without leakage. The check must follow the chain through every
+// group to find this, from the scattering and fission data of the material.
+TEST(KEigenFundamentalModeTest, LargestEigenvalueCheckFollowsLongChains)
+{
+  constexpr unsigned int num_groups = 40;
+  constexpr double scattering = 0.95;
+  constexpr double production = 2.0;
+  std::ostringstream blocks;
+  blocks << "SIGMA_T_BEGIN\n";
+  for (unsigned int g = 0; g < num_groups; ++g)
+    blocks << g << " 1.0\n";
+  blocks << "SIGMA_T_END\nSIGMA_F_BEGIN\n";
+  for (unsigned int g = 0; g < num_groups; ++g)
+    blocks << g << (g + 1 == num_groups ? " 0.8\n" : " 0.0\n");
+  blocks << "SIGMA_F_END\nPRODUCTION_MATRIX_BEGIN\nGPRIME_G_VAL 0 " << num_groups - 1 << " "
+         << production << "\nPRODUCTION_MATRIX_END\nTRANSFER_MOMENTS_BEGIN\n";
+  for (unsigned int g = 0; g + 1 < num_groups; ++g)
+    blocks << "M_GFROM_GTO_VAL 0 " << g << " " << g + 1 << " " << scattering << "\n";
+  blocks << "TRANSFER_MOMENTS_END\n";
+  const auto fuel = MakeXS(blocks.str(), num_groups);
+
+  auto problem = MakeTwoSlabProblem(fuel, fuel, static_cast<int>(num_groups));
+  auto& phi = problem->GetPhiNewLocal();
+  SetPhi(*problem, phi, [](const double z) { return z < kLeftFuelEnd ? 1.0 : 0.0; });
+  const auto Check = [&](const double k_eff)
+  { return CheckLargestKEigenvalue(*problem, phi.ConstBlocks(), k_eff); };
+  const double chain_k = production * std::pow(scattering, num_groups - 1);
+  EXPECT_EQ(Check(1.01 * chain_k), LargestKEigenvalueCheck::PASSED);
+  EXPECT_EQ(Check(0.99 * chain_k), LargestKEigenvalueCheck::FAILED);
+
+  // Without the scattering from group 19 into group 20 the chain is broken, and no k_eff fails.
+  std::string broken = blocks.str();
+  const std::string link = "M_GFROM_GTO_VAL 0 19 20 0.95\n";
+  ASSERT_NE(broken.find(link), std::string::npos);
+  broken.erase(broken.find(link), link.size());
+  const auto broken_fuel = MakeXS(broken, num_groups);
+  auto broken_problem = MakeTwoSlabProblem(broken_fuel, broken_fuel, static_cast<int>(num_groups));
+  auto& broken_phi = broken_problem->GetPhiNewLocal();
+  SetPhi(*broken_problem, broken_phi, [](const double z) { return z < kLeftFuelEnd ? 1.0 : 0.0; });
+  EXPECT_EQ(CheckLargestKEigenvalue(*broken_problem, broken_phi.ConstBlocks(), 1.0e-3 * chain_k),
+            LargestKEigenvalueCheck::PASSED);
 }
