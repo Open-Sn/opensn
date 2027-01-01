@@ -367,7 +367,8 @@ M-matrix property, and AMG then reports convergence for a wrong solution.
 A coarse solve is accepted when its normwise backward error,
 :math:`\|b - Ax\|_2 / (\|A\|_F\,\|x\|_2 + \|b\|_2)`, is within the relative tolerance of the
 linear solver: the solution is then the exact solution of a system within that relative
-tolerance of the coarse one. A solve is also accepted when the norm of its true residual,
+tolerance of the coarse one. The norm :math:`\|A\|_F` counts only the rows of the active groups,
+those that a fission chain can supply. A solve is also accepted when the norm of its true residual,
 :math:`\|b - Ax\|_2`, is within the absolute tolerance of the linear solver, as in PETSc's own
 test. The default absolute tolerance, :math:`10^{-200}`, leaves only the backward-error test. A
 larger one set with ``petsc_options``, for example ``-ksp_atol 1e-8``, accepts a solve

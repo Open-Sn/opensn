@@ -2240,6 +2240,18 @@
     ]
   },
   {
+    "file": "cmfd_coarse_solve_length_unit.py",
+    "comment": "The acceptance test of the CMFD coarse linear solves does not depend on the unit of length: with an inactive group and a coarse solver limited to two GMRES iterations, every correction is skipped both in cm and in a unit of 1e-6 cm, in which the identity rows of the inactive group would dominate the norm of the whole operator, and the eigenvalues after four power iterations agree to round-off",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "CMFD_LENGTH_UNIT_REFERENCE_SKIPPED", "goldvalue": 4, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CMFD_LENGTH_UNIT_SCALED_SKIPPED", "goldvalue": 4, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CMFD_LENGTH_UNIT_APPLIED", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CMFD_LENGTH_UNIT_K_DIFFERENCE", "goldvalue": 0, "abs_tol": 1e-10}
+    ]
+  },
+  {
     "file": "keigen_starting_flux.py",
     "comment": "Every k-eigenvalue solve starts from a flat flux by default, so repeated solves after a change of the cross sections find the analytic fundamental eigenvalue. reset_phi0=False and restarts continue from the given flux. A continued power iteration that stays at a smaller eigenvalue warns",
     "num_procs": 2,

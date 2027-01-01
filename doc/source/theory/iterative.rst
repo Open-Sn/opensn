@@ -1595,7 +1595,10 @@ exact solution of a nearby system: its normwise backward error
 :math:`\|r\|_2/(\|A\|_F\,\|x\|_2 + \|b\|_2)`, the smallest relative perturbation of the operator
 and right-hand side that :math:`x` solves exactly :cite:t:`rigal1967compatibility`
 (:cite:t:`higham2002accuracy`, theorem 7.1), must be within the relative tolerance of the linear
-solver. A solve whose true residual norm :math:`\|r\|_2` is within the absolute tolerance of the
+solver. The Frobenius norm :math:`\|A\|_F` is that of the rows of the active groups. The identity
+rows of the inactive groups are not part of the system that is solved, and they would dominate the
+norm of an operator with small coefficients. The residual :math:`r` covers every row. A solve whose
+true residual norm :math:`\|r\|_2` is within the absolute tolerance of the
 linear solver is also accepted. By default that tolerance is :math:`10^{-200}`, so only the
 backward-error test applies unless a larger one is set. If
 :math:`\|A\|_F\,\|x\|_2 + \|b\|_2` is zero, the backward error is undefined and the solve is not

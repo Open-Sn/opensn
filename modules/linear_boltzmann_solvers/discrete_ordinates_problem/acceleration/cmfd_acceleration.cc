@@ -2508,7 +2508,8 @@ CMFDAcceleration::SolveCoarseSystem(const double k_eff,
   // is close to the eigenvalue: the solution then grows like |b| / margin, and a relative residual
   // |r| / |b| of a backward stable solve grows with it, but the backward error does not, and the
   // solution direction, which is all the eigensolve uses, is accurate (Peters and Wilkinson, SIAM
-  // Review 21, 1979). The same test serves both operators.
+  // Review 21, 1979). The same test serves both operators. The Frobenius norm counts only the rows
+  // of the active groups (see LinearSolveAccepted).
   Mat ksp_operator = nullptr;
   OpenSnPETScCall(KSPGetOperators(ksp_, &ksp_operator, nullptr));
   last_ksp_converged_ = LinearSolveAccepted(ksp_operator, rhs_, x);
@@ -2536,17 +2537,42 @@ CMFDAcceleration::LinearSolveAccepted(Mat op, Vec b, Vec x) const
   PetscReal residual_norm = 0.0;
   PetscReal rhs_norm = 0.0;
   PetscReal solution_norm = 0.0;
-  PetscReal operator_norm = 0.0;
   OpenSnPETScCall(VecNorm(residual, NORM_2, &residual_norm));
   OpenSnPETScCall(VecNorm(b, NORM_2, &rhs_norm));
   OpenSnPETScCall(VecNorm(x, NORM_2, &solution_norm));
-  OpenSnPETScCall(MatNorm(op, NORM_FROBENIUS, &operator_norm));
   OpenSnPETScCall(VecDestroy(&residual));
+  // The operator norm is that of the rows of the active groups, which are the system that is
+  // solved. The identity rows of the inactive groups would dominate the norm of an operator with
+  // small coefficients and loosen the test. The residual covers every row, so a flux that is not
+  // zero in an inactive group still fails.
+  // A rank owns a contiguous range of rows, which need not be those of its coarse cells. MapDOF
+  // numbers the groups of a coarse cell consecutively, so the group of a row is its remainder.
+  PetscInt row_begin = 0;
+  PetscInt row_end = 0;
+  OpenSnPETScCall(MatGetOwnershipRange(op, &row_begin, &row_end));
+  double local_sum_of_squares = 0.0;
+  for (PetscInt row = row_begin; row < row_end; ++row)
+  {
+    if (not active_groups_[static_cast<std::size_t>(row) % num_coarse_groups_])
+      continue;
+    PetscInt num_columns = 0;
+    const PetscScalar* values = nullptr;
+    OpenSnPETScCall(MatGetRow(op, row, &num_columns, nullptr, &values));
+    for (PetscInt j = 0; j < num_columns; ++j)
+    {
+      const auto value = static_cast<double>(PetscRealPart(values[j]));
+      local_sum_of_squares += value * value;
+    }
+    OpenSnPETScCall(MatRestoreRow(op, row, &num_columns, nullptr, &values));
+  }
+  double sum_of_squares = 0.0;
+  opensn::mpi_comm.all_reduce(local_sum_of_squares, sum_of_squares, mpi::op::sum<double>());
+  const double operator_norm = std::sqrt(sum_of_squares);
   // The backward error is the residual divided by this scale. A zero scale leaves it undefined, so
   // the solve is not accepted. That happens for a zero right side and solution, and for values so
   // small that their squares underflow.
-  const double scale = static_cast<double>(operator_norm) * static_cast<double>(solution_norm) +
-                       static_cast<double>(rhs_norm);
+  const double scale =
+    operator_norm * static_cast<double>(solution_norm) + static_cast<double>(rhs_norm);
   return std::isfinite(scale) and scale > 0.0 and
          (static_cast<double>(residual_norm) <= linear_rel_tol_ * scale or
           static_cast<double>(residual_norm) <= linear_abs_tol_);
