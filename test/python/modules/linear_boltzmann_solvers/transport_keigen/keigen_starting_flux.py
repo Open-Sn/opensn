@@ -24,7 +24,9 @@ the solve, which met its tolerances.
 Moved fission: Only group 0 fissions at first, and only group 1 afterwards.
 
 Changed boundaries: The slab first has vacuum boundaries, then reflecting ones and then vacuum
-again. The reflected slab has k = 0.9, and the two vacuum solves have the same k.
+again. Reflecting boundaries add lagged angular fluxes to the unknowns of the nonlinear solver, so
+the size of its system changes. The reflected slab has k = 0.9, and the two vacuum solves have the
+same k.
 
 Repeated solve: Two coupled groups. A second Execute() repeats the first one, so it needs the same
 number of iterations. With reset_phi0=False it needs only a few.
@@ -149,7 +151,7 @@ errors = [abs(solve_twice(group_0, methods[0], group_1, *methods[1:]) - .9)
 Log(f"MOVED_FISSION_K_ERROR {max(errors)}")
 
 errors = []
-for method in ("power", "cmfd"):
+for method in ("nonlinear", "power", "cmfd"):
     problem = make_problem(dominant, reflecting=False)
     solver = make_solver(problem, method)
     k_values = [execute(solver)]

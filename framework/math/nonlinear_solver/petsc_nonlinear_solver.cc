@@ -20,7 +20,6 @@ PETScNonLinearSolver::PETScNonLinearSolver(std::shared_ptr<NonLinearSolverContex
     num_local_dofs_(0),
     num_global_dofs_(0),
     options_(params),
-    system_set_(false),
     converged_(false)
 {
 }
@@ -105,8 +104,9 @@ PETScNonLinearSolver::PostSetupCallback()
 void
 PETScNonLinearSolver::Setup()
 {
-  if (IsSystemSet())
-    return;
+  // The size of the system can change between solves, for example when a change of the boundary
+  // conditions adds lagged angular fluxes, so nothing is reused.
+  DestroySystem();
 
   try
   {
@@ -152,8 +152,6 @@ PETScNonLinearSolver::Setup()
     DestroySystem();
     throw;
   }
-
-  system_set_ = true;
 }
 
 void

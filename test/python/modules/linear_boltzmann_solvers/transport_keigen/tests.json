@@ -2266,7 +2266,7 @@
   },
   {
     "file": "keigen_starting_flux.py",
-    "comment": "Every k-eigenvalue solve starts from a flat flux by default, so repeated solves after a change of the cross sections find the analytic fundamental eigenvalue. reset_phi0=False and restarts continue from the given flux. A continued power iteration that stays at a smaller eigenvalue warns",
+    "comment": "Every k-eigenvalue solve starts from a flat flux by default, so repeated solves after a change of the cross sections find the analytic fundamental eigenvalue. reset_phi0=False and restarts continue from the given flux. A continued power iteration that stays at a smaller eigenvalue warns. The nonlinear solver is set up again after a change of the boundary conditions",
     "num_procs": 2,
     "weight_class": "short",
     "checks": [

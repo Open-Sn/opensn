@@ -30,14 +30,13 @@ public:
 
   bool IsConverged() const { return converged_; }
 
-  /// Set up the nonlinear solver. If this throws, the solver holds no PETSc objects and can be set
-  /// up again.
+  /// Creates the solver and its vectors for the current size of the system. Call before each solve.
+  /// If this throws, the solver holds no PETSc objects and can be set up again.
   void Setup() override;
 
   void Solve() override;
 
 protected:
-  bool IsSystemSet() const { return system_set_; }
   virtual void PreSetupCallback();
   virtual void SetOptions();
   virtual void SetSolverContext();
@@ -68,7 +67,6 @@ private:
   /// Destroys the SNES, the operator, and the solution and residual vectors.
   void DestroySystem();
 
-  bool system_set_;
   bool converged_;
 };
 
