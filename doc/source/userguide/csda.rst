@@ -128,15 +128,6 @@ iterations in either order. Keep ``max_ags_iterations`` above 1. The solve
 reports convergence of this iteration, so a solve that stops at the limit is
 not converged.
 
-The problem-wide charged ranges split where the species of a group changes,
-and the annihilation setup finds the positron and photon groups by species.
-Both read the problem's species map, fixed when the problem is initialized
-(see :doc:`solvers`), not each material's own particle types. The per-material
-CSDA ranges and cutoffs and the configuration checks still read each
-material's own particle types, which must agree with the map on the charged
-groups. Materials that disagree on a group's species are reported by the
-configuration check.
-
 Restart data of a CSDA problem also hold the energy slope of the CSDA flux and
 the annihilation source, which only a sweep computes and the flux moments do not
 determine. A problem that reads them, also on another partition, has the CSDA
@@ -319,19 +310,8 @@ scalar flux.
 This field includes the raw ``charge_deposition`` response plus the CSDA
 terminal charge-deposition correction. Electron terminal contributions are
 positive and positron terminal contributions are negative, according to the
-explicit ``particle_order`` metadata. If the materials change after the
-problem is initialized, for example by an in-place reload of their cross
-sections, creating this field function (or the two below) resolves the species
-again and raises an error, on every rank, when the resolved map differs from
-the one the problem fixed, or when the materials no longer resolve to a map; in
-the second case the error reports the problem found in the materials.
-Re-initialize the problem, for example by setting its cross-section map again.
-A reload that leaves the resolved map unchanged passes this check, unless it
-leaves a material without particle types with fission data outside the neutron
-groups or a zeroth-moment transfer between groups of different species. The
-check covers only the species: after a reload that changes the energy bounds or
-the stopping power ranges, create a new problem. Creating or updating a
-charge-deposition field function is collective: call it on every rank.
+explicit ``particle_order`` metadata. See :ref:`reloading-cross-sections` before
+you reload the cross sections of a problem.
 
 ``csda_charge_deposition_term``
 -------------------------------
@@ -345,6 +325,8 @@ positron-negative convention.
 
 This field contains only the terminal CSDA charge-deposition correction as a
 piecewise cell-average field, with the same species-dependent sign convention.
+
+.. _csda-balance-table:
 
 Balance Table Entries
 =====================
@@ -391,92 +373,53 @@ means the opposite. If the gain (the denominator) is zero, the balance is zero
 when the residual is also zero and signed infinity otherwise. Rates are summed
 across all MPI ranks before normalizing.
 
-Typed problems
---------------
+Balance of each particle type
+-----------------------------
 
-When the groups of a CSDA problem have particle types (see
-:doc:`materials_xs`), :py:meth:`ComputeBalanceTable` also returns the
-``species`` dictionary described in :doc:`solvers`, with one table for each
-species, for example ``electron`` and ``photon``. A species table holds the
-standard rates, ``cross_species_transfer_rate``, and the CSDA entries below,
-each summed over the species' own groups. Like the total, it omits ``balance``
-and reports ``csda_particle_balance`` instead.
+The ``species`` entry (see :ref:`balance-reporting`) has one table for each
+particle type, for example ``electron`` and ``photon``. It has the rates
+described there, without ``balance``, and these CSDA entries for the groups of
+that type:
 
-* ``csda_particle_deposition_rate``: the deposition of the species' own
-  charged-particle blocks.
-* ``csda_energy_production_rate``, ``csda_energy_inflow_rate``,
-  ``csda_energy_outflow_rate``, and ``csda_energy_continuous_loss_rate``: the
-  entries of the total restricted to the species' groups.
-* ``csda_energy_collision_loss_rate``: the collision energy loss with the
-  transfers into the species' own groups only.
-* ``csda_energy_cross_species_transfer_rate``: the P0 transfers from groups of
-  other species into the groups of the species, each weighted by the midpoint
-  energy :math:`E_h` of the receiving group :math:`h`, plus the energy of the
-  annihilation photons on a species that receives them (next entries but one).
-  The P0 part is
-
-  .. math::
-
-     X^{E}_s = \sum_{\text{cells}}\;\sum_{h\in s}\;\sum_{g\notin s}
-     E_h\,S_{0}[h\leftarrow g]\,\phi_{0,g}\,V.
-
-  The collision-loss coefficients count a transfer into a group of another
-  species as energy lost at the receiving group's midpoint energy. In the
-  species tables that energy leaves the sending species and is a gain of the
-  receiving one, as in the particle balance.
-* ``csda_energy_annihilation_photon_rate``: present when the problem has a
-  CSDA annihilation coupling into a group of the species, the photons; its
-  value is 0.0 when nothing is emitted. The energy of the annihilation
-  photons, weighted by the midpoint energy of the photon group that contains
-  0.511 MeV. The species' ``csda_energy_cross_species_transfer_rate`` includes
-  it. The total counts this energy once, in ``csda_energy_production_rate``,
-  and not in its transfer.
-* ``annihilation_photon_rate``: present under the same condition; the number of
-  annihilation photons. The species' ``cross_species_transfer_rate`` includes
-  it, and the total counts it once, in ``production_rate``. The positrons that
-  emit them are already deposited at the cutoff.
-* ``csda_particle_balance``: the relative balance of the total with the
-  species' cross-species transfer as a gain in the residual and its magnitude
-  in the denominator,
+* ``csda_particle_deposition_rate``, ``csda_energy_inflow_rate``, and
+  ``csda_energy_outflow_rate``: as in the total.
+* ``csda_energy_production_rate``: as in the total, but without the
+  annihilation photons.
+* ``csda_energy_cross_species_transfer_rate``: the energy gained by transfers
+  from other particle types, at the midpoint energy of the receiving group.
+* ``annihilation_photon_rate`` and ``csda_energy_annihilation_photon_rate``: the
+  annihilation photons and their energy, in the ``photon`` table of a problem
+  that models them. They are part of ``cross_species_transfer_rate`` and
+  ``csda_energy_cross_species_transfer_rate``. In the total they are part of
+  ``production_rate`` and ``csda_energy_production_rate``.
+* ``csda_energy_collision_loss_rate``: the energy lost in collisions, which
+  includes the energy transferred to other particle types.
+* ``csda_energy_continuous_loss_rate``: the continuous slowing-down loss,
+  including the energy left at the cutoff.
+* ``csda_particle_balance``:
 
   .. code-block:: text
 
      (production_rate + inflow_rate + cross_species_transfer_rate
-      - absorption_rate - outflow_rate - csda_particle_deposition_rate
-      - inactive_transfer_rate)
+      - absorption_rate - outflow_rate - csda_particle_deposition_rate)
      / (production_rate + inflow_rate + abs(cross_species_transfer_rate))
 
-  where the ``inactive_transfer_rate`` term is present only when the species
-  has it.
-
-* ``csda_energy_balance``: the energy production, boundary inflow, and
-  ``csda_energy_cross_species_transfer_rate`` minus the boundary outflow,
-  collision loss, and continuous loss, divided by
+* ``csda_energy_balance``:
 
   .. code-block:: text
 
-     csda_energy_production_rate + csda_energy_inflow_rate
-     + abs(csda_energy_cross_species_transfer_rate)
+     (csda_energy_production_rate + csda_energy_inflow_rate
+      + csda_energy_cross_species_transfer_rate - csda_energy_outflow_rate
+      - csda_energy_collision_loss_rate - csda_energy_continuous_loss_rate)
+     / (csda_energy_production_rate + csda_energy_inflow_rate
+        + abs(csda_energy_cross_species_transfer_rate))
 
-The denominators take the magnitude of the transfer because negative transfer
-entries, as in CEPXS positron data, can make a species' net transfer negative,
-and a signed denominator could then approach zero. The transfer stays signed in
-the residual.
+The denominators use the magnitude of the transfer because negative transfer
+entries, as in CEPXS positron data, can make it negative.
 
-Both balances follow the zero-gain rule above. Summed over the species, the
-collision and continuous losses less the P0 energy transfers (the
-``csda_energy_cross_species_transfer_rate`` without
-``csda_energy_annihilation_photon_rate``) equal the total collision and
-continuous loss, and ``csda_particle_deposition_rate`` adds up to the total.
-The annihilation energy is not subtracted, since the total counts it in
-``csda_energy_production_rate``. The logged species block prints the standard
-rates (absorption, production, in-flow, out-flow, cross-species transfer, its
-annihilation component and the inactive transfer where they apply) and the two
-balances, and, as the total does, not ``balance``.
-
-The console summary of the total prints only ``csda_particle_balance`` and
-``csda_energy_balance``. The other entries of the total are available only from
-``ComputeBalanceTable``.
+The console balance summary prints ``csda_particle_balance`` and
+``csda_energy_balance``, and for each particle type also the particle rates. The
+other entries are available only from ``ComputeBalanceTable``.
 
 To get the total deposited energy or charge, integrate the
 ``csda_energy_deposition`` or ``csda_charge_deposition`` field function.

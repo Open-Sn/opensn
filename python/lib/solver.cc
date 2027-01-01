@@ -355,17 +355,9 @@ WrapLBS(py::module& slv)
     charged-particle current information. They should normally be created after the
     CSDA solve has converged.
 
-    The CSDA charge-deposition fields use the species of the problem's groups, which are
-    fixed when it is initialized. If the materials changed afterwards (for example by an
-    in-place reload of their cross sections), creating one resolves the species again and
-    raises ``ValueError`` when the resolved map differs from the fixed one, or when the
-    materials no longer resolve to a map (the error then reports the problem found in the
-    materials), until the problem is re-initialized, for example by setting its cross-section
-    map again. A reload that leaves the resolved map unchanged is accepted, unless it leaves a
-    material without particle types that has fission data outside the neutron groups or a
-    transfer between groups of different species, which a new problem refuses as well. The
-    check is collective, so creating a charge-deposition field, and calling ``Update()`` on
-    one, must be done on every rank.
+    Creating a CSDA charge-deposition field, and calling ``Update()`` on it, is collective. It
+    raises ``ValueError`` when the particle types of the materials no longer match those of the
+    problem; see :ref:`reloading-cross-sections`.
 
     If ``power_normalization_target > 0``, the returned field function is scaled using the power
     implied by the current scalar flux. This scaling affects only the returned field function;
@@ -2307,8 +2299,7 @@ WrapLBS(py::module& slv)
         For a problem with an uncollided flux the arrays hold the leakage of the collided part
         alone, since the angular flux holds only that part. The uncollided outflow is the
         ``uncollided_outflow_rate`` of :py:meth:`ComputeBalanceTable`, in total over all
-        boundaries and groups (and per species in its ``species`` entry for a problem whose
-        groups have particle types).
+        boundaries and groups.
 
     Notes
     -----
@@ -2698,8 +2689,7 @@ WrapUncollidedSolver(py::module& slv)
         Existing uncollided problem instance.
     file_name : str
         Output HDF5 file containing uncollided flux moments, mesh and total
-        cross-section metadata, and production/removal/outflow balance terms,
-        with the production and outflow rates also per group.
+        cross-section metadata, and production/removal/outflow balance terms.
     progress_interval : int, default=5
         Percentage interval for progress reports, from 0 to 100. Zero
         disables reports. Point-source progress counts physical source
@@ -2872,15 +2862,8 @@ WrapSteadyState(py::module& slv)
     Compute and return the global balance table using the solver's normalization.
     This is a collective operation and must be called on all ranks.
 
-    The species of the problem's groups are fixed when it is initialized. If the materials
-    changed afterwards (for example by an in-place reload of their cross sections), this
-    resolves the species again and raises ``ValueError`` when the resolved map differs from
-    the fixed one, or when the materials no longer resolve to a map (the error then reports
-    the problem found in the materials), until the problem is re-initialized, for example by
-    setting its cross-section map again. A reload that leaves the resolved map unchanged is
-    accepted, unless it leaves a material without particle types that has fission data outside
-    the neutron groups or a transfer between groups of different species, which a new problem
-    refuses as well.
+    Raises ``ValueError`` when the particle types of the materials no longer match those of the
+    problem; see :ref:`reloading-cross-sections`.
 
     Returns
     -------
@@ -2890,21 +2873,15 @@ WrapSteadyState(py::module& slv)
         - ``absorption_rate``:
           Global integral of ``sigma_a * phi`` summed over groups. In adjoint mode,
           ``phi`` is the adjoint flux and the coefficient of group ``g`` is
-          ``sigma_t[g]`` minus the forward P0 scattering into ``g`` from all groups, or,
-          in a problem whose groups have particle types, from the groups of the same
-          species. In a problem whose groups have particle types, the absorption net
-          of the cross-species transfers: the sum of the species absorption rates
-          minus the sum of their ``cross_species_transfer_rate`` less their
-          ``annihilation_photon_rate``, and minus the part of ``inactive_transfer_rate``
-          that goes to omitted groups of other species (see ``species``).
+          ``sigma_t[g]`` minus the forward P0 scattering into ``g`` from all groups.
+          With particle types, the rate is net of the transfers between them.
         - ``inactive_transfer_rate``:
           Present when a material has more groups than the problem transports.
           Signed rate of P0 scattering from simulated groups to omitted groups,
           using the transfer matrix of the solve.
         - ``production_rate``:
           Global volumetric production/source rate used by the solver,
-          approximately ``integral Q dV`` summed over groups and the full domain,
-          with the photons of CSDA positron annihilation.
+          approximately ``integral Q dV`` summed over groups and the full domain.
         - ``inflow_rate``:
           Global incoming boundary contribution integrated over incoming
           angular flux on boundaries. On reflecting boundaries the outgoing partial
@@ -2931,49 +2908,10 @@ WrapSteadyState(py::module& slv)
           Omitted when CSDA is enabled, because it does not include CSDA
           particle deposition; use ``csda_particle_balance`` instead.
         - ``species``:
-          Present only for a problem whose groups have particle types. A dictionary from
-          species name (``"neutron"``, ``"photon"``, ``"electron"``, ``"positron"``), in
-          the group order of first appearance, to a dictionary with the species'
-          ``absorption_rate`` (with the absorption cross section of the species' own
-          groups), ``production_rate``,
-          ``inflow_rate``, ``outflow_rate``, ``cross_species_transfer_rate`` (the P0
-          transfers from groups of other species into the species' groups, a gain of the
-          species; in adjoint mode with the transposed transfer matrices), and
-          ``balance``, ``production_rate + inflow_rate + cross_species_transfer_rate -
-          absorption_rate - outflow_rate``, less ``inactive_transfer_rate`` when present:
-          with omitted groups, the P0 scattering from the species' groups to omitted groups
-          of the same species (to omitted groups of other species it is in the species'
-          ``absorption_rate``). With an uncollided flux, each species'
-          ``production_rate`` and ``outflow_rate`` include the uncollided source and
-          outflow of the species' groups, and ``uncollided_outflow_rate`` holds that
-          outflow. With CSDA each species' dictionary omits
-          ``balance`` and holds the CSDA entries below over the species' own groups, with
-          the species' cross-species transfers as a gain. With positron annihilation the
-          ``cross_species_transfer_rate`` of the species that receives the annihilation
-          photons also counts them, and its ``annihilation_photon_rate`` holds that part,
-          which the total counts in ``production_rate``. The CSDA entries are
-          ``csda_particle_deposition_rate``
-          of its charged-particle blocks; ``csda_particle_balance``, ``balance -
-          csda_particle_deposition_rate`` divided by ``production_rate + inflow_rate +
-          abs(cross_species_transfer_rate)``; ``csda_energy_production_rate``,
-          ``csda_energy_inflow_rate``, ``csda_energy_outflow_rate``;
-          ``csda_energy_collision_loss_rate``, the collision energy loss with transfers into
-          the species' own groups only; ``csda_energy_continuous_loss_rate``;
-          ``csda_energy_cross_species_transfer_rate``, the transfers from groups of other
-          species and the annihilation photons, each weighted by the midpoint energy of
-          the receiving group; ``csda_energy_annihilation_photon_rate``, with
-          ``annihilation_photon_rate``, the annihilation part, which the total counts in
-          ``csda_energy_production_rate``; and
-          ``csda_energy_balance``, energy production plus boundary inflow plus the energy
-          transfer, minus boundary outflow and the two losses, divided by
-          ``csda_energy_production_rate + csda_energy_inflow_rate +
-          abs(csda_energy_cross_species_transfer_rate)``; the denominators take the
-          magnitude of the transfer, which negative transfer entries can make negative.
-          As for the total, a zero denominator gives zero for a zero residual and signed
-          infinity otherwise.
-          The species' collision and continuous losses less their energy transfers other
-          than the annihilation photons add up to the total collision and continuous
-          energy loss.
+          Present when the groups have particle types. Dictionary from the name of each
+          particle type to a table with the same entries for its groups, and
+          ``cross_species_transfer_rate``, the gain by transfers from the other types.
+          See :ref:`balance-reporting`, and :ref:`csda-balance-table` for CSDA.
         - ``csda_particle_deposition_rate``:
           Present only when CSDA is enabled. Rate at which particles slow down
           out of the lowest-energy group of each charged-particle block. Electron
@@ -3248,15 +3186,8 @@ WrapTransient(py::module& slv)
     Compute and return the global balance table using the solver's normalization.
     This is a collective operation and must be called on all ranks.
 
-    The species of the problem's groups are fixed when it is initialized. If the materials
-    changed afterwards (for example by an in-place reload of their cross sections), this
-    resolves the species again and raises ``ValueError`` when the resolved map differs from
-    the fixed one, or when the materials no longer resolve to a map (the error then reports
-    the problem found in the materials), until the problem is re-initialized, for example by
-    setting its cross-section map again. A reload that leaves the resolved map unchanged is
-    accepted, unless it leaves a material without particle types that has fission data outside
-    the neutron groups or a transfer between groups of different species, which a new problem
-    refuses as well.
+    Raises ``ValueError`` when the particle types of the materials no longer match those of the
+    problem; see :ref:`reloading-cross-sections`.
 
     Returns
     -------
@@ -3265,11 +3196,8 @@ WrapTransient(py::module& slv)
 
         - ``absorption_rate``:
           Global absorption rate, approximately ``integral sigma_a * phi dV`` summed over
-          groups and the full domain. In a problem whose groups have particle types, the
-          absorption net of the cross-species transfers: the sum of the species absorption
-          rates minus the sum of their ``cross_species_transfer_rate``, and minus the part
-          of ``inactive_transfer_rate`` that goes to omitted groups of other species (see
-          ``species``).
+          groups and the full domain. With particle types, the rate is net of the
+          transfers between them.
         - ``inactive_transfer_rate``:
           Present when a material has more groups than the problem transports.
           Signed rate of P0 scattering from simulated groups to omitted groups,
@@ -3301,25 +3229,10 @@ WrapTransient(py::module& slv)
           ``production_rate + inflow_rate - absorption_rate - outflow_rate``
           less ``inactive_transfer_rate`` when present.
         - ``species``:
-          Present only for a problem whose groups have particle types. A dictionary from
-          species name (``"neutron"``, ``"photon"``, ``"electron"``, ``"positron"``), in
-          the group order of first appearance, to a dictionary with the species'
-          ``absorption_rate`` (with the absorption cross section of the species' own
-          groups), ``production_rate``,
-          ``inflow_rate``, ``outflow_rate``, ``cross_species_transfer_rate`` (the P0
-          transfers from groups of other species into the species' groups, a gain of the
-          species; in adjoint mode with the transposed transfer matrices), and
-          ``balance``, ``production_rate + inflow_rate + cross_species_transfer_rate -
-          absorption_rate - outflow_rate``, less ``inactive_transfer_rate`` when present:
-          with omitted groups, the P0 scattering from the species' groups to omitted groups
-          of the same species (to omitted groups of other species it is in the species'
-          ``absorption_rate``). For a timestep each species' dictionary also
-          holds the five inventory entries below, summed over the species' own groups, with
-          ``predicted_inventory_change`` the timestep multiplied by the species'
-          ``balance``. For ``time_scheme="bdf2"`` it is :math:`\theta_n \Delta t\,` times
-          the species' ``balance`` :math:`+ w (N_s^n - N_s^{n-1})`, with :math:`N_s^n` and
-          :math:`N_s^{n-1}` the inventories of the species' groups at the start of this step
-          and of the previous one (see ``predicted_inventory_change``).
+          Present when the groups have particle types. Dictionary from the name of each
+          particle type to a table with the same entries for its groups, and
+          ``cross_species_transfer_rate``, the gain by transfers from the other types.
+          See :ref:`balance-reporting`.
         - ``initial_inventory``:
           Total particle inventory at the start of the timestep, computed as
           ``integral (1 / v_g) * phi_old dV`` summed over groups and the full domain.
@@ -3511,15 +3424,8 @@ WrapNLKEigen(py::module& slv)
     Compute and return the global balance table using the solver's normalization.
     This is a collective operation and must be called on all ranks.
 
-    The species of the problem's groups are fixed when it is initialized. If the materials
-    changed afterwards (for example by an in-place reload of their cross sections), this
-    resolves the species again and raises ``ValueError`` when the resolved map differs from
-    the fixed one, or when the materials no longer resolve to a map (the error then reports
-    the problem found in the materials), until the problem is re-initialized, for example by
-    setting its cross-section map again. A reload that leaves the resolved map unchanged is
-    accepted, unless it leaves a material without particle types that has fission data outside
-    the neutron groups or a transfer between groups of different species, which a new problem
-    refuses as well.
+    Raises ``ValueError`` when the particle types of the materials no longer match those of the
+    problem; see :ref:`reloading-cross-sections`.
 
     Returns
     -------
@@ -3529,13 +3435,8 @@ WrapNLKEigen(py::module& slv)
         - ``absorption_rate``:
           Global integral of ``sigma_a * phi`` summed over groups. In adjoint mode,
           ``phi`` is the adjoint flux and the coefficient of group ``g`` is
-          ``sigma_t[g]`` minus the forward P0 scattering into ``g`` from all groups, or,
-          in a problem whose groups have particle types, from the groups of the same
-          species. In a problem whose groups have particle types, the absorption net
-          of the cross-species transfers: the sum of the species absorption rates
-          minus the sum of their ``cross_species_transfer_rate``, and minus the part of
-          ``inactive_transfer_rate`` that goes to omitted groups of other species (see
-          ``species``).
+          ``sigma_t[g]`` minus the forward P0 scattering into ``g`` from all groups.
+          With particle types, the rate is net of the transfers between them.
         - ``inactive_transfer_rate``:
           Present when a material has more groups than the problem transports.
           Signed rate of P0 scattering from simulated groups to omitted groups,
@@ -3567,19 +3468,10 @@ WrapNLKEigen(py::module& slv)
           ``production_rate + inflow_rate - absorption_rate - outflow_rate``
           less ``inactive_transfer_rate`` when present.
         - ``species``:
-          Present only for a problem whose groups have particle types. A dictionary from
-          species name (``"neutron"``, ``"photon"``, ``"electron"``, ``"positron"``), in
-          the group order of first appearance, to a dictionary with the species'
-          ``absorption_rate`` (with the absorption cross section of the species' own
-          groups), ``production_rate``,
-          ``inflow_rate``, ``outflow_rate``, ``cross_species_transfer_rate`` (the P0
-          transfers from groups of other species into the species' groups, a gain of the
-          species; in adjoint mode with the transposed transfer matrices), and
-          ``balance``, ``production_rate + inflow_rate + cross_species_transfer_rate -
-          absorption_rate - outflow_rate``, less ``inactive_transfer_rate`` when present:
-          with omitted groups, the P0 scattering from the species' groups to omitted groups
-          of the same species (to omitted groups of other species it is in the species'
-          ``absorption_rate``).
+          Present when the groups have particle types. Dictionary from the name of each
+          particle type to a table with the same entries for its groups, and
+          ``cross_species_transfer_rate``, the gain by transfers from the other types.
+          See :ref:`balance-reporting`.
 
     Notes
     -----
@@ -3808,15 +3700,8 @@ WrapPIteration(py::module& slv)
     Compute and return the global balance table using the solver's normalization.
     This is a collective operation and must be called on all ranks.
 
-    The species of the problem's groups are fixed when it is initialized. If the materials
-    changed afterwards (for example by an in-place reload of their cross sections), this
-    resolves the species again and raises ``ValueError`` when the resolved map differs from
-    the fixed one, or when the materials no longer resolve to a map (the error then reports
-    the problem found in the materials), until the problem is re-initialized, for example by
-    setting its cross-section map again. A reload that leaves the resolved map unchanged is
-    accepted, unless it leaves a material without particle types that has fission data outside
-    the neutron groups or a transfer between groups of different species, which a new problem
-    refuses as well.
+    Raises ``ValueError`` when the particle types of the materials no longer match those of the
+    problem; see :ref:`reloading-cross-sections`.
 
     Returns
     -------
@@ -3826,13 +3711,8 @@ WrapPIteration(py::module& slv)
         - ``absorption_rate``:
           Global integral of ``sigma_a * phi`` summed over groups. In adjoint mode,
           ``phi`` is the adjoint flux and the coefficient of group ``g`` is
-          ``sigma_t[g]`` minus the forward P0 scattering into ``g`` from all groups, or,
-          in a problem whose groups have particle types, from the groups of the same
-          species. In a problem whose groups have particle types, the absorption net
-          of the cross-species transfers: the sum of the species absorption rates
-          minus the sum of their ``cross_species_transfer_rate``, and minus the part of
-          ``inactive_transfer_rate`` that goes to omitted groups of other species (see
-          ``species``).
+          ``sigma_t[g]`` minus the forward P0 scattering into ``g`` from all groups.
+          With particle types, the rate is net of the transfers between them.
         - ``inactive_transfer_rate``:
           Present when a material has more groups than the problem transports.
           Signed rate of P0 scattering from simulated groups to omitted groups,
@@ -3864,19 +3744,10 @@ WrapPIteration(py::module& slv)
           ``production_rate + inflow_rate - absorption_rate - outflow_rate``
           less ``inactive_transfer_rate`` when present.
         - ``species``:
-          Present only for a problem whose groups have particle types. A dictionary from
-          species name (``"neutron"``, ``"photon"``, ``"electron"``, ``"positron"``), in
-          the group order of first appearance, to a dictionary with the species'
-          ``absorption_rate`` (with the absorption cross section of the species' own
-          groups), ``production_rate``,
-          ``inflow_rate``, ``outflow_rate``, ``cross_species_transfer_rate`` (the P0
-          transfers from groups of other species into the species' groups, a gain of the
-          species; in adjoint mode with the transposed transfer matrices), and
-          ``balance``, ``production_rate + inflow_rate + cross_species_transfer_rate -
-          absorption_rate - outflow_rate``, less ``inactive_transfer_rate`` when present:
-          with omitted groups, the P0 scattering from the species' groups to omitted groups
-          of the same species (to omitted groups of other species it is in the species'
-          ``absorption_rate``).
+          Present when the groups have particle types. Dictionary from the name of each
+          particle type to a table with the same entries for its groups, and
+          ``cross_species_transfer_rate``, the gain by transfers from the other types.
+          See :ref:`balance-reporting`.
 
     Notes
     -----

@@ -166,18 +166,8 @@ WrapMultiGroupXS(py::module& xs)
     - CEPXS stopping power and energy-deposition responses are density-weighted
       along with the other cross sections. Particle-species energy bounds are preserved.
     - If inverse velocity is present, all inputs must have identical values.
-    - Particle types merge per group: an input without particle types, or with
-      an unknown entry, takes the species of the other inputs, and different
-      known species of a group raise an error. When the result has particle
-      types, an input without them that has a nonzero zeroth-moment transfer
-      between groups of different species raises an error, whether its
-      absorption was given or inferred: an absorption inferred without particle
-      types subtracts such a transfer as scattering, where the combined species
-      make it a loss of the sending species. The combined fission data must
-      also vanish outside the neutron groups, as for an input with particle
-      types, so an input without them may have fission data in neutron groups
-      only; otherwise an error is raised. The absorption cross sections are
-      combined as given, not inferred again.
+    - An input without particle types takes those of the other inputs. The rules for the
+      materials of a problem apply; see :ref:`particle-types`.
 
     Examples
     --------
@@ -222,21 +212,13 @@ WrapMultiGroupXS(py::module& xs)
         Names of additional one-dimensional datasets to load as custom cross
         sections.
     particle_types : List[str], default=[]
-        Particle species of each group, one entry per group. Valid entries are
-        ``"neutron"``, ``"photon"``, ``"electron"``, and ``"positron"``. The
-        absorption cross section is then inferred from the transfers to groups
-        of the same species only, and fission data must vanish outside the
-        neutron groups. When empty, the groups have no particle types and the
-        absorption is inferred from all transfers. A wrong number of entries,
-        an unknown name, or fission data outside the neutron groups raises
-        ``ValueError``.
+        Particle type of each group: ``"neutron"``, ``"photon"``, ``"electron"``, or
+        ``"positron"``. When empty, the groups have no particle types. See
+        :ref:`particle-types`.
 
     Notes
     -----
     This method mutates ``self`` by replacing its current contents.
-
-    OpenMC absorption data are not read; the absorption is inferred from the
-    total cross section and the zeroth-moment transfers.
 
     When the library has delayed groups, each becomes a precursor family, and the
     delayed data of a fissionable dataset is read in OpenMC's beta form (``beta``
@@ -428,12 +410,9 @@ WrapMultiGroupXS(py::module& xs)
       return names;
     },
     R"(
-    Get the particle species of each group as a list of names: ``"neutron"``,
-    ``"photon"``, ``"electron"``, ``"positron"``, or ``"unknown"`` for a group
-    whose species could not be inferred. The list is empty when the cross
-    sections have no particle types. A list whose entries are all ``"unknown"``,
-    such as that of a CEPXS library loaded without ``particle_order``, means the
-    same as an empty list: the groups have no known species.
+    Get the particle type of each group as a list of names: ``"neutron"``, ``"photon"``,
+    ``"electron"``, ``"positron"``, or ``"unknown"``. The list is empty for data without
+    particle types. See :ref:`particle-types`.
     )"
   );
   multigroup_xs.def_property_readonly(
