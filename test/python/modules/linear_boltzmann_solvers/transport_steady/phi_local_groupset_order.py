@@ -29,7 +29,8 @@ Both views must be read-only. After the two-groupset problem is solved again wit
 doubled, a view taken before must keep the old values (it is a copy) and a new view must hold twice
 the old ones (the problem is linear).
 
-Each rank checks its own local vectors and prints its own results.
+Each rank checks its local vectors. Rank zero reports the results in rank order so that
+concurrent writes cannot merge two metrics on the same line.
 """
 
 import os
@@ -38,11 +39,9 @@ import sys
 import numpy as np
 from mpi4py import MPI
 
-size = MPI.COMM_WORLD.size
-rank = MPI.COMM_WORLD.rank
-
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../../")))
 from pyopensn.aquad import GLProductQuadrature1DSlab
+from pyopensn.context import Log
 from pyopensn.mesh import OrthogonalMeshGenerator
 from pyopensn.solver import DiscreteOrdinatesProblem, SteadyStateSourceSolver
 from pyopensn.source import VolumetricSource
@@ -151,7 +150,10 @@ if __name__ == "__main__":
     phi0_err, phi1_max = max(phi0_err, e0), max(phi1_max, e1)
     snapshot = bool(np.array_equal(np.asarray(before), before_values))
 
-    print(f"PHI_LOCAL_ORDER_RANK{rank}_PHI0_MAX_REL_ERR={phi0_err:.6e}")
-    print(f"PHI_LOCAL_ORDER_RANK{rank}_PHI1_MAX_ABS={phi1_max:.6e}")
-    print(f"PHI_LOCAL_ORDER_RANK{rank}_READ_ONLY={int(read_only)}")
-    print(f"PHI_LOCAL_ORDER_RANK{rank}_SPLIT_VIEW_IS_SNAPSHOT={int(snapshot)}")
+    results = MPI.COMM_WORLD.gather((phi0_err, phi1_max, read_only, snapshot), root=0)
+    if MPI.COMM_WORLD.rank == 0:
+        for rank, (err, first_moment, readonly, is_snapshot) in enumerate(results):
+            Log(f"PHI_LOCAL_ORDER_RANK{rank}_PHI0_MAX_REL_ERR={err:.6e}")
+            Log(f"PHI_LOCAL_ORDER_RANK{rank}_PHI1_MAX_ABS={first_moment:.6e}")
+            Log(f"PHI_LOCAL_ORDER_RANK{rank}_READ_ONLY={int(readonly)}")
+            Log(f"PHI_LOCAL_ORDER_RANK{rank}_SPLIT_VIEW_IS_SNAPSHOT={int(is_snapshot)}")
