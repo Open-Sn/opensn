@@ -251,24 +251,22 @@ DiscreteOrdinatesSolver::SetFlatFlux() const
   LBSVecOps::SetPhiVectorScalarValues(*do_problem_, PhiSTLOption::PHI_OLD, 1.0);
 }
 
-bool
+void
 DiscreteOrdinatesSolver::CheckLargestEigenvalue(const GroupsetBlockedSpan<const double>& phi,
                                                 const double k_eff) const
 {
   const auto result = CheckLargestKEigenvalue(*do_problem_, phi, k_eff);
   if (result == LargestKEigenvalueCheck::PASSED)
-    return true;
+    return;
   if (result == LargestKEigenvalueCheck::PASSED_WITH_NEGATIVE_FLUX)
   {
-    if (not CheckFundamentalMode(phi))
-      return false;
     if (ComputeMinoritySignFissionFraction(*do_problem_, phi) > 0.0)
       log.Log0Warning()
         << GetName()
         << ": The fission source is negative in some cells. The check that k_eff is "
            "the largest eigenvalue passed, but it is not a proof for a negative "
            "flux. Refine optically thick cells.";
-    return true;
+    return;
   }
   // The check neglects leakage, so it also fails for the largest eigenvalue if material that could
   // sustain k_eff in an infinite medium has almost no flux. A failure is evidence, not a proof
@@ -278,7 +276,6 @@ DiscreteOrdinatesSolver::CheckLargestEigenvalue(const GroupsetBlockedSpan<const 
                        "solution has no positive flux could sustain a larger one on their own. "
                        "Compare with unaccelerated power iteration from a flat flux "
                        "(reset_phi0=True) without reading a restart.";
-  return true;
 }
 
 bool

@@ -46,6 +46,12 @@ constexpr double kEigenvalues[] = {1.0894423366,
                                    0.9544115420,
                                    0.9465432532};
 
+// Largest eigenvalue of the slab of MakeThickAbsorberProblem() with the thick absorber, for the
+// same S4 linear discontinuous discretization, computed with a dense solver outside OpenSn. The
+// flux is negative behind the absorber, and 1.22% of the fission production has the opposite sign
+// of the rest.
+constexpr double kThickAbsorberEigenvalue = 0.706920328030249;
+
 /// Loads a material from the text of its sigma_t, scattering, and fission blocks.
 std::shared_ptr<MultiGroupXS>
 MakeXS(const std::string& blocks, const unsigned int num_groups = 1)
@@ -63,23 +69,19 @@ MakeXS(const std::string& blocks, const unsigned int num_groups = 1)
   return xs;
 }
 
-/// Two slabs of `fuel` coupled through a slab of `scatterer`, solved with converged GMRES inner
-/// iterations.
+/// A slab with vacuum on both sides, solved with converged GMRES inner iterations. The block id of
+/// a cell of `grid` is the index of its material in `materials`.
 std::shared_ptr<DiscreteOrdinatesProblem>
-MakeTwoSlabProblem(const std::shared_ptr<MultiGroupXS>& fuel,
-                   const std::shared_ptr<MultiGroupXS>& scatterer,
-                   const int num_groups)
+MakeSlabProblem(const std::shared_ptr<Mesh>& grid,
+                const std::vector<std::shared_ptr<MultiGroupXS>>& materials,
+                const int num_groups,
+                const unsigned int num_polar)
 {
-  auto grid = BuildLineMesh(kLength, kNumCells, 0.0);
-  for (auto& cell : grid->GetLocalCells())
-    cell->block_id =
-      (cell->centroid.z > kLeftFuelEnd and cell->centroid.z < kRightFuelStart) ? 1 : 0;
-
   ParameterBlock groupset("0");
   groupset.AddParameter(ParameterBlock("groups_from_to", std::vector<int>{0, num_groups - 1}));
   groupset.AddParameter(
     "angular_quadrature",
-    std::shared_ptr<AngularQuadrature>(std::make_shared<GLProductQuadrature1DSlab>(16, 0)));
+    std::shared_ptr<AngularQuadrature>(std::make_shared<GLProductQuadrature1DSlab>(num_polar, 0)));
   groupset.AddParameter("inner_linear_method", std::string("petsc_gmres"));
   groupset.AddParameter("l_max_its", 200);
   groupset.AddParameter("l_abs_tol", 1.0e-10);
@@ -89,12 +91,11 @@ MakeTwoSlabProblem(const std::shared_ptr<MultiGroupXS>& fuel,
 
   ParameterBlock xs_map("xs_map");
   xs_map.ChangeToArray();
-  for (const auto& [block, xs] :
-       std::vector<std::pair<int, std::shared_ptr<MultiGroupXS>>>{{0, fuel}, {1, scatterer}})
+  for (std::size_t block = 0; block < materials.size(); ++block)
   {
     ParameterBlock entry(std::to_string(block));
-    entry.AddParameter(ParameterBlock("block_ids", std::vector<int>{block}));
-    entry.AddParameter("xs", xs);
+    entry.AddParameter(ParameterBlock("block_ids", std::vector<int>{static_cast<int>(block)}));
+    entry.AddParameter("xs", materials[block]);
     xs_map.AddParameter(entry);
   }
 
@@ -109,6 +110,55 @@ MakeTwoSlabProblem(const std::shared_ptr<MultiGroupXS>& fuel,
   options.AddParameter("verbose_outer_iterations", false);
   params.AddParameter(options);
   return DiscreteOrdinatesProblem::Create(params);
+}
+
+/// Two slabs of `fuel` coupled through a slab of `scatterer`.
+std::shared_ptr<DiscreteOrdinatesProblem>
+MakeTwoSlabProblem(const std::shared_ptr<MultiGroupXS>& fuel,
+                   const std::shared_ptr<MultiGroupXS>& scatterer,
+                   const int num_groups)
+{
+  auto grid = BuildLineMesh(kLength, kNumCells, 0.0);
+  for (auto& cell : grid->GetLocalCells())
+    cell->block_id =
+      (cell->centroid.z > kLeftFuelEnd and cell->centroid.z < kRightFuelStart) ? 1 : 0;
+  return MakeSlabProblem(grid, {fuel, scatterer}, num_groups, 16);
+}
+
+/// A material that only absorbs.
+std::shared_ptr<MultiGroupXS>
+MakeAbsorber(const std::string& sigma_t)
+{
+  return MakeXS("SIGMA_T_BEGIN\n0 " + sigma_t + "\nSIGMA_T_END\n");
+}
+
+/// Materials of a slab of seven cells: four cells of fuel with a width of 0.5, one cell of
+/// `absorber` with a width of 5, and two cells of a weaker fuel with a width of 2. All total cross
+/// sections but that of `absorber` are 1.
+std::vector<std::shared_ptr<MultiGroupXS>>
+MakeThickAbsorberMaterials(const std::shared_ptr<MultiGroupXS>& absorber)
+{
+  const auto Fuel = [](const std::string& sigma_s, const std::string& nu_sigma_f)
+  {
+    return MakeXS("SIGMA_T_BEGIN\n0 1.0\nSIGMA_T_END\n"
+                  "SIGMA_F_BEGIN\n0 0.1\nSIGMA_F_END\n"
+                  "PRODUCTION_MATRIX_BEGIN\nGPRIME_G_VAL 0 0 " +
+                  nu_sigma_f +
+                  "\nPRODUCTION_MATRIX_END\n"
+                  "TRANSFER_MOMENTS_BEGIN\nM_GFROM_GTO_VAL 0 0 0 " +
+                  sigma_s + "\nTRANSFER_MOMENTS_END\n");
+  };
+  return {Fuel("0.3", "0.7"), absorber, Fuel("0.1", "0.35")};
+}
+
+/// The slab of MakeThickAbsorberMaterials(), with an S4 quadrature.
+std::shared_ptr<DiscreteOrdinatesProblem>
+MakeThickAbsorberProblem(const std::shared_ptr<MultiGroupXS>& absorber)
+{
+  auto grid = BuildOrthogonalMesh({{0.0, 0.5, 1.0, 1.5, 2.0, 7.0, 9.0, 11.0}});
+  for (auto& cell : grid->GetLocalCells())
+    cell->block_id = cell->centroid.z < 2.0 ? 0 : (cell->centroid.z < 7.0 ? 1 : 2);
+  return MakeSlabProblem(grid, MakeThickAbsorberMaterials(absorber), 1, 4);
 }
 
 /// The one-group problem of kEigenvalues: fuel with sigma_t 1, sigma_s 0.7, and nu sigma_f 0.33,
@@ -179,15 +229,33 @@ MakeNonlinearSolver(const std::shared_ptr<DiscreteOrdinatesProblem>& problem, co
 
 std::shared_ptr<PowerIterationKEigenSolver>
 MakePowerIterationSolver(const std::shared_ptr<DiscreteOrdinatesProblem>& problem,
-                         const bool reset_phi0)
+                         const bool reset_phi0,
+                         const int max_iters = 50)
 {
   ParameterBlock params;
   params.AddParameter("problem", std::shared_ptr<Problem>(problem));
-  params.AddParameter("max_iters", 50);
+  params.AddParameter("max_iters", max_iters);
   params.AddParameter("k_tol", 1.0e-8);
   params.AddParameter("fission_source_tol", 1.0e-6);
   params.AddParameter("reset_phi0", reset_phi0);
   return PowerIterationKEigenSolver::Create(params);
+}
+
+/// Executes `solver` and returns what this rank logged.
+std::string
+CaptureExecution(Solver& solver)
+{
+  testing::internal::CaptureStdout();
+  try
+  {
+    solver.Execute();
+  }
+  catch (...)
+  {
+    testing::internal::GetCapturedStdout();
+    throw;
+  }
+  return testing::internal::GetCapturedStdout();
 }
 
 } // namespace
@@ -402,4 +470,46 @@ TEST(KEigenFundamentalModeTest, PowerIterationChecksTwoSignedStart)
   solver->Execute();
   EXPECT_NEAR(solver->GetEigenvalue(), newton->GetEigenvalue(), 1.0e-6);
   EXPECT_FALSE(solver->IsConverged());
+}
+
+// The flux of the largest eigenvalue is negative behind the thick absorber, so 1.22% of its fission
+// production has the opposite sign of the rest, more than the check of the fundamental mode allows.
+// An unaccelerated power iteration from a fission source of one sign is not subject to that check.
+// It converges to the largest eigenvalue whether it starts flat or continues from the positive
+// solution with a thin absorber. The continued solve also runs the check of the largest eigenvalue.
+// That check passes and must only warn that it is not a proof for a negative fission source. It
+// must not report the solve as not converged. The flat start is not checked and does not warn.
+TEST(KEigenFundamentalModeTest, LargestEigenvalueCheckDoesNotChangeStatus)
+{
+  const auto thin = MakeAbsorber("0.05");
+  const auto thick = MakeAbsorber("1.0");
+  for (const bool continued : {true, false})
+  {
+    auto problem = MakeThickAbsorberProblem(continued ? thin : thick);
+    if (continued)
+    {
+      auto seed = MakePowerIterationSolver(problem, true, 500);
+      seed->Initialize();
+      seed->Execute();
+      ASSERT_TRUE(seed->IsConverged());
+      ASSERT_EQ(
+        ComputeMinoritySignFissionFraction(*problem, problem->GetPhiNewLocal().ConstBlocks()), 0.0);
+      const auto materials = MakeThickAbsorberMaterials(thick);
+      problem->SetBlockID2XSMap({{0, materials[0]}, {1, materials[1]}, {2, materials[2]}});
+    }
+    auto solver = MakePowerIterationSolver(problem, not continued, 500);
+    solver->Initialize();
+    const auto text = CaptureExecution(*solver);
+    EXPECT_TRUE(solver->IsConverged()) << text;
+    EXPECT_NEAR(solver->GetEigenvalue(), kThickAbsorberEigenvalue, 1.0e-7) << text;
+    EXPECT_NEAR(
+      ComputeMinoritySignFissionFraction(*problem, problem->GetPhiNewLocal().ConstBlocks()),
+      0.0122366,
+      1.0e-6);
+    const bool warns = continued and mpi_comm.rank() == 0;
+    EXPECT_EQ(text.find("The fission source is negative in some cells") != std::string::npos, warns)
+      << text;
+    EXPECT_EQ(text.find("not converged"), std::string::npos) << text;
+    EXPECT_EQ(text.find("may not be the largest eigenvalue"), std::string::npos) << text;
+  }
 }

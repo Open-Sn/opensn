@@ -582,14 +582,10 @@ PowerIterationKEigenSolver::ExecuteSolver()
   // other, the coarse solution has flux only in the set with the largest coarse eigenvalue, which
   // need not be the set with the largest transport eigenvalue in the first iterations. The check
   // warns if the solution does not rule this out. It neglects leakage and cannot show that k is
-  // wrong, so the solve stays converged. Only a flux that passes this check, is negative in some
-  // cells and fails the check of the fundamental mode is reported as not converged.
-  if (converged and (acceleration_ or not flat_start) and
-      not CheckLargestEigenvalue(phi_new_local_.ConstBlocks(), k_eff_))
-  {
-    converged = false;
-    final_status = IterationStatus::FAILED;
-  }
+  // wrong, so it never changes the status of the solve. The check of the fundamental mode above
+  // alone decides whether a solution with a negative fission source is reported as converged.
+  if (converged and (acceleration_ or not flat_start))
+    CheckLargestEigenvalue(phi_new_local_.ConstBlocks(), k_eff_);
   converged_ = converged;
   do_problem_->SetKEigenvalue(k_eff_);
 

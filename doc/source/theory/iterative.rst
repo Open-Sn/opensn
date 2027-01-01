@@ -796,10 +796,10 @@ that error. The convergence tests of the power iteration must detect it.
 
 The proof assumes a nonnegative discrete :math:`M_k`. Anisotropic scattering and discontinuous
 elements in optically thick cells do not guarantee this. The check is then not a proof, and a higher
-mode can pass it in rare cases. A flux that is negative in some cells and passes the check must
-therefore also pass the test of the fundamental mode, which allows at most 0.1% of the fission
-production to have the opposite sign of the rest. OpenSn warns when such a flux passes both and the
-fission source of some cells is negative.
+mode can pass it in rare cases. OpenSn warns when a flux that is negative in some cells passes the
+check and the fission source of some cells is negative. The warning does not change the status of
+the solve. Where the test of the fundamental mode applies, it alone decides whether such a solution
+is reported as converged.
 
 A failed check does not prove a larger eigenvalue. The test neglects leakage out of :math:`U`, so
 :math:`U` can fail it and still sustain less than :math:`k`. OpenSn therefore warns when the check
