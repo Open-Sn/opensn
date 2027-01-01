@@ -3,12 +3,16 @@
 
 #include "test/unit/common/mesh_builders.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/power_iteration_keigen.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/wgs_context.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/solvers/discrete_ordinates_solver.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/solvers/nl_keigen_solver.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/solvers/pi_keigen_solver.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/compute/lbs_compute.h"
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
 #include "framework/math/quadratures/angular/product_quadrature.h"
 #include "framework/mesh/mesh/cell.h"
+#include "framework/parameters/input_parameters.h"
 #include "framework/parameters/parameter_block.h"
 #include "framework/runtime.h"
 #include <gtest/gtest.h>
@@ -19,7 +23,10 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <limits>
 #include <memory>
+#include <optional>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -257,6 +264,31 @@ CaptureExecution(Solver& solver)
   }
   return testing::internal::GetCapturedStdout();
 }
+
+/// Runs PowerIterationKEigen() from a flat flux, as a solver does. `k_eff` holds the value given
+/// to the helper on entry and its result afterwards. With `initial_k_eff`, the helper starts from
+/// that eigenvalue.
+class PowerIterationHelper : public DiscreteOrdinatesSolver
+{
+public:
+  explicit PowerIterationHelper(const InputParameters& params) : DiscreteOrdinatesSolver(params) {}
+
+  double k_eff = 1.0;
+  std::optional<double> initial_k_eff;
+
+protected:
+  void CheckRequirements(std::vector<std::string>& /*errors*/) const override {}
+  void InitializeSolver() override {}
+  void ExecuteSolver() override
+  {
+    SetFlatFlux();
+    const auto sweep_buffers = PrepareSweepBuffers();
+    if (initial_k_eff)
+      PowerIterationKEigen(*do_problem_, 1.0e-10, 200, *initial_k_eff, k_eff);
+    else
+      PowerIterationKEigen(*do_problem_, 1.0e-10, 200, k_eff);
+  }
+};
 
 } // namespace
 
@@ -512,4 +544,37 @@ TEST(KEigenFundamentalModeTest, LargestEigenvalueCheckDoesNotChangeStatus)
     EXPECT_EQ(text.find("not converged"), std::string::npos) << text;
     EXPECT_EQ(text.find("may not be the largest eigenvalue"), std::string::npos) << text;
   }
+}
+
+// PowerIterationKEigen() without a starting eigenvalue starts from k_eff = 1 and only writes its
+// output. A caller that does not initialize the output, or sets it to zero, gets the same result.
+// The overload with a starting eigenvalue converges to the same eigenvalue from another start and
+// rejects one that is not finite and positive.
+TEST(KEigenFundamentalModeTest, PowerIterationHelperStartsFromOne)
+{
+  const auto Run = [](const double value_on_entry, const std::optional<double> initial_k_eff)
+  {
+    ParameterBlock params;
+    params.AddParameter("name", std::string("PowerIterationHelper"));
+    params.AddParameter("problem",
+                        std::shared_ptr<Problem>(MakeThickAbsorberProblem(MakeAbsorber("1.0"))));
+    const auto helper = CreateObject<PowerIterationHelper>("PowerIterationHelper", params);
+    helper->k_eff = value_on_entry;
+    helper->initial_k_eff = initial_k_eff;
+    helper->Initialize();
+    helper->Execute();
+    return helper->k_eff;
+  };
+  constexpr double nan = std::numeric_limits<double>::quiet_NaN();
+  constexpr double infinity = std::numeric_limits<double>::infinity();
+
+  const double k_eff = Run(1.0, std::nullopt);
+  EXPECT_NEAR(k_eff, kThickAbsorberEigenvalue, 1.0e-8);
+  for (const double value_on_entry : {0.0, -3.0, nan, infinity})
+    EXPECT_NEAR(Run(value_on_entry, std::nullopt), k_eff, 1.0e-12) << value_on_entry;
+
+  EXPECT_NEAR(Run(0.0, 1.0), k_eff, 1.0e-12);
+  EXPECT_NEAR(Run(0.0, 0.25), k_eff, 1.0e-8);
+  for (const double invalid : {0.0, -1.0, nan, infinity})
+    EXPECT_THROW(Run(1.0, invalid), std::invalid_argument) << invalid;
 }

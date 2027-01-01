@@ -11,7 +11,10 @@
 #include "framework/runtime.h"
 #include "framework/logging/log.h"
 #include "framework/utils/caliper_scopes.h"
+#include "framework/utils/error.h"
 #include "caliper/cali.h"
+#include <cmath>
+#include <string>
 #include <utility>
 
 namespace opensn
@@ -23,6 +26,19 @@ PowerIterationKEigen(LBSProblem& lbs_problem,
                      unsigned int max_iterations,
                      double& k_eff)
 {
+  PowerIterationKEigen(lbs_problem, tolerance, max_iterations, 1.0, k_eff);
+}
+
+void
+PowerIterationKEigen(LBSProblem& lbs_problem,
+                     double tolerance,
+                     unsigned int max_iterations,
+                     double initial_k_eff,
+                     double& k_eff)
+{
+  OpenSnInvalidArgumentIf(not std::isfinite(initial_k_eff) or initial_k_eff <= 0.0,
+                          "PowerIterationKEigen: initial_k_eff = " + std::to_string(initial_k_eff) +
+                            " is not finite and positive.");
   CaliperPhaseScope cali_solve_phase("Solve", CaliperSolvePhaseDepth());
   CaliperRegionScope cali_pi("PI", CaliperPIScopeDepth());
 
@@ -44,6 +60,7 @@ PowerIterationKEigen(LBSProblem& lbs_problem,
   auto ags_solver = do_problem->GetAGSSolver();
   const auto& groupsets = lbs_problem.GetGroupsets();
 
+  k_eff = initial_k_eff;
   double k_eff_prev = k_eff;
   double k_eff_change = 1.0;
   double F_prev = ComputeFissionProduction(lbs_problem, phi_old_local.ConstBlocks());

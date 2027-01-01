@@ -169,6 +169,7 @@ NonLinearKEigenSolver::ExecuteSolver()
     PowerIterationKEigen(*do_problem_,
                          nl_solver_.GetToleranceOptions().nl_abs_tol,
                          num_initial_power_its_,
+                         do_problem_->GetKEigenvalue(),
                          initial_k_eff);
   }
 
