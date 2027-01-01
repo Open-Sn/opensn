@@ -4087,8 +4087,8 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
     uses FGMRES with an additive Schwarz preconditioner and ILU(0) subdomain solves. A coarse
     solve is accepted if its normwise backward error is within the relative linear tolerance or
     its 2-norm residual is within the absolute linear tolerance, which is ``1e-200`` unless
-    ``petsc_options`` changes it. A correction whose coarse solve is not accepted is skipped
-    instead of applied.
+    ``petsc_options`` changes it. A solve whose solution and right-hand side have zero norms is
+    not accepted. A correction whose coarse solve is not accepted is skipped instead of applied.
 
     **Optically thick coarse cells.** With one sweep per update, the power iteration with CMFD
     converges at a rate that approaches one as the coarse cells become optically thick: about

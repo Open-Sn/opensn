@@ -265,7 +265,9 @@ private:
   void CertifyCoarseOperator(CoarseOperatorCertificate& certificate);
   /**
    * Whether x solves `op` x = b to the coarse solver's tolerances: its normwise backward error is
-   * at most the relative tolerance, or its residual at most the absolute tolerance. Collective.
+   * at most the relative tolerance, or its residual at most the absolute tolerance. A solve whose
+   * backward error is undefined, because the norms of x and b are zero, is not accepted.
+   * Collective.
    */
   bool LinearSolveAccepted(Mat op, Vec b, Vec x) const;
   /// Sets A_shift_ = A_ - F / k_shift and makes it the operator of the coarse solves. Collective.

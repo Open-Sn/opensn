@@ -376,7 +376,8 @@ norms that a solve to the relative tolerance gives. The check uses the true resi
 iterative and direct solves alike. It does not bound the error of the solution, which can be large for an ill-conditioned
 operator. The shifted operator of the coarse eigensolve is nearly singular near convergence, but
 the eigensolve uses only the direction of each solution, which a backward stable solve gives
-accurately. A correction whose coarse solve fails is skipped.
+accurately. A solve whose solution and right-hand side have zero norms has no backward error and is
+not accepted. A correction whose coarse solve fails is skipped.
 
 ``petsc_options`` passes PETSc options to the coarse solver after the automatic choice. They are
 given without the options prefix, for example ``petsc_options="-ksp_type fgmres -pc_type asm"``.
@@ -464,7 +465,10 @@ are:
   solver, and its residual norm exceeds the absolute tolerance. This includes
   the solve of the M-matrix witness, whose failure leaves the check undecided. Use
   ``petsc_options`` for a stronger solver, or reduce the coarse system with fewer coarse groups or
-  larger coarse cells.
+  larger coarse cells. A solve also fails when the flux is so small that the squares of its
+  values underflow, because its norms are then zero. This usually means that the accelerated
+  iteration was not converging: k kept changing and the flux shrank with it. A stronger solver
+  does not help then. More coarse groups or smaller coarse cells can restore convergence.
 
 ``coarse_eigensolve_failed``
   The coarse power iteration broke down, with a coarse fission production or k that is not

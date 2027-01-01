@@ -2214,6 +2214,16 @@
     ]
   },
   {
+    "file": "cmfd_flux_underflow.py",
+    "comment": "CMFD that does not converge until the squares of the flux underflow: a coarse solve whose norms are zero is not accepted, so the corrections are skipped and the power iteration converges to the independently computed eigenvalue of the discrete problem",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "CONVERGED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "K_RELATIVE_ERROR", "goldvalue": 0, "abs_tol": 1e-8}
+    ]
+  },
+  {
     "file": "cmfd_inactive_groups.py",
     "comment": "CMFD accelerates slabs with groups that no fission chain supplies: an adjoint group without a source, fissile groups that nothing feeds, and a group that only scatters",
     "num_procs": 2,

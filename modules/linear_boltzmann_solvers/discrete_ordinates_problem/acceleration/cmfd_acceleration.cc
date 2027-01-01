@@ -2542,11 +2542,14 @@ CMFDAcceleration::LinearSolveAccepted(Mat op, Vec b, Vec x) const
   OpenSnPETScCall(VecNorm(x, NORM_2, &solution_norm));
   OpenSnPETScCall(MatNorm(op, NORM_FROBENIUS, &operator_norm));
   OpenSnPETScCall(VecDestroy(&residual));
-  // The product instead of the quotient also accepts the exact zero solution of a zero right side.
+  // The backward error is the residual divided by this scale. A zero scale leaves it undefined, so
+  // the solve is not accepted. That happens for a zero right side and solution, and for values so
+  // small that their squares underflow.
   const double scale = static_cast<double>(operator_norm) * static_cast<double>(solution_norm) +
                        static_cast<double>(rhs_norm);
-  return std::isfinite(scale) and (static_cast<double>(residual_norm) <= linear_rel_tol_ * scale or
-                                   static_cast<double>(residual_norm) <= linear_abs_tol_);
+  return std::isfinite(scale) and scale > 0.0 and
+         (static_cast<double>(residual_norm) <= linear_rel_tol_ * scale or
+          static_cast<double>(residual_norm) <= linear_abs_tol_);
 }
 
 void
