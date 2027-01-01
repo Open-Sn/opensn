@@ -602,7 +602,10 @@ UncollidedProblem::GetInputParameters()
   // Each "boundary_conditions" entry follows the "BoundaryOptionsBlock" parameter-block schema.
 
   params.AddOptionalParameterArray(
-    "near_source", {}, "List of near-source logical volumes, one for each point source.");
+    "near_source",
+    {},
+    "List of near-source logical volumes, one for each point source. Required with method = "
+    "\"sweep\" and rejected with method = \"ray_trace\".");
 
   params.AddOptionalParameter(
     "scattering_order", 0, "The scattering order of the collided flux problem.");
@@ -626,7 +629,7 @@ UncollidedProblem::GetInputParameters()
 
   params.AddOptionalParameter(
     "ray_tracer",
-    "cell_walk",
+    "material_hull",
     "How the optical depth between a point and a source is computed. \"cell_walk\" follows the "
     "path from cell to cell. \"material_hull\" intersects the path only with the faces across "
     "which the material changes and with the domain boundary, so its cost does not grow with "
@@ -636,11 +639,11 @@ UncollidedProblem::GetInputParameters()
 
   params.AddOptionalParameter(
     "method",
-    "sweep",
-    "How the cells outside the near-source regions are treated. \"sweep\" solves the "
-    "advection-removal equation of the uncollided flux in them with a sweep from the source "
-    "outward. \"ray_trace\" has no such cells: every cell is ray traced and corrected for "
-    "conservation, as the near-source cells are, and \"near_source\" is not used.");
+    "ray_trace",
+    "How the uncollided flux of the cells is computed. With \"ray_trace\" every cell is ray "
+    "traced and corrected for conservation, and \"near_source\" must be omitted. With \"sweep\" "
+    "only the cells of the near-source regions are, and the advection-removal equation of the "
+    "uncollided flux is solved in the other cells with a sweep from the source outward.");
   params.ConstrainParameterRange("method", AllowableRangeList::New({"sweep", "ray_trace"}));
 
   params.AddOptionalParameter(
@@ -790,7 +793,9 @@ UncollidedProblem::CheckConfigurationErrors(std::vector<std::string>& errors) co
     // Every cell is ray traced, so no region is needed.
     if (not near_source_logvols_.empty())
       errors.emplace_back("near-source logical volumes are not used with method = "
-                          "\"ray_trace\", which ray traces every cell.");
+                          "\"ray_trace\", the default, which ray traces every cell. Remove "
+                          "near_source, or set method = \"sweep\" to ray trace only the cells in "
+                          "these volumes and sweep the others.");
   }
   else if (near_source_logvols_.size() != GetPointSources().size())
     errors.emplace_back(

@@ -71,6 +71,8 @@ if __name__ == "__main__":
         groupsets=[{"groups_from_to": [0, 0]}],
         xs_map=[{"block_ids": [0], "xs": xs}],
         point_sources=[source],
+        method="sweep",
+        ray_tracer="cell_walk",
         near_source=[near_source],
         scattering_order=1,
     )

@@ -46,10 +46,12 @@ if __name__ == "__main__":
             return message in str(error)
         return False
 
-    # The default method sweeps from a point; a volumetric source needs every cell ray traced.
+    # The sweep starts from a point; a volumetric source needs every cell ray traced.
     rejected = rejected_with(
         "volumetric sources require method",
         volumetric_sources=[VolumetricSource(block_ids=[0], group_strength=[1.0])],
+        method="sweep",
+        ray_tracer="cell_walk",
     )
     # The emission must change only across hull triangles, so blocks only.
     rejected = rejected and rejected_with(

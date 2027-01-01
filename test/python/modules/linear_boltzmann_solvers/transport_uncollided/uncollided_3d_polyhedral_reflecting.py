@@ -70,6 +70,7 @@ if __name__ == "__main__":
         groupsets=[{"groups_from_to": [0, 0]}],
         xs_map=[{"block_ids": [1, 2, 3], "xs": xs}],
         point_sources=[PointSource(location=list(source), strength=[1.0])],
+        method="sweep",
         near_source=[
             RPPLogicalVolume(
                 xmin=0.0,

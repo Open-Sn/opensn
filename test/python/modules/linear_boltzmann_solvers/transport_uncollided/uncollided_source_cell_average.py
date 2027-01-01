@@ -83,6 +83,7 @@ def computed_average(source, cell_bounds, file_name):
         groupsets=[{"groups_from_to": [0, 0]}],
         xs_map=[{"block_ids": [0], "xs": xs}],
         point_sources=[PointSource(location=list(source), strength=[STRENGTH])],
+        method="sweep",
         near_source=[region],
         scattering_order=0,
         ray_tracer=ray_tracer,

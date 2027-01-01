@@ -118,6 +118,7 @@ if __name__ == "__main__":
         groupsets=[{"groups_from_to": [0, 0]}],
         xs_map=[{"block_ids": [0], "xs": xs}],
         point_sources=[PointSource(location=list(source), strength=[strength])],
+        method="sweep",
         near_source=[whole_domain],
         exact_near_source_leakage=True,
         scattering_order=0,

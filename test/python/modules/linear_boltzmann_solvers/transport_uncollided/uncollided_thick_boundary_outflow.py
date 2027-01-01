@@ -91,7 +91,8 @@ if __name__ == "__main__":
         point_sources=[PointSource(location=list(source), strength=[1.0])],
         scattering_order=0,
         ray_tracer=ray_tracer,
-        **({"method": "ray_trace"} if method == "ray_trace" else {"near_source": [near_source]}),
+        method=method,
+        **({"near_source": [near_source]} if method == "sweep" else {}),
     )
     solver = UncollidedSolver(problem=problem, file_name=file_name)
     solver.Initialize()

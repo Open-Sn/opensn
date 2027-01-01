@@ -355,6 +355,8 @@ TEST(MakeSourceMomentsFromPhiTest, UncollidedProblemThrowsWithoutStateChange)
   params.AddParameter(xs_map);
   params.AddParameter(ParameterBlock(
     "point_sources", std::vector<std::shared_ptr<PointSource>>{PointSource::Create(point_source)}));
+  params.AddParameter("method", std::string("sweep"));
+  params.AddParameter("ray_tracer", std::string("cell_walk"));
   params.AddParameter(ParameterBlock(
     "near_source",
     std::vector<std::shared_ptr<LogicalVolume>>{RPPLogicalVolume::Create(near_source)}));

@@ -82,6 +82,7 @@ def solve(grid, sigma_t, source, sample_points, file_name):
             for block_id, xs in enumerate(cross_sections, start=1)
         ],
         point_sources=[PointSource(location=list(source), strength=[1.0])],
+        method="sweep",
         near_source=[near_source_region],
         scattering_order=0,
         ray_tracer=ray_tracer,

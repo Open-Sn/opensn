@@ -75,6 +75,7 @@ def solve(grid, sigma_left, sigma_right, source, point, file_name):
             {"block_ids": [1], "xs": xs_right},
         ],
         point_sources=[PointSource(location=list(source), strength=[1.0])],
+        method="sweep",
         near_source=[near_source_region],
         scattering_order=0,
         ray_tracer=ray_tracer,

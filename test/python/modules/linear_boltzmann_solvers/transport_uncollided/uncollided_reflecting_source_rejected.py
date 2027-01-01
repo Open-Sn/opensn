@@ -49,6 +49,8 @@ if __name__ == "__main__":
             xs_map=[{"block_ids": [0], "xs": xs}],
             boundary_conditions=[{"name": "xmin", "type": "reflecting"}],
             point_sources=[PointSource(location=[0.0, 0.25, 0.3], strength=[1.0])],
+            method="sweep",
+            ray_tracer="cell_walk",
             near_source=[whole_domain],
         )
     except Exception as error:
@@ -64,6 +66,8 @@ if __name__ == "__main__":
             xs_map=[{"block_ids": [0], "xs": xs}],
             boundary_conditions=[{"name": "xmin", "type": "reflecting"}],
             point_sources=[PointSource(location=[-1.0, 0.25, 0.3], strength=[1.0])],
+            method="sweep",
+            ray_tracer="cell_walk",
             near_source=[whole_domain],
         )
     except Exception:
@@ -80,6 +84,8 @@ if __name__ == "__main__":
             xs_map=[{"block_ids": [0], "xs": xs}],
             boundary_conditions=[{"name": "xmin", "type": "reflecting"}],
             point_sources=[PointSource(location=[-1.0 + 5.0e-7, 0.25, 0.3], strength=[1.0])],
+            method="sweep",
+            ray_tracer="cell_walk",
             near_source=[whole_domain],
         )
     except Exception as error:
@@ -104,6 +110,8 @@ if __name__ == "__main__":
             xs_map=[{"block_ids": [0], "xs": xs}],
             boundary_conditions=[{"name": "xmin", "type": "reflecting"}],
             point_sources=[PointSource(location=[x, 0.25, 0.3], strength=[1.0])],
+            method="sweep",
+            ray_tracer="cell_walk",
             near_source=[far_domain],
         )
 

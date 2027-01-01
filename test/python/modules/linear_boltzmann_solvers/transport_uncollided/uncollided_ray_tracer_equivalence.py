@@ -58,6 +58,7 @@ def solve(grid, xs_map, ray_tracer, hull_tracer_backend):
         groupsets=[{"groups_from_to": [0, 0]}],
         xs_map=xs_map,
         point_sources=[PointSource(location=[0.31, -0.17, 0.12], strength=[1.0])],
+        method="sweep",
         near_source=[
             RPPLogicalVolume(xmin=-1.1, xmax=1.1, ymin=-1.1, ymax=1.1, zmin=-1.1, zmax=1.1)
         ],

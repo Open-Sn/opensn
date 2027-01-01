@@ -111,6 +111,8 @@ if __name__ == "__main__":
         groupsets=[{"groups_from_to": [0, 0]}],
         xs_map=[{"block_ids": [0], "xs": xs}],
         point_sources=[PointSource(location=[0.0441723, -0.0330477, 1.11], strength=[1.0])],
+        method="sweep",
+        ray_tracer="cell_walk",
         near_source=[
             RPPLogicalVolume(xmin=-0.22, xmax=0.22, ymin=-0.22, ymax=0.22, zmin=0.89, zmax=1.33)
         ],

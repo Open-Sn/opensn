@@ -52,6 +52,8 @@ def make_generator(grid, xs, strength):
         groupsets=[{"groups_from_to": [0, 0]}],
         xs_map=[{"block_ids": [0], "xs": xs}],
         point_sources=[PointSource(location=LOCATION, strength=[strength])],
+        method="sweep",
+        ray_tracer="cell_walk",
         near_source=[whole_domain],
         scattering_order=0,
     )

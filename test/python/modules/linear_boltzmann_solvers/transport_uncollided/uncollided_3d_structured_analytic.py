@@ -69,6 +69,7 @@ if __name__ == "__main__":
         groupsets=[{"groups_from_to": [0, 0]}],
         xs_map=[{"block_ids": [0], "xs": xs}],
         point_sources=[PointSource(location=list(source), strength=[1.0])],
+        method="sweep",
         near_source=[whole_domain],
         scattering_order=0,
         ray_tracer=ray_tracer,
