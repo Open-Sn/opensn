@@ -124,8 +124,17 @@ ReadOpenMCFamilyData(hid_t file_id,
 void
 NormalizeOpenMCSpectrum(std::vector<double>& spectrum, const std::string& description)
 {
-  const double sum = std::accumulate(spectrum.begin(), spectrum.end(), 0.0);
+  double sum = std::accumulate(spectrum.begin(), spectrum.end(), 0.0);
   OpenSnLogicalErrorIf(not(sum > 0.0), description + " must have at least one non-zero value.");
+  // A spectrum whose sum overflows is first divided by its largest entry, so that its sum is finite
+  // and its largest entry stays nonzero; the arithmetic of any other spectrum is unchanged.
+  if (not std::isfinite(sum))
+  {
+    const double largest = *std::max_element(spectrum.begin(), spectrum.end());
+    for (auto& value : spectrum)
+      value /= largest;
+    sum = std::accumulate(spectrum.begin(), spectrum.end(), 0.0);
+  }
   for (auto& value : spectrum)
     value /= sum;
 }
@@ -136,7 +145,8 @@ MultiGroupXS
 MultiGroupXS::LoadFromOpenMC(const std::string& file_name,
                              const std::string& dataset_name,
                              double temperature,
-                             const std::vector<std::string>& extra_xs_names)
+                             const std::vector<std::string>& extra_xs_names,
+                             const std::vector<std::string>& particle_types)
 {
   MultiGroupXS mgxs;
 
@@ -286,6 +296,25 @@ MultiGroupXS::LoadFromOpenMC(const std::string& file_name,
     }
   }
 
+  // Particle species of the groups, set before the absorption is inferred from the transfers
+  if (not particle_types.empty())
+  {
+    OpenSnInvalidArgumentIf(
+      particle_types.size() != mgxs.num_groups_,
+      "particle_types has " + std::to_string(particle_types.size()) + " entries, but " + file_name +
+        " has " + std::to_string(mgxs.num_groups_) + " groups. Give one particle type per group.");
+    mgxs.particle_types_.reserve(particle_types.size());
+    for (const auto& name : particle_types)
+    {
+      const auto type = ParticleTypeFromName(name);
+      OpenSnInvalidArgumentIf(not type,
+                              "Unknown particle type \"" + name +
+                                "\" in particle_types. Expected neutron, photon, electron, or "
+                                "positron.");
+      mgxs.particle_types_.push_back(*type);
+    }
+  }
+
   if (mgxs.sigma_a_.empty())
     mgxs.ComputeAbsorption();
   mgxs.ComputeDiffusionParameters();
@@ -305,11 +334,16 @@ MultiGroupXS::LoadFromOpenMC(const std::string& file_name,
   const bool beta_form = has_delayed_data and H5Has(file.Id(), path + "beta");
   std::vector<std::vector<double>> delayed_nu_sigma_f_by_family;
   std::vector<double> nu_prompt_sigma_f;
+  // The fission and production cross sections as read, before uniformly zero data are cleared,
+  // for the check of particle types below: a dataset flagged as fissionable that has fission or
+  // production only outside the neutron groups is refused, not loaded as nonfissionable.
+  std::vector<double> read_sigma_f, read_nu_sigma_f;
 
   if (mgxs.is_fissionable_)
   {
     // Fission
     mgxs.sigma_f_ = ReadOpenMCVector(file.Id(), path, "fission", num_groups, file_name);
+    read_sigma_f = mgxs.sigma_f_;
     if (not HasNonZero(mgxs.sigma_f_))
     {
       log.Log0Warning() << "The fission cross section specified in "
@@ -354,6 +388,7 @@ MultiGroupXS::LoadFromOpenMC(const std::string& file_name,
     OpenSnLogicalErrorIf(
       not IsNonNegative(mgxs.nu_sigma_f_),
       "Only non-negative total fission multiplication cross-section values are permitted.");
+    read_nu_sigma_f = mgxs.nu_sigma_f_;
     if (not HasNonZero(mgxs.nu_sigma_f_))
     {
       log.Log0Warning() << "The production cross section specified in "
@@ -521,6 +556,30 @@ MultiGroupXS::LoadFromOpenMC(const std::string& file_name,
     mgxs.nu_delayed_sigma_f_.clear();
     mgxs.production_matrix_.clear();
     mgxs.precursors_.clear();
+  }
+
+  // With particle types, fission data must vanish outside the neutron groups.
+  if (not mgxs.particle_types_.empty())
+  {
+    std::vector<std::pair<std::string, const std::vector<double>*>> data = {
+      {"fission", &read_sigma_f},
+      {"nu-fission", &read_nu_sigma_f},
+      {"prompt-nu-fission", &mgxs.nu_prompt_sigma_f_},
+      {"delayed-nu-fission", &mgxs.nu_delayed_sigma_f_},
+      {"chi", &mgxs.chi_}};
+    for (size_t j = 0; j < mgxs.precursors_.size(); ++j)
+      data.emplace_back("chi-delayed of delayed group " + std::to_string(j),
+                        &mgxs.precursors_[j].emission_spectrum);
+    try
+    {
+      CheckFissionParticleTypes(
+        mgxs.particle_types_, data, "The production matrix", mgxs.production_matrix_);
+    }
+    catch (const std::invalid_argument& err)
+    {
+      throw std::invalid_argument("OpenMC cross sections \"" + dataset_name + "\" in " + file_name +
+                                  ": " + err.what());
+    }
   }
 
   for (const auto& xs_name : extra_xs_names)

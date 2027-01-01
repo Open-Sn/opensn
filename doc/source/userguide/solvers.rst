@@ -485,7 +485,7 @@ last :py:meth:`Execute` converged. It is ``False`` again after
 sweeps.
 
 The corresponding balance summary is available from
-:py:meth:`ComputeBalanceTable`.
+:py:meth:`ComputeBalanceTable` (see :ref:`balance-reporting`).
 
 When CSDA is enabled, the balance table replaces ``balance`` with
 ``csda_particle_deposition_rate``, ``csda_particle_balance``, the energy
@@ -917,15 +917,28 @@ Important points:
    time march is conceptually fixed and Python only needs hooks. A manual
    ``Advance`` loop is better when Python is actively steering the run.
 
+.. _balance-reporting:
+
 Balance Reporting
 -----------------
 
-:py:meth:`TransientSolver.ComputeBalanceTable` returns a global timestep balance
-summary that includes:
+:py:meth:`ComputeBalanceTable` of the steady-state, transient, and k-eigenvalue
+solvers returns a dictionary of rates, integrated over the domain and summed over
+the groups:
 
-* absorption, production, inflow, and outflow rates
-* transfer to omitted energy groups when a material includes more groups
-  than the problem transports
+* ``production_rate``: fixed, fission, and delayed-neutron sources; a
+  k-eigenvalue solve divides the fission source by :math:`k`
+* ``absorption_rate``: :math:`\sum_g\int\sigma_{a,g}\phi_{0,g}\,dV`
+* ``inflow_rate`` and ``outflow_rate``: particles entering and leaving through
+  the boundaries. A reflecting boundary adds the same amount to both
+* ``inactive_transfer_rate``: transfer to omitted energy groups, when a material
+  includes more groups than the problem transports
+* ``balance``: ``production_rate + inflow_rate - absorption_rate - outflow_rate``,
+  less ``inactive_transfer_rate`` when present. It is zero for a converged steady
+  state
+
+For a timestep the table also includes:
+
 * initial and final inventory
 * predicted and actual inventory change
 * inventory residual
@@ -945,6 +958,68 @@ steady-state and k-eigenvalue solvers print theirs after :meth:`Execute`.
    When a transient result looks suspicious, the balance table is often the
    fastest sanity check because it summarizes whether the step is behaving like
    a physically consistent inventory update.
+
+Balance of each particle type
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+When the groups have particle types (see :ref:`particle-types`), the dictionary
+also has the entry ``species``, with one table for each particle type:
+
+.. code-block:: python
+
+   table = solver.ComputeBalanceTable()
+   for name, rates in table["species"].items():
+       print(name, rates["cross_species_transfer_rate"], rates["balance"])
+
+Each table has the entries above for the groups of its particle type, with these
+differences:
+
+* ``cross_species_transfer_rate``: the gain by zeroth-moment transfers from
+  groups of other particle types. An adjoint solve uses the transposed transfer
+  matrices, so a neutron-to-photon transfer is a gain of the neutrons.
+* ``absorption_rate``: the transfers to other particle types are not subtracted
+  from it. It counts the particles lost, not the particles produced, so it can be
+  smaller than the transfer.
+* ``inactive_transfer_rate`` is the transfer to omitted groups that
+  ``absorption_rate`` does not include.
+* ``balance``: ``production_rate + inflow_rate + cross_species_transfer_rate -
+  absorption_rate - outflow_rate``, less ``inactive_transfer_rate`` when present.
+
+The total ``absorption_rate`` is net of the transfers between particle types: it
+is the sum over the particle types less these transfers. See
+:ref:`csda-balance-table` for the entries of a CSDA problem.
+
+For example, take a 10 cm slab with reflecting faces, one neutron group, and one
+photon group. The total cross sections are 1.0 and 0.1, the in-group transfers
+0.5 and 0.02, and the neutron-to-photon transfer 0.3, so the absorption cross
+sections are 0.5 and 0.08. A unit neutron source gives scalar fluxes of 2.0 and
+7.5 and these rates per unit area:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Table
+     - absorption
+     - production
+     - transfer
+     - balance
+   * - neutron
+     - 10.0
+     - 10.0
+     - 0.0
+     - 0.0
+   * - photon
+     - 6.0
+     - 0.0
+     - 6.0
+     - 0.0
+   * - total
+     - 10.0
+     - 10.0
+     - (none)
+     - 0.0
+
+The total absorption is 10.0 + 6.0 - 6.0 = 10.0.
 
 Power Iteration k-Eigen Solver
 ==============================

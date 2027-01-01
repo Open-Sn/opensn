@@ -3437,6 +3437,34 @@
     ]
   },
   {
+    "file": "transient_1d_particle_types_balance.py",
+    "comment": "Timestep inventories and rates per particle species with the theta scheme and BDF2: against hand values and flux integrals, with precursors, vacuum faces, and two groupsets, and the table before the first step; the logged inventories",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "TPB_THETA_LAYOUT=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "TPB_THETA_RESIDUAL_MAX=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "TPB_THETA_CHANGE_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "TPB_THETA_RATES_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "TPB_THETA_SUM_MAX=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "TPB_INF_LAYOUT=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "TPB_INF_RESIDUAL_MAX=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "TPB_INF_CHANGE_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "TPB_INF_RATES_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "TPB_INF_SUM_MAX=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "TPB_INF_HISTORY_TERM=", "goldvalue": 0.1588156, "abs_tol": 1e-06},
+      {"type": "KeyValuePair", "key": "TPB_VAC_LAYOUT=", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "TPB_VAC_RESIDUAL_MAX=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "TPB_VAC_CHANGE_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "TPB_VAC_RATES_MAX_ERR=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "TPB_VAC_SUM_MAX=", "goldvalue": 0, "abs_tol": 1e-12},
+      {"type": "KeyValuePair", "key": "TPB_VAC_HISTORY_TERM=", "goldvalue": 0.05838449, "abs_tol": 1e-06},
+      {"type": "FloatCompare", "key": "Final inventory", "wordnum": 6, "gold": 2.5, "rel_tol": 1e-06, "skip_lines_until": "Balance table, neutron:"},
+      {"type": "FloatCompare", "key": "Final inventory", "wordnum": 6, "gold": 1.4705882352941178, "rel_tol": 1e-06, "skip_lines_until": "Balance table, photon:"},
+      {"type": "FloatCompare", "key": "Inventory residual", "wordnum": 6, "gold": 0.0, "abs_tol": 1e-12, "skip_lines_until": "Balance table, photon:"}
+    ]
+  },
+  {
     "file": "cbc_spatial_restart.py",
     "comment": "Check a GPU CBC transient restart with two groupsets on a mesh with a cell cycle.",
     "outfileprefix": "cbcd_transient_spatial_restart",

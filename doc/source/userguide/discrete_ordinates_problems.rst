@@ -1349,6 +1349,12 @@ stores the integrated vacuum outflow for combined balance accounting. The
 near-source correction rescales the physical source's uncollided flux moments
 and outgoing currents together, as specified by the published algorithm.
 
+The file also stores the production and outflow rates of each group. A problem
+whose groups have particle types needs them for the balance of each particle
+type (see :ref:`balance-reporting`), so a file written by an older version must
+be generated again. A file with inconsistent rates is refused. In the balance,
+``uncollided_outflow_rate`` is the uncollided part of ``outflow_rate``.
+
 The PWLD flux can be negative on the outgoing faces of optically thick cells at
 a vacuum boundary, far from the source where the uncollided flux is small. The
 net outflow can then be slightly negative, and the removal slightly larger than
@@ -1434,6 +1440,8 @@ rate from simulated groups into the omitted groups, using the transposed
 matrix for an adjoint solve. The balance subtracts this loss separately
 from ``absorption_rate``, which still refers to the full material. If all
 material groups are simulated, the table omits this entry.
+See :ref:`balance-reporting` for the entries of the table, also for each particle
+type.
 
 Example:
 

@@ -81,6 +81,15 @@ Reduced absorption cross section:
    mandatory in OpenSn. It is computed using the total cross section and
    the transfer matrix and is used in conservation (balance) statements.
 
+   When the groups have particle types (neutron, photon, electron, or
+   positron), the sum runs only over the groups of the same particle type,
+   :math:`s(g)`:
+
+   .. math:: \sigma_{\text{red.}a}^g  = \sigma_{t}^g  -  \sum_{g' \in s(g)} \vartheta^{g\to g'}\sigma_{s,0}^{g\to g'}
+
+   A transfer to another particle type is a production of that type, so it
+   is not subtracted.
+
 Fission production:
    | Production by fission requires the given of the fission spectrum
      :math:`\chi^g` and the production by fission cross section

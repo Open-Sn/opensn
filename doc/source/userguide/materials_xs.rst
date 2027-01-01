@@ -137,7 +137,7 @@ structure.
    solve. Pass the complete map even if only one material changed. This
    rebuilds the WGDSA and TGDSA operators and the diffusion coefficients for
    voids on both CPU and GPU. Power iteration initializes CMFD at each
-   ``Execute``.
+   ``Execute``. See also :ref:`reloading-cross-sections`.
 
    GPU sweeps refresh total cross sections and inverse velocities. The GPU
    source kernel also refreshes scattering, prompt fission and delayed fission
@@ -268,6 +268,8 @@ For most transport materials, the most important top-level sections are:
 * ``GROUP_STRUCTURE_BEGIN`` ... ``GROUP_STRUCTURE_END`` (optional)
 * ``SIGMA_T_BEGIN`` ... ``SIGMA_T_END``
 * ``SIGMA_A_BEGIN`` ... ``SIGMA_A_END`` (optional)
+* ``PARTICLE_TYPES_BEGIN`` ... ``PARTICLE_TYPES_END`` (optional; see
+  :ref:`particle-types`)
 * ``TRANSFER_MOMENTS_BEGIN`` ... ``TRANSFER_MOMENTS_END`` (optional)
 * ``INV_VELOCITY_BEGIN`` ... ``INV_VELOCITY_END`` or
   ``VELOCITY_BEGIN`` ... ``VELOCITY_END`` (optional)
@@ -482,6 +484,104 @@ When the native ``PRODUCTION_MATRIX`` form is used, delayed-neutron precursor
 data is currently not allowed in the same material. This avoids ambiguity over
 whether the matrix already contains delayed production.
 
+.. _particle-types:
+
+Particle Types and Coupled Neutron-Photon Data
+----------------------------------------------
+
+The optional ``PARTICLE_TYPES`` section gives the particle type, or species, of
+each group: ``neutron``, ``photon``, ``electron``, or ``positron``. Each group
+is listed once. ``NUM_GROUPS`` is the total over all particle types, and the
+number of groups can differ between them. This material has three neutron groups
+and two photon groups, so ``NUM_GROUPS`` is 5:
+
+.. code-block:: none
+
+   NUM_GROUPS 5
+   NUM_MOMENTS 1
+
+   PARTICLE_TYPES_BEGIN
+   0 neutron
+   1 neutron
+   2 neutron
+   3 photon
+   4 photon
+   PARTICLE_TYPES_END
+
+   SIGMA_T_BEGIN
+   0 0.5
+   1 0.8
+   2 1.2
+   3 0.1
+   4 0.2
+   SIGMA_T_END
+
+   TRANSFER_MOMENTS_BEGIN
+   M_GFROM_GTO_VAL 0 0 0 0.3
+   M_GFROM_GTO_VAL 0 0 1 0.2
+   M_GFROM_GTO_VAL 0 1 1 0.6
+   M_GFROM_GTO_VAL 0 1 2 0.2
+   M_GFROM_GTO_VAL 0 2 2 1.0
+   M_GFROM_GTO_VAL 0 2 3 0.3
+   M_GFROM_GTO_VAL 0 3 3 0.05
+   M_GFROM_GTO_VAL 0 3 4 0.03
+   M_GFROM_GTO_VAL 0 4 4 0.1
+   TRANSFER_MOMENTS_END
+
+The production of one particle type by another is an ordinary transfer entry.
+Here, neutrons in group 2 produce photons in group 3 with a cross section of
+0.3.
+
+If ``SIGMA_A`` is omitted, the absorption of a group is its total cross section
+minus its zeroth-moment transfers to groups of the same particle type. Transfers
+to another particle type stay in the absorption. Group 2 above has an absorption
+of 1.2 - 1.0 = 0.2. A given ``SIGMA_A`` is used as it is, and OpenSn logs a
+warning when it differs from this value by more than 1e-4 of the total cross
+section. When you add ``PARTICLE_TYPES`` to a file whose ``SIGMA_A`` is net of
+all transfers, omit ``SIGMA_A`` or correct it.
+
+The following rules apply:
+
+* Fission data must be zero outside the neutron groups. Photofission and photons
+  born in fission are not supported.
+* All materials of a problem must give a group the same particle type. A
+  material without particle types takes those of the other materials. It must
+  then have no fission data outside the neutron groups and no zeroth-moment
+  transfer between particle types. ``Combine`` applies the same rules.
+* ``GROUP_STRUCTURE`` holds a single list of ``NUM_GROUPS + 1`` bounds, so it
+  cannot describe the separate energy bounds of two particle types. Omit it in a
+  file with more than one particle type. The group structure of an OpenMC
+  library has the same limit.
+
+The property ``particle_types`` of :py:class:`pyopensn.xs.MultiGroupXS` returns
+the particle type of each group. It is empty for data without particle types.
+CEPXS data loaded without ``particle_order`` can give ``unknown``, which means
+no particle type.
+
+.. _reloading-cross-sections:
+
+Reloading Cross Sections
+------------------------
+
+After you load new data into a ``MultiGroupXS`` object that a problem uses, set
+the cross-section map of the problem again with
+:py:meth:`pyopensn.solver.LBSProblem.SetXSMap` on every rank. Otherwise:
+
+* The next solve, balance table, or CSDA charge-deposition field raises an error
+  if the particle types changed or the rules above no longer hold.
+* A CSDA problem can give wrong results without an error if the energy bounds
+  changed, or if groups gained stopping power.
+
+``SetXSMap`` is not enough in these cases:
+
+* The number of delayed-neutron families changes. Load the data into a new
+  ``MultiGroupXS`` object and pass that object to ``SetXSMap``. With the same
+  object, a transient can give wrong results without an error.
+* The problem uses an uncollided flux file and the total cross sections change.
+  The next solve raises an error. Generate the file again and create a new
+  problem.
+* The number of groups to transport changes. Create a new problem.
+
 Loading OpenMC MGXS Files
 =========================
 
@@ -505,6 +605,9 @@ Parameters:
 * ``temperature``: the requested temperature in kelvin
 * ``extra_xs_names``: an optional list of additional named one-dimensional
   datasets to import as custom XS
+* ``particle_types``: an optional list with the particle type of each group, for
+  example ``["neutron", "neutron", "photon"]`` (see :ref:`particle-types`).
+  OpenMC libraries do not store particle types
 
 Example:
 
@@ -620,7 +723,8 @@ Parameters:
 * ``csda_format``: whether to use OpenSn's CSDA CEPXS row convention
 * ``particle_order``: optional particle names for the energy-reset blocks, in
   the order reported by CEPXS. Valid names are ``"electron"``, ``"photon"``,
-  and ``"positron"``, with at most one block of each type
+  and ``"positron"``, with at most one block of each type. OpenSn uses
+  them to infer the absorption (see :ref:`particle-types`)
 
 For ordinary CEPXS transport data, leave ``csda_format`` at its default value of
 ``False``. For charged-particle CSDA transport, load the library with:
@@ -660,7 +764,8 @@ its own group structure, so photons and electrons may have different maximum and
 cutoff energies. The values are macroscopic at the material density used by
 Radiant. The import adds energy deposition and the named custom cross section
 ``charge_deposition`` when the library contains them. Absorption is derived
-from the total and transfer cross sections. Libraries produced in Radiant's OpenSn CSDA mode store reals with 17
+from the total and transfer cross sections (see :ref:`particle-types`).
+Libraries produced in Radiant's OpenSn CSDA mode store reals with 17
 significant digits. Standard Radiant libraries store six significant digits, which can
 shift the absorption derived from large total cross sections by about 1 cm\ :sup:`-1`.
 

@@ -82,6 +82,65 @@ BalanceTableToDict(const BalanceTable& table)
     values["inventory_residual"] = table.inventory_residual.value();
   if (table.uncollided_outflow_rate.has_value())
     values["uncollided_outflow_rate"] = table.uncollided_outflow_rate.value();
+  if (not table.species.empty())
+  {
+    py::dict species;
+    for (const auto& species_table : table.species)
+    {
+      py::dict rates;
+      rates["absorption_rate"] = species_table.absorption_rate;
+      rates["production_rate"] = species_table.production_rate;
+      rates["inflow_rate"] = species_table.inflow_rate;
+      rates["outflow_rate"] = species_table.outflow_rate;
+      rates["cross_species_transfer_rate"] = species_table.cross_species_transfer_rate;
+      if (species_table.inactive_transfer_rate.has_value())
+        rates["inactive_transfer_rate"] = species_table.inactive_transfer_rate.value();
+      if (species_table.annihilation_photon_rate.has_value())
+        rates["annihilation_photon_rate"] = species_table.annihilation_photon_rate.value();
+      // As in the total, the balance without CSDA deposition is omitted for CSDA runs.
+      if (not species_table.csda_particle_balance.has_value())
+        rates["balance"] = species_table.balance;
+      if (species_table.csda_particle_deposition_rate.has_value())
+        rates["csda_particle_deposition_rate"] =
+          species_table.csda_particle_deposition_rate.value();
+      if (species_table.csda_particle_balance.has_value())
+        rates["csda_particle_balance"] = species_table.csda_particle_balance.value();
+      if (species_table.csda_energy_production_rate.has_value())
+        rates["csda_energy_production_rate"] = species_table.csda_energy_production_rate.value();
+      if (species_table.csda_energy_inflow_rate.has_value())
+        rates["csda_energy_inflow_rate"] = species_table.csda_energy_inflow_rate.value();
+      if (species_table.csda_energy_outflow_rate.has_value())
+        rates["csda_energy_outflow_rate"] = species_table.csda_energy_outflow_rate.value();
+      if (species_table.csda_energy_collision_loss_rate.has_value())
+        rates["csda_energy_collision_loss_rate"] =
+          species_table.csda_energy_collision_loss_rate.value();
+      if (species_table.csda_energy_continuous_loss_rate.has_value())
+        rates["csda_energy_continuous_loss_rate"] =
+          species_table.csda_energy_continuous_loss_rate.value();
+      if (species_table.csda_energy_cross_species_transfer_rate.has_value())
+        rates["csda_energy_cross_species_transfer_rate"] =
+          species_table.csda_energy_cross_species_transfer_rate.value();
+      if (species_table.csda_energy_annihilation_photon_rate.has_value())
+        rates["csda_energy_annihilation_photon_rate"] =
+          species_table.csda_energy_annihilation_photon_rate.value();
+      if (species_table.csda_energy_balance.has_value())
+        rates["csda_energy_balance"] = species_table.csda_energy_balance.value();
+      if (species_table.initial_inventory.has_value())
+        rates["initial_inventory"] = species_table.initial_inventory.value();
+      if (species_table.final_inventory.has_value())
+        rates["final_inventory"] = species_table.final_inventory.value();
+      if (species_table.predicted_inventory_change.has_value())
+        rates["predicted_inventory_change"] = species_table.predicted_inventory_change.value();
+      if (species_table.actual_inventory_change.has_value())
+        rates["actual_inventory_change"] = species_table.actual_inventory_change.value();
+      if (species_table.inventory_residual.has_value())
+        rates["inventory_residual"] = species_table.inventory_residual.value();
+      if (species_table.uncollided_outflow_rate.has_value())
+        rates["uncollided_outflow_rate"] = species_table.uncollided_outflow_rate.value();
+      species[py::str(ParticleTypeName(species_table.particle_type))] = rates;
+    }
+    values["species"] = species;
+  }
   return values;
 }
 
@@ -296,6 +355,10 @@ WrapLBS(py::module& slv)
     CSDA deposition fields are derived from the current scalar flux and terminal
     charged-particle current information. They should normally be created after the
     CSDA solve has converged.
+
+    Creating a CSDA charge-deposition field, and calling ``Update()`` on it, is collective. It
+    raises ``ValueError`` when the particle types of the materials no longer match those of the
+    problem; see :ref:`reloading-cross-sections`.
 
     If ``power_normalization_target > 0``, the returned field function is scaled using the power
     implied by the current scalar flux. This scaling affects only the returned field function;
@@ -2940,6 +3003,9 @@ WrapSteadyState(py::module& slv)
     Compute and return the global balance table using the solver's normalization.
     This is a collective operation and must be called on all ranks.
 
+    Raises ``ValueError`` when the particle types of the materials no longer match those of the
+    problem; see :ref:`reloading-cross-sections`.
+
     Returns
     -------
     dict
@@ -2949,6 +3015,7 @@ WrapSteadyState(py::module& slv)
           Global integral of ``sigma_a * phi`` summed over groups. In adjoint mode,
           ``phi`` is the adjoint flux and the coefficient of group ``g`` is
           ``sigma_t[g]`` minus the forward P0 scattering into ``g`` from all groups.
+          With particle types, the rate is net of the transfers between them.
         - ``inactive_transfer_rate``:
           Present when a material has more groups than the problem transports.
           Signed rate of P0 scattering from simulated groups to omitted groups,
@@ -2981,6 +3048,11 @@ WrapSteadyState(py::module& slv)
           less ``inactive_transfer_rate`` when present.
           Omitted when CSDA is enabled, because it does not include CSDA
           particle deposition; use ``csda_particle_balance`` instead.
+        - ``species``:
+          Present when the groups have particle types. Dictionary from the name of each
+          particle type to a table with the same entries for its groups, and
+          ``cross_species_transfer_rate``, the gain by transfers from the other types.
+          See :ref:`balance-reporting`, and :ref:`csda-balance-table` for CSDA.
         - ``csda_particle_deposition_rate``:
           Present only when CSDA is enabled. Rate at which particles slow down
           out of the lowest-energy group of each charged-particle block. Electron
@@ -3257,6 +3329,9 @@ WrapTransient(py::module& slv)
     Compute and return the global balance table using the solver's normalization.
     This is a collective operation and must be called on all ranks.
 
+    Raises ``ValueError`` when the particle types of the materials no longer match those of the
+    problem; see :ref:`reloading-cross-sections`.
+
     Returns
     -------
     dict
@@ -3264,7 +3339,8 @@ WrapTransient(py::module& slv)
 
         - ``absorption_rate``:
           Global absorption rate, approximately ``integral sigma_a * phi dV`` summed over
-          groups and the full domain.
+          groups and the full domain. With particle types, the rate is net of the
+          transfers between them.
         - ``inactive_transfer_rate``:
           Present when a material has more groups than the problem transports.
           Signed rate of P0 scattering from simulated groups to omitted groups,
@@ -3295,6 +3371,11 @@ WrapTransient(py::module& slv)
           Rate balance,
           ``production_rate + inflow_rate - absorption_rate - outflow_rate``
           less ``inactive_transfer_rate`` when present.
+        - ``species``:
+          Present when the groups have particle types. Dictionary from the name of each
+          particle type to a table with the same entries for its groups, and
+          ``cross_species_transfer_rate``, the gain by transfers from the other types.
+          See :ref:`balance-reporting`.
         - ``initial_inventory``:
           Total particle inventory at the start of the timestep, computed as
           ``integral (1 / v_g) * phi_old dV`` summed over groups and the full domain.
@@ -3487,6 +3568,9 @@ WrapNLKEigen(py::module& slv)
     Compute and return the global balance table using the solver's normalization.
     This is a collective operation and must be called on all ranks.
 
+    Raises ``ValueError`` when the particle types of the materials no longer match those of the
+    problem; see :ref:`reloading-cross-sections`.
+
     Returns
     -------
     dict
@@ -3496,6 +3580,7 @@ WrapNLKEigen(py::module& slv)
           Global integral of ``sigma_a * phi`` summed over groups. In adjoint mode,
           ``phi`` is the adjoint flux and the coefficient of group ``g`` is
           ``sigma_t[g]`` minus the forward P0 scattering into ``g`` from all groups.
+          With particle types, the rate is net of the transfers between them.
         - ``inactive_transfer_rate``:
           Present when a material has more groups than the problem transports.
           Signed rate of P0 scattering from simulated groups to omitted groups,
@@ -3526,6 +3611,11 @@ WrapNLKEigen(py::module& slv)
           Rate balance,
           ``production_rate + inflow_rate - absorption_rate - outflow_rate``
           less ``inactive_transfer_rate`` when present.
+        - ``species``:
+          Present when the groups have particle types. Dictionary from the name of each
+          particle type to a table with the same entries for its groups, and
+          ``cross_species_transfer_rate``, the gain by transfers from the other types.
+          See :ref:`balance-reporting`.
 
     Notes
     -----
@@ -3755,6 +3845,9 @@ WrapPIteration(py::module& slv)
     Compute and return the global balance table using the solver's normalization.
     This is a collective operation and must be called on all ranks.
 
+    Raises ``ValueError`` when the particle types of the materials no longer match those of the
+    problem; see :ref:`reloading-cross-sections`.
+
     Returns
     -------
     dict
@@ -3764,6 +3857,7 @@ WrapPIteration(py::module& slv)
           Global integral of ``sigma_a * phi`` summed over groups. In adjoint mode,
           ``phi`` is the adjoint flux and the coefficient of group ``g`` is
           ``sigma_t[g]`` minus the forward P0 scattering into ``g`` from all groups.
+          With particle types, the rate is net of the transfers between them.
         - ``inactive_transfer_rate``:
           Present when a material has more groups than the problem transports.
           Signed rate of P0 scattering from simulated groups to omitted groups,
@@ -3794,6 +3888,11 @@ WrapPIteration(py::module& slv)
           Rate balance,
           ``production_rate + inflow_rate - absorption_rate - outflow_rate``
           less ``inactive_transfer_rate`` when present.
+        - ``species``:
+          Present when the groups have particle types. Dictionary from the name of each
+          particle type to a table with the same entries for its groups, and
+          ``cross_species_transfer_rate``, the gain by transfers from the other types.
+          See :ref:`balance-reporting`.
 
     Notes
     -----

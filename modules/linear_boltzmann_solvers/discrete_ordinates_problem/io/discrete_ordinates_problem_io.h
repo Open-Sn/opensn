@@ -30,6 +30,9 @@ struct UncollidedFluxData
   std::uint64_t global_cell_count = 0;
   double source_rate = 0.0;
   double outflow_rate = 0.0;
+  /// The source and outflow rates per group; empty for a file written before they were recorded.
+  std::vector<double> source_rate_by_group;
+  std::vector<double> outflow_rate_by_group;
   /// True when the file holds the uncollided flux of adjoint (detector) point sources.
   bool adjoint = false;
 };
@@ -52,10 +55,17 @@ public:
    * Reads and checks the uncollided flux file of `do_problem`. With `visit`, also reads the flux
    * moments one moment at a time and passes the values at each local node to `visit`, so that the
    * moments are never held whole. Without it, only the sizes of the moment datasets are checked.
-   * Each rank reads the file on its own, so the call is not collective.
+   * Collective: it counts the cells of the whole mesh, a reduction, before it opens the file.
    */
   static UncollidedFluxData ReadUncollidedFlux(const DiscreteOrdinatesProblem& do_problem,
                                                const std::string& file_name,
+                                               const UncollidedFluxVisitor& visit = {});
+
+  /// As above, with the cell count of the whole mesh given. Each rank reads the file on its own:
+  /// the call makes no MPI calls, so a rank whose read fails leaves no other rank waiting in it.
+  static UncollidedFluxData ReadUncollidedFlux(const DiscreteOrdinatesProblem& do_problem,
+                                               const std::string& file_name,
+                                               size_t global_cell_count,
                                                const UncollidedFluxVisitor& visit = {});
 
   /**

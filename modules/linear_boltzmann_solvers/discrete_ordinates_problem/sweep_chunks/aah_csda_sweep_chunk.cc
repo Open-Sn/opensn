@@ -36,7 +36,8 @@ AAHCSDASweepChunk::AAHCSDASweepChunk(DiscreteOrdinatesProblem& problem, LBSGroup
     energy_(MultiGroupXS::ResolveEnergyGroupStructure(xs_, problem.GetNumGroups())),
     charged_groups_(problem.GetNumGroups(), false)
 {
-  for (const auto& [begin, end] : FindCSDAProblemChargedGroupRanges(xs_, problem.GetNumGroups()))
+  for (const auto& [begin, end] :
+       FindCSDAProblemChargedGroupRanges(xs_, problem.GetNumGroups(), problem.GetParticleTypes()))
     for (auto g = begin; g < end; ++g)
       charged_groups_[g] = true;
   if (problem.GetOptions().deterministic_sweeps)

@@ -39,7 +39,8 @@ from pyopensn.xs import MultiGroupXS
 
 comm = MPI.COMM_WORLD
 
-# ComputeBalanceTable returns only these entries when CSDA is enabled.
+# ComputeBalanceTable returns these entries when CSDA is enabled, and species for a typed
+# problem.
 CSDA_BALANCE_KEYS = {
     "absorption_rate",
     "production_rate",
@@ -166,7 +167,13 @@ def run_case(threshold=False, reflecting=True, rebuild=False):
     balanced = solver.ComputeBalanceTable()
     for kind in ("particle", "energy"):
         errors.append(check(balanced[f"csda_{kind}_balance"], 0.0, "converged " + kind))
-    assert set(balanced) == CSDA_BALANCE_KEYS, sorted(balanced)
+    # The library is one electron block, so its problem is typed: the table also holds the
+    # species entries, one electron table that carries the whole deposition.
+    assert set(balanced) == CSDA_BALANCE_KEYS | {"species"}, sorted(balanced)
+    assert list(balanced["species"]) == ["electron"], sorted(balanced["species"])
+    electron = balanced["species"]["electron"]
+    errors.append(check(electron["csda_particle_deposition_rate"],
+                        balanced["csda_particle_deposition_rate"], "electron deposition"))
 
     # Group-0 midpoint energy times a source strength of 2.
     energy_source = 5.999999 if threshold else 5.0

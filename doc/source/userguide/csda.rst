@@ -310,7 +310,8 @@ scalar flux.
 This field includes the raw ``charge_deposition`` response plus the CSDA
 terminal charge-deposition correction. Electron terminal contributions are
 positive and positron terminal contributions are negative, according to the
-explicit ``particle_order`` metadata.
+explicit ``particle_order`` metadata. See :ref:`reloading-cross-sections` before
+you reload the cross sections of a problem.
 
 ``csda_charge_deposition_term``
 -------------------------------
@@ -324,6 +325,8 @@ positron-negative convention.
 
 This field contains only the terminal CSDA charge-deposition correction as a
 piecewise cell-average field, with the same species-dependent sign convention.
+
+.. _csda-balance-table:
 
 Balance Table Entries
 =====================
@@ -370,9 +373,53 @@ means the opposite. If the gain (the denominator) is zero, the balance is zero
 when the residual is also zero and signed infinity otherwise. Rates are summed
 across all MPI ranks before normalizing.
 
-The console balance summary prints only ``csda_particle_balance`` and
-``csda_energy_balance``. The other entries are available only from
-``ComputeBalanceTable``.
+Balance of each particle type
+-----------------------------
+
+The ``species`` entry (see :ref:`balance-reporting`) has one table for each
+particle type, for example ``electron`` and ``photon``. It has the rates
+described there, without ``balance``, and these CSDA entries for the groups of
+that type:
+
+* ``csda_particle_deposition_rate``, ``csda_energy_inflow_rate``, and
+  ``csda_energy_outflow_rate``: as in the total.
+* ``csda_energy_production_rate``: as in the total, but without the
+  annihilation photons.
+* ``csda_energy_cross_species_transfer_rate``: the energy gained by transfers
+  from other particle types, at the midpoint energy of the receiving group.
+* ``annihilation_photon_rate`` and ``csda_energy_annihilation_photon_rate``: the
+  annihilation photons and their energy, in the ``photon`` table of a problem
+  that models them. They are part of ``cross_species_transfer_rate`` and
+  ``csda_energy_cross_species_transfer_rate``. In the total they are part of
+  ``production_rate`` and ``csda_energy_production_rate``.
+* ``csda_energy_collision_loss_rate``: the energy lost in collisions, which
+  includes the energy transferred to other particle types.
+* ``csda_energy_continuous_loss_rate``: the continuous slowing-down loss,
+  including the energy left at the cutoff.
+* ``csda_particle_balance``:
+
+  .. code-block:: text
+
+     (production_rate + inflow_rate + cross_species_transfer_rate
+      - absorption_rate - outflow_rate - csda_particle_deposition_rate)
+     / (production_rate + inflow_rate + abs(cross_species_transfer_rate))
+
+* ``csda_energy_balance``:
+
+  .. code-block:: text
+
+     (csda_energy_production_rate + csda_energy_inflow_rate
+      + csda_energy_cross_species_transfer_rate - csda_energy_outflow_rate
+      - csda_energy_collision_loss_rate - csda_energy_continuous_loss_rate)
+     / (csda_energy_production_rate + csda_energy_inflow_rate
+        + abs(csda_energy_cross_species_transfer_rate))
+
+The denominators use the magnitude of the transfer because negative transfer
+entries, as in CEPXS positron data, can make it negative.
+
+The console balance summary prints ``csda_particle_balance`` and
+``csda_energy_balance``, and for each particle type also the particle rates. The
+other entries are available only from ``ComputeBalanceTable``.
 
 To get the total deposited energy or charge, integrate the
 ``csda_energy_deposition`` or ``csda_charge_deposition`` field function.

@@ -240,8 +240,10 @@ TEST(RadiantImport, ReadsSpeciesBoundsAndData)
   const std::vector<double> stopping_power = {0.0, 0.0, 4.5, 5.5, 6.5};
   const std::vector<double> energy_deposition = {0.0, 0.5, 1.0, 1.5, 2.0};
   const std::vector<double> charge_deposition = {-0.25, -0.25, 0.25, 0.375, 0.5};
-  // Absorption is the total minus the zeroth moment leaving each group.
-  const std::vector<double> sigma_a = {0.5, 2.0, 2.5, 3.95, 5.0};
+  // Absorption is the total minus the zeroth moment leaving each group for a group of the same
+  // species: the photon-to-electron transfer 0 -> 2 and the electron-to-photon transfer 3 -> 1
+  // are not absorption.
+  const std::vector<double> sigma_a = {0.7, 2.0, 2.5, 4.0, 5.0};
   ASSERT_EQ(xs.GetStoppingPower().size(), NUM_GROUPS);
   ASSERT_TRUE(xs.HasCustomXS("charge_deposition"));
   for (unsigned int g = 0; g < NUM_GROUPS; ++g)
@@ -275,7 +277,7 @@ TEST(RadiantImport, SelectsMaterial)
 
   const std::vector<double> sigma_t = {11.0, 12.0, 13.0, 14.0, 15.0};
   const std::vector<double> stopping_power = {0.0, 0.0, 14.5, 15.5, 16.5};
-  const std::vector<double> sigma_a = {10.6, 12.0, 12.4, 14.0, 15.0};
+  const std::vector<double> sigma_a = {11.0, 12.0, 12.4, 14.0, 15.0};
   for (unsigned int g = 0; g < NUM_GROUPS; ++g)
   {
     EXPECT_DOUBLE_EQ(xs.GetSigmaTotal()[g], sigma_t[g]) << "group " << g;

@@ -9,8 +9,11 @@
 #include "framework/utils/hdf_utils.h"
 #include <algorithm>
 #include <cmath>
+#include <iomanip>
 #include <limits>
 #include <set>
+#include <sstream>
+#include <stdexcept>
 #include <utility>
 #include <unordered_map>
 
@@ -20,6 +23,16 @@ namespace opensn
 UncollidedFluxData
 DiscreteOrdinatesProblemIO::ReadUncollidedFlux(const DiscreteOrdinatesProblem& do_problem,
                                                const std::string& file_name,
+                                               const UncollidedFluxVisitor& visit)
+{
+  return ReadUncollidedFlux(
+    do_problem, file_name, do_problem.GetGrid()->GetGlobalNumberOfCells(), visit);
+}
+
+UncollidedFluxData
+DiscreteOrdinatesProblemIO::ReadUncollidedFlux(const DiscreteOrdinatesProblem& do_problem,
+                                               const std::string& file_name,
+                                               const size_t global_cell_count,
                                                const UncollidedFluxVisitor& visit)
 {
   const H5FileHandle file(H5Fopen(file_name.c_str(), H5F_ACC_RDONLY, H5P_DEFAULT));
@@ -45,7 +58,7 @@ DiscreteOrdinatesProblemIO::ReadUncollidedFlux(const DiscreteOrdinatesProblem& d
     problem_name + ": uncollided flux moment order is lower than the collided scattering order.");
   OpenSnInvalidArgumentIf(
     not H5ReadAttribute<uint64_t>(file.Id(), "global cell count", data.global_cell_count) or
-      data.global_cell_count != grid->GetGlobalNumberOfCells(),
+      data.global_cell_count != global_cell_count,
     problem_name + ": uncollided flux mesh cell count does not match the collided mesh.");
   // Files written before the mode was recorded hold forward uncollided fluxes.
   unsigned int adjoint_flag = 0;
@@ -65,6 +78,81 @@ DiscreteOrdinatesProblemIO::ReadUncollidedFlux(const DiscreteOrdinatesProblem& d
   OpenSnInvalidArgumentIf(not H5ReadAttribute<double>(file.Id(), "out-flow", data.outflow_rate),
                           problem_name + ": failed to read the uncollided outflow rate from \"" +
                             file_name + "\".");
+  // Files written before the rates were recorded per group hold only the totals.
+  const bool has_source_by_group = H5Has(file.Id(), "production by group");
+  const bool has_outflow_by_group = H5Has(file.Id(), "out-flow by group");
+  if (has_source_by_group or has_outflow_by_group)
+  {
+    // Both datasets are sized before either is read, and each is read as a dataset of one entry
+    // per group, with no fallback to an attribute of the same name, so a malformed file cannot
+    // make the read allocate more than one entry per group.
+    std::uint64_t source_by_group_size = 0;
+    std::uint64_t outflow_by_group_size = 0;
+    const std::vector<std::pair<std::uint64_t, std::uint64_t>> all_groups = {{0, num_groups}};
+    OpenSnInvalidArgumentIf(
+      not has_source_by_group or not has_outflow_by_group or
+        not H5GetDataset1DSize(file.Id(), "production by group", source_by_group_size) or
+        not H5GetDataset1DSize(file.Id(), "out-flow by group", outflow_by_group_size) or
+        source_by_group_size != num_groups or outflow_by_group_size != num_groups or
+        not H5ReadDataset1DRanges<double>(
+          file.Id(), "production by group", all_groups, data.source_rate_by_group) or
+        not H5ReadDataset1DRanges<double>(
+          file.Id(), "out-flow by group", all_groups, data.outflow_rate_by_group) or
+        data.source_rate_by_group.size() != num_groups or
+        data.outflow_rate_by_group.size() != num_groups,
+      problem_name + ": invalid uncollided source and outflow rates by group in \"" + file_name +
+        "\".");
+
+    // Every rate must be finite (an outflow may be negative), and the rates of the groups must
+    // add up to their total within 1e-12 of the larger of the total and the sum of the magnitudes
+    // of the rates.
+    const auto check_rates = [&](const std::vector<double>& rates,
+                                 const double total,
+                                 const std::string& dataset,
+                                 const std::string& attribute)
+    {
+      const auto nonfinite = std::find_if(
+        rates.begin(), rates.end(), [](const double v) { return not std::isfinite(v); });
+      OpenSnInvalidArgumentIf(nonfinite != rates.end(),
+                              problem_name + ": the uncollided \"" + dataset + "\" in \"" +
+                                file_name + "\" is not finite in group " +
+                                std::to_string(nonfinite - rates.begin()) + ".");
+      // The sums are taken over the rates and the total scaled by a power of two at their largest
+      // magnitude, so they are at most the number of groups and cannot overflow, which would make
+      // the tolerance infinite. The scaling is exact except for rates it makes subnormal, which lie
+      // far below the tolerance. The comparison is therefore the unscaled one wherever that neither
+      // overflows nor underflows: for rates so small that 1e-12 of them is subnormal (below about
+      // 2e-296), the unscaled tolerance would be rounded to a multiple of the smallest subnormal,
+      // and the scaled comparison, which keeps the relative tolerance, can decide otherwise.
+      double largest = std::isfinite(total) ? std::abs(total) : 0.0;
+      for (const double v : rates)
+        largest = std::max(largest, std::abs(v));
+      int exponent = 0;
+      if (largest > 0.0)
+        std::frexp(largest, &exponent);
+      const double scaled_total = std::ldexp(total, -exponent);
+      double sum = 0.0;
+      double sum_abs = 0.0;
+      for (const double v : rates)
+      {
+        const double scaled = std::ldexp(v, -exponent);
+        sum += scaled;
+        sum_abs += std::abs(scaled);
+      }
+      const double tolerance = 1.0e-12 * std::max(std::abs(scaled_total), sum_abs);
+      if (not std::isfinite(total) or not std::isfinite(sum) or not std::isfinite(sum_abs) or
+          std::abs(sum - scaled_total) > tolerance)
+      {
+        std::ostringstream message;
+        message << std::setprecision(17) << problem_name << ": the uncollided \"" << dataset
+                << "\" in \"" << file_name << "\" sums to " << std::ldexp(sum, exponent)
+                << ", but its total \"" << attribute << "\" is " << total << ".";
+        throw std::invalid_argument(message.str());
+      }
+    };
+    check_rates(data.source_rate_by_group, data.source_rate, "production by group", "production");
+    check_rates(data.outflow_rate_by_group, data.outflow_rate, "out-flow by group", "out-flow");
+  }
 
   std::set<uint64_t> collided_reflecting_boundary_ids;
   for (const auto& [boundary_id, definition] : do_problem.GetBoundaryDefinitions())

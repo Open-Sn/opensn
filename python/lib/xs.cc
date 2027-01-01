@@ -166,6 +166,8 @@ WrapMultiGroupXS(py::module& xs)
     - CEPXS stopping power and energy-deposition responses are density-weighted
       along with the other cross sections. Particle-species energy bounds are preserved.
     - If inverse velocity is present, all inputs must have identical values.
+    - An input without particle types takes those of the other inputs. The rules for the
+      materials of a problem apply; see :ref:`particle-types`.
 
     Examples
     --------
@@ -188,14 +190,31 @@ WrapMultiGroupXS(py::module& xs)
        const std::string& file_name,
        const std::string& dataset_name,
        double temperature,
-       const std::vector<std::string>& extra_xs_names)
+       const std::vector<std::string>& extra_xs_names,
+       const std::vector<std::string>& particle_types)
     {
-      self.ReplaceContents(
-        MultiGroupXS::LoadFromOpenMC(file_name, dataset_name, temperature, extra_xs_names));
+      self.ReplaceContents(MultiGroupXS::LoadFromOpenMC(
+        file_name, dataset_name, temperature, extra_xs_names, particle_types));
     },
     R"(
     Load multi-group cross sections from an OpenMC cross-section file into this
     object.
+
+    Parameters
+    ----------
+    file_name : str
+        OpenMC multi-group library (HDF5) to load.
+    dataset_name : str
+        Name of the cross-section dataset in the library.
+    temperature : float
+        Temperature of the data to load, in K.
+    extra_xs_names : List[str], default=[]
+        Names of additional one-dimensional datasets to load as custom cross
+        sections.
+    particle_types : List[str], default=[]
+        Particle type of each group: ``"neutron"``, ``"photon"``, ``"electron"``, or
+        ``"positron"``. When empty, the groups have no particle types. See
+        :ref:`particle-types`.
 
     Notes
     -----
@@ -214,7 +233,8 @@ WrapMultiGroupXS(py::module& xs)
     py::arg("file_name"),
     py::arg("dataset_name"),
     py::arg("temperature"),
-    py::arg("extra_xs_names") = std::vector<std::string>()
+    py::arg("extra_xs_names") = std::vector<std::string>(),
+    py::arg("particle_types") = std::vector<std::string>()
   );
   multigroup_xs.def(
     "LoadFromCEPXS",
@@ -378,6 +398,22 @@ WrapMultiGroupXS(py::module& xs)
     "sigma_a",
     XS_GETTER(GetSigmaAbsorption),
     "Get absorption cross section."
+  );
+  multigroup_xs.def_property_readonly(
+    "particle_types",
+    [](const MultiGroupXS& self)
+    {
+      std::vector<std::string> names;
+      names.reserve(self.GetParticleTypes().size());
+      for (const auto type : self.GetParticleTypes())
+        names.push_back(ParticleTypeName(type));
+      return names;
+    },
+    R"(
+    Get the particle type of each group as a list of names: ``"neutron"``, ``"photon"``,
+    ``"electron"``, ``"positron"``, or ``"unknown"``. The list is empty for data without
+    particle types. See :ref:`particle-types`.
+    )"
   );
   multigroup_xs.def_property_readonly(
     "energy_deposition",

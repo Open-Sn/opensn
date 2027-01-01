@@ -28,6 +28,7 @@ MultiGroupXS::LoadFromOpenSn(const std::string& filename)
   mgxs.chi_ = xsf.chi_;
   mgxs.transfer_matrices_ = xsf.transfer_matrices_;
   mgxs.energy_deposition_ = xsf.energy_deposition_;
+  mgxs.particle_types_ = xsf.particle_types_;
 
   // Determine if the material is fissionable. Cross-section data merely being present in
   // the data file is not sufficient. Some files may include a uniformly-zero SIGMA_F block
@@ -227,6 +228,8 @@ MultiGroupXS::LoadFromOpenSn(const std::string& filename)
 
   if (mgxs.sigma_a_.empty())
     mgxs.ComputeAbsorption();
+  else if (not mgxs.particle_types_.empty())
+    mgxs.WarnAbsorptionMismatch(filename);
   mgxs.ComputeDiffusionParameters();
 
   return mgxs;

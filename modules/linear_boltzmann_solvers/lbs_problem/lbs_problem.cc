@@ -8,6 +8,7 @@
 #include "framework/field_functions/field_function_grid_based.h"
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
 #include "framework/mesh/mesh/mesh.h"
+#include "framework/mpi/mpi_utils.h"
 #include "framework/mpi/sweep_communicator.h"
 #include "framework/utils/hdf_utils.h"
 #include "framework/logging/log.h"
@@ -1019,7 +1020,18 @@ LBSProblem::ValidateConfiguration() const
 {
   std::vector<std::string> errors;
   CheckConfigurationErrors(errors);
-  ThrowConfigurationErrors(GetName(), errors);
+
+  // The materials are rank-local objects, so a reload can make the configuration invalid on some
+  // ranks only. Every rank throws the error of the lowest failing rank, which is named if other
+  // ranks found none, so that no rank goes on to a collective alone.
+  const auto local_error = CaptureError([&] { ThrowConfigurationErrors(GetName(), errors); });
+  int num_failed = local_error.empty() ? 0 : 1;
+  mpi_comm.all_reduce(num_failed, mpi::op::sum<int>());
+  if (num_failed == 0)
+    return;
+  if (const auto failure = FindFirstRankError(mpi_comm, local_error))
+    throw std::invalid_argument(num_failed < mpi_comm.size() ? DescribeRankError(*failure)
+                                                             : failure->second);
 }
 
 void
@@ -1037,6 +1049,50 @@ ThrowConfigurationErrors(const std::string& name, const std::vector<std::string>
     message += "\n  - " + error;
   throw std::invalid_argument(message);
 }
+
+namespace
+{
+
+/**
+ * Compares this rank's particle-species map with that of rank 0. Returns on every rank the
+ * difference found by the lowest rank whose map differs, or nullopt on every rank if the map is
+ * the same everywhere. Collective.
+ */
+std::optional<std::string>
+CompareParticleTypesWithRankZero(const std::vector<ParticleType>& particle_types)
+{
+  std::vector<int> root_types(particle_types.size());
+  std::transform(particle_types.begin(),
+                 particle_types.end(),
+                 root_types.begin(),
+                 [](const ParticleType type) { return static_cast<int>(type); });
+  BroadcastVector(mpi_comm, root_types, 0);
+
+  const auto describe = [](const ParticleType type)
+  {
+    return type == ParticleType::UNKNOWN ? std::string("no species")
+                                         : "the species " + ParticleTypeName(type);
+  };
+  const auto error = CaptureError(
+    [&]
+    {
+      if (particle_types.size() != root_types.size())
+        throw std::invalid_argument("the problem has " + std::to_string(particle_types.size()) +
+                                    " groups on this rank but " +
+                                    std::to_string(root_types.size()) + " on rank 0.");
+      for (size_t g = 0; g < particle_types.size(); ++g)
+        if (const auto root_type = static_cast<ParticleType>(root_types[g]);
+            particle_types[g] != root_type)
+          throw std::invalid_argument("the materials give group " + std::to_string(g) + " " +
+                                      describe(particle_types[g]) + " on this rank but " +
+                                      describe(root_type) +
+                                      " on rank 0. Every rank must load the same cross sections.");
+    });
+  const auto failure = FindFirstRankError(mpi_comm, error);
+  return failure ? std::optional(DescribeRankError(*failure)) : std::nullopt;
+}
+
+} // namespace
 
 void
 LBSProblem::CheckConfigurationErrors(std::vector<std::string>& errors) const
@@ -1120,12 +1176,50 @@ LBSProblem::CheckConfigurationErrors(std::vector<std::string>& errors) const
     errors.emplace_back(std::to_string(cells_without_xs) +
                         " cells encountered with an invalid material id.");
 
+  bool has_fewer_groups = false;
   for (const auto& [block_id, xs] : xs_map)
     if (xs->GetNumGroups() < num_groups_)
+    {
+      has_fewer_groups = true;
       errors.emplace_back("Cross-sections for block \"" + std::to_string(block_id) +
                           "\" have fewer groups (" + std::to_string(xs->GetNumGroups()) +
                           ") than the simulation (" + std::to_string(num_groups_) +
                           "). Cross-sections must have at least as many groups as the simulation.");
+    }
+  mpi_comm.all_reduce(has_fewer_groups, mpi::op::logical_or<bool>());
+
+  // Every material must agree on the particle species of each simulated group. If a material has
+  // fewer groups than the simulation on any rank, which is refused above, no rank resolves them.
+  // The materials are rank-local objects, so a reload can make them disagree on some ranks only:
+  // the check is made on each rank without MPI calls, and a failure on any rank is reported on
+  // every rank, with the error of the lowest failing rank, so that every rank reaches the same
+  // verdict.
+  std::vector<ParticleType> particle_types(num_groups_, ParticleType::UNKNOWN);
+  std::optional<std::string> species_error;
+  if (not has_fewer_groups)
+    species_error = CaptureLocalError(
+      [&]
+      {
+        particle_types = ResolveParticleTypes(xs_map, num_groups_);
+        CheckUntypedMaterials(xs_map, particle_types);
+      });
+  bool species_failed = species_error.has_value();
+  mpi_comm.all_reduce(species_failed, mpi::op::logical_or<bool>());
+  if (species_failed)
+  {
+    try
+    {
+      ThrowLocalErrorOnEveryRank<std::invalid_argument>(species_error);
+    }
+    catch (const std::invalid_argument& error)
+    {
+      errors.emplace_back(error.what());
+    }
+  }
+  // The map must also be the same on every rank, which it is not if the ranks loaded different
+  // files: the particle balance reduces one set of rates per species.
+  else if (const auto mismatch = CompareParticleTypesWithRankZero(particle_types))
+    errors.push_back(*mismatch);
 
   // The groups of a library beyond num_groups are not transported, so their flux is zero. That is
   // exact, in forward and adjoint mode, only if no omitted group scatters or produces particles
@@ -1368,6 +1462,159 @@ LBSProblem::InitializeXSMap(const InputParameters& params)
   }
 }
 
+std::vector<ParticleType>
+LBSProblem::ResolveParticleTypes(const BlockID2XSMap& xs_map, const unsigned int num_groups)
+{
+  std::vector<ParticleType> resolved(num_groups, ParticleType::UNKNOWN);
+  std::vector<unsigned int> resolving_block(num_groups, 0);
+  for (const auto& [block_id, xs] : xs_map)
+  {
+    const auto& types = xs->GetParticleTypes();
+    if (std::all_of(types.begin(),
+                    types.end(),
+                    [](const ParticleType type) { return type == ParticleType::UNKNOWN; }))
+      continue;
+    if (types.size() < num_groups)
+      throw std::invalid_argument(
+        "Material on block " + std::to_string(block_id) +
+        ": particle types are incompatible with the configured number of groups (" +
+        std::to_string(types.size()) + " entries for " + std::to_string(num_groups) + " groups).");
+
+    // Only the simulated groups, the first num_groups, are resolved. The groups of a material
+    // beyond them are not simulated.
+    for (unsigned int g = 0; g < num_groups; ++g)
+    {
+      if (types[g] == ParticleType::UNKNOWN)
+        continue;
+      if (resolved[g] == ParticleType::UNKNOWN)
+      {
+        resolved[g] = types[g];
+        resolving_block[g] = block_id;
+      }
+      else if (resolved[g] != types[g])
+        throw std::invalid_argument(
+          "Materials assign conflicting particle species to group " + std::to_string(g) + ": " +
+          ParticleTypeName(resolved[g]) + " on block " + std::to_string(resolving_block[g]) +
+          " and " + ParticleTypeName(types[g]) + " on block " + std::to_string(block_id) + ".");
+    }
+  }
+  return resolved;
+}
+
+void
+LBSProblem::CheckParticleTypesCurrent() const
+{
+  // The materials are rank-local objects, so a reload can change them on some ranks only. A
+  // failure on any rank is raised on every rank, so that none is left waiting in the collective
+  // that follows the check.
+  RunWithCollectiveErrors<std::invalid_argument>(
+    [&]
+    {
+      const std::string hint = " Re-initialize the problem (for example by setting its "
+                               "cross-section map again) after changing a material's particle "
+                               "types.";
+      // The map is built with the materials (see InitializeMaterials); a problem whose materials
+      // are not initialized yet has none.
+      if (particle_types_.size() != num_groups_)
+        throw std::invalid_argument(GetName() + ": the particle species map has " +
+                                    std::to_string(particle_types_.size()) + " entries for " +
+                                    std::to_string(num_groups_) +
+                                    " groups; the map is built when the problem's materials are "
+                                    "initialized.");
+      std::vector<ParticleType> current;
+      try
+      {
+        current = ResolveParticleTypes(block_id_to_xs_map_, num_groups_);
+      }
+      catch (const std::invalid_argument& error)
+      {
+        throw std::invalid_argument(GetName() +
+                                    ": the particle species of the materials changed after the "
+                                    "problem was initialized and no longer resolve: " +
+                                    error.what() + hint);
+      }
+      // Both maps have one entry per group: ResolveParticleTypes returns num_groups_ entries.
+      for (size_t g = 0; g < current.size(); ++g)
+        if (current[g] != particle_types_[g])
+          throw std::invalid_argument(
+            GetName() + ": the particle species of group " + std::to_string(g) + " changed from " +
+            ParticleTypeName(particle_types_[g]) + " to " + ParticleTypeName(current[g]) +
+            " after the problem was initialized." + hint);
+      // A reload that keeps the map can still leave a material without particle types, which then
+      // takes the species of the problem. It is held to the rules of the configuration check.
+      try
+      {
+        CheckUntypedMaterials(block_id_to_xs_map_, current);
+      }
+      catch (const std::invalid_argument& error)
+      {
+        throw std::invalid_argument(
+          GetName() + ": the materials changed after the problem was initialized: " + error.what() +
+          hint);
+      }
+    });
+}
+
+void
+LBSProblem::CheckUntypedMaterials(const BlockID2XSMap& xs_map,
+                                  const std::vector<ParticleType>& particle_types)
+{
+  const auto is_unknown = [](const ParticleType type) { return type == ParticleType::UNKNOWN; };
+  if (std::all_of(particle_types.begin(), particle_types.end(), is_unknown))
+    return;
+
+  const auto num_groups = particle_types.size();
+  for (const auto& [block_id, xs] : xs_map)
+  {
+    const auto& types = xs->GetParticleTypes();
+    if (not std::all_of(types.begin(), types.end(), is_unknown))
+      continue;
+
+    // The material takes the species of the problem, so its fission data must vanish outside the
+    // neutron groups, as those of a material with particle types.
+    try
+    {
+      xs->CheckFissionData(particle_types);
+    }
+    catch (const std::invalid_argument& error)
+    {
+      throw std::invalid_argument(
+        "Material on block " + std::to_string(block_id) +
+        " has no particle types and takes the species of the problem: " + error.what());
+    }
+
+    const auto& transfer_matrices = xs->GetTransferMatrices(false);
+    if (transfer_matrices.empty())
+      continue;
+
+    // The first crossing transfer in (from-group, to-group) order.
+    const auto& S0 = transfer_matrices.front();
+    bool found = false;
+    size_t first_from = 0, first_to = 0;
+    for (size_t g_to = 0; g_to < std::min(num_groups, S0.rowI_indices.size()); ++g_to)
+      for (size_t k = 0; k < S0.rowI_indices[g_to].size(); ++k)
+      {
+        const size_t g_from = S0.rowI_indices[g_to][k];
+        if (g_from >= num_groups or S0.rowI_values[g_to][k] == 0.0 or
+            particle_types[g_from] == particle_types[g_to])
+          continue;
+        if (not found or g_from < first_from or (g_from == first_from and g_to < first_to))
+        {
+          found = true;
+          first_from = g_from;
+          first_to = g_to;
+        }
+      }
+    if (found)
+      throw std::invalid_argument("Material on block " + std::to_string(block_id) +
+                                  " has no particle types but transfers between " +
+                                  ParticleTypeName(particle_types[first_from]) + " and " +
+                                  ParticleTypeName(particle_types[first_to]) +
+                                  " groups (from group " + std::to_string(first_from) +
+                                  " to group " + std::to_string(first_to) + "); label it.");
+  }
+}
+
 void
 LBSProblem::InitializeMaterials()
 {
@@ -1384,6 +1631,10 @@ LBSProblem::InitializeMaterials()
   if (options_.adjoint)
     for (const auto& [blk_id, mat] : block_id_to_xs_map_)
       mat->SetAdjointMode(true);
+
+  // The particle species of the groups. The map has been validated with the materials and is the
+  // same on every rank (see CheckConfigurationErrors).
+  particle_types_ = ResolveParticleTypes(block_id_to_xs_map_, num_groups_);
 
   // Initialize precursor properties
   num_precursors_ = 0;
