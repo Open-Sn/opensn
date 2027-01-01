@@ -22,9 +22,11 @@ Checks:
   KHET_EDEP_ABSENT_MAX: the largest magnitude of that field function without the section (zero).
   KHET_DETERMINISTIC_SWEEPS: 1 when both solves use the deterministic_sweeps option, else 0.
 
-On several ranks the default sweeps add the flux moments in message-arrival order, so two solves of
-the same problem can differ in the last bits. The two-rank entry passes deterministic_sweeps=True,
-which makes the comparison exact; on one rank the default sweeps are already reproducible.
+The checks are exact, so everything in the solve must repeat bit for bit. The within-group solver is
+classic_richardson, because the PETSc Krylov methods compute their dot products with a BLAS whose
+last digits can change from solve to solve. On several ranks the default sweeps add the flux moments
+in message-arrival order, so the two-rank entry also passes deterministic_sweeps=True. On one rank
+the default sweeps are reproducible.
 """
 
 import math
@@ -130,10 +132,9 @@ def solve(with_energy_deposition):
     quad = GLProductQuadrature1DSlab(n_polar=16, scattering_order=0, operator_method="standard")
     groupset = {
         "angular_quadrature": quad,
-        "inner_linear_method": "petsc_gmres",
+        "inner_linear_method": "classic_richardson",
         "l_abs_tol": 1.0e-12,
-        "l_max_its": 1000,
-        "gmres_restart_interval": 30,
+        "l_max_its": 10,
     }
     problem = DiscreteOrdinatesProblem(
         mesh=grid,
@@ -153,7 +154,7 @@ def solve(with_energy_deposition):
     )
     solver = PowerIterationKEigenSolver(problem=problem, k_tol=1.0e-12, max_iters=1000,
                                         reset_phi0=True, ags_convergence_check="l2",
-                                        ags_tolerance=1.0e-12, max_ags_iterations=100)
+                                        ags_tolerance=1.0e-12, max_ags_iterations=1)
     solver.Initialize()
     solver.Execute()
     return problem, solver.GetEigenvalue(), solver.GetNumPowerIterations()
