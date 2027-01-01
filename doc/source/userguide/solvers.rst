@@ -976,10 +976,11 @@ The constructor takes:
   production, divided by :math:`1-\rho`. Every fissionable cell counts in the
   mean, but a cell whose previous source is not positive adds no change, so a
   cell that has just started to produce is not tested in that iteration
-* ``flux_tol``: tolerance on the estimated error of the flux with CMFD
-  acceleration (default ``1.0e-6``, ``0`` disables the test): the relative L2
-  change of all flux moments, normalized by the total fission production,
-  divided by :math:`1-\rho` (see :doc:`cmfd_acceleration`)
+* ``flux_tol``: tolerance on the estimated error of the flux (default
+  ``1.0e-6``, ``0`` disables the test): the relative L2 change of all flux
+  moments, normalized by the total fission production, divided by
+  :math:`1-\rho`. The norm is global, so tighten it for results in groups or
+  regions that carry a small part of the flux (see :doc:`iterative_methods`)
 * ``reset_phi0``: whether every ``Execute()`` starts from a flat flux, the default,
   or continues from the flux in the problem (see :ref:`keigen-starting-flux`)
 * ``max_ags_iterations``, ``ags_tolerance``, ``ags_convergence_check`` and
@@ -1032,19 +1033,19 @@ At a high level, the solver:
 5. repeats until the relative eigenvalue change is below
    :math:`(1-\rho)\,` ``k_tol`` in two consecutive iterations, the
    fission-source change is below :math:`(1-\rho)\,` ``fission_source_tol``
-   unless ``fission_source_tol`` is ``0``, and the acceleration method, if any,
-   allows convergence, or until ``max_iters`` is reached. CMFD requires the last
-   three corrections to have been all applied or all skipped. With CMFD the
-   relative L2 change of the production-normalized flux moments must also be
-   below :math:`(1-\rho)\,` ``flux_tol`` unless ``flux_tol`` is ``0``. A
+   unless ``fission_source_tol`` is ``0``, the relative L2 change of the
+   production-normalized flux moments is below :math:`(1-\rho)\,`
+   ``flux_tol`` unless ``flux_tol`` is ``0``, and the acceleration method, if
+   any, allows convergence, or until ``max_iters`` is reached. CMFD requires
+   the last three corrections to have been all applied or all skipped. A
    change below the round-off level :math:`100\epsilon`, about ``2.2e-14``, also passes its test. The
    convergence rate :math:`\rho` is estimated from the change of the
    production-normalized flux between iterations. A single small change also
    occurs where an accelerated eigenvalue sequence overshoots and turns around,
    so one is not taken as convergence. The eigenvalue can settle while the
    fission source still changes, which the fission-source test detects. That
-   test sees only the fission production of fissionable cells, so it does not
-   detect a change of the flux in cells that do not fission
+   test sees only the fission production of fissionable cells. The flux test
+   detects a change of the flux in groups and cells that do not fission
 6. checks a converged solution (see :ref:`keigen-solution-checks`)
 7. in adjoint mode, reorients the solution: each direction's angular flux is
    swapped with that of its opposite direction and each flux moment of degree
@@ -1194,12 +1195,11 @@ which warns:
   (``reset_phi0=True``) that reads no restart file.
 * **Fixed point of the power iteration.** When an accelerated power iteration
   meets its criteria, one power iteration without acceleration must change
-  ``k_eff`` and the fission source by at most twice ``k_tol`` and
-  ``fission_source_tol``. The limits are never below round-off, about
-  :math:`2 \times 10^{-14}`, and the ``k_eff`` limit is at least
-  :math:`2 \times 10^{-12}`. With ``fission_source_tol=0`` the fission source
-  is not compared. With CMFD the relative L2 flux change must also be within
-  twice ``flux_tol`` or round-off, unless ``flux_tol`` is ``0``. The limits use the configured tolerances even after
+  ``k_eff``, the fission source and the production-normalized flux by at most
+  twice ``k_tol``, ``fission_source_tol`` and ``flux_tol``. The limits are
+  never below round-off, about :math:`2 \times 10^{-14}`, and the ``k_eff``
+  limit is at least :math:`2 \times 10^{-12}`. A quantity whose tolerance is
+  ``0`` is not compared. The limits use the configured tolerances even after
   a failed check has tightened those of the accelerated iteration. A larger change shows that the accelerated iterate is
   not a fixed point of the power iteration to the tolerances. The criteria of an
   accelerated iteration can pass before it gets there, for example when its

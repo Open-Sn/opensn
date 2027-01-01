@@ -2252,6 +2252,19 @@
     ]
   },
   {
+    "file": "keigen_flux_convergence.py",
+    "comment": "Power iteration converges the flux of groups that do not fission to flux_tol against the exact infinite-medium flux, when their scattering is split over two groupsets and with one within-group iteration per power iteration, although k and the fission source settle first",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "CONVERGED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "K_ERROR", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "GROUPSETS_FLUX_ERROR_OVER_TOL", "goldvalue": 0, "abs_tol": 2.0},
+      {"type": "KeyValuePair", "key": "INNER_FLUX_ERROR_OVER_TOL", "goldvalue": 0, "abs_tol": 2.0},
+      {"type": "KeyValuePair", "key": "GROUPSETS_FLUX_ERROR_WITHOUT_TEST", "goldvalue": 0.14, "abs_tol": 0.1}
+    ]
+  },
+  {
     "file": "keigen_starting_flux.py",
     "comment": "Every k-eigenvalue solve starts from a flat flux by default, so repeated solves after a change of the cross sections find the analytic fundamental eigenvalue. reset_phi0=False and restarts continue from the given flux. A continued power iteration that stays at a smaller eigenvalue warns",
     "num_procs": 2,

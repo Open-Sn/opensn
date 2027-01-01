@@ -3605,13 +3605,12 @@ WrapPIteration(py::module& slv)
         as a zero flux with ``reset_phi0=False``, is replaced by a flat flux when :meth:`Execute`
         starts. ``0`` disables the test.
     flux_tol: float, default = 1.0e-6
-        Tolerance on the estimated error of the flux, used only with CMFD acceleration. The
-        relative L2 change of all flux moments, each iterate divided by its total fission
-        production, must be below ``flux_tol * (1 - rho)``, with ``rho`` as for ``k_tol``. With
-        one sweep per update, a change can take several updates to reach a fissile group, which
-        k and the fission sources do not see until it does. The norm is global and dominated by
-        the largest fluxes, so it does not bound the flux of a group or region whose flux is
-        small. ``0`` disables the test.
+        Tolerance on the estimated error of the flux. The relative L2 change of all flux moments,
+        each iterate divided by its total fission production, must be below
+        ``flux_tol * (1 - rho)``, with ``rho`` as for ``k_tol``. The flux of groups and cells that
+        do not fission can still change after k and the fission sources have settled, and this
+        test detects that. The norm is global and dominated by the largest fluxes, so it does not
+        bound the flux of a group or region whose flux is small. ``0`` disables the test.
     sweeps_per_update: int, default = 0
         Maximum number of within-group iterations of each groupset in each across-groupset (AGS)
         pass of a power iteration. A power iteration makes up to ``max_ags_iterations`` AGS
@@ -3694,19 +3693,18 @@ WrapPIteration(py::module& slv)
     Return True if the last :meth:`Execute` met the convergence criteria.
 
     Convergence requires the k-eigenvalue test on ``k_tol`` and, unless ``fission_source_tol``
-    is ``0``, the fission-source test on ``fission_source_tol`` to pass and, when an acceleration
-    method is attached, its own convergence check to pass. CMFD also requires the flux test on
-    ``flux_tol``, unless it is ``0``, and three consecutive applied or three consecutive skipped
-    corrections. Returns False if ``max_iters`` was reached first, if the solve raised an
-    exception, and before the first :meth:`Execute` after :meth:`Initialize`.
+    is ``0``, the fission-source test on ``fission_source_tol`` to pass and, unless ``flux_tol``
+    is ``0``, the flux test on ``flux_tol`` to pass. When an acceleration method is attached, its
+    own convergence check must also pass. CMFD requires three consecutive applied or three
+    consecutive skipped corrections. Returns False if ``max_iters`` was reached first, if the solve
+    raised an exception, and before the first :meth:`Execute` after :meth:`Initialize`.
 
     With acceleration, one power iteration without acceleration, with as many sweeps as an
     accelerated update and counted in :meth:`GetNumPowerIterations` and against ``max_iters``,
-    must then change ``k_eff`` and the fission source by at most twice ``k_tol`` and
-    ``fission_source_tol``. The limits are never below round-off, the ``k_eff`` limit is at least
-    ``2e-12``, and with ``fission_source_tol=0`` the fission source is not compared. For CMFD,
-    the normalized flux change must also be within twice ``flux_tol`` or round-off, unless
-    ``flux_tol`` is ``0``. A larger
+    must then change ``k_eff``, the fission source and the normalized flux by at most twice
+    ``k_tol``, ``fission_source_tol`` and ``flux_tol``. The limits are never below round-off, and
+    the ``k_eff`` limit is at least ``2e-12``. A quantity whose tolerance is ``0`` is not
+    compared. A larger
     change shows that the accelerated iterate is not a fixed point of the power iteration to the
     tolerances. The iteration then continues from the result of the check, with the tolerances of
     its convergence test divided by the ratio of the change to its limit. The limits of later

@@ -155,6 +155,7 @@ TEST(PIKEigenRepeatedExecuteTest, DefaultRepeatsTheFirstSolve)
   ASSERT_GT(num_iterations, 10);
 
   solver->Execute();
+  EXPECT_TRUE(solver->IsConverged());
   // Round-off can shift the last iteration, because sweeps on several ranks are not deterministic.
   EXPECT_NEAR(static_cast<int>(solver->GetNumPowerIterations()), num_iterations, 2);
   EXPECT_NEAR(solver->GetEigenvalue(), k_first, 1.0e-8 * k_first);
@@ -191,6 +192,7 @@ TEST(PIKEigenRepeatedExecuteTest, FirstChangeIsMeasuredFromCurrentEigenvalue)
   auto new_solver = PowerIterationKEigenSolver::Create(pi_params);
   new_solver->Initialize();
   new_solver->Execute();
+  EXPECT_TRUE(new_solver->IsConverged());
   EXPECT_EQ(new_solver->GetNumPowerIterations(), 2U);
   EXPECT_NEAR(new_solver->GetEigenvalue(), k_first, 1.0e-8 * k_first);
 

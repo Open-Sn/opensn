@@ -98,7 +98,7 @@ def solve(k_tol=None, **solver_options):
                                        l_rel_tol=1.0e-13, l_max_its=200)
     else:
         solver = PowerIterationKEigenSolver(problem=problem, k_tol=k_tol, max_iters=100000,
-                                            **solver_options)
+                                            flux_tol=0.0, **solver_options)
     solver.Initialize()
     solver.Execute()
     return solver.GetEigenvalue(), fission_sources(problem, fuel)
@@ -106,7 +106,8 @@ def solve(k_tol=None, **solver_options):
 
 if __name__ == "__main__":
     k_reference, fs_reference = solve()
-    # The fission-source test is off, so that only the eigenvalue test stops these solves.
+    # The flux test is off in every solve, and the fission-source test in the first three, so that
+    # only the test under study stops each solve.
     k_1e6, _ = solve(1.0e-6, fission_source_tol=0.0)
     k_1e8, _ = solve(1.0e-8, fission_source_tol=0.0)
     _, fs_k_only = solve(1.0e-3, fission_source_tol=0.0)

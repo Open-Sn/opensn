@@ -82,11 +82,11 @@ PowerIterationKEigenSolver::GetInputParameters()
   params.AddOptionalParameter(
     "flux_tol",
     FLUX_TOL_DEFAULT,
-    "Tolerance on the estimated error of the flux with CMFD acceleration: the relative L2 change "
-    "of all flux moments, each iterate divided by its total fission production, must be below "
-    "flux_tol (1 - rho), with rho as for k_tol. It catches changes that have not yet reached a "
-    "fissile group, which k and the fission sources do not see. It is a global norm, dominated by "
-    "the largest fluxes. Zero disables it. Applies only with CMFD acceleration.");
+    "Tolerance on the estimated error of the flux: the relative L2 change of all flux moments, "
+    "each iterate divided by its total fission production, must be below flux_tol (1 - rho), with "
+    "rho as for k_tol. It catches changes in groups and cells that do not fission, which k and the "
+    "fission sources do not see. It is a global norm, dominated by the largest fluxes. Zero "
+    "disables it.");
   constexpr auto max_finite = std::numeric_limits<double>::max();
   params.ConstrainParameterRange("k_tol", AllowableRangeLowHighLimit::New(-max_finite, max_finite));
   params.ConstrainParameterRange("fission_source_tol",
@@ -408,12 +408,13 @@ PowerIterationKEigenSolver::ExecuteSolver()
       fission_source_converged =
         rate_estimator.Passes(fission_source_change_, fission_source_tolerance_ / tolerance_scale);
     }
-    // With a limited number of sweeps, a change can take several power iterations to
-    // propagate through the energy groups to a fissile group. Neither k nor cell fission
-    // production sees this transient. The flux test checks the full production-normalized
-    // iterate, whose change the rate estimator already holds.
+    // Neither k nor the cell fission sources see the flux of groups and cells that do not fission.
+    // That flux can still change after both have settled, for example when one power iteration does
+    // not converge the scattering between groups. The flux test checks the full
+    // production-normalized iterate, whose change the rate estimator already holds.
+    const bool test_flux = flux_tolerance_ > 0.0;
     const bool flux_converged =
-      not TestsFlux() or rate_estimator.Converged(flux_tolerance_ / tolerance_scale);
+      not test_flux or rate_estimator.Converged(flux_tolerance_ / tolerance_scale);
     converged = flux_converged and k_change_converged and previous_k_change_converged and
                 fission_source_converged and
                 (not acceleration_ or acceleration_->AllowsPowerIterationConvergence());
@@ -422,8 +423,8 @@ PowerIterationKEigenSolver::ExecuteSolver()
     // An accelerated iteration can meet the criteria at a state that is not a fixed point of the
     // power iteration to the tolerances: its k can come from the acceleration and stop changing
     // first, or it can stop at a fixed point of the acceleration only. One power iteration without
-    // acceleration tests this: it must change k, the fission source and (with CMFD) the
-    // normalized flux moments by at most kVerificationFactor times their tolerances
+    // acceleration tests this: it must change k, the fission source and the normalized
+    // flux moments by at most kVerificationFactor times their tolerances
     // (see VerifyWithPlainPowerIteration). This tests a fixed point, without bounding the error.
     // A large change of k can come from a shape error while k is exact, and an error component
     // whose eigenvalue lambda in the error propagation operator is near one, such as a shape error
@@ -448,7 +449,7 @@ PowerIterationKEigenSolver::ExecuteSolver()
       final_verification =
         std::max(k_tolerance_, 1.0e-12) / tolerance_scale <= roundoff and
         (not test_fission_source or fission_source_tolerance_ / tolerance_scale <= roundoff) and
-        (not TestsFlux() or flux_tolerance_ / tolerance_scale <= roundoff);
+        (not test_flux or flux_tolerance_ / tolerance_scale <= roundoff);
       verification_excess = VerifyWithPlainPowerIteration(final_verification);
       // The plain update gave an invalid k: the iteration stops, as for an invalid accelerated
       // update, and keeps the accelerated iterate, which the check restored. Like that update, it
@@ -667,12 +668,6 @@ PowerIterationKEigenSolver::SetDelayedAngularFluxes(const DelayedAngularFluxes& 
     }
 }
 
-bool
-PowerIterationKEigenSolver::TestsFlux() const
-{
-  return acceleration_ and acceleration_->UsesSweepsPerUpdate() and flux_tolerance_ > 0.0;
-}
-
 double
 PowerIterationKEigenSolver::VerifyWithPlainPowerIteration(const bool final_check)
 {
@@ -784,7 +779,7 @@ PowerIterationKEigenSolver::VerifyWithPlainPowerIteration(const bool final_check
     excess = std::max(excess,
                       fission_source_change /
                         std::max(kVerificationFactor * fission_source_tolerance_, roundoff));
-  const bool test_flux = TestsFlux();
+  const bool test_flux = flux_tolerance_ > 0.0;
   double flux_change = 0.0;
   if (test_flux and k_new_valid)
   {
