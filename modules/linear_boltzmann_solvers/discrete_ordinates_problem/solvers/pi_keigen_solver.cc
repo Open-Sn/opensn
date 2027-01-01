@@ -580,7 +580,10 @@ PowerIterationKEigenSolver::ExecuteSolver()
   // mode. The iteration then meets its tolerances on another mode before that component has grown.
   // An acceleration can also remove that component. If groups form sets that do not supply each
   // other, the coarse solution has flux only in the set with the largest coarse eigenvalue, which
-  // need not be the set with the largest transport eigenvalue in the first iterations.
+  // need not be the set with the largest transport eigenvalue in the first iterations. The check
+  // warns if the solution does not rule this out. It neglects leakage and cannot show that k is
+  // wrong, so the solve stays converged. Only a flux that is negative in some cells and fails the
+  // check of the fundamental mode is reported as not converged.
   if (converged and (acceleration_ or not flat_start) and
       not CheckLargestEigenvalue(phi_new_local_.ConstBlocks(), k_eff_))
   {

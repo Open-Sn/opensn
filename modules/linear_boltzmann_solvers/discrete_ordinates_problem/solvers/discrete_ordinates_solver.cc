@@ -270,13 +270,15 @@ DiscreteOrdinatesSolver::CheckLargestEigenvalue(const GroupsetBlockedSpan<const 
            "flux. Refine optically thick cells.";
     return true;
   }
+  // The check neglects leakage, so it also fails for the largest eigenvalue if material that could
+  // sustain k_eff in an infinite medium has almost no flux. A failure is evidence, not a proof
+  // that k_eff is wrong. It therefore warns and leaves the status of the solve as it is.
   log.Log0Warning() << GetName() << ": k_eff = " << k_eff
                     << " may not be the largest eigenvalue. The cells and groups in which the "
-                       "solution has no positive flux could sustain a larger one on their own. The "
-                       "solve is reported as not converged. Compare with a power iteration without "
-                       "acceleration from a flat flux (reset_phi0=True), which converges to the "
-                       "largest eigenvalue.";
-  return false;
+                       "solution has no positive flux could sustain a larger one on their own. "
+                       "Compare with unaccelerated power iteration from a flat flux "
+                       "(reset_phi0=True) without reading a restart.";
+  return true;
 }
 
 bool

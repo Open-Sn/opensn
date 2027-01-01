@@ -3628,7 +3628,8 @@ WrapPIteration(py::module& slv)
         problem and the eigenvalue of the solve that computed it. Use false only when the previous
         solution is a good guess. After a change of the problem that moves the fission to energy
         groups or regions where the previous flux is negligible, the solve can stop at a smaller
-        eigenvalue. :meth:`IsConverged` then returns False.
+        eigenvalue. The solver then warns that ``k_eff`` may not be the largest eigenvalue, and
+        :meth:`IsConverged` can still return True.
     compute_balance: bool, default=False
         If true, print the balance table, with production scaled by ``1/k_eff``, after
         :meth:`Execute` completes.
@@ -3726,9 +3727,11 @@ WrapPIteration(py::module& slv)
     higher mode.
 
     An accelerated solve, or one that continued from an earlier flux or a restart, may find a
-    smaller eigenvalue. The cells and groups without positive flux must therefore not be able to
-    sustain ``k_eff`` on their own. Otherwise ``k_eff`` may not be the largest eigenvalue, and the
-    solve warns, and this method returns False. The user guide describes the check.
+    smaller eigenvalue. OpenSn therefore tests whether the cells and groups without positive flux
+    could sustain ``k_eff`` on their own. If they could, ``k_eff`` may not be the largest
+    eigenvalue, and the solve warns. The warning does not change the value that this method
+    returns, because the test neglects leakage and can also fail for the largest eigenvalue. A
+    solve can therefore return True with this warning. The user guide describes the check.
     )"
   );
   pi_k_eigen_solver.def(

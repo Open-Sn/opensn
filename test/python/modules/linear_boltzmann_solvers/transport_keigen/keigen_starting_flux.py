@@ -17,8 +17,9 @@ same happens when the groups are coupled by a scattering cross section of 1e-12,
 less than 1e-20.
 
 Continued flux: With reset_phi0=False, the second solve continues from a flux that is zero in group
-1. It finds k = 0.5, which is an eigenvalue but not the largest one. Power iteration may not report
-it as converged, with or without CMFD.
+1. It finds k = 0.5, which is an eigenvalue but not the largest one. Power iteration must warn that
+k may not be the largest eigenvalue, with or without CMFD. The warning does not change the status of
+the solve, which met its tolerances.
 
 Moved fission: Only group 0 fissions at first, and only group 1 afterwards.
 
@@ -133,15 +134,15 @@ errors = [abs(solve_twice(first, methods[0], second, *methods[1:]) - .9)
           for methods in sequences]
 Log(f"CHANGED_XS_K_ERROR {max(errors)}")
 
-rejected = True
+stays = True
 for method in ("power", "cmfd"):
     problem = make_problem(group_0)
     execute(make_solver(problem, "power"))
     problem.SetXSMap(xs_map=[dict(block_ids=[0], xs=dominant)])
-    solver = make_solver(problem, method, reset_phi0=False)
+    solver = make_solver(problem, method, reset_phi0=False, name=f"continued_{method}")
     solver.Execute()
-    rejected = rejected and abs(solver.GetEigenvalue() - .5) < 1.e-6 and not solver.IsConverged()
-Log(f"CONTINUED_FLUX_REJECTED {int(rejected)}")
+    stays = stays and abs(solver.GetEigenvalue() - .5) < 1.e-6 and solver.IsConverged()
+Log(f"CONTINUED_FLUX_STAYS_AT_SMALLER_K {int(stays)}")
 
 errors = [abs(solve_twice(group_0, methods[0], group_1, *methods[1:]) - .9)
           for methods in sequences + [("nonlinear",), ("cmfd", "nonlinear")]]

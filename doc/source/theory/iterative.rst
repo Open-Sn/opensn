@@ -789,8 +789,8 @@ same formulas for it.
 
 A discrete solution is not exactly zero where it should be, so OpenSn includes in :math:`U` every
 cell and group whose scalar flux at some node is at most :math:`10^{-6}` of the average magnitude
-over the problem, summed over groups. A larger :math:`U` never accepts a higher mode, but it can
-reject a fundamental mode. The proof holds for an exact solution. A converged solution has a small
+over the problem, summed over groups. A larger :math:`U` never accepts a higher mode, but the check
+can then fail for a fundamental mode. The proof holds for an exact solution. A converged solution has a small
 error, and a part of the fundamental mode that is larger than the cutoff and still grows is part of
 that error. The convergence tests of the power iteration must detect it.
 
@@ -800,6 +800,10 @@ mode can pass it in rare cases. A flux that is negative in some cells must there
 test of the fundamental mode, which allows at most 0.1% of the fission production to have the
 opposite sign of the rest. OpenSn warns when such a flux passes both and the fission source of some
 cells is negative.
+
+A failed check does not prove a larger eigenvalue. The test neglects leakage out of :math:`U`, so
+:math:`U` can fail it and still sustain less than :math:`k`. OpenSn therefore warns when the check
+fails and does not change the status of the solve.
 
 Acceleration of Power Iterations
 --------------------------------

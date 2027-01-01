@@ -1095,11 +1095,11 @@ of the solve that computed it, or from a flat flux if the flux has no fission pr
 Do not use it, or a restart file from another problem, when a change of the cross sections or
 boundary conditions can move the fission to other energy groups or regions. The old solution can have
 almost no flux there, and the iteration can then stop at a smaller eigenvalue. Power iteration checks
-for this and then reports the solve as not converged, as described in :ref:`keigen-solution-checks`.
-The nonlinear solver does not check for it.
+for this and warns, as described in :ref:`keigen-solution-checks`. The solve can still be reported as
+converged. The nonlinear solver does not check for it.
 
 Do not continue from a solve that warned that ``k_eff`` may not be the largest eigenvalue either. Its
-flux is close to a smaller eigenvalue, and the iteration can stay there for thousands of iterations.
+flux can be close to a smaller eigenvalue, and the iteration can stay there for thousands of iterations.
 Start again with ``reset_phi0=True``.
 
 .. _keigen-flux-normalization:
@@ -1129,8 +1129,9 @@ multiply each output you want normalized by it.
 Checks of a k-Eigenvalue Solution
 ---------------------------------
 
-A solve that meets its convergence criteria is checked before it is reported as
-converged:
+A solve that meets its convergence criteria is checked. A failed check reports
+the solve as not converged, except for the check of the largest eigenvalue,
+which warns:
 
 * **Fundamental mode.** The fundamental mode is the only one whose fission
   source has one sign everywhere. If more than 0.1% of the fission production
@@ -1170,22 +1171,26 @@ converged:
   :math:`10^{-6}` of the average over the problem, and uses the cross sections to
   test whether they could sustain ``k_eff`` on their own. Groups that cannot be
   part of a chain of fissions, such as groups that only scatter, do not count.
-  If the cells and groups cannot sustain it, the solve passes. Otherwise it is
-  reported as not converged. See :ref:`theory_largest_eigenvalue`.
+  If the cells and groups cannot sustain it, the solve passes. Otherwise OpenSn
+  warns that ``k_eff`` may not be the largest eigenvalue. The warning does not
+  change the status of the solve, so ``IsConverged()`` can return ``True`` with
+  it. See :ref:`theory_largest_eigenvalue`.
 
   The check assumes that the discretization keeps the flux positive, which it
   does not guarantee in optically thick cells. A smaller eigenvalue can then
   pass in rare cases. If the flux is negative in some cells, OpenSn therefore
   also requires that at most 0.1% of the fission production has the opposite sign
-  of the rest. If the solution passes but the fission source of some cells is
-  negative, OpenSn warns. Refine these cells.
+  of the rest, and reports the solve as not converged otherwise. If the solution
+  passes but the fission source of some cells is negative, OpenSn warns. Refine
+  these cells.
 
-  The check neglects leakage, so it can also reject a correct solution.
+  The check neglects leakage, so it can also warn for the largest eigenvalue.
   This happens when fissile material has almost no flux but could sustain
   ``k_eff`` in an infinite medium, for example a fissile region far from the core
-  or behind a thick shield, or energy groups that fission on their own. Compare
-  ``k_eff`` with a power iteration without acceleration from a flat flux in such
-  cases.
+  or behind a thick shield, or energy groups that fission on their own. The
+  warning therefore does not show that ``k_eff`` is wrong. After it, compare
+  ``k_eff`` with a power iteration without acceleration from a flat flux
+  (``reset_phi0=True``) that reads no restart file.
 * **Fixed point of the power iteration.** When an accelerated power iteration
   meets its criteria, one power iteration without acceleration must change
   ``k_eff`` and the fission source by at most twice ``k_tol`` and
@@ -1219,7 +1224,7 @@ converged:
   problem against an analytic, manufactured, or independently computed
   reference.
 
-A failed check warns and leaves
+A failed check warns. Except for the check of the largest eigenvalue, it also leaves
 :py:meth:`pyopensn.solver.PowerIterationKEigenSolver.IsConverged` (or
 :py:meth:`pyopensn.solver.NonLinearKEigenSolver.IsConverged`) False.
 
