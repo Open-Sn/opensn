@@ -497,6 +497,51 @@ TEST(MeshIOTest, ExodusBoundarySideGeometry)
   }
 }
 
+TEST(MeshIOTest, ExodusNodeSetEndpoints)
+{
+  if (opensn::mpi_comm.size() != 1)
+    GTEST_SKIP() << "Exodus export requires serial execution.";
+
+  // A single interval with no side sets. Only the node sets identify its endpoints.
+  const auto grid = BuildLineMesh(1., 1, 0.);
+  auto& cell = *grid->GetLocalCells().front();
+  cell.block_id = 1;
+  for (auto& face : cell.faces)
+  {
+    const auto id = face.vertex_ids.front();
+    grid->SetBoundaryName(id, id == 0 ? "left" : "right");
+    face.neighbor_id = id;
+  }
+
+  const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
+  const auto path = fs::temp_directory_path() / ("opensn_nodes_" + std::to_string(now) + ".e");
+  std::shared_ptr<Mesh> loaded;
+  try
+  {
+    MeshIO::ToExodusII(grid, path.string(), true, false);
+    loaded = BuildMeshFromFile(path);
+  }
+  catch (...)
+  {
+    fs::remove(path);
+    throw;
+  }
+  fs::remove(path);
+  ASSERT_EQ(loaded->GetLocalCellCount(), 1);
+  const auto& faces = loaded->GetLocalCells().front()->faces;
+  ASSERT_EQ(faces.size(), 2);
+  std::map<double, std::string> endpoints;
+  for (const auto& face : faces)
+  {
+    EXPECT_FALSE(face.has_neighbor);
+    ASSERT_EQ(face.vertex_ids.size(), 1);
+    const auto z = loaded->GlobalVertex(face.vertex_ids.front()).z;
+    endpoints.emplace(z, loaded->GetBoundaryIDMap().at(face.neighbor_id));
+  }
+  const std::map<double, std::string> expected = {{0., "left"}, {1., "right"}};
+  EXPECT_EQ(endpoints, expected);
+}
+
 TEST(MeshIOTest, ExodusDistinctCornerIDs)
 {
   if (opensn::mpi_comm.size() != 1)
@@ -531,7 +576,9 @@ TEST(MeshIOTest, ExodusDistinctCornerIDs)
   std::shared_ptr<UnpartitionedMesh> mesh;
   try
   {
-    MeshIO::ToExodusII(grid, path.string(), false, true);
+    // Each node set has eight entries but the element ID array has only two.
+    // Reading both sets must preserve the distinct corner IDs without overreading that array.
+    MeshIO::ToExodusII(grid, path.string(), true, true);
     UnpartitionedMesh::Options options;
     options.file_name = path;
     mesh = MeshIO::FromExodusII(options);
