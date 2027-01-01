@@ -1178,11 +1178,12 @@ which warns:
 
   The check assumes that the discretization keeps the flux positive, which it
   does not guarantee in optically thick cells. A smaller eigenvalue can then
-  pass in rare cases. If the flux is negative in some cells, OpenSn therefore
-  also requires that at most 0.1% of the fission production has the opposite sign
-  of the rest, and reports the solve as not converged otherwise. If the solution
-  passes but the fission source of some cells is negative, OpenSn warns. Refine
-  these cells.
+  pass in rare cases. A solution that passes with a flux that is negative in
+  some cells must therefore also have at most 0.1% of its fission production
+  with the opposite sign of the rest. Otherwise the solve is reported as not
+  converged. If the solution passes both but the fission source of some cells
+  is negative, OpenSn warns. Refine these cells. A solution that fails the
+  check gets the warning above, whatever the sign of its flux.
 
   The check neglects leakage, so it can also warn for the largest eigenvalue.
   This happens when fissile material has almost no flux but could sustain

@@ -104,11 +104,11 @@ protected:
    * CheckFundamentalMode(), it also detects a higher mode that has no flux in the cells or groups
    * of the fundamental mode. If the check fails, warns on rank 0 that `k_eff` may not be the
    * largest eigenvalue and returns true. The check neglects leakage, so it also fails for the
-   * largest eigenvalue, and a failure does not change the status of the solve. A flux that is
-   * negative in some cells must also pass CheckFundamentalMode(). Returns false only if it does
-   * not. Warns on rank 0 if the solution passes with a negative fission source in some cells. A
-   * higher mode with a negative flux nearly always has one, while a small negative flux at a node
-   * of a thick cell does not show a higher mode. Collective.
+   * largest eigenvalue, and a failure does not change the status of the solve. A flux that
+   * passes the check and is negative in some cells must also pass CheckFundamentalMode(). Returns
+   * false only if it does not. Warns on rank 0 if the solution passes with a negative fission
+   * source in some cells. A higher mode with a negative flux nearly always has one, while a small
+   * negative flux at a node of a thick cell does not show a higher mode. Collective.
    */
   bool CheckLargestEigenvalue(const GroupsetBlockedSpan<const double>& phi, double k_eff) const;
 
