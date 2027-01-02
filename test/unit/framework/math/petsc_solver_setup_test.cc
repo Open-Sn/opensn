@@ -127,6 +127,8 @@ public:
   {
   }
 
+  using PETScNonLinearSolver::IsSystemSet;
+
   bool HasObjects() const { return nl_solver_ or J_ or x_ or r_; }
   Vec GetSolution() const { return x_; }
 
@@ -212,13 +214,23 @@ TEST(PETScSolverSetupTest, LinearSolverReleasesAFailedSetup)
 TEST(PETScSolverSetupTest, NonLinearSolverReleasesAFailedSetup)
 {
   FailOnceNonLinearSolver solver;
+  EXPECT_FALSE(solver.IsSystemSet());
   EXPECT_THROW(solver.Setup(), std::runtime_error);
+  EXPECT_FALSE(solver.IsSystemSet());
   EXPECT_FALSE(solver.HasObjects());
   EXPECT_EQ(solver.held_snes.GetReferenceCount(), 1);
   EXPECT_EQ(solver.held_solution.GetReferenceCount(), 1);
 
   solver.Setup();
   EXPECT_TRUE(solver.HasObjects());
+  EXPECT_TRUE(solver.IsSystemSet());
+  solver.Solve();
+  EXPECT_TRUE(solver.IsConverged());
+  ExpectSolution(solver.GetSolution());
+
+  solver.Setup();
+  EXPECT_TRUE(solver.IsSystemSet());
+  EXPECT_FALSE(solver.IsConverged());
   solver.Solve();
   EXPECT_TRUE(solver.IsConverged());
   ExpectSolution(solver.GetSolution());

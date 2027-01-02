@@ -3,6 +3,7 @@
 
 #include "test/unit/common/mesh_builders.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/ags_linear_solver.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/power_iteration_keigen.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/wgs_context.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/solvers/discrete_ordinates_solver.h"
@@ -26,7 +27,6 @@
 #include <limits>
 #include <memory>
 #include <optional>
-#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -276,18 +276,21 @@ public:
 
   double k_eff = 1.0;
   std::optional<double> initial_k_eff;
+  unsigned int steps = 200;
+  bool flat_start = true;
 
 protected:
   void CheckRequirements(std::vector<std::string>& /*errors*/) const override {}
   void InitializeSolver() override {}
   void ExecuteSolver() override
   {
-    SetFlatFlux();
+    if (flat_start)
+      SetFlatFlux();
     const auto sweep_buffers = PrepareSweepBuffers();
     if (initial_k_eff)
-      PowerIterationKEigen(*do_problem_, 1.0e-10, 200, *initial_k_eff, k_eff);
+      PowerIterationKEigen(*do_problem_, 1.0e-10, steps, *initial_k_eff, k_eff);
     else
-      PowerIterationKEigen(*do_problem_, 1.0e-10, 200, k_eff);
+      PowerIterationKEigen(*do_problem_, 1.0e-10, steps, k_eff);
   }
 };
 
@@ -315,131 +318,6 @@ TEST(KEigenFundamentalModeTest, MinoritySignFissionFraction)
   EXPECT_EQ(ComputeMinoritySignFissionFraction(*problem, phi.ConstBlocks()), 0.0);
 }
 
-// The fuel has nu sigma_f = 0.33 and sigma_t - sigma_s = 0.3, so any part of it sustains at most
-// k = 1.1. The scatterer does not fission, so it sustains nothing.
-TEST(KEigenFundamentalModeTest, LargestEigenvalueCheck)
-{
-  auto problem = MakeTwoSlabProblem();
-  auto& phi = problem->GetPhiNewLocal();
-  const auto Check = [&](const double k_eff)
-  { return CheckLargestKEigenvalue(*problem, phi.ConstBlocks(), k_eff); };
-
-  SetPhi(*problem, phi, [](double) { return 1.0; });
-  EXPECT_EQ(Check(0.1), LargestKEigenvalueCheck::PASSED);
-
-  SetPhi(*problem,
-         phi,
-         [](const double z) { return z > kLeftFuelEnd and z < kRightFuelStart ? 0.0 : 1.0; });
-  EXPECT_EQ(Check(0.1), LargestKEigenvalueCheck::PASSED);
-
-  // The result does not depend on how small the negative or the vanishing part is. A k_eff that
-  // equals the eigenvalue of that part must fail, whatever the round-off.
-  for (const double right : {-0.9, -1.0e-9, 0.0, 1.0e-9})
-  {
-    SetPhi(*problem, phi, [right](const double z) { return z > kRightFuelStart ? right : 1.0; });
-    EXPECT_EQ(Check(1.09), LargestKEigenvalueCheck::FAILED);
-    EXPECT_EQ(Check(1.1), LargestKEigenvalueCheck::FAILED);
-    EXPECT_EQ(Check(1.11),
-              right < -0.1 ? LargestKEigenvalueCheck::PASSED_WITH_NEGATIVE_FLUX
-                           : LargestKEigenvalueCheck::PASSED);
-  }
-
-  // A flux without a positive part resolves nothing.
-  SetPhi(*problem, phi, [](double) { return -1.0; });
-  EXPECT_EQ(Check(1.09), LargestKEigenvalueCheck::FAILED);
-}
-
-// In the fuel, group 1 fissions and emits into group 0. That sustains a chain reaction only if
-// neutrons return from group 0 to group 1, here by scattering in the other material. No single cell
-// contains the whole chain. The chain sustains k = 0.9 * 0.5 / (1 - 0.6) = 1.125 without leakage.
-TEST(KEigenFundamentalModeTest, LargestEigenvalueCheckFollowsChainsAcrossCells)
-{
-  const auto fuel = MakeXS("SIGMA_T_BEGIN\n0 1.0\n1 1.0\nSIGMA_T_END\n"
-                           "SIGMA_F_BEGIN\n0 0.0\n1 0.2\nSIGMA_F_END\n"
-                           "PRODUCTION_MATRIX_BEGIN\nGPRIME_G_VAL 0 1 0.5\n"
-                           "PRODUCTION_MATRIX_END\n"
-                           "TRANSFER_MOMENTS_BEGIN\nM_GFROM_GTO_VAL 0 1 1 0.6\n"
-                           "TRANSFER_MOMENTS_END\n",
-                           2);
-  for (const bool returns : {true, false})
-  {
-    const auto scatterer =
-      MakeXS("SIGMA_T_BEGIN\n0 1.0\n1 1.0\nSIGMA_T_END\n"
-             "TRANSFER_MOMENTS_BEGIN\nM_GFROM_GTO_VAL 0 0 " +
-               std::string(returns ? "1" : "0") + " 0.9\nTRANSFER_MOMENTS_END\n",
-             2);
-    auto problem = MakeTwoSlabProblem(fuel, scatterer, 2);
-    auto& phi = problem->GetPhiNewLocal();
-    SetPhi(*problem, phi, [](const double z) { return z < kLeftFuelEnd ? 1.0 : 0.0; });
-    const auto Check = [&](const double k_eff)
-    { return CheckLargestKEigenvalue(*problem, phi.ConstBlocks(), k_eff); };
-    EXPECT_EQ(Check(1.2), LargestKEigenvalueCheck::PASSED);
-    EXPECT_EQ(Check(1.12),
-              returns ? LargestKEigenvalueCheck::FAILED : LargestKEigenvalueCheck::PASSED);
-    EXPECT_EQ(Check(0.1),
-              returns ? LargestKEigenvalueCheck::FAILED : LargestKEigenvalueCheck::PASSED);
-  }
-}
-
-// Fission in group 1 emits into group 0, which scatters into group 1. Group 1 has no fission
-// source, but more neutrons scatter into it, 0.9 + 0.5, than its total cross section of 1. The
-// chain sustains k = 0.5 * 0.9 / (1 - 0.5) = 0.9. A balance of each group alone, with equal fluxes,
-// gives only 0.5 if it leaves out group 1 for its missing fission source.
-TEST(KEigenFundamentalModeTest, LargestEigenvalueCheckCountsInScattering)
-{
-  const auto fuel = MakeXS("SIGMA_T_BEGIN\n0 1.0\n1 1.0\nSIGMA_T_END\n"
-                           "SIGMA_F_BEGIN\n0 0.0\n1 0.2\nSIGMA_F_END\n"
-                           "PRODUCTION_MATRIX_BEGIN\nGPRIME_G_VAL 0 1 0.5\n"
-                           "PRODUCTION_MATRIX_END\n"
-                           "TRANSFER_MOMENTS_BEGIN\nM_GFROM_GTO_VAL 0 0 1 0.9\n"
-                           "M_GFROM_GTO_VAL 0 1 1 0.5\nTRANSFER_MOMENTS_END\n",
-                           2);
-  auto problem = MakeTwoSlabProblem(fuel, fuel, 2);
-  auto& phi = problem->GetPhiNewLocal();
-  SetPhi(*problem, phi, [](const double z) { return z < kLeftFuelEnd ? 1.0 : 0.0; });
-  const auto Check = [&](const double k_eff)
-  { return CheckLargestKEigenvalue(*problem, phi.ConstBlocks(), k_eff); };
-  EXPECT_EQ(Check(0.7), LargestKEigenvalueCheck::FAILED);
-  EXPECT_EQ(Check(0.89), LargestKEigenvalueCheck::FAILED);
-  EXPECT_EQ(Check(0.95), LargestKEigenvalueCheck::PASSED);
-}
-
-// Group 1 only scatters. However little it absorbs, it sustains no chain reaction, also if fission
-// neutrons reach it. A total scattering cross section can exceed the total one by the rounding of
-// the data. If group 1 also fissions into itself, it sustains k = 1e-4 / 2e-4 = 0.5.
-TEST(KEigenFundamentalModeTest, LargestEigenvalueCheckIgnoresScatteringGroups)
-{
-  const auto Check = [](const std::string& scattering, const std::string& into, const double k_eff)
-  {
-    const auto fuel = MakeXS("SIGMA_T_BEGIN\n0 1.0\n1 1.0\nSIGMA_T_END\n"
-                             "SIGMA_F_BEGIN\n0 0.1\n1 0.00004\nSIGMA_F_END\n"
-                             "PRODUCTION_MATRIX_BEGIN\nGPRIME_G_VAL 0 0 0.25\n" +
-                               into +
-                               "PRODUCTION_MATRIX_END\n"
-                               "TRANSFER_MOMENTS_BEGIN\nM_GFROM_GTO_VAL 0 0 0 0.5\n"
-                               "M_GFROM_GTO_VAL 0 1 1 " +
-                               scattering + "\nTRANSFER_MOMENTS_END\n",
-                             2);
-    auto problem = MakeTwoSlabProblem(fuel, fuel, 2);
-    auto& phi = problem->GetPhiNewLocal();
-    SetPhi(*problem, phi, [](double, const unsigned int g) { return g == 0 ? 1.0 : 0.0; });
-    return CheckLargestKEigenvalue(*problem, phi.ConstBlocks(), k_eff);
-  };
-  for (const std::string scattering : {"0.998", "0.9995", "0.9999999", "1.0", "1.000001"})
-  {
-    EXPECT_EQ(Check(scattering, "", 0.5), LargestKEigenvalueCheck::PASSED) << scattering;
-    EXPECT_EQ(Check(scattering, "GPRIME_G_VAL 1 0 0.1\n", 0.5), LargestKEigenvalueCheck::PASSED)
-      << scattering;
-  }
-  const std::string fission = "GPRIME_G_VAL 1 1 0.0001\n";
-  EXPECT_EQ(Check("0.9998", fission, 0.51), LargestKEigenvalueCheck::PASSED);
-  EXPECT_EQ(Check("0.9998", fission, 0.5), LargestKEigenvalueCheck::FAILED);
-  EXPECT_EQ(Check("0.9998", fission, 0.49), LargestKEigenvalueCheck::FAILED);
-  // The importance overflows within a few iterations.
-  EXPECT_EQ(Check("0.9998", fission, 1.0e-12), LargestKEigenvalueCheck::FAILED);
-  EXPECT_EQ(Check("0.9998", fission, 1.0e-300), LargestKEigenvalueCheck::FAILED);
-}
-
 // Newton's method converges to an eigenpair near its start. From a flux that changes sign between
 // the slabs it finds a higher mode (the fifth, at the time of writing), whose fission production
 // changes sign, and the nonlinear solve itself converges. The solver must not report convergence.
@@ -449,7 +327,9 @@ TEST(KEigenFundamentalModeTest, NonlinearSolverRejectsHigherMode)
   auto fundamental_problem = MakeTwoSlabProblem();
   auto fundamental = MakeNonlinearSolver(fundamental_problem, true);
   fundamental->Initialize();
-  fundamental->Execute();
+  const auto fundamental_text = CaptureExecution(*fundamental);
+  EXPECT_EQ(fundamental_text.find("Convergence does not guarantee") != std::string::npos,
+            mpi_comm.rank() == 0);
   EXPECT_TRUE(fundamental->IsConverged());
   EXPECT_NEAR(fundamental->GetEigenvalue(), kEigenvalues[0], 1.0e-8);
 
@@ -457,7 +337,8 @@ TEST(KEigenFundamentalModeTest, NonlinearSolverRejectsHigherMode)
   SetPhi(*problem, problem->GetPhiOldLocal(), TiltedFlux);
   auto solver = MakeNonlinearSolver(problem, false);
   solver->Initialize();
-  solver->Execute();
+  const auto text = CaptureExecution(*solver);
+  EXPECT_EQ(text.find("Convergence does not guarantee"), std::string::npos);
   const double k = solver->GetEigenvalue();
   double distance_to_higher_mode = 1.0;
   for (std::size_t i = 1; i < std::size(kEigenvalues); ++i)
@@ -484,8 +365,7 @@ TEST(KEigenFundamentalModeTest, NonlinearSolverReplacesZeroStart)
 // through its round-off component along the fundamental mode, which grows by the eigenvalue ratio,
 // at most 1.0006 per iteration here. It therefore meets its tolerances on the higher mode within 50
 // iterations. Its start has a fission source of both signs, so the check runs and the solve must
-// not be reported as converged. From the flat start the same iteration cannot reach a higher mode,
-// and it is not checked.
+// not be reported as converged.
 TEST(KEigenFundamentalModeTest, PowerIterationChecksTwoSignedStart)
 {
   auto newton_problem = MakeTwoSlabProblem();
@@ -500,7 +380,8 @@ TEST(KEigenFundamentalModeTest, PowerIterationChecksTwoSignedStart)
   problem->GetPhiOldLocal().Assign(higher_mode);
   auto solver = MakePowerIterationSolver(problem, false);
   solver->Initialize();
-  solver->Execute();
+  const auto text = CaptureExecution(*solver);
+  EXPECT_EQ(text.find("Convergence does not guarantee"), std::string::npos);
   EXPECT_NEAR(solver->GetEigenvalue(), newton->GetEigenvalue(), 1.0e-6);
   EXPECT_FALSE(solver->IsConverged());
 }
@@ -509,10 +390,8 @@ TEST(KEigenFundamentalModeTest, PowerIterationChecksTwoSignedStart)
 // production has the opposite sign of the rest, more than the check of the fundamental mode allows.
 // An unaccelerated power iteration from a fission source of one sign is not subject to that check.
 // It converges to the largest eigenvalue whether it starts flat or continues from the positive
-// solution with a thin absorber. The continued solve also runs the check of the largest eigenvalue.
-// That check passes and must only warn that it is not a proof for a negative fission source. It
-// must not report the solve as not converged. The flat start is not checked and does not warn.
-TEST(KEigenFundamentalModeTest, LargestEigenvalueCheckDoesNotChangeStatus)
+// solution with a thin absorber. Only the continued solve prints the comparison procedure.
+TEST(KEigenFundamentalModeTest, ContinuedPowerIterationGivesGuidanceWithoutChangingStatus)
 {
   const auto thin = MakeAbsorber("0.05");
   const auto thick = MakeAbsorber("1.0");
@@ -539,11 +418,11 @@ TEST(KEigenFundamentalModeTest, LargestEigenvalueCheckDoesNotChangeStatus)
       ComputeMinoritySignFissionFraction(*problem, problem->GetPhiNewLocal().ConstBlocks()),
       0.0122366,
       1.0e-6);
-    const bool warns = continued and mpi_comm.rank() == 0;
-    EXPECT_EQ(text.find("The fission source is negative in some cells") != std::string::npos, warns)
-      << text;
+    const auto pos = text.find("Convergence does not guarantee");
+    EXPECT_EQ(pos != std::string::npos, continued and mpi_comm.rank() == 0) << text;
+    if (pos != std::string::npos)
+      EXPECT_EQ(text.find("Convergence does not guarantee", pos + 1), std::string::npos);
     EXPECT_EQ(text.find("not converged"), std::string::npos) << text;
-    EXPECT_EQ(text.find("may not be the largest eigenvalue"), std::string::npos) << text;
   }
 }
 
@@ -553,17 +432,23 @@ TEST(KEigenFundamentalModeTest, LargestEigenvalueCheckDoesNotChangeStatus)
 // rejects one that is not finite and positive.
 TEST(KEigenFundamentalModeTest, PowerIterationHelperStartsFromOne)
 {
-  const auto Run = [](const double value_on_entry, const std::optional<double> initial_k_eff)
+  const auto Run = [](const double value_on_entry,
+                      const std::optional<double> initial_k_eff,
+                      const unsigned int steps = 200)
   {
     ParameterBlock params;
     params.AddParameter("name", std::string("PowerIterationHelper"));
-    params.AddParameter("problem",
-                        std::shared_ptr<Problem>(MakeThickAbsorberProblem(MakeAbsorber("1.0"))));
+    const auto problem = MakeThickAbsorberProblem(MakeAbsorber("1.0"));
+    params.AddParameter("problem", std::shared_ptr<Problem>(problem));
     const auto helper = CreateObject<PowerIterationHelper>("PowerIterationHelper", params);
     helper->k_eff = value_on_entry;
     helper->initial_k_eff = initial_k_eff;
+    helper->steps = steps;
     helper->Initialize();
+    problem->GetAGSSolver()->SetVerbosity(true);
     helper->Execute();
+    EXPECT_TRUE(problem->GetAGSSolver()->IsVerbose());
+    EXPECT_DOUBLE_EQ(problem->GetKEigenvalue(), steps == 0 ? 1.0 : helper->k_eff);
     return helper->k_eff;
   };
   constexpr double nan = std::numeric_limits<double>::quiet_NaN();
@@ -574,54 +459,42 @@ TEST(KEigenFundamentalModeTest, PowerIterationHelperStartsFromOne)
   for (const double value_on_entry : {0.0, -3.0, nan, infinity})
     EXPECT_NEAR(Run(value_on_entry, std::nullopt), k_eff, 1.0e-12) << value_on_entry;
 
+  EXPECT_DOUBLE_EQ(Run(0.0, 0.25, 0), 0.25);
+  const double first_step = Run(0.0, std::nullopt, 1);
+  EXPECT_NEAR(Run(0.0, 0.25, 1), first_step, 1.0e-8);
   EXPECT_NEAR(Run(0.0, 1.0), k_eff, 1.0e-12);
   EXPECT_NEAR(Run(0.0, 0.25), k_eff, 1.0e-8);
   for (const double invalid : {0.0, -1.0, nan, infinity})
     EXPECT_THROW(Run(1.0, invalid), std::invalid_argument) << invalid;
 }
 
-// Every group scatters into the next one, and the last group fissions into the first, so a chain
-// of fissions passes through all 40 groups and no group sustains one on its own. A fission neutron
-// reaches the last group with probability 0.95^39 and produces 2 neutrons there, so the chain
-// sustains k = 2 * 0.95^39 = 0.2706 without leakage. The check must follow the chain through every
-// group to find this, from the scattering and fission data of the material.
-TEST(KEigenFundamentalModeTest, LargestEigenvalueCheckFollowsLongChains)
+// A bounded helper run and a second solver share the problem's flux and eigenvalue.
+// A missing source must fail before the first update, without publishing the trial k.
+TEST(KEigenFundamentalModeTest, ContinueAfterBoundedHelper)
 {
-  constexpr unsigned int num_groups = 40;
-  constexpr double scattering = 0.95;
-  constexpr double production = 2.0;
-  std::ostringstream blocks;
-  blocks << "SIGMA_T_BEGIN\n";
-  for (unsigned int g = 0; g < num_groups; ++g)
-    blocks << g << " 1.0\n";
-  blocks << "SIGMA_T_END\nSIGMA_F_BEGIN\n";
-  for (unsigned int g = 0; g < num_groups; ++g)
-    blocks << g << (g + 1 == num_groups ? " 0.8\n" : " 0.0\n");
-  blocks << "SIGMA_F_END\nPRODUCTION_MATRIX_BEGIN\nGPRIME_G_VAL 0 " << num_groups - 1 << " "
-         << production << "\nPRODUCTION_MATRIX_END\nTRANSFER_MOMENTS_BEGIN\n";
-  for (unsigned int g = 0; g + 1 < num_groups; ++g)
-    blocks << "M_GFROM_GTO_VAL 0 " << g << " " << g + 1 << " " << scattering << "\n";
-  blocks << "TRANSFER_MOMENTS_END\n";
-  const auto fuel = MakeXS(blocks.str(), num_groups);
+  auto problem = MakeThickAbsorberProblem(MakeAbsorber("1.0"));
+  ParameterBlock params;
+  params.AddParameter("name", std::string("PowerIterationHelper"));
+  params.AddParameter("problem", std::shared_ptr<Problem>(problem));
+  const auto helper = CreateObject<PowerIterationHelper>("PowerIterationHelper", params);
+  helper->Initialize();
+  helper->steps = 1;
+  helper->initial_k_eff = 0.25;
+  helper->flat_start = false;
+  SetPhi(*problem, problem->GetPhiOldLocal(), [](double) { return 0.0; });
+  EXPECT_THROW(helper->Execute(), std::logic_error);
+  EXPECT_DOUBLE_EQ(problem->GetKEigenvalue(), 1.0);
 
-  auto problem = MakeTwoSlabProblem(fuel, fuel, static_cast<int>(num_groups));
-  auto& phi = problem->GetPhiNewLocal();
-  SetPhi(*problem, phi, [](const double z) { return z < kLeftFuelEnd ? 1.0 : 0.0; });
-  const auto Check = [&](const double k_eff)
-  { return CheckLargestKEigenvalue(*problem, phi.ConstBlocks(), k_eff); };
-  const double chain_k = production * std::pow(scattering, num_groups - 1);
-  EXPECT_EQ(Check(1.01 * chain_k), LargestKEigenvalueCheck::PASSED);
-  EXPECT_EQ(Check(0.99 * chain_k), LargestKEigenvalueCheck::FAILED);
-
-  // Without the scattering from group 19 into group 20 the chain is broken, and no k_eff fails.
-  std::string broken = blocks.str();
-  const std::string link = "M_GFROM_GTO_VAL 0 19 20 0.95\n";
-  ASSERT_NE(broken.find(link), std::string::npos);
-  broken.erase(broken.find(link), link.size());
-  const auto broken_fuel = MakeXS(broken, num_groups);
-  auto broken_problem = MakeTwoSlabProblem(broken_fuel, broken_fuel, static_cast<int>(num_groups));
-  auto& broken_phi = broken_problem->GetPhiNewLocal();
-  SetPhi(*broken_problem, broken_phi, [](const double z) { return z < kLeftFuelEnd ? 1.0 : 0.0; });
-  EXPECT_EQ(CheckLargestKEigenvalue(*broken_problem, broken_phi.ConstBlocks(), 1.0e-3 * chain_k),
-            LargestKEigenvalueCheck::PASSED);
+  helper->flat_start = true;
+  helper->Execute();
+  EXPECT_DOUBLE_EQ(problem->GetKEigenvalue(), helper->k_eff);
+  const auto solver = MakePowerIterationSolver(problem, false, 500);
+  problem->GetAGSSolver()->SetVerbosity(true);
+  solver->Initialize();
+  EXPECT_TRUE(problem->GetAGSSolver()->IsVerbose());
+  const auto text = CaptureExecution(*solver);
+  EXPECT_TRUE(problem->GetAGSSolver()->IsVerbose());
+  EXPECT_TRUE(solver->IsConverged()) << text;
+  EXPECT_NEAR(solver->GetEigenvalue(), kThickAbsorberEigenvalue, 1.0e-7);
+  EXPECT_DOUBLE_EQ(problem->GetKEigenvalue(), solver->GetEigenvalue());
 }

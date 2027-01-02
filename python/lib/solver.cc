@@ -3473,10 +3473,10 @@ WrapNLKEigen(py::module& slv)
     divergence reason, if the solve raised an exception, and before the first :meth:`Execute`
     after :meth:`Initialize`. Also returns False, with a warning, if more than 0.1% of the fission
     production has the opposite sign of the rest: Newton's method can converge to a higher mode, and
-    the fundamental mode has one sign everywhere. The check is a diagnostic. It detects higher modes
-    whose importance varies by less than a factor of 999 over the fissile cells, and it also fires
-    for a fundamental mode whose discontinuous discretization is negative in optically thick cells.
-    The user guide explains how to decide.
+    the fundamental mode has one sign everywhere. The check can miss a higher mode or reject
+    a fundamental mode with negative flux in optically thick cells. On convergence the solver
+    suggests comparing with unaccelerated power iteration from a flat flux without a restart.
+    This message is informational. True does not establish that the eigenvalue is largest.
     )"
   );
   non_linear_k_eigen_solver.def(
@@ -3627,8 +3627,7 @@ WrapPIteration(py::module& slv)
         problem and the eigenvalue of the solve that computed it. Use false only when the previous
         solution is a good guess. After a change of the problem that moves the fission to energy
         groups or regions where the previous flux is negligible, the solve can stop at a smaller
-        eigenvalue. The solver then warns that ``k_eff`` may not be the largest eigenvalue, and
-        :meth:`IsConverged` can still return True.
+        eigenvalue even when :meth:`IsConverged` returns True.
     compute_balance: bool, default=False
         If true, print the balance table, with production scaled by ``1/k_eff``, after
         :meth:`Execute` completes.
@@ -3720,16 +3719,11 @@ WrapPIteration(py::module& slv)
     the solution is a higher mode or a fundamental mode whose discretization does not preserve
     positivity. A failed check warns and returns False. This check is a diagnostic, and the user
     guide explains how to decide which case applies. An unaccelerated solve from a one-signed
-    start is not checked: with a discretization that preserves positivity it cannot converge to a
-    higher mode, and with one that does not, the check would report its fundamental mode as a
-    higher mode.
+    start skips the sign check.
 
-    An accelerated solve, or one that continued from an earlier flux or a restart, may find a
-    smaller eigenvalue. OpenSn therefore tests whether the cells and groups without positive flux
-    could sustain ``k_eff`` on their own. If they could, ``k_eff`` may not be the largest
-    eigenvalue, and the solve warns. The warning does not change the value that this method
-    returns, because the test neglects leakage and can also fail for the largest eigenvalue. A
-    solve can therefore return True with this warning. The user guide describes the check.
+    True does not establish that the eigenvalue is largest. On convergence, accelerated solves
+    and solves that used an earlier flux or restart suggest comparing with unaccelerated power
+    iteration from a flat flux without a restart. This message is informational.
     )"
   );
   pi_k_eigen_solver.def(

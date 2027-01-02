@@ -54,41 +54,11 @@ std::vector<double> ComputeNormalizedCellFissionSources(const LBSProblem& lbs_pr
 
 /**
  * Fraction of the cell fission productions whose sign is the less common one: the smaller of the
- * positive and the negative sums divided by the sum of magnitudes, over all ranks. The fundamental
- * k-eigenvalue mode has one sign everywhere, so a value well above zero means a higher mode. Zero
+ * positive and the negative sums divided by the sum of magnitudes, over all ranks. Zero
  * when no cell has fission production. Collective.
  */
 double ComputeMinoritySignFissionFraction(const LBSProblem& lbs_problem,
                                           const GroupsetBlockedSpan<const double>& phi);
-
-/// Results of CheckLargestKEigenvalue.
-enum class LargestKEigenvalueCheck
-{
-  PASSED,                    ///< k_eff is the largest eigenvalue.
-  PASSED_WITH_NEGATIVE_FLUX, ///< The same, but the proof does not cover a negative flux.
-  FAILED                     ///< k_eff may not be the largest eigenvalue.
-};
-
-/**
- * Checks whether `k_eff` is the largest eigenvalue, given that `phi` and `k_eff` solve the
- * k-eigenvalue problem.
- *
- * The unresolved part of the problem is the set of cells and groups whose scalar flux at any of
- * the nodes is negative or at most 1e-6 of the average magnitude. If another eigenvalue is larger,
- * the unresolved part sustains at least k_eff on its own. The check passes if that is impossible:
- * with an importance w_g > 0 per group, a collision in any unresolved cell and group gp must emit
- * neutrons with a total importance of at most w_gp, counting only emission into unresolved groups
- * of the cell and dividing fission neutrons by 0.999 k_eff. Leakage only lowers the emission. The
- * importance comes from the iteration w = 1 + T(w), where T(w)_gp is the largest emitted importance
- * over the cells. Groups that cannot belong to a chain of fissions are left out, because they
- * sustain nothing. Because leakage is neglected, the check can fail for the largest eigenvalue.
- *
- * The proof assumes that a nonnegative source gives a nonnegative flux. Discontinuous elements do
- * not guarantee this in optically thick cells. Collective.
- */
-LargestKEigenvalueCheck CheckLargestKEigenvalue(const LBSProblem& lbs_problem,
-                                                const GroupsetBlockedSpan<const double>& phi,
-                                                double k_eff);
 
 /**
  * Root-mean-square over all fissionable cells of the relative change from previous to current,

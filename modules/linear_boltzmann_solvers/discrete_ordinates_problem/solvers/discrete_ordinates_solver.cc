@@ -252,30 +252,13 @@ DiscreteOrdinatesSolver::SetFlatFlux() const
 }
 
 void
-DiscreteOrdinatesSolver::CheckLargestEigenvalue(const GroupsetBlockedSpan<const double>& phi,
-                                                const double k_eff) const
+DiscreteOrdinatesSolver::LogKEigenvalueGuidance() const
 {
-  const auto result = CheckLargestKEigenvalue(*do_problem_, phi, k_eff);
-  if (result == LargestKEigenvalueCheck::PASSED)
-    return;
-  if (result == LargestKEigenvalueCheck::PASSED_WITH_NEGATIVE_FLUX)
-  {
-    if (ComputeMinoritySignFissionFraction(*do_problem_, phi) > 0.0)
-      log.Log0Warning()
-        << GetName()
-        << ": The fission source is negative in some cells. The check that k_eff is "
-           "the largest eigenvalue passed, but it is not a proof for a negative "
-           "flux. Refine optically thick cells.";
-    return;
-  }
-  // The check neglects leakage, so it also fails for the largest eigenvalue if material that could
-  // sustain k_eff in an infinite medium has almost no flux. A failure is evidence, not a proof
-  // that k_eff is wrong. It therefore warns and leaves the status of the solve as it is.
-  log.Log0Warning() << GetName() << ": k_eff = " << k_eff
-                    << " may not be the largest eigenvalue. The cells and groups in which the "
-                       "solution has no positive flux could sustain a larger one on their own. "
-                       "Compare with unaccelerated power iteration from a flat flux "
-                       "(reset_phi0=True) without reading a restart.";
+  log.Log0() << GetName()
+             << ": Convergence does not guarantee that k_eff is the largest eigenvalue. "
+                "To check it, compare k_eff and the fission source distribution with "
+                "unaccelerated power iteration from a flat flux (reset_phi0=True) "
+                "without reading a restart.";
 }
 
 bool
@@ -290,8 +273,7 @@ DiscreteOrdinatesSolver::CheckFundamentalMode(const GroupsetBlockedSpan<const do
                        "higher mode or a fundamental mode whose discretization does not preserve "
                        "positivity, as discontinuous elements in optically thick cells do. The "
                        "solve is reported as not converged. Refine optically thick cells, or "
-                       "compare with an unaccelerated power iteration from a flat start, which "
-                       "cannot converge to a higher mode.";
+                       "compare with unaccelerated power iteration from a flat start.";
   return false;
 }
 

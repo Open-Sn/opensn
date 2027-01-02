@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 The OpenSn Authors <https://open-sn.github.io/opensn/>
 # SPDX-License-Identifier: MIT
-"""The check of the largest eigenvalue warns without changing the status of a solve.
+"""A continued solve receives guidance even when it finds the largest eigenvalue.
 
 A slab of 13 cells of 0.5 cm with vacuum boundaries holds two materials with three energy groups,
 solved with linear discontinuous elements and S4. The groups exchange almost no neutrons: the cross
@@ -15,12 +15,8 @@ largest are 0.945407488 and 0.627013675.
 
 A first solve with other cross sections leaves a flux of about 6e-4 of that of group 0 in groups 1
 and 2. The cross sections then change, and a power iteration continues from that flux
-(reset_phi0=False). It converges to the largest eigenvalue, and the flux of groups 1 and 2 decays
-below the cutoff of the check of the largest eigenvalue. In an infinite medium, group 1 of the
-second material could sustain 1.507, more than k, so the check fails. With the leakage of this slab
-it sustains less, and k is the largest eigenvalue. The check must therefore warn and leave the
-status of the solve as it is: the continued solve and a solve from the flat flux must both converge
-to the reference.
+(reset_phi0=False). Both this solve and a fresh flat start should reach the reference.
+The guidance depends only on the solve path, even when the other groups have tiny fluxes.
 """
 
 import numpy as np

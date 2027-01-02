@@ -17,9 +17,8 @@ same happens when the groups are coupled by a scattering cross section of 1e-12,
 less than 1e-20.
 
 Continued flux: With reset_phi0=False, the second solve continues from a flux that is zero in group
-1. It finds k = 0.5, which is an eigenvalue but not the largest one. Power iteration must warn that
-k may not be the largest eigenvalue, with or without CMFD. The warning does not change the status of
-the solve, which met its tolerances.
+1. It finds k = 0.5, which is an eigenvalue but not the largest one. With or without CMFD the solver
+prints comparison guidance and preserves its convergence status.
 
 Moved fission: Only group 0 fissions at first, and only group 1 afterwards.
 
@@ -165,13 +164,14 @@ Log(f"CHANGED_BOUNDARIES_K_ERROR {max(errors)}")
 repeats = True
 continues = True
 for method in ("power", "cmfd"):
-    solver = make_solver(make_problem(coupled), method)
+    solver = make_solver(make_problem(coupled), method, name=f"repeat_{method}")
     execute(solver)
     iterations = solver.GetNumPowerIterations()
     execute(solver)
     # Allow for round-off in the convergence tests.
     repeats = repeats and abs(solver.GetNumPowerIterations() - iterations) <= 2
-    solver = make_solver(make_problem(coupled), method, reset_phi0=False)
+    solver = make_solver(make_problem(coupled), method, reset_phi0=False,
+                         name=f"fallback_{method}")
     k_first = execute(solver)
     first_iterations = solver.GetNumPowerIterations()
     k_change = abs(execute(solver) - k_first)
@@ -185,7 +185,7 @@ solver = make_solver(writer, "power")
 k_coupled = execute(solver)
 iterations = solver.GetNumPowerIterations()
 problem = make_problem(coupled, read_restart_path="starting_flux")
-solver = make_solver(problem, "power")
+solver = make_solver(problem, "power", name="RestartPI")
 errors = [abs(execute(solver) - k_coupled)]
 resumes = 2 * solver.GetNumPowerIterations() < iterations
 errors.append(abs(execute(solver) - k_coupled))

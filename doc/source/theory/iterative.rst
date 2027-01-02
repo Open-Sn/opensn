@@ -729,87 +729,29 @@ for each of these iterative schemes):
 .. math:: L\Psi^{\text{(o+1,$i$+1)}} = M\Sigma\Phi^{\text{(o+1,$i$)}} + \frac{1}{k^{\text{(o)}}_\text{eff}} M S_f^{\text{(o)}} \,.
 
 The iteration converges to the fundamental mode only if the starting flux has a component along that
-mode. A flat positive flux has one, so by default every solve starts from it. The flux of an earlier
+mode. For a nonnegative fission operator with a simple dominant eigenvalue and a nonnegative
+left eigenvector, a strictly positive starting source has a nonzero projection on that mode.
+OpenSn starts from a flat flux by default. The flux of an earlier
 solve may not have one after a change of the problem. For example, let two groups fission and emit
 only into themselves, without scattering between them. The flux of the group with the smaller
 eigenvalue decays during the iteration, and the other group cannot restore it. If a change of the
 cross sections gives that group the larger eigenvalue, an iteration that continues from the decayed
 flux sees almost no change of :math:`k` and stops at the smaller eigenvalue.
 
-.. _theory_largest_eigenvalue:
-
-Proof of the Largest Eigenvalue
--------------------------------
-
-An accelerated power iteration, or one that starts from an arbitrary flux, can return an eigenpair :math:`(k, \phi)` that is not the fundamental one. The solution itself shows
-whether it is. Write the eigenvalue problem as :math:`\phi = M_k\, \phi`, where
-:math:`M_k = L^{-1} (S + F / k)` applies scattering, fission and a sweep to the scalar flux. For
-isotropic scattering :math:`M_k` is nonnegative, and the problem has a positive largest eigenvalue
-:math:`k_1`. Let :math:`U` be a set of cells and energy groups that contains every one in which
-:math:`\phi` is not positive, and let :math:`k_U` be the largest eigenvalue of the problem that
-keeps only the scattering and fission from :math:`U` into :math:`U`. If :math:`k_U < k`, then
-:math:`k = k_1`:
-
-- Suppose that :math:`\phi` is negative in a part :math:`N` of :math:`U`. With
-  :math:`x = -\phi_N > 0` the eigenvalue problem gives :math:`x \le (M_k)_{NN}\, x`, because the
-  rest of :math:`\phi` only adds to the flux in :math:`N`. The part :math:`N` therefore sustains at
-  least :math:`k` on its own. Hence :math:`k_U \ge k`, a contradiction, so :math:`\phi \ge 0`.
-- Suppose that :math:`k_1 > k`. The nonnegative left eigenvector :math:`w` of :math:`k_1` satisfies
-  :math:`w^T L^{-1} F \phi = 0`, and with it :math:`w^T \phi = 0`, because :math:`\phi` is the
-  fission source after any number of scattering events. Hence :math:`w` is zero where :math:`\phi`
-  is positive. It is therefore a left eigenvector of the part in which :math:`\phi` is zero, and
-  :math:`k_U \ge k_1 > k`, again a contradiction.
-
-The cross sections show whether :math:`k_U < k`. Give each group an importance :math:`w_g > 0`. A
-collision in cell :math:`c` and group :math:`g'` of :math:`U` emits neutrons with the importance
-
-.. math::
-
-   T(w)_{c,g'} = \frac{1}{\Sigma_{t,c,g'}} \sum_{g \in U_c} w_g
-   \left( \Sigma_{s0,c,\,g' \to g} + \frac{1}{k_m} \left(\nu\Sigma_f\right)_{c,\,g' \to g} \right)
-   \,, \qquad k_m = 0.999\, k \,,
-
-where :math:`U_c` holds the groups of cell :math:`c` that are in :math:`U`. If
-:math:`T(w)_{c,g'} \le w_{g'}` in every cell and group of :math:`U`, no collision gains importance.
-Leakage out of :math:`U` only loses it, so :math:`U` cannot sustain more than :math:`k_m`, and
-:math:`k_U \le k_m < k`. The margin between :math:`k_m` and :math:`k` makes the check fail if
-:math:`k_U` equals :math:`k`, which round-off would otherwise decide. It applies to fission only,
-because a part of the problem without fission has no eigenvalue, however little it absorbs. OpenSn
-looks for such an importance with the iteration
-
-.. math::
-
-   w^{(0)}_g = 1 \,, \qquad w^{(n+1)}_{g'} = 1 + \max_{c}\, T(w^{(n)})_{c,g'} \,,
-
-which converges if :math:`T` is subcritical. The check passes as soon as :math:`T(w) \le w`, and it
-fails after 100 iterations. Only groups that can belong to a chain of fissions in :math:`U` enter
-:math:`T`: fission neutrons must reach the group, directly or by scattering, and its neutrons must
-be able to cause fission again. The adjoint problem has the same eigenvalues, so the check uses the
-same formulas for it.
-
-A discrete solution is not exactly zero where it should be, so OpenSn includes in :math:`U` every
-cell and group whose scalar flux at some node is at most :math:`10^{-6}` of the average magnitude
-over the problem, summed over groups. A larger :math:`U` never accepts a higher mode, but the check
-can then fail for a fundamental mode. The proof holds for an exact solution. A converged solution has a small
-error, and a part of the fundamental mode that is larger than the cutoff and still grows is part of
-that error. The convergence tests of the power iteration must detect it.
-
-The proof assumes a nonnegative discrete :math:`M_k`. Anisotropic scattering and discontinuous
-elements in optically thick cells do not guarantee this. The check is then not a proof, and a higher
-mode can pass it in rare cases. OpenSn warns when a flux that is negative in some cells passes the
-check and the fission source of some cells is negative. The warning does not change the status of
-the solve. Where the test of the fundamental mode applies, it alone decides whether such a solution
-is reported as converged.
-
-A failed check does not prove a larger eigenvalue. The test neglects leakage out of :math:`U`, so
-:math:`U` can fail it and still sustain less than :math:`k`. OpenSn therefore warns when the check
-fails and does not change the status of the solve.
+Even with a nonzero projection, finite stopping tolerances can hide a slowly growing component.
+For exact power iteration with a unique dominant eigenvalue, the relative amplitude of a
+subdominant eigenmode changes by a factor :math:`|k_i/k_1|` per step. When this factor is close
+to one, the source distribution can remain far from its limit while the change per step is small.
+A power step with incomplete scattering solves need not apply the exact fission operator.
+Newton's method can also converge to another eigenpair with a small residual. Neither a
+small residual nor the sign of the cell fission production establishes spectral ordering.
+See :ref:`keigen-solution-checks` for comparison runs.
 
 Acceleration of Power Iterations
 --------------------------------
 
 | Power Iterations can be slow to converge when the dominance ratio
-  (ratio of the largest eigenvalue to the second largest eigenvalue) is
+  (magnitude of the second eigenvalue divided by that of the dominant eigenvalue) is
   close to 1 :cite:t:`reed1971effectiveness`. To remedy this,
   acceleration of Power Iterations is necessary. To do so, the
   second-moment method, a linearization of the variable Eddington-tensor

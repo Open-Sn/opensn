@@ -156,14 +156,7 @@ PowerIterationKEigenSolver::CheckRequirements(std::vector<std::string>& errors) 
 ScopedRestore
 PowerIterationKEigenSolver::PrepareProblem()
 {
-  const auto& options = do_problem_->GetOptions();
   active_set_source_function_ = do_problem_->GetActiveSetSourceFunction();
-
-  const bool print_ags_iters =
-    options.verbose_inner_iterations and do_problem_->GetNumGroupsets() > 1;
-  auto ags_solver = do_problem_->GetAGSSolver();
-  OpenSnLogicalErrorIf(not ags_solver, GetName() + ": AGS solver not available.");
-  ags_solver->SetVerbosity(print_ags_iters);
 
   return WGSContext::OverrideSourceScopes(*do_problem_,
                                           [](SourceFlags& lhs_scope, SourceFlags& rhs_scope)
@@ -211,6 +204,10 @@ PowerIterationKEigenSolver::ExecuteSolver()
   // fission source.
   const auto sweep_buffers = PrepareSweepBuffers();
   const auto ags_settings = ApplyAGSSettings();
+  const auto ags = do_problem_->GetAGSSolver();
+  const ScopedRestore restore_verbosity([ags, verbose = ags->IsVerbose()]
+                                        { ags->SetVerbosity(verbose); });
+  ags->SetVerbosity(do_problem_->GetOptions().verbose_inner_iterations and groupsets_.size() > 1);
   unsigned int num_failed_verifications = 0;
   // Set when a verification fails although the tightened tolerances are already at round-off.
   bool verification_exhausted = false;
@@ -241,13 +238,8 @@ PowerIterationKEigenSolver::ExecuteSolver()
   // The eigenvalue that belongs to the starting flux: one for a flat flux, otherwise that of the
   // solve or restart that the flux comes from.
   k_eff_ = do_problem_->GetKEigenvalue();
-  // A start whose fission source has one sign has a nonzero component along the fundamental mode
-  // when its adjoint is positive. Plain power iteration is linear, so that component grows relative
-  // to every other mode and the iteration cannot converge to a higher mode. The fundamental-mode
-  // check at the end is therefore skipped for such a solve. The adjoint is positive when the
-  // discretization preserves positivity. Discontinuous elements in optically thick cells do not,
-  // and for them this is not a proof. The check is skipped for them too, because it would report
-  // their fundamental mode, whose fission source has a part of the other sign, as a higher mode.
+  // Preserve the sign-check exemption for plain iteration from a one-signed source.
+  // Discontinuous elements can give even the fundamental mode a negative tail.
   const bool one_signed_start =
     ComputeMinoritySignFissionFraction(*do_problem_, phi_old_local_.ConstBlocks()) == 0.0;
 
@@ -561,32 +553,16 @@ PowerIterationKEigenSolver::ExecuteSolver()
                                                  : "")
                       << ". The solution is not a fixed point of the power iteration to the "
                          "tolerances.";
-  // An invalid update and a verification that stagnated are failures, not the iteration limit. An
-  // accelerated power iteration, or one that starts from a fission source of both signs, can also
-  // converge to a higher mode, whose fission source changes sign. Plain power iteration from a
-  // one-signed start cannot, so it is not checked: the check would only reject fundamental modes
-  // whose discretization, such as discontinuous elements in optically thick cells, gives part of
-  // the fission source the opposite sign.
+  // An invalid update and a verification that stagnated are failures.
   IterationStatus final_status = (broke_down or verification_exhausted)
                                    ? IterationStatus::FAILED
                                    : IterationStatusFromSolve(converged, true);
-  const bool fundamental_mode_proven = acceleration_ == nullptr and one_signed_start;
-  if (converged and not fundamental_mode_proven and
+  if (converged and (acceleration_ or not one_signed_start) and
       not CheckFundamentalMode(phi_new_local_.ConstBlocks()))
   {
     converged = false;
     final_status = IterationStatus::FAILED;
   }
-  // The flux of an earlier solve or a restart can have almost no component along the fundamental
-  // mode. The iteration then meets its tolerances on another mode before that component has grown.
-  // An acceleration can also remove that component. If groups form sets that do not supply each
-  // other, the coarse solution has flux only in the set with the largest coarse eigenvalue, which
-  // need not be the set with the largest transport eigenvalue in the first iterations. The check
-  // warns if the solution does not rule this out. It neglects leakage and cannot show that k is
-  // wrong, so it never changes the status of the solve. The check of the fundamental mode above
-  // alone decides whether a solution with a negative fission source is reported as converged.
-  if (converged and (acceleration_ or not flat_start))
-    CheckLargestEigenvalue(phi_new_local_.ConstBlocks(), k_eff_);
   converged_ = converged;
   do_problem_->SetKEigenvalue(k_eff_);
 
@@ -602,6 +578,10 @@ PowerIterationKEigenSolver::ExecuteSolver()
   // after the final restart dump so that restart data holds the iterate.
   if (options.adjoint)
     do_problem_->ReorientAdjointSolution();
+
+  // A plain flat start is already the comparison suggested by the message.
+  if (converged and (acceleration_ or not flat_start))
+    LogKEigenvalueGuidance();
 
   // Print summary
   const auto total_num_sweeps = GetNumSweeps();

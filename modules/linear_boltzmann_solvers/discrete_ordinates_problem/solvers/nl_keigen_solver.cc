@@ -189,7 +189,7 @@ NonLinearKEigenSolver::ExecuteSolver()
   converged_ = nl_solver_.IsConverged();
   if (not IsConverged())
     log.Log0Warning() << GetName() << ": Nonlinear solve failed to converge";
-  // Newton's method converges to the eigenpair nearest its start, which can be a higher mode.
+  // Newton can converge to a higher mode, depending on the initial guess.
   else
     converged_ = CheckFundamentalMode(do_problem_->GetPhiNewLocal().ConstBlocks());
   log.Log() << GetName() << " status = " << (IsConverged() ? "converged" : "not_converged");
@@ -210,6 +210,8 @@ NonLinearKEigenSolver::ExecuteSolver()
                                   { return H5CreateAttribute<double>(file_id, "keff", k_eff); });
 
   do_problem_->RecordBoundaryInflow();
+  if (IsConverged())
+    LogKEigenvalueGuidance();
 
   // The adjoint is solved by sweeping the forward directions; map it to the physical adjoint.
   if (options.adjoint)

@@ -93,38 +93,19 @@ protected:
   void SetFlatFlux() const;
 
   /**
-   * Returns whether `phi` can be the fundamental k-eigenvalue mode: the fraction of the cell
-   * fission productions with the less common sign is at most kFundamentalModeTolerance. Otherwise
-   * warns on rank 0 that the solution is a higher mode. Collective.
+   * Return whether the minority sign accounts for at most kFundamentalModeTolerance
+   * of the absolute cell fission production in `phi`. Warn on rank zero otherwise.
+   * This diagnostic cannot identify the dominant eigenpair. Collective.
    */
   bool CheckFundamentalMode(const GroupsetBlockedSpan<const double>& phi) const;
 
-  /**
-   * Runs CheckLargestKEigenvalue() for the solution `phi` and `k_eff`. Unlike
-   * CheckFundamentalMode(), it also detects a higher mode that has no flux in the cells or groups
-   * of the fundamental mode. If the check fails, warns on rank 0 that `k_eff` may not be the
-   * largest eigenvalue. The check neglects leakage, so it also fails for the largest eigenvalue.
-   * It therefore only warns and never changes the status of the solve. The check is not a proof
-   * for a flux that is negative in some cells. Warns on rank 0 if such a solution passes with a
-   * negative fission source in some cells. A higher mode with a negative flux nearly always has
-   * one, while a small negative flux at a node of a thick cell does not show a higher mode.
-   * Collective.
-   */
-  void CheckLargestEigenvalue(const GroupsetBlockedSpan<const double>& phi, double k_eff) const;
+  /// Print the comparison procedure on rank zero. Does not inspect or change the solution.
+  void LogKEigenvalueGuidance() const;
 
   /**
-   * Largest fraction of the cell fission production that may have the less common sign before a
-   * converged solve is reported as not converged. The fundamental mode of the transport
-   * k-eigenproblem has a positive fission source (Krein-Rutman theorem). A higher mode f_n is
-   * orthogonal to the positive fundamental adjoint: with w_c > 0 the fission-spectrum-weighted
-   * importance of cell c, sum_c w_c f_c = 0 (Bell and Glasstone, Nuclear Reactor Theory, 1970). So
-   * each sign carries at least w_min / (w_min + w_max) of its production, and this value detects
-   * every higher mode whose importance varies by less than a factor of 999 over the fissile cells.
-   * The value is a choice, not a bound. A discretization that does not preserve positivity, such as
-   * discontinuous finite elements in optically thick cells, gives a fundamental mode a part of the
-   * other sign that grows with the cell thickness, so no value separates both cases. The check is
-   * therefore a diagnostic: the solve is reported as not converged with the possible causes, and
-   * the user decides.
+   * Threshold for the sign check. A higher mode can have very little production of
+   * one sign. Conversely, discontinuous elements in optically thick cells can give
+   * the fundamental mode a negative tail. No threshold separates the two cases.
    */
   static constexpr double kFundamentalModeTolerance = 1.0e-3;
 

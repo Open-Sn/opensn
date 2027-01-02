@@ -2265,26 +2265,56 @@
     ]
   },
   {
+    "file": "keigen_guidance.py",
+    "comment": "Check guidance for Newton and continued PI. Flat-start PI gives k = 1 with lagged scattering and recovers the largest eigenvalue k = 1.5 with all groups solved together. Neither flat start prints guidance",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {"type": "StrCompare", "key": "Gap4: Convergence does not guarantee", "count": 1},
+      {"type": "StrCompare", "key": "Gap100: Convergence does not guarantee", "count": 1},
+      {"type": "StrCompare", "key": "GrowingFuel: Convergence does not guarantee", "count": 1},
+      {"type": "StrCompare", "key": "LaggedScattering: Convergence does not guarantee", "count": 0},
+      {"type": "StrCompare", "key": "CoupledScattering: Convergence does not guarantee", "count": 0},
+      {"type": "StrCompare", "key": ": Convergence does not guarantee", "count": 3},
+      {"type": "KeyValuePair", "key": "LAGGED_SCATTERING_K_ERROR", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "LAGGED_SCATTERING_CONVERGED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "COUPLED_SCATTERING_K_ERROR", "goldvalue": 0, "abs_tol": 3e-7},
+      {"type": "KeyValuePair", "key": "COUPLED_SCATTERING_CONVERGED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "GROWING_FUEL_MODE_ERROR", "goldvalue": 0, "abs_tol": 5e-6},
+      {"type": "KeyValuePair", "key": "GROWING_FUEL_CONVERGED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "GAP_4_K", "goldvalue": 0.8795895542, "abs_tol": 1e-7},
+      {"type": "KeyValuePair", "key": "GAP_4_CONVERGED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "GAP_100_K", "goldvalue": 0.4848184338, "abs_tol": 1e-7},
+      {"type": "KeyValuePair", "key": "GAP_100_CONVERGED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "ErrorCode", "error_code": 0}
+    ]
+  },
+  {
     "file": "keigen_starting_flux.py",
-    "comment": "Every k-eigenvalue solve starts from a flat flux by default, so repeated solves after a change of the cross sections find the analytic fundamental eigenvalue. reset_phi0=False and restarts continue from the given flux. A continued power iteration that stays at a smaller eigenvalue warns. The nonlinear solver is set up again after a change of the boundary conditions",
+    "comment": "Every k-eigenvalue solve starts from a flat flux by default, so repeated solves after a change of the cross sections find the analytic fundamental eigenvalue. reset_phi0=False and restarts continue from the given flux. A continued power iteration gets comparison guidance once per converged solve. The nonlinear solver is set up again after a change of the boundary conditions",
     "num_procs": 2,
     "weight_class": "short",
     "checks": [
       {"type": "KeyValuePair", "key": "CHANGED_XS_K_ERROR", "goldvalue": 0, "abs_tol": 1e-09},
       {"type": "KeyValuePair", "key": "CONTINUED_FLUX_STAYS_AT_SMALLER_K", "goldvalue": 1, "abs_tol": 0},
-      {"type": "StrCompare", "key": "continued_power: k_eff = 0.5 may not be the largest eigenvalue"},
-      {"type": "StrCompare", "key": "continued_cmfd: k_eff = 0.5 may not be the largest eigenvalue"},
+      {"type": "StrCompare", "key": "continued_power: Convergence does not guarantee", "count": 1},
+      {"type": "StrCompare", "key": "continued_cmfd: Convergence does not guarantee", "count": 1},
       {"type": "KeyValuePair", "key": "MOVED_FISSION_K_ERROR", "goldvalue": 0, "abs_tol": 1e-09},
       {"type": "KeyValuePair", "key": "CHANGED_BOUNDARIES_K_ERROR", "goldvalue": 0, "abs_tol": 1e-09},
       {"type": "KeyValuePair", "key": "REPEATED_SOLVE_REPEATS", "goldvalue": 1, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "RESET_PHI0_FALSE_CONTINUES", "goldvalue": 1, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "RESTART_K_ERROR", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "StrCompare", "key": "repeat_power: Convergence does not guarantee", "count": 0},
+      {"type": "StrCompare", "key": "repeat_cmfd: Convergence does not guarantee", "count": 2},
+      {"type": "StrCompare", "key": "fallback_power: Convergence does not guarantee", "count": 1},
+      {"type": "StrCompare", "key": "fallback_cmfd: Convergence does not guarantee", "count": 2},
+      {"type": "StrCompare", "key": "RestartPI: Convergence does not guarantee", "count": 1},
       {"type": "KeyValuePair", "key": "RESTART_ONLY_FIRST_SOLVE", "goldvalue": 1, "abs_tol": 0}
     ]
   },
   {
     "file": "keigen_unresolved_flux_warning.py",
-    "comment": "The check of the largest eigenvalue neglects leakage. In a leaky three-group slab a continued power iteration finds the largest eigenvalue of a dense reference with almost no flux in groups that could sustain more in an infinite medium. The check must warn and leave the solve converged",
+    "comment": "In a leaky three-group slab both continued and flat power iteration find the largest eigenvalue of an independently assembled dense problem. Only the continued solve receives guidance",
     "num_procs": 2,
     "weight_class": "short",
     "checks": [
@@ -2294,8 +2324,8 @@
       {"type": "KeyValuePair", "key": "CONTINUED_CONVERGED", "goldvalue": 1, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "FLAT_K_ERROR", "goldvalue": 0, "abs_tol": 5e-08},
       {"type": "KeyValuePair", "key": "FLAT_CONVERGED", "goldvalue": 1, "abs_tol": 0},
-      {"type": "StrCompare", "key": "Continued: k_eff = "},
-      {"type": "StrCompare", "key": "may not be the largest eigenvalue. The cells and groups"}
+      {"type": "StrCompare", "key": "Continued: Convergence does not guarantee", "count": 1},
+      {"type": "StrCompare", "key": "Flat: Convergence does not guarantee", "count": 0}
     ]
   },
   {
