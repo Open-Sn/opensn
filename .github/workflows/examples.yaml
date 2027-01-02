@@ -1,0 +1,118 @@
+name: Example Regression Tests
+
+# Leave the rest of the evening free for delays before the midnight CI jobs.
+on:
+  schedule:
+    - cron: '17 18 * * 0,3'
+      timezone: America/Chicago
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: opensn-examples
+  cancel-in-progress: false
+
+jobs:
+  examples:
+    if: github.repository == 'open-sn/opensn'
+    runs-on: [self-hosted]
+    timeout-minutes: 300
+    defaults:
+      run:
+        shell: bash
+    env:
+      EXAMPLE_MODULES: opensn/gcc/16.2.0 openfoam-org/14
+      EXAMPLES_ROOT: ${{ github.workspace }}/examples
+      OPENSN: ${{ github.workspace }}/tools/performance/examples/profile.sh
+      OPENSN_EXE: ${{ github.workspace }}/build/python/opensn
+      PROFILE_DIR: ${{ github.workspace }}/build/example-profiles
+      OPENSN_RANKS: '16'
+      OPENSN_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+      MPLBACKEND: Agg
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: open-sn/OpenSnExamples
+          ref: main
+          path: examples
+          persist-credentials: false
+
+      - name: Build OpenSn with preCICE
+        id: build
+        run: |
+          module purge
+          module load ${{ env.EXAMPLE_MODULES }}
+          python3 -m unittest discover -s tools/performance/examples
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+            -DOPENSN_WITH_PYTHON_MODULE=ON -DOPENSN_WITH_PRECICE=ON
+          cmake --build build --parallel
+          mkdir "$PROFILE_DIR"
+
+      - name: Run all examples and numerical checks
+        working-directory: examples
+        run: |
+          module purge
+          module load ${{ env.EXAMPLE_MODULES }}
+          unset CASL_CASES EXAMPLE_CASES
+          python3 test.py
+
+      - name: Test the adapter and coupled OpenSn-OpenFOAM example
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        working-directory: examples
+        run: |
+          module purge
+          module load ${{ env.EXAMPLE_MODULES }}
+          OpenFOAM_Electron_Converter/openfoam_adapter/tests/run.sh
+          OpenFOAM_Electron_Converter/run_coupled_test.sh
+
+      - name: Get successful scheduled profiles
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Stay inside the artifact retention period. A failed download must fail the check.
+          since=$(date -u -d '60 days ago' +%F)
+          runs=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/examples.yaml/runs" \
+            -f branch=main -f event=schedule -f status=success -F per_page=5 \
+            -f "created=>=$since" --jq '.workflow_runs[].id')
+          mkdir build/history
+          for run in $runs; do
+            gh run download "$run" --repo "$GITHUB_REPOSITORY" --name example-metrics \
+              --dir "build/history/$run"
+            test -s "build/history/$run/metrics.json"
+          done
+
+      - name: Check runtime and peak host memory
+        run: |
+          module purge
+          module load ${{ env.EXAMPLE_MODULES }}
+          unset CASL_CASES EXAMPLE_CASES
+          python3 tools/performance/examples/compare.py build/history
+
+      - name: Save performance metrics
+        if: always() && hashFiles('build/example-profiles/metrics.json') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: example-metrics
+          path: build/example-profiles/metrics.json
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Save Caliper profiles and coupling logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: example-profiles
+          path: |
+            build/example-profiles/**/*.log
+            examples/OpenFOAM_Electron_Converter/meshCase/log.precice-*
+            examples/OpenFOAM_Electron_Converter/openfoam_adapter/tests/*.log
+          retention-days: 30
+          if-no-files-found: warn
