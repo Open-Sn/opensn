@@ -275,3 +275,42 @@ You may edit the commit message with ``git commit --amend`` and then push:
 
    This assumes you followed this guide and worked in your branch
    ``branch name`` and **not** in ``main``.
+
+Example regression tests
+------------------------
+
+OpenSn's **Example Regression Tests** workflow runs on Sundays and Wednesdays
+at 6:17 p.m. US Central time, ahead of the midnight CI jobs. To run it on
+demand, select **Run workflow** in Actions. The workflow builds the selected
+OpenSn revision in Release mode with preCICE and checks out
+`main <https://github.com/open-sn/OpenSnExamples>`_ from OpenSnExamples.
+It runs every case in ``test.py``, including all CASL cases, and the OpenFOAM
+adapter and coupling checks. The self-hosted runner needs the build modules
+listed in ``examples.yaml``, GitHub CLI, and enough slots for 48 MPI ranks.
+
+The job summary gives both commit IDs, the runner, and the comparison for
+each OpenSn invocation. Download ``example-profiles`` for the console logs and
+Caliper region timings (30 days) or ``example-metrics`` for the JSON measurements
+(90 days). The setup and transport stages of the urban example have separate
+entries. For the coupled example the measurements cover the OpenSn participant,
+including time waiting for OpenFOAM.
+
+* Time is the maximum across ranks of Caliper's inclusive ``OpenSn`` region in
+  seconds. The check flags an increase exceeding both 20% and 5 seconds.
+* Host memory is the sum of the ranks' peak resident set sizes in decimal GB.
+  Peaks can occur at different times and shared pages can count more than once.
+  The check flags an increase exceeding both 10% and 0.1 GB.
+
+Each baseline is the median of matching measurements from the five most
+recent successful scheduled runs on ``main`` within 60 days. Matches require
+the same host, modules, OpenSn thread count, input path, MPI rank count and
+Git tree of the example's top-level directory. A case without a match appears
+as **new** and still has to pass its numerical checks and produce a complete
+profile. Failed and manual runs never enter the baseline.
+
+These initial limits allow for timing variation and small absolute changes.
+Investigate a failure by comparing the archived region timings and memory
+reports against the listed runs. A manual rerun can help distinguish a
+repeatable increase from contention on the runner. The limits and their tests
+live in ``tools/performance/examples/``. Run the tests with
+``python3 -m unittest discover -s tools/performance/examples``.
