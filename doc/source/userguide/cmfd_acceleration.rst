@@ -24,8 +24,9 @@ The method is fixed. Users choose only the coarse mesh and the number of coarse 
   This is an observed result, not a guarantee: one sweep per update can still oscillate (see
   ``sweeps_per_update`` below).
 * A correction is made only when the coarse eigenproblem is certified to have a positive
-  fundamental mode: every restricted transport flux is positive, the coarse operator is an
-  M-matrix, and the coarse production is nonnegative (see `Skipped Corrections`_).
+  fundamental mode: the restricted transport flux is positive in every energy group that a fission
+  chain can supply, the coarse operator is an M-matrix, and the coarse production is nonnegative
+  (see `Skipped Corrections`_).
 * The coarse eigenproblem is solved by a Wielandt-shifted power iteration. Its first iteration is
   unshifted, and its Collatz-Wielandt upper bound on the eigenvalue is the shift of the rest. With
   exact solves the shift is at or above the fundamental eigenvalue and the iteration converges to
@@ -366,7 +367,8 @@ M-matrix property, and AMG then reports convergence for a wrong solution.
 A coarse solve is accepted when its normwise backward error,
 :math:`\|b - Ax\|_2 / (\|A\|_F\,\|x\|_2 + \|b\|_2)`, is within the relative tolerance of the
 linear solver: the solution is then the exact solution of a system within that relative
-tolerance of the coarse one. A solve is also accepted when the norm of its true residual,
+tolerance of the coarse one. The norm :math:`\|A\|_F` counts only the rows of the active groups,
+those that a fission chain can supply. A solve is also accepted when the norm of its true residual,
 :math:`\|b - Ax\|_2`, is within the absolute tolerance of the linear solver, as in PETSc's own
 test. The default absolute tolerance, :math:`10^{-200}`, leaves only the backward-error test. A
 larger one set with ``petsc_options``, for example ``-ksp_atol 1e-8``, accepts a solve
@@ -375,7 +377,8 @@ norms that a solve to the relative tolerance gives. The check uses the true resi
 iterative and direct solves alike. It does not bound the error of the solution, which can be large for an ill-conditioned
 operator. The shifted operator of the coarse eigensolve is nearly singular near convergence, but
 the eigensolve uses only the direction of each solution, which a backward stable solve gives
-accurately. A correction whose coarse solve fails is skipped.
+accurately. A solve whose solution and right-hand side have zero norms has no backward error and is
+not accepted. A correction whose coarse solve fails is skipped.
 
 ``petsc_options`` passes PETSc options to the coarse solver after the automatic choice. They are
 given without the options prefix, for example ``petsc_options="-ksp_type fgmres -pc_type asm"``.
@@ -410,7 +413,7 @@ unknowns and the coarse linear solver.
 ``verbose=True`` adds stable ``CMFD_ACCEL`` lines for the first iterations and every 25th one:
 
 * the coarse-mesh statistics and the coarse-cell optical thickness along each axis,
-* a ``CMFD coarse operator`` line with the counts of the certificate: restricted fluxes that are
+* a ``CMFD coarse operator`` line with the counts of the operator checks: restricted fluxes that are
   not positive, closures that are not finite, operator entries with the wrong sign for an
   M-matrix, entries of the M-matrix witness :math:`y = A^{-1}\mathbf{1}` or :math:`Ay` that are not
   positive, whether the solve of :math:`Ay = \mathbf{1}` was accepted, and production entries
@@ -422,10 +425,25 @@ unknowns and the coarse linear solver.
 Skipped Corrections
 ===================
 
-CMFD scales the transport flux of each coarse cell and coarse group by the ratio of corrected to
+CMFD accelerates the active coarse energy groups, those that a fission chain can supply, directly or
+through a chain of scattering transfers. The flux of every other group is zero in the fundamental
+mode. For example, if neutrons produce photons and photons cannot produce neutrons, the adjoint flux
+of the photon groups is zero. A fissile group that neither fission nor scattering feeds also has zero
+flux. An applied correction sets the flux of these groups to zero, so their part of the starting
+flux does not delay convergence. The power iteration still tests the full transport solution. If the
+cross sections change so that fission supplies such a group, do not continue from this flux (see
+:ref:`keigen-starting-flux`).
+
+OpenSn determines the active groups at the start of each solve using the current forward or adjoint
+cross sections of all materials on the mesh. The decision is global across MPI ranks and
+independent of flux magnitude. A coarse group containing any fine group that a fission chain can
+supply is active in every cell. If there is no active group, the problem has no k-eigenvalue, and
+the solve stops with an error.
+
+CMFD scales the transport flux of each coarse cell and active group by the ratio of corrected to
 uncorrected coarse flux. The partial-current closure divides by the restricted transport fluxes.
-CMFD certifies that the coarse problem has a positive fundamental mode only when every restricted
-flux is positive and the coarse operator is an M-matrix. Negative restricted fluxes and partial
+CMFD certifies that the coarse problem has a positive fundamental mode only when every active
+restricted flux is positive and the coarse operator is an M-matrix. Negative restricted fluxes and partial
 currents occur with a discontinuous discretization in optically thick transport cells, for example
 in absorbers and in long thin cells. CMFD checks these properties at every update and corrects only
 when they hold. The exact coarse solution is then nonnegative, and positive wherever the coarse
@@ -439,16 +457,19 @@ its raw k for that power iteration, so the power iteration continues unaccelerat
 are:
 
 ``coarse_operator_not_certified``
-  A restricted transport flux is not positive, or the coarse operator is not shown to be an
+  An active restricted transport flux is not positive, or the coarse operator is not shown to be an
   M-matrix, or the coarse production has an entry that is negative or not finite. Refine the transport mesh where its
   cells are optically thick, or use larger coarse cells there.
 
 ``coarse_linear_solve_not_converged``
   A coarse linear solve failed: its backward error exceeds the relative tolerance of the linear
   solver, and its residual norm exceeds the absolute tolerance. This includes
-  the solve of the M-matrix witness, whose failure leaves the certificate undecided. Use
+  the solve of the M-matrix witness, whose failure leaves the check undecided. Use
   ``petsc_options`` for a stronger solver, or reduce the coarse system with fewer coarse groups or
-  larger coarse cells.
+  larger coarse cells. A solve also fails when the flux is so small that the squares of its
+  values underflow, because its norms are then zero. This usually means that the accelerated
+  iteration was not converging: k kept changing and the flux shrank with it. A stronger solver
+  does not help then. More coarse groups or smaller coarse cells can restore convergence.
 
 ``coarse_eigensolve_failed``
   The coarse power iteration broke down, with a coarse fission production or k that is not
@@ -459,7 +480,7 @@ are:
   converging coarse problems. CMFD warns once when the iteration limit is reached.
 
 ``nonpositive_coarse_ratio``
-  A coarse solution value is not positive. A certified coarse problem makes the exact solution
+  An active coarse solution value is not positive. A certified coarse problem makes the exact solution
   nonnegative, but a value is exactly zero when the coarse operator does not connect it to any
   fission source, for example in a part of the coarse problem that is disconnected from the
   fissile coarse cells. A value can also be negative when the coarse solves are not accurate

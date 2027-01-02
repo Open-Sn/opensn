@@ -665,6 +665,7 @@ CMFDAcceleration::Initialize()
   InitializeLinearSystem();
   InitializeHomogenization();
   BuildHomogenizedXS({}, false);
+  DetermineActiveGroups();
   BuildCoarseFluxCache(false);
   AssembleOperator(false);
 
@@ -913,11 +914,17 @@ CMFDAcceleration::PostPowerIteration()
   }
   const double residual_time = NowSeconds() - t0;
 
+  // The flux of an inactive group is zero in the coarse solution, so the eigensolve starts there.
   auto coarse_phi_m = coarse_phi_new_;
+  for (std::size_t i = 0; i < coarse_phi_m.size(); ++i)
+    if (not active_groups_[i % num_coarse_groups_])
+      coarse_phi_m[i] = 0.0;
   auto coarse_phi = coarse_phi_new_;
   double k_eff = transport_k_eff;
   double coarse_production_old = ComputeCoarseFissionProduction(coarse_phi_m);
-  const double initial_coarse_production = coarse_production_old;
+  // The amplitude of the correction is relative to the production of the complete transport
+  // iterate, including the inactive groups, because the k of the corrected flux is.
+  const double initial_coarse_production = ComputeCoarseFissionProduction(coarse_phi_new_);
   // The production of the restricted iterate before the sweep, under the coarse data of this
   // update, normalizes the change that sets the tolerances below.
   const double coarse_production_before_sweep = ComputeCoarseFissionProduction(coarse_phi_old_);
@@ -945,7 +952,8 @@ CMFDAcceleration::PostPowerIteration()
   int coarse_ksp_iterations = 0;
   bool coarse_linear_solves_converged = true;
   t0 = NowSeconds();
-  // The coarse eigenproblem is A phi = F phi / k. With A a nonsingular M-matrix, A^-1 >= 0, and
+  // The coarse eigenproblem is A phi = F phi / k on the active groups. The flux of an inactive
+  // group is zero in every coarse iterate. With A a nonsingular M-matrix, A^-1 >= 0, and
   // with F >= 0 the operator B = A^-1 F is nonnegative. By the Perron-Frobenius theorem its
   // spectral radius is the fundamental eigenvalue k_0, with a nonnegative eigenvector, and by the
   // Collatz-Wielandt bounds every positive x gives min_i (B x)_i / x_i <= k_0 <= max_i (B x)_i /
@@ -957,33 +965,36 @@ CMFDAcceleration::PostPowerIteration()
   // spectral radius of B / k_s is below one, so (A - F / k_s)^-1 = (I - B / k_s)^-1 A^-1 is the
   // convergent Neumann series sum_n (B / k_s)^n A^-1 of nonnegative terms. Every iterate then
   // stays nonnegative, and the iteration converges to the fundamental mode. The first iteration
-  // is unshifted, B applied to the restricted transport flux,
-  // which the certificate makes positive. Its Collatz-Wielandt upper bound is the shift of all
-  // further iterations. With an exact solve the shift is therefore at least k_0 without a margin
-  // chosen by hand. The computed solve is inexact, so the computed bound can fall below k_0 by
-  // the error of that solve. The shifted iteration then still converges to the eigenvalue nearest
-  // the shift, which is k_0 unless the gap to k_1 is as small as that error, but its iterates need
-  // not stay nonnegative. An iterate whose
-  // production is not positive fails the eigensolve, and a coarse value that is not positive
-  // skips the correction (nonpositive_coarse_ratio), so such a shift never gives a correction
-  // with a negative ratio. The closer the transport iterate is to the fundamental mode, the closer
-  // the bound is to k_0 and the faster the shifted iteration converges. A shifted operator near
-  // singularity does not spoil the iterates: inverse iteration with a backward stable solver gives
-  // an accurate eigenvector direction however close the shift is (Peters and Wilkinson, Inverse
-  // iteration, ill-conditioned equations and Newton's method, SIAM Review 21, 1979; Ipsen,
-  // Computing an eigenvector with inverse iteration, SIAM Review 39, 1997). If the bounds coincide
-  // to round-off, the start is already an eigenvector and the shift would make the operator
-  // singular, so the iteration stays unshifted. For a reducible B the upper bound can equal k_0
-  // while the lower bound is smaller (A = I, F = diag(2, 1), x = (1, 1)). The shifted operator is
-  // then singular, exactly or to round-off. An exactly singular system can have no solution: its
-  // solve fails the backward-error test, and the correction is skipped.
+  // is unshifted, B applied to the restricted transport flux of the active groups, which the
+  // certificate makes positive. Its Collatz-Wielandt upper bound, raised by the round-off allowance
+  // kRoundoffRelativeChange, is the shift of all further iterations. The bound can equal k_0 to
+  // round-off: for a start that is already an eigenvector, for fission in a single coarse value,
+  // and for a reducible B (A = I, F = diag(2, 1), x = (1, 1)). A shift at such a bound would make
+  // the operator singular, exactly or to round-off. The allowance keeps the shift above k_0 there.
+  // An inexact solve can still put the computed bound below k_0 by more than the allowance. The
+  // shifted iteration then still converges to the eigenvalue nearest the shift, which is k_0 unless
+  // the gap to k_1 is as small as the error of that solve, but its iterates need not stay
+  // nonnegative. An iterate whose production is not positive fails the eigensolve, and a coarse
+  // value that is not positive skips the correction (nonpositive_coarse_ratio), so such a shift
+  // never gives a correction with a negative ratio. The closer the transport iterate is to the
+  // fundamental mode, the closer the bound is to k_0 and the faster the shifted iteration
+  // converges. A shifted operator near singularity does not spoil the iterates: inverse iteration
+  // with a backward stable solver gives an accurate eigenvector direction however close the shift
+  // is (Peters and Wilkinson, Inverse iteration, ill-conditioned equations and Newton's method,
+  // SIAM Review 21, 1979; Ipsen, Computing an eigenvector with inverse iteration, SIAM Review 39,
+  // 1997).
+  //
+  // The iteration carries the gap 1/k - 1/k_s, whose update is a ratio of productions. The
+  // difference of the two rounded values can be zero once k agrees with k_s to round-off, and the
+  // next source would then divide by zero.
   double k_shift = std::numeric_limits<double>::infinity();
+  double inverse_k_gap = 1.0 / k_eff;
   int shifted_iterations = 0;
   if (not coarse_eigensolve_failed)
     SetShiftedOperator(k_shift);
   for (int m = 0; m < coarse_pi_max_its and not coarse_eigensolve_failed; ++m)
   {
-    const double k_source = 1.0 / (1.0 / k_eff - 1.0 / k_shift);
+    const double k_source = 1.0 / inverse_k_gap;
     coarse_phi = SolveCoarseSystem(k_source, coarse_phi_m);
     coarse_ksp_iterations += last_ksp_iterations_;
     coarse_pi_iterations = m + 1;
@@ -1000,9 +1011,8 @@ CMFDAcceleration::PostPowerIteration()
       coarse_eigensolve_failed = true;
       break;
     }
-    const double k_eff_new =
-      1.0 / (1.0 / k_shift +
-             (1.0 / k_eff - 1.0 / k_shift) * coarse_production_old / coarse_production_new);
+    inverse_k_gap *= coarse_production_old / coarse_production_new;
+    const double k_eff_new = 1.0 / (1.0 / k_shift + inverse_k_gap);
     if (not std::isfinite(k_eff_new) or k_eff_new <= 0.0)
     {
       coarse_eigensolve_failed = true;
@@ -1019,30 +1029,29 @@ CMFDAcceleration::PostPowerIteration()
 
     if (std::isinf(k_shift))
     {
-      // Collatz-Wielandt bounds of the start: (B x)_i / x_i = k_source coarse_phi_i / x_i. The
-      // start is the restricted transport flux, positive everywhere by the certificate.
+      // Collatz-Wielandt upper bound of the start: (B x)_i / x_i = k_source coarse_phi_i / x_i.
+      // The start is positive on the active groups by the certificate.
       // A ratio that is not finite, from a zero value of a later unshifted iterate, gives no
       // bound, and the iteration stays unshifted.
-      double local_bounds[2] = {std::numeric_limits<double>::infinity(), 0.0};
+      double local_bound = 0.0;
       int local_bounded = 1;
       for (std::size_t i = 0; i < coarse_phi.size(); ++i)
       {
+        if (not active_groups_[i % num_coarse_groups_])
+          continue;
         const double ratio = k_source * coarse_phi[i] / coarse_phi_m[i];
         if (not std::isfinite(ratio))
           local_bounded = 0;
-        local_bounds[0] = std::min(local_bounds[0], ratio);
-        local_bounds[1] = std::max(local_bounds[1], ratio);
+        local_bound = std::max(local_bound, ratio);
       }
       int bounded = 0;
-      double lower_bound = 0.0;
       double upper_bound = 0.0;
       opensn::mpi_comm.all_reduce(local_bounded, bounded, mpi::op::min<int>());
-      opensn::mpi_comm.all_reduce(local_bounds[0], lower_bound, mpi::op::min<double>());
-      opensn::mpi_comm.all_reduce(local_bounds[1], upper_bound, mpi::op::max<double>());
-      if (bounded != 0 and upper_bound - lower_bound >
-                             ConvergenceRateEstimator::kRoundoffRelativeChange * upper_bound)
+      opensn::mpi_comm.all_reduce(local_bound, upper_bound, mpi::op::max<double>());
+      if (bounded != 0)
       {
-        k_shift = upper_bound;
+        k_shift = upper_bound * (1.0 + ConvergenceRateEstimator::kRoundoffRelativeChange);
+        inverse_k_gap = 1.0 / k_eff_new - 1.0 / k_shift;
         SetShiftedOperator(k_shift);
         // The shifted iteration converges at another rate.
         rate_estimator = ConvergenceRateEstimator();
@@ -1529,7 +1538,8 @@ CMFDAcceleration::BuildHomogenizedXS(std::span<const double> phi, const bool use
             material.weights[g] /= signed_sum;
       else
       {
-        local_fallback_groups += use_flux ? 1 : 0;
+        // Corrections set the flux of an inactive group to zero, which makes any weights exact.
+        local_fallback_groups += use_flux and active_groups_[cg] ? 1 : 0;
         double volume_sum = 0.0;
         for (const auto& material : coarse_xs.materials)
           volume_sum += material.volume * static_cast<double>(g_end - g_begin);
@@ -1681,6 +1691,84 @@ CMFDAcceleration::ComputeCoarseProduction(const CoarseCellXS& coarse_xs,
     }
   }
   return fissionable;
+}
+
+void
+CMFDAcceleration::DetermineActiveGroups()
+{
+  // Streaming does not change energy, so a group has a source only through the energy couplings.
+  // Take the union of all couplings on the mesh, ignoring spatial separation. This may keep extra
+  // groups active, but a small, negative or cancelling iterate can never remove a source path. Use
+  // the same orientation as the transport solve.
+  const auto n = static_cast<std::size_t>(num_coarse_groups_);
+  OpenSnInvalidArgumentIf(n > static_cast<std::size_t>(std::numeric_limits<int>::max()) / (2 * n),
+                          "CMFD energy graph exceeds the MPI count limit.");
+  // Entry (from, to) of the scattering couplings, followed by those of the production couplings.
+  std::vector<int> edges(2 * n * n, 0);
+  const std::size_t production_begin = n * n;
+  std::set<const MultiGroupXS*> materials;
+  for (const auto& cell : homogenized_xs_)
+    for (const auto& material : cell.materials)
+      materials.insert(assembled_xs_map_.at(material.block_id).get());
+
+  const bool adjoint = assembled_adjoint_;
+  for (const auto* xs : materials)
+  {
+    const auto& transfer = xs->GetTransferMatrices(adjoint);
+    for (std::size_t ell = 0; ell < transfer.size() and ell <= do_problem_.GetScatteringOrder();
+         ++ell)
+      for (unsigned int g = 0; g < num_groups_; ++g)
+        for (const auto& [_, gp, value] : transfer[ell].Row(g))
+          if (gp < num_groups_ and value != 0.0)
+            edges[(gp / group_aggregation_size_) * n + g / group_aggregation_size_] = 1;
+
+    if (not xs->IsFissionable())
+      continue;
+    const auto& production = xs->GetProductionMatrix(adjoint);
+    for (unsigned int g = 0; g < num_groups_; ++g)
+      for (unsigned int gp = 0; gp < num_groups_; ++gp)
+        if (production[g][gp] != 0.0 or
+            (assembled_delayed_production_ and
+             (adjoint ? ComputeDelayedFissionProduction(*xs, gp, g)
+                      : ComputeDelayedFissionProduction(*xs, g, gp)) != 0.0))
+          edges[production_begin + (gp / group_aggregation_size_) * n +
+                g / group_aggregation_size_] = 1;
+  }
+  opensn::mpi_comm.all_reduce(edges, mpi::op::max<int>());
+
+  // Start with every group active. Each pass keeps the groups that production by the active groups
+  // reaches, directly or through scattering. The set can only shrink, so at most n passes change
+  // it. The flux of a removed group is zero in every eigenvector with a nonzero k.
+  active_groups_.assign(n, true);
+  for (bool changed = true; changed;)
+  {
+    std::vector<bool> reached(n, false);
+    std::vector<std::size_t> pending;
+    const auto Reach = [&](const std::size_t from, const std::size_t begin)
+    {
+      for (std::size_t to = 0; to < n; ++to)
+        if (edges[begin + from * n + to] != 0 and not reached[to])
+        {
+          reached[to] = true;
+          pending.push_back(to);
+        }
+    };
+    for (std::size_t from = 0; from < n; ++from)
+      if (active_groups_[from])
+        Reach(from, production_begin);
+    while (not pending.empty())
+    {
+      const auto from = pending.back();
+      pending.pop_back();
+      Reach(from, 0);
+    }
+    changed = reached != active_groups_;
+    active_groups_ = std::move(reached);
+  }
+  OpenSnLogicalErrorIf(std::find(active_groups_.begin(), active_groups_.end(), true) ==
+                         active_groups_.end(),
+                       GetName() + ": fission neutrons cannot cause further fission through any "
+                                   "chain of energy groups, so the problem has no k-eigenvalue.");
 }
 
 void
@@ -2057,9 +2145,6 @@ CMFDAcceleration::AssembleOperator(const bool from_transport_iterate)
   // transport currents, and the caller does not use the operator for a correction.
   std::size_t local_nonpositive_fluxes = 0;
   std::size_t local_undefined_closures = 0;
-  if (from_transport_iterate)
-    local_nonpositive_fluxes = static_cast<std::size_t>(std::count_if(
-      coarse_phi_new_.begin(), coarse_phi_new_.end(), [](double phi) { return not(phi > 0.0); }));
 
   std::vector<double> scattering;
   for (const auto& coarse_cell : coarse_mesh_.LocalCells())
@@ -2071,6 +2156,16 @@ CMFDAcceleration::AssembleOperator(const bool from_transport_iterate)
     {
       const auto row = MapDOF(coarse_cell.global_id, cg);
       const auto local_index = coarse_cell.local_id * num_coarse_groups_ + cg;
+      // Keep the PETSc layout, but solve only the active principal block. An inactive group has an
+      // identity row and a zero right-hand side, and its column is omitted from the active rows, so
+      // its coarse flux is exactly zero.
+      if (not active_groups_[cg])
+      {
+        OpenSnPETScCall(MatSetValue(A_, row, row, 1.0, ADD_VALUES));
+        continue;
+      }
+      if (from_transport_iterate and not(coarse_phi_new_[local_index] > 0.0))
+        ++local_nonpositive_fluxes;
       double diag = xs.removal[cg] * coarse_cell.volume;
 
       for (std::size_t f = 0; f < coarse_cell.faces.size(); ++f)
@@ -2148,7 +2243,7 @@ CMFDAcceleration::AssembleOperator(const bool from_transport_iterate)
       }
 
       for (unsigned int cgp = 0; cgp < num_coarse_groups_; ++cgp)
-        if (cgp != cg)
+        if (cgp != cg and active_groups_[cgp])
           OpenSnPETScCall(
             MatSetValue(A_,
                         row,
@@ -2413,7 +2508,8 @@ CMFDAcceleration::SolveCoarseSystem(const double k_eff,
   // is close to the eigenvalue: the solution then grows like |b| / margin, and a relative residual
   // |r| / |b| of a backward stable solve grows with it, but the backward error does not, and the
   // solution direction, which is all the eigensolve uses, is accurate (Peters and Wilkinson, SIAM
-  // Review 21, 1979). The same test serves both operators.
+  // Review 21, 1979). The same test serves both operators. The Frobenius norm counts only the rows
+  // of the active groups (see LinearSolveAccepted).
   Mat ksp_operator = nullptr;
   OpenSnPETScCall(KSPGetOperators(ksp_, &ksp_operator, nullptr));
   last_ksp_converged_ = LinearSolveAccepted(ksp_operator, rhs_, x);
@@ -2441,18 +2537,45 @@ CMFDAcceleration::LinearSolveAccepted(Mat op, Vec b, Vec x) const
   PetscReal residual_norm = 0.0;
   PetscReal rhs_norm = 0.0;
   PetscReal solution_norm = 0.0;
-  PetscReal operator_norm = 0.0;
   OpenSnPETScCall(VecNorm(residual, NORM_2, &residual_norm));
   OpenSnPETScCall(VecNorm(b, NORM_2, &rhs_norm));
   OpenSnPETScCall(VecNorm(x, NORM_2, &solution_norm));
-  OpenSnPETScCall(MatNorm(op, NORM_FROBENIUS, &operator_norm));
   OpenSnPETScCall(VecDestroy(&residual));
-  const double backward_error =
-    static_cast<double>(residual_norm) /
-    (static_cast<double>(operator_norm) * static_cast<double>(solution_norm) +
-     static_cast<double>(rhs_norm));
-  return std::isfinite(backward_error) and (backward_error <= linear_rel_tol_ or
-                                            static_cast<double>(residual_norm) <= linear_abs_tol_);
+  // The operator norm is that of the rows of the active groups, which are the system that is
+  // solved. The identity rows of the inactive groups would dominate the norm of an operator with
+  // small coefficients and loosen the test. The residual covers every row, so a flux that is not
+  // zero in an inactive group still fails.
+  // A rank owns a contiguous range of rows, which need not be those of its coarse cells. MapDOF
+  // numbers the groups of a coarse cell consecutively, so the group of a row is its remainder.
+  PetscInt row_begin = 0;
+  PetscInt row_end = 0;
+  OpenSnPETScCall(MatGetOwnershipRange(op, &row_begin, &row_end));
+  double local_sum_of_squares = 0.0;
+  for (PetscInt row = row_begin; row < row_end; ++row)
+  {
+    if (not active_groups_[static_cast<std::size_t>(row) % num_coarse_groups_])
+      continue;
+    PetscInt num_columns = 0;
+    const PetscScalar* values = nullptr;
+    OpenSnPETScCall(MatGetRow(op, row, &num_columns, nullptr, &values));
+    for (PetscInt j = 0; j < num_columns; ++j)
+    {
+      const auto value = static_cast<double>(PetscRealPart(values[j]));
+      local_sum_of_squares += value * value;
+    }
+    OpenSnPETScCall(MatRestoreRow(op, row, &num_columns, nullptr, &values));
+  }
+  double sum_of_squares = 0.0;
+  opensn::mpi_comm.all_reduce(local_sum_of_squares, sum_of_squares, mpi::op::sum<double>());
+  const double operator_norm = std::sqrt(sum_of_squares);
+  // The backward error is the residual divided by this scale. A zero scale leaves it undefined, so
+  // the solve is not accepted. That happens for a zero right side and solution, and for values so
+  // small that their squares underflow.
+  const double scale =
+    operator_norm * static_cast<double>(solution_norm) + static_cast<double>(rhs_norm);
+  return std::isfinite(scale) and scale > 0.0 and
+         (static_cast<double>(residual_norm) <= linear_rel_tol_ * scale or
+          static_cast<double>(residual_norm) <= linear_abs_tol_);
 }
 
 void
@@ -2704,14 +2827,19 @@ CMFDAcceleration::ApplyFluxCorrection(std::span<const double> transport_phi_new,
   };
 
   // The correction scales the fine flux of each coarse cell and coarse group by the ratio of the
-  // coarse solution to the restricted transport flux. The certificate makes the restricted flux
-  // positive, and the coarse eigensolve keeps its iterates nonnegative. A coarse value can still
-  // be exactly zero where the coarse operator does not connect it to any fission source. A ratio
-  // that is not positive and finite, from such a value or from a coarse solve that was not
-  // accurate enough to keep the iterates nonnegative, skips the correction.
+  // coarse solution to the restricted transport flux. The ratio of an inactive group is zero, the
+  // flux of that group in the eigenvector. Keeping its transport flux instead would keep its
+  // fission neutrons in the k below, which could then stay near its starting value while that flux
+  // decays. The certificate makes the active flux positive, and the coarse eigensolve keeps its
+  // iterates nonnegative. An active coarse value can still be exactly zero where the coarse
+  // operator does not connect it to any fission source. A ratio of an active group that is not
+  // positive and finite, from such a value or from a coarse solve that was not accurate enough to
+  // keep the iterates nonnegative, skips the correction.
   int local_invalid_ratio = 0;
   for (std::size_t i = 0; i < coarse_phi.size() and local_invalid_ratio == 0; ++i)
   {
+    if (not active_groups_[i % num_coarse_groups_])
+      continue;
     const double ratio = coarse_phi[i] / coarse_phi_new_[i];
     if (not(ratio > 0.0) or not std::isfinite(ratio))
       local_invalid_ratio = 1;
@@ -2731,8 +2859,12 @@ CMFDAcceleration::ApplyFluxCorrection(std::span<const double> transport_phi_new,
   // from converging. The lagged angular fluxes that the next sweep reads, at opposing reflecting
   // boundaries and where a sweep cycle is broken, are scaled by the same ratios, so that the
   // corrected iterate describes one angular flux.
-  const auto fine_cell_ratios = CMFDComputeFineCellRatios(
+  auto fine_cell_ratios = CMFDComputeFineCellRatios(
     do_problem_, num_groups_, group_aggregation_size_, coarse_mesh_, coarse_phi_new_, coarse_phi);
+  // The computed ratio is one where the restricted transport flux is exactly zero.
+  for (std::size_t i = 0; i < fine_cell_ratios.size(); ++i)
+    if (not active_groups_[i % num_coarse_groups_])
+      fine_cell_ratios[i] = 0.0;
   CMFDApplyFineCellRatios(do_problem_,
                           first_group_,
                           num_groups_,
@@ -2831,7 +2963,8 @@ CMFDAcceleration::SetShiftedOperator(const double k_shift)
     {
       const auto row = MapDOF(coarse_cell.global_id, cg);
       for (unsigned int cgp = 0; cgp < num_coarse_groups_; ++cgp)
-        if (const double value = production[cg * num_coarse_groups_ + cgp]; value != 0.0)
+        if (const double value = production[cg * num_coarse_groups_ + cgp];
+            value != 0.0 and active_groups_[cgp])
           OpenSnPETScCall(MatSetValue(A_shift_,
                                       row,
                                       MapDOF(coarse_cell.global_id, cgp),

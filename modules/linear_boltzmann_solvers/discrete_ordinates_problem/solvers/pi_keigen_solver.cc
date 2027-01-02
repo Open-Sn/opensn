@@ -82,11 +82,11 @@ PowerIterationKEigenSolver::GetInputParameters()
   params.AddOptionalParameter(
     "flux_tol",
     FLUX_TOL_DEFAULT,
-    "Tolerance on the estimated error of the flux with CMFD acceleration: the relative L2 change "
-    "of all flux moments, each iterate divided by its total fission production, must be below "
-    "flux_tol (1 - rho), with rho as for k_tol. It catches changes that have not yet reached a "
-    "fissile group, which k and the fission sources do not see. It is a global norm, dominated by "
-    "the largest fluxes. Zero disables it. Applies only with CMFD acceleration.");
+    "Tolerance on the estimated error of the flux: the relative L2 change of all flux moments, "
+    "each iterate divided by its total fission production, must be below flux_tol (1 - rho), with "
+    "rho as for k_tol. It catches changes in groups and cells that do not fission, which k and the "
+    "fission sources do not see. It is a global norm, dominated by the largest fluxes. Zero "
+    "disables it.");
   constexpr auto max_finite = std::numeric_limits<double>::max();
   params.ConstrainParameterRange("k_tol", AllowableRangeLowHighLimit::New(-max_finite, max_finite));
   params.ConstrainParameterRange("fission_source_tol",
@@ -100,7 +100,11 @@ PowerIterationKEigenSolver::GetInputParameters()
     "iteration, and the PETSc methods make additional sweeps. Zero, the default, selects 1. "
     "Applies only with CMFD acceleration.");
   params.ConstrainParameterRange("sweeps_per_update", AllowableRangeLowLimit::New(0));
-  params.AddOptionalParameter("reset_phi0", true, "If true, reinitializes scalar fluxes to 1.0");
+  params.AddOptionalParameter("reset_phi0",
+                              true,
+                              "If true, every Execute() starts from a flat flux of 1.0, unless it "
+                              "resumes a restart. If false, it continues from the flux in the "
+                              "problem.");
   params.ChangeExistingParamToOptional("max_ags_iterations",
                                        1,
                                        "Maximum number of across-groupset iterations per power "
@@ -152,14 +156,7 @@ PowerIterationKEigenSolver::CheckRequirements(std::vector<std::string>& errors) 
 ScopedRestore
 PowerIterationKEigenSolver::PrepareProblem()
 {
-  const auto& options = do_problem_->GetOptions();
   active_set_source_function_ = do_problem_->GetActiveSetSourceFunction();
-
-  const bool print_ags_iters =
-    options.verbose_inner_iterations and do_problem_->GetNumGroupsets() > 1;
-  auto ags_solver = do_problem_->GetAGSSolver();
-  OpenSnLogicalErrorIf(not ags_solver, GetName() + ": AGS solver not available.");
-  ags_solver->SetVerbosity(print_ags_iters);
 
   return WGSContext::OverrideSourceScopes(*do_problem_,
                                           [](SourceFlags& lhs_scope, SourceFlags& rhs_scope)
@@ -181,14 +178,9 @@ PowerIterationKEigenSolver::InitializeSolver()
 
   const auto scopes = PrepareProblem();
   const auto& options = do_problem_->GetOptions();
-  bool restart_successful = false;
-  if (not options.restart.read_path.empty())
-    restart_successful = ReadRestartData();
-
-  if (reset_phi0_ and not restart_successful)
-    LBSVecOps::SetPhiVectorScalarValues(*do_problem_, PhiSTLOption::PHI_OLD, 1.0);
-
-  F_prev_ = ComputeFissionProduction(*do_problem_, phi_old_local_.ConstBlocks());
+  // A restart supplies the flux and eigenvalue at the start of the next Execute().
+  restart_pending_ = not options.restart.read_path.empty() and ReadRestartData();
+  restart_solution_resets_ = do_problem_->GetNumSolutionResets();
 }
 
 void
@@ -212,6 +204,10 @@ PowerIterationKEigenSolver::ExecuteSolver()
   // fission source.
   const auto sweep_buffers = PrepareSweepBuffers();
   const auto ags_settings = ApplyAGSSettings();
+  const auto ags = do_problem_->GetAGSSolver();
+  const ScopedRestore restore_verbosity([ags, verbose = ags->IsVerbose()]
+                                        { ags->SetVerbosity(verbose); });
+  ags->SetVerbosity(do_problem_->GetOptions().verbose_inner_iterations and groupsets_.size() > 1);
   unsigned int num_failed_verifications = 0;
   // Set when a verification fails although the tightened tolerances are already at round-off.
   bool verification_exhausted = false;
@@ -219,23 +215,31 @@ PowerIterationKEigenSolver::ExecuteSolver()
   // that the next verification follows further convergence of the accelerated iteration.
   double tolerance_scale = 1.0;
 
-  // A problem setter after Initialize() can change the flux or the fission operator. SetAdjoint
-  // zeroes the flux, and SetXSMap changes the fission production of the same flux. The first
-  // eigenvalue update is therefore measured from the production of the current flux. A flux
-  // without fission production starts again from the flat guess of Initialize().
+  // Every solve starts from a flat flux by default. The flux of an earlier solve can lack the
+  // fundamental mode of this one after a change of the problem, for example in energy groups that
+  // no other group feeds. The iteration would then converge to the eigenvalue of another mode. A
+  // reset of the problem's flux after the restart was read, such as SetAdjoint(), discards the
+  // restart.
+  const bool from_restart =
+    restart_pending_ and do_problem_->GetNumSolutionResets() == restart_solution_resets_;
+  restart_pending_ = false;
+  bool flat_start = reset_phi0_ and not from_restart;
+  if (flat_start)
+    SetFlatFlux();
+  // The first eigenvalue update is measured from the production of the starting flux with the
+  // current cross sections. A flux without fission production cannot start the iteration.
   F_prev_ = ComputeFissionProduction(*do_problem_, phi_old_local_.ConstBlocks());
   if (not(F_prev_ > 0.0) or not std::isfinite(F_prev_))
   {
-    LBSVecOps::SetPhiVectorScalarValues(*do_problem_, PhiSTLOption::PHI_OLD, 1.0);
+    flat_start = true;
+    SetFlatFlux();
     F_prev_ = ComputeFissionProduction(*do_problem_, phi_old_local_.ConstBlocks());
   }
-  // A start whose fission source has one sign has a nonzero component along the fundamental mode
-  // when its adjoint is positive. Plain power iteration is linear, so that component grows relative
-  // to every other mode and the iteration cannot converge to a higher mode. The fundamental-mode
-  // check at the end is therefore skipped for such a solve. The adjoint is positive when the
-  // discretization preserves positivity. Discontinuous elements in optically thick cells do not,
-  // and for them this is not a proof. The check is skipped for them too, because it would report
-  // their fundamental mode, whose fission source has a part of the other sign, as a higher mode.
+  // The eigenvalue that belongs to the starting flux: one for a flat flux, otherwise that of the
+  // solve or restart that the flux comes from.
+  k_eff_ = do_problem_->GetKEigenvalue();
+  // Preserve the sign-check exemption for plain iteration from a one-signed source.
+  // Discontinuous elements can give even the fundamental mode a negative tail.
   const bool one_signed_start =
     ComputeMinoritySignFissionFraction(*do_problem_, phi_old_local_.ConstBlocks()) == 0.0;
 
@@ -262,8 +266,7 @@ PowerIterationKEigenSolver::ExecuteSolver()
     }
   };
 
-  // The first change is measured from the current eigenvalue: 1.0 for a new solver, otherwise the
-  // result of the previous solve or the restart value.
+  // The first change is measured from the eigenvalue that belongs to the starting flux.
   double k_eff_prev = k_eff_;
   double k_eff_change = 1.0;
   // A failed check that is not final makes the last changes those of a power iteration without
@@ -397,12 +400,13 @@ PowerIterationKEigenSolver::ExecuteSolver()
       fission_source_converged =
         rate_estimator.Passes(fission_source_change_, fission_source_tolerance_ / tolerance_scale);
     }
-    // With a limited number of sweeps, a change can take several power iterations to
-    // propagate through the energy groups to a fissile group. Neither k nor cell fission
-    // production sees this transient. The flux test checks the full production-normalized
-    // iterate, whose change the rate estimator already holds.
+    // Neither k nor the cell fission sources see the flux of groups and cells that do not fission.
+    // That flux can still change after both have settled, for example when one power iteration does
+    // not converge the scattering between groups. The flux test checks the full
+    // production-normalized iterate, whose change the rate estimator already holds.
+    const bool test_flux = flux_tolerance_ > 0.0;
     const bool flux_converged =
-      not TestsFlux() or rate_estimator.Converged(flux_tolerance_ / tolerance_scale);
+      not test_flux or rate_estimator.Converged(flux_tolerance_ / tolerance_scale);
     converged = flux_converged and k_change_converged and previous_k_change_converged and
                 fission_source_converged and
                 (not acceleration_ or acceleration_->AllowsPowerIterationConvergence());
@@ -411,8 +415,8 @@ PowerIterationKEigenSolver::ExecuteSolver()
     // An accelerated iteration can meet the criteria at a state that is not a fixed point of the
     // power iteration to the tolerances: its k can come from the acceleration and stop changing
     // first, or it can stop at a fixed point of the acceleration only. One power iteration without
-    // acceleration tests this: it must change k, the fission source and (with CMFD) the
-    // normalized flux moments by at most kVerificationFactor times their tolerances
+    // acceleration tests this: it must change k, the fission source and the normalized
+    // flux moments by at most kVerificationFactor times their tolerances
     // (see VerifyWithPlainPowerIteration). This tests a fixed point, without bounding the error.
     // A large change of k can come from a shape error while k is exact, and an error component
     // whose eigenvalue lambda in the error propagation operator is near one, such as a shape error
@@ -437,7 +441,7 @@ PowerIterationKEigenSolver::ExecuteSolver()
       final_verification =
         std::max(k_tolerance_, 1.0e-12) / tolerance_scale <= roundoff and
         (not test_fission_source or fission_source_tolerance_ / tolerance_scale <= roundoff) and
-        (not TestsFlux() or flux_tolerance_ / tolerance_scale <= roundoff);
+        (not test_flux or flux_tolerance_ / tolerance_scale <= roundoff);
       verification_excess = VerifyWithPlainPowerIteration(final_verification);
       // The plain update gave an invalid k: the iteration stops, as for an invalid accelerated
       // update, and keeps the accelerated iterate, which the check restored. Like that update, it
@@ -549,23 +553,18 @@ PowerIterationKEigenSolver::ExecuteSolver()
                                                  : "")
                       << ". The solution is not a fixed point of the power iteration to the "
                          "tolerances.";
-  // An invalid update and a verification that stagnated are failures, not the iteration limit. An
-  // accelerated power iteration, or one that starts from a fission source of both signs, can also
-  // converge to a higher mode, whose fission source changes sign. Plain power iteration from a
-  // one-signed start cannot, so it is not checked: the check would only reject fundamental modes
-  // whose discretization, such as discontinuous elements in optically thick cells, gives part of
-  // the fission source the opposite sign.
+  // An invalid update and a verification that stagnated are failures.
   IterationStatus final_status = (broke_down or verification_exhausted)
                                    ? IterationStatus::FAILED
                                    : IterationStatusFromSolve(converged, true);
-  const bool fundamental_mode_proven = acceleration_ == nullptr and one_signed_start;
-  if (converged and not fundamental_mode_proven and
+  if (converged and (acceleration_ or not one_signed_start) and
       not CheckFundamentalMode(phi_new_local_.ConstBlocks()))
   {
     converged = false;
     final_status = IterationStatus::FAILED;
   }
   converged_ = converged;
+  do_problem_->SetKEigenvalue(k_eff_);
 
   // If restarts are enabled, always write a restart dump upon convergence or
   // when we reach the iteration limit
@@ -579,6 +578,10 @@ PowerIterationKEigenSolver::ExecuteSolver()
   // after the final restart dump so that restart data holds the iterate.
   if (options.adjoint)
     do_problem_->ReorientAdjointSolution();
+
+  // A plain flat start is already the comparison suggested by the message.
+  if (converged and (acceleration_ or not flat_start))
+    LogKEigenvalueGuidance();
 
   // Print summary
   const auto total_num_sweeps = GetNumSweeps();
@@ -643,12 +646,6 @@ PowerIterationKEigenSolver::SetDelayedAngularFluxes(const DelayedAngularFluxes& 
       groupsets_[gsid].angle_agg->SetOldDelayedAngularDOFsFromSTLVector(fluxes[gsid].first);
       groupsets_[gsid].angle_agg->SetNewDelayedAngularDOFsFromSTLVector(fluxes[gsid].second);
     }
-}
-
-bool
-PowerIterationKEigenSolver::TestsFlux() const
-{
-  return acceleration_ and acceleration_->UsesSweepsPerUpdate() and flux_tolerance_ > 0.0;
 }
 
 double
@@ -762,7 +759,7 @@ PowerIterationKEigenSolver::VerifyWithPlainPowerIteration(const bool final_check
     excess = std::max(excess,
                       fission_source_change /
                         std::max(kVerificationFactor * fission_source_tolerance_, roundoff));
-  const bool test_flux = TestsFlux();
+  const bool test_flux = flux_tolerance_ > 0.0;
   double flux_change = 0.0;
   if (test_flux and k_new_valid)
   {
@@ -846,7 +843,8 @@ PowerIterationKEigenSolver::SetLBSScatterSource(std::span<const double> input,
 bool
 PowerIterationKEigenSolver::ReadRestartData()
 {
-  return do_problem_->ReadRestartData(
+  k_eff_ = 1.0;
+  const bool success = do_problem_->ReadRestartData(
     [this](hid_t file_id)
     {
       bool success = true;
@@ -861,6 +859,9 @@ PowerIterationKEigenSolver::ReadRestartData()
         success &= H5ReadAttribute<double>(file_id, "Fprev", F_prev_);
       return success;
     });
+  if (success)
+    do_problem_->SetKEigenvalue(k_eff_);
+  return success;
 }
 
 bool

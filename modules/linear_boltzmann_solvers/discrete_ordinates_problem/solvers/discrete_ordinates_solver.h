@@ -87,25 +87,25 @@ protected:
   [[nodiscard]] ScopedRestore PrepareSweepBuffers() const;
 
   /**
-   * Returns whether `phi` can be the fundamental k-eigenvalue mode: the fraction of the cell
-   * fission productions with the less common sign is at most kFundamentalModeTolerance. Otherwise
-   * warns on rank 0 that the solution is a higher mode. Collective.
+   * Sets the old scalar flux to one and all other flux moments and lagged angular fluxes to zero,
+   * so that the next solve does not depend on an earlier one, even one that failed.
+   */
+  void SetFlatFlux() const;
+
+  /**
+   * Return whether the minority sign accounts for at most kFundamentalModeTolerance
+   * of the absolute cell fission production in `phi`. Warn on rank zero otherwise.
+   * This diagnostic cannot identify the dominant eigenpair. Collective.
    */
   bool CheckFundamentalMode(const GroupsetBlockedSpan<const double>& phi) const;
 
+  /// Print the comparison procedure on rank zero. Does not inspect or change the solution.
+  void LogKEigenvalueGuidance() const;
+
   /**
-   * Largest fraction of the cell fission production that may have the less common sign before a
-   * converged solve is reported as not converged. The fundamental mode of the transport
-   * k-eigenproblem has a positive fission source (Krein-Rutman theorem). A higher mode f_n is
-   * orthogonal to the positive fundamental adjoint: with w_c > 0 the fission-spectrum-weighted
-   * importance of cell c, sum_c w_c f_c = 0 (Bell and Glasstone, Nuclear Reactor Theory, 1970). So
-   * each sign carries at least w_min / (w_min + w_max) of its production, and this value detects
-   * every higher mode whose importance varies by less than a factor of 999 over the fissile cells.
-   * The value is a choice, not a bound. A discretization that does not preserve positivity, such as
-   * discontinuous finite elements in optically thick cells, gives a fundamental mode a part of the
-   * other sign that grows with the cell thickness, so no value separates both cases. The check is
-   * therefore a diagnostic: the solve is reported as not converged with the possible causes, and
-   * the user decides.
+   * Threshold for the sign check. A higher mode can have very little production of
+   * one sign. Conversely, discontinuous elements in optically thick cells can give
+   * the fundamental mode a negative tail. No threshold separates the two cases.
    */
   static constexpr double kFundamentalModeTolerance = 1.0e-3;
 

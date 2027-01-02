@@ -135,11 +135,37 @@ TEST(CMFDRepeatedExecuteTest, UsesSweepsPerUpdateAndRestoresWGSSettings)
   EXPECT_EQ(groupset.max_iterations, 3U);
 }
 
-// The first eigenvalue change of a solve is measured from the solver's current eigenvalue. After a
-// converged solve, a second Execute() starts at the converged k: its first two changes are below
-// k_tol, so it converges in exactly two power iterations (the minimum for two consecutive small
-// changes). Measuring the first change from 1.0 instead would take three, and could count an
-// unrelated small first change toward convergence.
+// By default every Execute() starts from a flat flux and k = 1, so a second one repeats the first.
+TEST(PIKEigenRepeatedExecuteTest, DefaultRepeatsTheFirstSolve)
+{
+  auto problem = MakeProblem(2);
+
+  ParameterBlock pi_params;
+  pi_params.AddParameter("problem", std::shared_ptr<Problem>(problem));
+  pi_params.AddParameter("max_iters", 1000);
+  pi_params.AddParameter("k_tol", 1.0e-8);
+  auto solver = PowerIterationKEigenSolver::Create(pi_params);
+  solver->Initialize();
+
+  solver->Execute();
+  ASSERT_TRUE(solver->IsConverged());
+  const double k_first = solver->GetEigenvalue();
+  const auto num_iterations = static_cast<int>(solver->GetNumPowerIterations());
+  // Otherwise a solve that continues from the converged flux would take as many iterations.
+  ASSERT_GT(num_iterations, 10);
+
+  solver->Execute();
+  EXPECT_TRUE(solver->IsConverged());
+  // Round-off can shift the last iteration, because sweeps on several ranks are not deterministic.
+  EXPECT_NEAR(static_cast<int>(solver->GetNumPowerIterations()), num_iterations, 2);
+  EXPECT_NEAR(solver->GetEigenvalue(), k_first, 1.0e-8 * k_first);
+}
+
+// With reset_phi0 = false the first eigenvalue change of a solve is measured from the solver's
+// current eigenvalue. After a converged solve, a second Execute() starts at the converged k: its
+// first two changes are below k_tol, so it converges in exactly two power iterations (the minimum
+// for two consecutive small changes). Measuring the first change from 1.0 instead would take three,
+// and could count an unrelated small first change toward convergence.
 TEST(PIKEigenRepeatedExecuteTest, FirstChangeIsMeasuredFromCurrentEigenvalue)
 {
   auto problem = MakeProblem(2);
@@ -148,6 +174,7 @@ TEST(PIKEigenRepeatedExecuteTest, FirstChangeIsMeasuredFromCurrentEigenvalue)
   pi_params.AddParameter("problem", std::shared_ptr<Problem>(problem));
   pi_params.AddParameter("max_iters", 1000);
   pi_params.AddParameter("k_tol", 1.0e-8);
+  pi_params.AddParameter("reset_phi0", false);
   auto solver = PowerIterationKEigenSolver::Create(pi_params);
   solver->Initialize();
 
@@ -160,6 +187,19 @@ TEST(PIKEigenRepeatedExecuteTest, FirstChangeIsMeasuredFromCurrentEigenvalue)
   solver->Execute();
   EXPECT_EQ(solver->GetNumPowerIterations(), 2U);
   EXPECT_NEAR(solver->GetEigenvalue(), k_first, 1.0e-8 * k_first);
+
+  // The eigenvalue belongs to the flux in the problem, so a new solver starts from it too.
+  auto new_solver = PowerIterationKEigenSolver::Create(pi_params);
+  new_solver->Initialize();
+  new_solver->Execute();
+  EXPECT_TRUE(new_solver->IsConverged());
+  EXPECT_EQ(new_solver->GetNumPowerIterations(), 2U);
+  EXPECT_NEAR(new_solver->GetEigenvalue(), k_first, 1.0e-8 * k_first);
+
+  // A reset of the flux resets the eigenvalue.
+  EXPECT_EQ(problem->GetKEigenvalue(), new_solver->GetEigenvalue());
+  problem->ZeroPhi();
+  EXPECT_EQ(problem->GetKEigenvalue(), 1.0);
 }
 
 TEST(PIKEigenRepeatedExecuteTest, PhysicalAdjointRestartIsNormalizedForSolver)

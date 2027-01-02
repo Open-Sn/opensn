@@ -6,6 +6,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/solvers/discrete_ordinates_solver.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/compute/discrete_ordinates_compute.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/wgs_context.h"
+#include <cstdint>
 #include <limits>
 #include <span>
 #include <utility>
@@ -29,7 +30,7 @@ public:
   unsigned int GetNumPowerIterations() const { return num_power_iterations_; }
   /// Return the fission-source tolerance. Zero means the fission-source test is disabled.
   double GetFissionSourceTolerance() const { return fission_source_tolerance_; }
-  /// Return the flux tolerance of the CMFD flux test. Zero means the test is disabled.
+  /// Return the flux tolerance. Zero means the flux test is disabled.
   double GetFluxTolerance() const { return flux_tolerance_; }
   /**
    * Return the root-mean-square relative change of the normalized cell fission sources in the
@@ -75,13 +76,17 @@ protected:
   double k_eff_;
   double k_tolerance_;
   double fission_source_tolerance_;
-  /// Tolerance of the CMFD flux test. Zero disables it.
+  /// Tolerance of the flux test. Zero disables it.
   double flux_tolerance_;
   double fission_source_change_ = 0.0;
   /// Transport sweeps between acceleration corrections. Zero selects the automatic choice.
   const unsigned int sweeps_per_update_;
   double F_prev_;
   bool reset_phi0_;
+  /// Whether a restart was read and no Execute() has used it yet.
+  bool restart_pending_ = false;
+  /// The problem's GetNumSolutionResets() after the restart read.
+  std::uint64_t restart_solution_resets_ = 0;
   unsigned int num_power_iterations_ = 0;
   /// Rate of the last Execute() that returned. NaN before the first, or if it measured none.
   double convergence_rate_ = std::numeric_limits<double>::quiet_NaN();
@@ -98,14 +103,10 @@ private:
   /// until the returned guard is destroyed.
   [[nodiscard]] ScopedRestore PrepareProblem();
 
-  /// Whether the flux test applies: with an acceleration that runs sweeps_per_update (CMFD) and a
-  /// positive flux_tol.
-  bool TestsFlux() const;
-
   /**
    * After an accelerated iteration meets the convergence criteria, applies one power iteration
    * without acceleration, with as many sweeps as an accelerated update. Returns the largest of its
-   * changes of k, the fission source and (with the CMFD flux test) the flux moments, each divided
+   * changes of k, the fission source and the flux moments, each divided
    * by kVerificationFactor times its tolerance, so that a value above one means the accelerated
    * iterate is not yet a fixed point of the power iteration to the tolerances. If the check passes,
    * or if it is the `final_check`, after which the iteration stops whatever its result, restores

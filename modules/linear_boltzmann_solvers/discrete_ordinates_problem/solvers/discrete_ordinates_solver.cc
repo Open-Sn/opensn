@@ -7,6 +7,7 @@
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/wgs_context.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/iterative_methods/iteration_logging.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/compute/lbs_compute.h"
+#include "modules/linear_boltzmann_solvers/lbs_problem/vecops/lbs_vecops.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/sweep_wgs_context.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/sweep_chunks/sweep_chunk.h"
 #include "framework/logging/log.h"
@@ -242,6 +243,24 @@ DiscreteOrdinatesSolver::CheckTransportSolveConverged(const std::string& what) c
   return false;
 }
 
+void
+DiscreteOrdinatesSolver::SetFlatFlux() const
+{
+  do_problem_->ZeroPhi();
+  do_problem_->ZeroIncomingDelayedPsi();
+  LBSVecOps::SetPhiVectorScalarValues(*do_problem_, PhiSTLOption::PHI_OLD, 1.0);
+}
+
+void
+DiscreteOrdinatesSolver::LogKEigenvalueGuidance() const
+{
+  log.Log0() << GetName()
+             << ": Convergence does not guarantee that k_eff is the largest eigenvalue. "
+                "To check it, compare k_eff and the fission source distribution with "
+                "unaccelerated power iteration from a flat flux (reset_phi0=True) "
+                "without reading a restart.";
+}
+
 bool
 DiscreteOrdinatesSolver::CheckFundamentalMode(const GroupsetBlockedSpan<const double>& phi) const
 {
@@ -254,8 +273,7 @@ DiscreteOrdinatesSolver::CheckFundamentalMode(const GroupsetBlockedSpan<const do
                        "higher mode or a fundamental mode whose discretization does not preserve "
                        "positivity, as discontinuous elements in optically thick cells do. The "
                        "solve is reported as not converged. Refine optically thick cells, or "
-                       "compare with an unaccelerated power iteration from a flat start, which "
-                       "cannot converge to a higher mode.";
+                       "compare with unaccelerated power iteration from a flat start.";
   return false;
 }
 

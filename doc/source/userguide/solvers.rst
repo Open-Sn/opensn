@@ -976,11 +976,13 @@ The constructor takes:
   production, divided by :math:`1-\rho`. Every fissionable cell counts in the
   mean, but a cell whose previous source is not positive adds no change, so a
   cell that has just started to produce is not tested in that iteration
-* ``flux_tol``: tolerance on the estimated error of the flux with CMFD
-  acceleration (default ``1.0e-6``, ``0`` disables the test): the relative L2
-  change of all flux moments, normalized by the total fission production,
-  divided by :math:`1-\rho` (see :doc:`cmfd_acceleration`)
-* ``reset_phi0``: whether to reset scalar fluxes to 1.0 before solving
+* ``flux_tol``: tolerance on the estimated error of the flux (default
+  ``1.0e-6``, ``0`` disables the test): the relative L2 change of all flux
+  moments, normalized by the total fission production, divided by
+  :math:`1-\rho`. The norm is global, so tighten it for results in groups or
+  regions that carry a small part of the flux (see :doc:`iterative_methods`)
+* ``reset_phi0``: whether every ``Execute()`` starts from a flat flux, the default,
+  or continues from the flux in the problem (see :ref:`keigen-starting-flux`)
 * ``max_ags_iterations``, ``ags_tolerance``, ``ags_convergence_check`` and
   ``ags_groupset_order``: the across-groupset (AGS) controls, used only with
   more than one groupset. ``max_ags_iterations`` defaults to ``1`` per power
@@ -1024,26 +1026,26 @@ How It Operates
 
 At a high level, the solver:
 
-1. optionally resets the starting scalar flux
+1. sets the starting flux (see :ref:`keigen-starting-flux`)
 2. forms the fission source from the current iterate
 3. solves the transport problem with the problem's AGS/groupset iteration
 4. updates ``k_eff``
 5. repeats until the relative eigenvalue change is below
    :math:`(1-\rho)\,` ``k_tol`` in two consecutive iterations, the
    fission-source change is below :math:`(1-\rho)\,` ``fission_source_tol``
-   unless ``fission_source_tol`` is ``0``, and the acceleration method, if any,
-   allows convergence, or until ``max_iters`` is reached. CMFD requires the last
-   three corrections to have been all applied or all skipped. With CMFD the
-   relative L2 change of the production-normalized flux moments must also be
-   below :math:`(1-\rho)\,` ``flux_tol`` unless ``flux_tol`` is ``0``. A
+   unless ``fission_source_tol`` is ``0``, the relative L2 change of the
+   production-normalized flux moments is below :math:`(1-\rho)\,`
+   ``flux_tol`` unless ``flux_tol`` is ``0``, and the acceleration method, if
+   any, allows convergence, or until ``max_iters`` is reached. CMFD requires
+   the last three corrections to have been all applied or all skipped. A
    change below the round-off level :math:`100\epsilon`, about ``2.2e-14``, also passes its test. The
    convergence rate :math:`\rho` is estimated from the change of the
    production-normalized flux between iterations. A single small change also
    occurs where an accelerated eigenvalue sequence overshoots and turns around,
    so one is not taken as convergence. The eigenvalue can settle while the
    fission source still changes, which the fission-source test detects. That
-   test sees only the fission production of fissionable cells, so it does not
-   detect a change of the flux in cells that do not fission
+   test sees only the fission production of fissionable cells. The flux test
+   detects a change of the flux in groups and cells that do not fission
 6. checks a converged solution (see :ref:`keigen-solution-checks`)
 7. in adjoint mode, reorients the solution: each direction's angular flux is
    swapped with that of its opposite direction and each flux moment of degree
@@ -1074,6 +1076,28 @@ own AGS settings.
 Balance reporting with :py:meth:`ComputeBalanceTable` uses
 ``1 / k_eff`` scaling on the production term.
 
+.. _keigen-starting-flux:
+
+Starting flux
+-------------
+
+With ``reset_phi0=True``, the default, every ``Execute()`` starts from a flat flux and ``k_eff = 1``.
+A second ``Execute()``, for example after ``SetXSMap``, therefore gives the same result as a new
+problem with these cross sections. If a restart file was read, the first ``Execute()`` resumes from
+it, and later ones start from a flat flux.
+
+With ``reset_phi0=False``, ``Execute()`` continues from the flux in the problem and the eigenvalue
+of the solve that computed it, or from a flat flux if the flux has no fission production, as after
+``SetAdjoint``. This saves iterations when the previous solution is a good guess, as in these cases:
+
+* a sequence of solves with small changes of the cross sections, such as thermal feedback
+* another ``Execute()`` after the solve stopped at ``max_iters``
+
+Do not use it, or a restart file from another problem, when a change of the cross sections or
+boundary conditions can move the fission to other energy groups or regions. The old solution can have
+almost no flux there, and the iteration can then stop at a smaller eigenvalue. After such a change,
+start again with ``reset_phi0=True`` without reading a restart. See :ref:`keigen-solution-checks`.
+
 .. _keigen-flux-normalization:
 
 Flux normalization
@@ -1101,48 +1125,40 @@ multiply each output you want normalized by it.
 Checks of a k-Eigenvalue Solution
 ---------------------------------
 
-A solve that meets its convergence criteria is checked before it is reported as
-converged:
+Meeting the convergence criteria does not establish that ``k_eff`` is the largest
+eigenvalue. After a converged Newton solve, accelerated power iteration, or power
+iteration that used a previous flux or a restart, OpenSn prints a reminder to
+compare solutions. This message depends on the method and starting flux. It
+does not diagnose a smaller eigenvalue or affect the solution or its status.
+Unaccelerated power iteration from a flat start, including a fallback to that
+start, already performs the suggested comparison and prints no reminder.
 
-* **Fundamental mode.** The fundamental mode is the only one whose fission
-  source has one sign everywhere. If more than 0.1% of the fission production
-  has the opposite sign of the rest, the solution is a higher mode, or a
-  fundamental mode whose discretization does not preserve positivity, as
-  discontinuous elements in optically thick cells do. The solve is then
-  reported as not converged. Power iteration without acceleration from a
-  fission source of one sign, such as the flat start, is not checked. With a
-  discretization that preserves positivity it cannot converge to a higher
-  mode: it is linear, and the start has a component along the fundamental
-  mode that grows relative to every other mode. Discontinuous elements in
-  optically thick cells do not preserve positivity, so for them this is not a
-  proof, but the check would report their fundamental mode as a higher mode,
-  so it is not run for them either. An accelerated power iteration and the nonlinear
-  solver are checked, because their coarse or Newton solves are nonlinear and
-  no such argument holds for them. So is a power iteration that starts from a
-  fission source of both signs.
+For an independent start, run :py:class:`pyopensn.solver.PowerIterationKEigenSolver`
+without acceleration, with ``reset_phi0=True`` and no restart input. Compare both
+``k_eff`` and the fission source distribution normalized to the same total.
+Inspect weakly coupled regions separately. A small change in a global norm can
+hide a growing source there. Tighten the stopping tolerances and allow enough
+iterations for scattering to converge within and across groupsets, particularly
+when groupsets scatter into each other. Agreement gives additional evidence.
+Even flat-start power iteration can meet its tolerances at a smaller eigenvalue.
 
-  The check is a diagnostic, not a proof. A higher mode is orthogonal to the
-  positive fundamental adjoint, so each sign carries at least
-  :math:`w_{min} / (w_{min} + w_{max})` of its fission production, with
-  :math:`w` the importance of fission neutrons born in a cell. The 0.1%
-  threshold therefore detects every higher mode whose importance varies by
-  less than a factor of 999 over the fissile cells, and misses higher modes
-  with larger variation, which loosely coupled cores can have. The threshold
-  itself is a choice: discontinuous elements in optically thick cells give a
-  correct fundamental mode a negative part that grows with the cell thickness,
-  so no threshold separates both cases. When a solve is reported as not
-  converged for this reason, decide which case applies. Refine the optically
-  thick cells, or compare ``k_eff`` with an unaccelerated power iteration from
-  the flat start, which converges to the fundamental mode but may need many
-  more iterations.
+The following checks affect the convergence status.
+
+* **Sign of the fission source.** Newton solves, accelerated power iteration and
+  plain power iteration started from a fission source of both signs check the
+  fission production integrated over each cell. If the smaller of the positive
+  and negative totals in magnitude exceeds 0.1% of the sum of the magnitudes,
+  the check fails. A higher mode can have very little production of one sign,
+  especially in weakly coupled regions. Conversely, discontinuous elements in
+  optically thick cells can give the fundamental mode a negative tail. Refine
+  those cells and compare with an unaccelerated solve from a flat flux.
 * **Fixed point of the power iteration.** When an accelerated power iteration
   meets its criteria, one power iteration without acceleration must change
-  ``k_eff`` and the fission source by at most twice ``k_tol`` and
-  ``fission_source_tol``. The limits are never below round-off, about
-  :math:`2 \times 10^{-14}`, and the ``k_eff`` limit is at least
-  :math:`2 \times 10^{-12}`. With ``fission_source_tol=0`` the fission source
-  is not compared. With CMFD the relative L2 flux change must also be within
-  twice ``flux_tol`` or round-off, unless ``flux_tol`` is ``0``. The limits use the configured tolerances even after
+  ``k_eff``, the fission source and the production-normalized flux by at most
+  twice ``k_tol``, ``fission_source_tol`` and ``flux_tol``. The limits are
+  never below round-off, about :math:`2 \times 10^{-14}`, and the ``k_eff``
+  limit is at least :math:`2 \times 10^{-12}`. A quantity whose tolerance is
+  ``0`` is not compared. The limits use the configured tolerances even after
   a failed check has tightened those of the accelerated iteration. A larger change shows that the accelerated iterate is
   not a fixed point of the power iteration to the tolerances. The criteria of an
   accelerated iteration can pass before it gets there, for example when its
@@ -1168,7 +1184,7 @@ converged:
   problem against an analytic, manufactured, or independently computed
   reference.
 
-A failed check warns and leaves
+A failed check prints a warning and leaves
 :py:meth:`pyopensn.solver.PowerIterationKEigenSolver.IsConverged` (or
 :py:meth:`pyopensn.solver.NonLinearKEigenSolver.IsConverged`) False.
 
@@ -1240,9 +1256,17 @@ Example:
 As with power iteration, the flux scale is arbitrary; see
 :ref:`keigen-flux-normalization`.
 
-Newton's method converges to an eigenpair near its starting flux, which need
-not be the fundamental mode. A converged solve is checked for a higher mode as
+Newton's method can converge to different eigenpairs depending on its starting
+flux. The solver checks the sign of the fission production as
 described in :ref:`keigen-solution-checks`.
+
+.. warning::
+
+   A small nonlinear residual can coexist with a large flux error. In a group
+   that loses very few neutrons to absorption, leakage or scattering into other
+   groups, the computed flux can even be negative when ``k_eff`` is accurate.
+   Tighten ``nl_abs_tol`` and ``nl_rel_tol`` and check that the group flux
+   stabilizes after normalizing each solution to the same fission production.
 
 .. _nlke-restart-options:
 
@@ -1299,8 +1323,8 @@ the nonlinear solve of the last :py:meth:`Execute` converged, and
 of the initial power iterations.
 
 Invalid numerical states that are not valid solver iterates, such as
-non-positive or non-finite fission production in the initial or final state, are
-treated as errors. Invalid states encountered inside the SNES residual are
+non-positive or non-finite fission production of the flat starting flux or the
+final state, are treated as errors. Invalid states encountered inside the SNES residual are
 reported to PETSc as function-domain errors so the PETSc line search can
 backtrack or terminate with the appropriate SNES reason.
 

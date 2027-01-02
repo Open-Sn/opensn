@@ -11,7 +11,10 @@
 #include "framework/runtime.h"
 #include "framework/logging/log.h"
 #include "framework/utils/caliper_scopes.h"
+#include "framework/utils/error.h"
 #include "caliper/cali.h"
+#include <cmath>
+#include <string>
 #include <utility>
 
 namespace opensn
@@ -23,12 +26,29 @@ PowerIterationKEigen(LBSProblem& lbs_problem,
                      unsigned int max_iterations,
                      double& k_eff)
 {
+  PowerIterationKEigen(lbs_problem, tolerance, max_iterations, 1.0, k_eff);
+}
+
+void
+PowerIterationKEigen(LBSProblem& lbs_problem,
+                     double tolerance,
+                     unsigned int max_iterations,
+                     double initial_k_eff,
+                     double& k_eff)
+{
+  OpenSnInvalidArgumentIf(not std::isfinite(initial_k_eff) or initial_k_eff <= 0.0,
+                          "PowerIterationKEigen: initial_k_eff = " + std::to_string(initial_k_eff) +
+                            " is not finite and positive.");
   CaliperPhaseScope cali_solve_phase("Solve", CaliperSolvePhaseDepth());
   CaliperRegionScope cali_pi("PI", CaliperPIScopeDepth());
 
   auto* do_problem = dynamic_cast<DiscreteOrdinatesProblem*>(&lbs_problem);
   if (not do_problem)
     throw std::logic_error("Power iteration requires a DiscreteOrdinatesProblem.");
+
+  k_eff = initial_k_eff;
+  if (max_iterations == 0)
+    return;
 
   // Fission is the power-iteration source, not part of the WGS operator. Restored on return.
   const auto scopes =
@@ -44,14 +64,18 @@ PowerIterationKEigen(LBSProblem& lbs_problem,
   auto ags_solver = do_problem->GetAGSSolver();
   const auto& groupsets = lbs_problem.GetGroupsets();
 
-  k_eff = 1.0;
-  double k_eff_prev = 1.0;
+  double k_eff_prev = k_eff;
   double k_eff_change = 1.0;
   double F_prev = ComputeFissionProduction(lbs_problem, phi_old_local.ConstBlocks());
+  OpenSnLogicalErrorIf(
+    not std::isfinite(F_prev) or F_prev <= 0.0,
+    "PowerIterationKEigen requires positive, finite initial fission production.");
 
   // Start power iterations
   const bool print_ags_iters =
     lbs_problem.GetOptions().verbose_inner_iterations and groupsets.size() > 1;
+  const ScopedRestore restore_verbosity([ags_solver, verbose = ags_solver->IsVerbose()]
+                                        { ags_solver->SetVerbosity(verbose); });
   ags_solver->SetVerbosity(print_ags_iters);
   unsigned int nit = 0;
   bool converged = false;
@@ -68,7 +92,10 @@ PowerIterationKEigen(LBSProblem& lbs_problem,
 
     // Recompute k-eigenvalue
     double F_new = ComputeFissionProduction(lbs_problem, phi_new_local.ConstBlocks());
-    k_eff = F_new / F_prev * k_eff;
+    // A subsequent solver can continue from any completed step, including an iteration limit.
+    const double next_k = F_new / F_prev * k_eff;
+    lbs_problem.SetKEigenvalue(next_k);
+    k_eff = next_k;
     double reactivity = (k_eff - 1.0) / k_eff;
 
     // Check convergence, bookkeeping

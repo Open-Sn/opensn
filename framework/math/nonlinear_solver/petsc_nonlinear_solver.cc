@@ -33,6 +33,8 @@ PETScNonLinearSolver::~PETScNonLinearSolver()
 void
 PETScNonLinearSolver::DestroySystem()
 {
+  system_set_ = false;
+  converged_ = false;
   OpenSnPETScCall(SNESDestroy(&nl_solver_));
   OpenSnPETScCall(VecDestroy(&x_));
   OpenSnPETScCall(VecDestroy(&r_));
@@ -105,8 +107,8 @@ PETScNonLinearSolver::PostSetupCallback()
 void
 PETScNonLinearSolver::Setup()
 {
-  if (IsSystemSet())
-    return;
+  // Boundary changes can alter the number of lagged angular unknowns between solves.
+  DestroySystem();
 
   try
   {

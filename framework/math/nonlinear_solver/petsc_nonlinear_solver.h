@@ -30,13 +30,14 @@ public:
 
   bool IsConverged() const { return converged_; }
 
-  /// Set up the nonlinear solver. If this throws, the solver holds no PETSc objects and can be set
-  /// up again.
+  /// Rebuild the PETSc objects for the current system size before each solve. A failed
+  /// setup releases its objects and can be retried.
   void Setup() override;
 
   void Solve() override;
 
 protected:
+  /// True after successful setup until the next rebuild.
   bool IsSystemSet() const { return system_set_; }
   virtual void PreSetupCallback();
   virtual void SetOptions();

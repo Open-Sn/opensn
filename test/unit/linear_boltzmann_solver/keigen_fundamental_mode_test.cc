@@ -3,12 +3,17 @@
 
 #include "test/unit/common/mesh_builders.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/discrete_ordinates_problem.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/ags_linear_solver.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/power_iteration_keigen.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/iterative_methods/wgs_context.h"
+#include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/solvers/discrete_ordinates_solver.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/solvers/nl_keigen_solver.h"
 #include "modules/linear_boltzmann_solvers/discrete_ordinates_problem/solvers/pi_keigen_solver.h"
 #include "modules/linear_boltzmann_solvers/lbs_problem/compute/lbs_compute.h"
 #include "framework/materials/multi_group_xs/multi_group_xs.h"
 #include "framework/math/quadratures/angular/product_quadrature.h"
 #include "framework/mesh/mesh/cell.h"
+#include "framework/parameters/input_parameters.h"
 #include "framework/parameters/parameter_block.h"
 #include "framework/runtime.h"
 #include <gtest/gtest.h>
@@ -19,7 +24,10 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <limits>
 #include <memory>
+#include <optional>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -46,9 +54,15 @@ constexpr double kEigenvalues[] = {1.0894423366,
                                    0.9544115420,
                                    0.9465432532};
 
-/// Loads a one-group material from the text of its sigma_t, scattering, and fission blocks.
+// Largest eigenvalue of the slab of MakeThickAbsorberProblem() with the thick absorber, for the
+// same S4 linear discontinuous discretization, computed with a dense solver outside OpenSn. The
+// flux is negative behind the absorber, and 1.22% of the fission production has the opposite sign
+// of the rest.
+constexpr double kThickAbsorberEigenvalue = 0.706920328030249;
+
+/// Loads a material from the text of its sigma_t, scattering, and fission blocks.
 std::shared_ptr<MultiGroupXS>
-MakeXS(const std::string& blocks)
+MakeXS(const std::string& blocks, const unsigned int num_groups = 1)
 {
   const auto now = std::chrono::steady_clock::now().time_since_epoch().count();
   const auto path = std::filesystem::temp_directory_path() /
@@ -56,28 +70,26 @@ MakeXS(const std::string& blocks)
                      std::to_string(now) + ".xs");
   {
     std::ofstream out(path);
-    out << "NUM_GROUPS 1\nNUM_MOMENTS 1\n" << blocks;
+    out << "NUM_GROUPS " << num_groups << "\nNUM_MOMENTS 1\n" << blocks;
   }
   auto xs = std::make_shared<MultiGroupXS>(MultiGroupXS::LoadFromOpenSn(path.string()));
   std::filesystem::remove(path);
   return xs;
 }
 
-/// Two fuel slabs (sigma_t 1, sigma_s 0.7, nu sigma_f 0.33) coupled through a scatterer (sigma_t
-/// 1, sigma_s 0.9), solved with converged GMRES inner iterations.
+/// A slab with vacuum on both sides, solved with converged GMRES inner iterations. The block id of
+/// a cell of `grid` is the index of its material in `materials`.
 std::shared_ptr<DiscreteOrdinatesProblem>
-MakeTwoSlabProblem()
+MakeSlabProblem(const std::shared_ptr<Mesh>& grid,
+                const std::vector<std::shared_ptr<MultiGroupXS>>& materials,
+                const int num_groups,
+                const unsigned int num_polar)
 {
-  auto grid = BuildLineMesh(kLength, kNumCells, 0.0);
-  for (auto& cell : grid->GetLocalCells())
-    cell->block_id =
-      (cell->centroid.z > kLeftFuelEnd and cell->centroid.z < kRightFuelStart) ? 1 : 0;
-
   ParameterBlock groupset("0");
-  groupset.AddParameter(ParameterBlock("groups_from_to", std::vector<int>{0, 0}));
+  groupset.AddParameter(ParameterBlock("groups_from_to", std::vector<int>{0, num_groups - 1}));
   groupset.AddParameter(
     "angular_quadrature",
-    std::shared_ptr<AngularQuadrature>(std::make_shared<GLProductQuadrature1DSlab>(16, 0)));
+    std::shared_ptr<AngularQuadrature>(std::make_shared<GLProductQuadrature1DSlab>(num_polar, 0)));
   groupset.AddParameter("inner_linear_method", std::string("petsc_gmres"));
   groupset.AddParameter("l_max_its", 200);
   groupset.AddParameter("l_abs_tol", 1.0e-10);
@@ -85,29 +97,19 @@ MakeTwoSlabProblem()
   groupsets.ChangeToArray();
   groupsets.AddParameter(groupset);
 
-  const auto fuel = MakeXS("SIGMA_T_BEGIN\n0 1.0\nSIGMA_T_END\n"
-                           "SIGMA_F_BEGIN\n0 0.132\nSIGMA_F_END\n"
-                           "NU_PROMPT_BEGIN\n0 2.5\nNU_PROMPT_END\n"
-                           "CHI_PROMPT_BEGIN\n0 1.0\nCHI_PROMPT_END\n"
-                           "TRANSFER_MOMENTS_BEGIN\nM_GFROM_GTO_VAL 0 0 0 0.7\n"
-                           "TRANSFER_MOMENTS_END\n");
-  const auto scatterer = MakeXS("SIGMA_T_BEGIN\n0 1.0\nSIGMA_T_END\n"
-                                "TRANSFER_MOMENTS_BEGIN\nM_GFROM_GTO_VAL 0 0 0 0.9\n"
-                                "TRANSFER_MOMENTS_END\n");
   ParameterBlock xs_map("xs_map");
   xs_map.ChangeToArray();
-  for (const auto& [block, xs] :
-       std::vector<std::pair<int, std::shared_ptr<MultiGroupXS>>>{{0, fuel}, {1, scatterer}})
+  for (std::size_t block = 0; block < materials.size(); ++block)
   {
     ParameterBlock entry(std::to_string(block));
-    entry.AddParameter(ParameterBlock("block_ids", std::vector<int>{block}));
-    entry.AddParameter("xs", xs);
+    entry.AddParameter(ParameterBlock("block_ids", std::vector<int>{static_cast<int>(block)}));
+    entry.AddParameter("xs", materials[block]);
     xs_map.AddParameter(entry);
   }
 
   ParameterBlock params;
   params.AddParameter("mesh", grid);
-  params.AddParameter("num_groups", 1);
+  params.AddParameter("num_groups", num_groups);
   params.AddParameter(groupsets);
   params.AddParameter(xs_map);
   ParameterBlock options("options");
@@ -118,11 +120,77 @@ MakeTwoSlabProblem()
   return DiscreteOrdinatesProblem::Create(params);
 }
 
-/// Sets every node of the scalar flux to `value(z)` at its cell's centroid.
+/// Two slabs of `fuel` coupled through a slab of `scatterer`.
+std::shared_ptr<DiscreteOrdinatesProblem>
+MakeTwoSlabProblem(const std::shared_ptr<MultiGroupXS>& fuel,
+                   const std::shared_ptr<MultiGroupXS>& scatterer,
+                   const int num_groups)
+{
+  auto grid = BuildLineMesh(kLength, kNumCells, 0.0);
+  for (auto& cell : grid->GetLocalCells())
+    cell->block_id =
+      (cell->centroid.z > kLeftFuelEnd and cell->centroid.z < kRightFuelStart) ? 1 : 0;
+  return MakeSlabProblem(grid, {fuel, scatterer}, num_groups, 16);
+}
+
+/// A material that only absorbs.
+std::shared_ptr<MultiGroupXS>
+MakeAbsorber(const std::string& sigma_t)
+{
+  return MakeXS("SIGMA_T_BEGIN\n0 " + sigma_t + "\nSIGMA_T_END\n");
+}
+
+/// Materials of a slab of seven cells: four cells of fuel with a width of 0.5, one cell of
+/// `absorber` with a width of 5, and two cells of a weaker fuel with a width of 2. All total cross
+/// sections but that of `absorber` are 1.
+std::vector<std::shared_ptr<MultiGroupXS>>
+MakeThickAbsorberMaterials(const std::shared_ptr<MultiGroupXS>& absorber)
+{
+  const auto Fuel = [](const std::string& sigma_s, const std::string& nu_sigma_f)
+  {
+    return MakeXS("SIGMA_T_BEGIN\n0 1.0\nSIGMA_T_END\n"
+                  "SIGMA_F_BEGIN\n0 0.1\nSIGMA_F_END\n"
+                  "PRODUCTION_MATRIX_BEGIN\nGPRIME_G_VAL 0 0 " +
+                  nu_sigma_f +
+                  "\nPRODUCTION_MATRIX_END\n"
+                  "TRANSFER_MOMENTS_BEGIN\nM_GFROM_GTO_VAL 0 0 0 " +
+                  sigma_s + "\nTRANSFER_MOMENTS_END\n");
+  };
+  return {Fuel("0.3", "0.7"), absorber, Fuel("0.1", "0.35")};
+}
+
+/// The slab of MakeThickAbsorberMaterials(), with an S4 quadrature.
+std::shared_ptr<DiscreteOrdinatesProblem>
+MakeThickAbsorberProblem(const std::shared_ptr<MultiGroupXS>& absorber)
+{
+  auto grid = BuildOrthogonalMesh({{0.0, 0.5, 1.0, 1.5, 2.0, 7.0, 9.0, 11.0}});
+  for (auto& cell : grid->GetLocalCells())
+    cell->block_id = cell->centroid.z < 2.0 ? 0 : (cell->centroid.z < 7.0 ? 1 : 2);
+  return MakeSlabProblem(grid, MakeThickAbsorberMaterials(absorber), 1, 4);
+}
+
+/// The one-group problem of kEigenvalues: fuel with sigma_t 1, sigma_s 0.7, and nu sigma_f 0.33,
+/// and a scatterer with sigma_t 1 and sigma_s 0.9.
+std::shared_ptr<DiscreteOrdinatesProblem>
+MakeTwoSlabProblem()
+{
+  const auto fuel = MakeXS("SIGMA_T_BEGIN\n0 1.0\nSIGMA_T_END\n"
+                           "SIGMA_F_BEGIN\n0 0.132\nSIGMA_F_END\n"
+                           "NU_PROMPT_BEGIN\n0 2.5\nNU_PROMPT_END\n"
+                           "CHI_PROMPT_BEGIN\n0 1.0\nCHI_PROMPT_END\n"
+                           "TRANSFER_MOMENTS_BEGIN\nM_GFROM_GTO_VAL 0 0 0 0.7\n"
+                           "TRANSFER_MOMENTS_END\n");
+  const auto scatterer = MakeXS("SIGMA_T_BEGIN\n0 1.0\nSIGMA_T_END\n"
+                                "TRANSFER_MOMENTS_BEGIN\nM_GFROM_GTO_VAL 0 0 0 0.9\n"
+                                "TRANSFER_MOMENTS_END\n");
+  return MakeTwoSlabProblem(fuel, scatterer, 1);
+}
+
+/// Sets every node of the scalar flux to `value(z, g)` at its cell's centroid.
 void
 SetPhi(DiscreteOrdinatesProblem& problem,
        GroupsetBlockedVector& phi,
-       const std::function<double(double)>& value)
+       const std::function<double(double, unsigned int)>& value)
 {
   const auto data = phi.Data();
   const auto& views = problem.GetCellTransportViews();
@@ -130,8 +198,18 @@ SetPhi(DiscreteOrdinatesProblem& problem,
   {
     const auto& view = views[cell->local_id];
     for (int i = 0; i < view.GetNumNodes(); ++i)
-      data[view.MapDOF(i, 0, 0)] = value(cell->centroid.z);
+      for (unsigned int g = 0; g < problem.GetNumGroups(); ++g)
+        data[view.MapDOF(i, 0, g)] = value(cell->centroid.z, g);
   }
+}
+
+/// Sets every node of the scalar flux to `value(z)` at its cell's centroid, in every group.
+void
+SetPhi(DiscreteOrdinatesProblem& problem,
+       GroupsetBlockedVector& phi,
+       const std::function<double(double)>& value)
+{
+  SetPhi(problem, phi, [&value](const double z, unsigned int) { return value(z); });
 }
 
 /// Positive in the left fuel slab and negative in the right one, like the second mode.
@@ -159,16 +237,62 @@ MakeNonlinearSolver(const std::shared_ptr<DiscreteOrdinatesProblem>& problem, co
 
 std::shared_ptr<PowerIterationKEigenSolver>
 MakePowerIterationSolver(const std::shared_ptr<DiscreteOrdinatesProblem>& problem,
-                         const bool reset_phi0)
+                         const bool reset_phi0,
+                         const int max_iters = 50)
 {
   ParameterBlock params;
   params.AddParameter("problem", std::shared_ptr<Problem>(problem));
-  params.AddParameter("max_iters", 50);
+  params.AddParameter("max_iters", max_iters);
   params.AddParameter("k_tol", 1.0e-8);
   params.AddParameter("fission_source_tol", 1.0e-6);
   params.AddParameter("reset_phi0", reset_phi0);
   return PowerIterationKEigenSolver::Create(params);
 }
+
+/// Executes `solver` and returns what this rank logged.
+std::string
+CaptureExecution(Solver& solver)
+{
+  testing::internal::CaptureStdout();
+  try
+  {
+    solver.Execute();
+  }
+  catch (...)
+  {
+    testing::internal::GetCapturedStdout();
+    throw;
+  }
+  return testing::internal::GetCapturedStdout();
+}
+
+/// Runs PowerIterationKEigen() from a flat flux, as a solver does. `k_eff` holds the value given
+/// to the helper on entry and its result afterwards. With `initial_k_eff`, the helper starts from
+/// that eigenvalue.
+class PowerIterationHelper : public DiscreteOrdinatesSolver
+{
+public:
+  explicit PowerIterationHelper(const InputParameters& params) : DiscreteOrdinatesSolver(params) {}
+
+  double k_eff = 1.0;
+  std::optional<double> initial_k_eff;
+  unsigned int steps = 200;
+  bool flat_start = true;
+
+protected:
+  void CheckRequirements(std::vector<std::string>& /*errors*/) const override {}
+  void InitializeSolver() override {}
+  void ExecuteSolver() override
+  {
+    if (flat_start)
+      SetFlatFlux();
+    const auto sweep_buffers = PrepareSweepBuffers();
+    if (initial_k_eff)
+      PowerIterationKEigen(*do_problem_, 1.0e-10, steps, *initial_k_eff, k_eff);
+    else
+      PowerIterationKEigen(*do_problem_, 1.0e-10, steps, k_eff);
+  }
+};
 
 } // namespace
 
@@ -203,7 +327,9 @@ TEST(KEigenFundamentalModeTest, NonlinearSolverRejectsHigherMode)
   auto fundamental_problem = MakeTwoSlabProblem();
   auto fundamental = MakeNonlinearSolver(fundamental_problem, true);
   fundamental->Initialize();
-  fundamental->Execute();
+  const auto fundamental_text = CaptureExecution(*fundamental);
+  EXPECT_EQ(fundamental_text.find("Convergence does not guarantee") != std::string::npos,
+            mpi_comm.rank() == 0);
   EXPECT_TRUE(fundamental->IsConverged());
   EXPECT_NEAR(fundamental->GetEigenvalue(), kEigenvalues[0], 1.0e-8);
 
@@ -211,7 +337,8 @@ TEST(KEigenFundamentalModeTest, NonlinearSolverRejectsHigherMode)
   SetPhi(*problem, problem->GetPhiOldLocal(), TiltedFlux);
   auto solver = MakeNonlinearSolver(problem, false);
   solver->Initialize();
-  solver->Execute();
+  const auto text = CaptureExecution(*solver);
+  EXPECT_EQ(text.find("Convergence does not guarantee"), std::string::npos);
   const double k = solver->GetEigenvalue();
   double distance_to_higher_mode = 1.0;
   for (std::size_t i = 1; i < std::size(kEigenvalues); ++i)
@@ -220,13 +347,25 @@ TEST(KEigenFundamentalModeTest, NonlinearSolverRejectsHigherMode)
   EXPECT_FALSE(solver->IsConverged());
 }
 
+// SetAdjoint() and ZeroPhi() leave a zero flux, from which the solver cannot continue. It then
+// starts from a flat flux, as power iteration does.
+TEST(KEigenFundamentalModeTest, NonlinearSolverReplacesZeroStart)
+{
+  auto problem = MakeTwoSlabProblem();
+  problem->ZeroPhi();
+  auto solver = MakeNonlinearSolver(problem, false);
+  solver->Initialize();
+  solver->Execute();
+  EXPECT_TRUE(solver->IsConverged());
+  EXPECT_NEAR(solver->GetEigenvalue(), kEigenvalues[0], 1.0e-8);
+}
+
 // A higher eigenpair is a fixed point of power iteration. Started from the higher mode that
 // Newton's method finds from the tilted flux, an unaccelerated power iteration changes it only
 // through its round-off component along the fundamental mode, which grows by the eigenvalue ratio,
 // at most 1.0006 per iteration here. It therefore meets its tolerances on the higher mode within 50
 // iterations. Its start has a fission source of both signs, so the check runs and the solve must
-// not be reported as converged. From the flat start the same iteration cannot reach a higher mode,
-// and it is not checked.
+// not be reported as converged.
 TEST(KEigenFundamentalModeTest, PowerIterationChecksTwoSignedStart)
 {
   auto newton_problem = MakeTwoSlabProblem();
@@ -241,7 +380,121 @@ TEST(KEigenFundamentalModeTest, PowerIterationChecksTwoSignedStart)
   problem->GetPhiOldLocal().Assign(higher_mode);
   auto solver = MakePowerIterationSolver(problem, false);
   solver->Initialize();
-  solver->Execute();
+  const auto text = CaptureExecution(*solver);
+  EXPECT_EQ(text.find("Convergence does not guarantee"), std::string::npos);
   EXPECT_NEAR(solver->GetEigenvalue(), newton->GetEigenvalue(), 1.0e-6);
   EXPECT_FALSE(solver->IsConverged());
+}
+
+// The flux of the largest eigenvalue is negative behind the thick absorber, so 1.22% of its fission
+// production has the opposite sign of the rest, more than the check of the fundamental mode allows.
+// An unaccelerated power iteration from a fission source of one sign is not subject to that check.
+// It converges to the largest eigenvalue whether it starts flat or continues from the positive
+// solution with a thin absorber. Only the continued solve prints the comparison procedure.
+TEST(KEigenFundamentalModeTest, ContinuedPowerIterationGivesGuidanceWithoutChangingStatus)
+{
+  const auto thin = MakeAbsorber("0.05");
+  const auto thick = MakeAbsorber("1.0");
+  for (const bool continued : {true, false})
+  {
+    auto problem = MakeThickAbsorberProblem(continued ? thin : thick);
+    if (continued)
+    {
+      auto seed = MakePowerIterationSolver(problem, true, 500);
+      seed->Initialize();
+      seed->Execute();
+      ASSERT_TRUE(seed->IsConverged());
+      ASSERT_EQ(
+        ComputeMinoritySignFissionFraction(*problem, problem->GetPhiNewLocal().ConstBlocks()), 0.0);
+      const auto materials = MakeThickAbsorberMaterials(thick);
+      problem->SetBlockID2XSMap({{0, materials[0]}, {1, materials[1]}, {2, materials[2]}});
+    }
+    auto solver = MakePowerIterationSolver(problem, not continued, 500);
+    solver->Initialize();
+    const auto text = CaptureExecution(*solver);
+    EXPECT_TRUE(solver->IsConverged()) << text;
+    EXPECT_NEAR(solver->GetEigenvalue(), kThickAbsorberEigenvalue, 1.0e-7) << text;
+    EXPECT_NEAR(
+      ComputeMinoritySignFissionFraction(*problem, problem->GetPhiNewLocal().ConstBlocks()),
+      0.0122366,
+      1.0e-6);
+    const auto pos = text.find("Convergence does not guarantee");
+    EXPECT_EQ(pos != std::string::npos, continued and mpi_comm.rank() == 0) << text;
+    if (pos != std::string::npos)
+      EXPECT_EQ(text.find("Convergence does not guarantee", pos + 1), std::string::npos);
+    EXPECT_EQ(text.find("not converged"), std::string::npos) << text;
+  }
+}
+
+// PowerIterationKEigen() without a starting eigenvalue starts from k_eff = 1 and only writes its
+// output. A caller that does not initialize the output, or sets it to zero, gets the same result.
+// The overload with a starting eigenvalue converges to the same eigenvalue from another start and
+// rejects one that is not finite and positive.
+TEST(KEigenFundamentalModeTest, PowerIterationHelperStartsFromOne)
+{
+  const auto Run = [](const double value_on_entry,
+                      const std::optional<double> initial_k_eff,
+                      const unsigned int steps = 200)
+  {
+    ParameterBlock params;
+    params.AddParameter("name", std::string("PowerIterationHelper"));
+    const auto problem = MakeThickAbsorberProblem(MakeAbsorber("1.0"));
+    params.AddParameter("problem", std::shared_ptr<Problem>(problem));
+    const auto helper = CreateObject<PowerIterationHelper>("PowerIterationHelper", params);
+    helper->k_eff = value_on_entry;
+    helper->initial_k_eff = initial_k_eff;
+    helper->steps = steps;
+    helper->Initialize();
+    problem->GetAGSSolver()->SetVerbosity(true);
+    helper->Execute();
+    EXPECT_TRUE(problem->GetAGSSolver()->IsVerbose());
+    EXPECT_DOUBLE_EQ(problem->GetKEigenvalue(), steps == 0 ? 1.0 : helper->k_eff);
+    return helper->k_eff;
+  };
+  constexpr double nan = std::numeric_limits<double>::quiet_NaN();
+  constexpr double infinity = std::numeric_limits<double>::infinity();
+
+  const double k_eff = Run(1.0, std::nullopt);
+  EXPECT_NEAR(k_eff, kThickAbsorberEigenvalue, 1.0e-8);
+  for (const double value_on_entry : {0.0, -3.0, nan, infinity})
+    EXPECT_NEAR(Run(value_on_entry, std::nullopt), k_eff, 1.0e-12) << value_on_entry;
+
+  EXPECT_DOUBLE_EQ(Run(0.0, 0.25, 0), 0.25);
+  const double first_step = Run(0.0, std::nullopt, 1);
+  EXPECT_NEAR(Run(0.0, 0.25, 1), first_step, 1.0e-8);
+  EXPECT_NEAR(Run(0.0, 1.0), k_eff, 1.0e-12);
+  EXPECT_NEAR(Run(0.0, 0.25), k_eff, 1.0e-8);
+  for (const double invalid : {0.0, -1.0, nan, infinity})
+    EXPECT_THROW(Run(1.0, invalid), std::invalid_argument) << invalid;
+}
+
+// A bounded helper run and a second solver share the problem's flux and eigenvalue.
+// A missing source must fail before the first update, without publishing the trial k.
+TEST(KEigenFundamentalModeTest, ContinueAfterBoundedHelper)
+{
+  auto problem = MakeThickAbsorberProblem(MakeAbsorber("1.0"));
+  ParameterBlock params;
+  params.AddParameter("name", std::string("PowerIterationHelper"));
+  params.AddParameter("problem", std::shared_ptr<Problem>(problem));
+  const auto helper = CreateObject<PowerIterationHelper>("PowerIterationHelper", params);
+  helper->Initialize();
+  helper->steps = 1;
+  helper->initial_k_eff = 0.25;
+  helper->flat_start = false;
+  SetPhi(*problem, problem->GetPhiOldLocal(), [](double) { return 0.0; });
+  EXPECT_THROW(helper->Execute(), std::logic_error);
+  EXPECT_DOUBLE_EQ(problem->GetKEigenvalue(), 1.0);
+
+  helper->flat_start = true;
+  helper->Execute();
+  EXPECT_DOUBLE_EQ(problem->GetKEigenvalue(), helper->k_eff);
+  const auto solver = MakePowerIterationSolver(problem, false, 500);
+  problem->GetAGSSolver()->SetVerbosity(true);
+  solver->Initialize();
+  EXPECT_TRUE(problem->GetAGSSolver()->IsVerbose());
+  const auto text = CaptureExecution(*solver);
+  EXPECT_TRUE(problem->GetAGSSolver()->IsVerbose());
+  EXPECT_TRUE(solver->IsConverged()) << text;
+  EXPECT_NEAR(solver->GetEigenvalue(), kThickAbsorberEigenvalue, 1.0e-7);
+  EXPECT_DOUBLE_EQ(problem->GetKEigenvalue(), solver->GetEigenvalue());
 }

@@ -145,7 +145,7 @@ For :py:class:`pyopensn.solver.PowerIterationKEigenSolver`:
 - ``max_iters``
 - ``k_tol``
 - ``fission_source_tol``
-- ``flux_tol`` (CMFD only)
+- ``flux_tol``
 - ``reset_phi0``
 
 For :py:class:`pyopensn.solver.NonLinearKEigenSolver`:
@@ -1309,7 +1309,7 @@ Relevant parameters:
 - ``max_iters``
 - ``k_tol``
 - ``fission_source_tol``
-- ``flux_tol`` (CMFD only)
+- ``flux_tol``
 - ``reset_phi0``
 
 What it does:
@@ -1321,15 +1321,15 @@ What it does:
 - repeats until the relative eigenvalue change is below
   :math:`(1-\rho)\,` ``k_tol`` in two consecutive power iterations, the
   fission-source change is below :math:`(1-\rho)\,` ``fission_source_tol``
-  unless ``fission_source_tol`` is ``0``, with CMFD the normalized flux change
+  unless ``fission_source_tol`` is ``0``, the normalized flux change
   is below :math:`(1-\rho)\,` ``flux_tol`` unless ``flux_tol`` is ``0``, and the
   acceleration method, if any, allows convergence, or until ``max_iters`` is
   reached. A change below
   :math:`100\epsilon`, about ``2.2e-14``, also passes its test, because
   round-off cannot resolve smaller changes
-- checks a converged solution for a higher mode, unless it is unaccelerated
-  and started from a fission source of one sign, and, with acceleration, with
-  one power iteration without acceleration (see :ref:`keigen-solution-checks`)
+- checks the sign of the cell fission production for accelerated solves and
+  for starts with production of both signs. Accelerated solves also check
+  the fixed point with one unaccelerated step (see :ref:`keigen-solution-checks`)
 
 ``k_tol`` is the tolerance on the estimated relative error of the eigenvalue.
 A power iteration converging at rate :math:`\rho` changes :math:`k` by only
@@ -1359,15 +1359,22 @@ the estimated root-mean-square error of the cell fission sources. The test sees
 only the fission production of fissionable cells, not the flux elsewhere. It is
 on by default, so a run can take more power iterations than with the eigenvalue
 test alone, or reach ``max_iters`` where that test would have stopped. ``0``
-disables it, which leaves only the eigenvalue test.
+disables it.
 
-``flux_tol`` applies only with CMFD acceleration. It is the tolerance on the
-estimated error of the flux: the relative L2 change of all flux moments, each
-iterate divided by its total fission production, must be below
-:math:`(1-\rho)\,` ``flux_tol``. With one sweep per update, a change can take
-several power iterations to reach a fissile group, and neither the eigenvalue
-nor the fission sources see it until then. The default is ``1.0e-6``, and ``0``
-disables the test. See :doc:`cmfd_acceleration` for its limits.
+``flux_tol`` is the tolerance on the estimated error of the flux: the relative
+L2 change of all flux moments, each iterate divided by its total fission
+production, must be below :math:`(1-\rho)\,` ``flux_tol``. The eigenvalue and
+the fission sources do not depend on the flux of groups and cells that neither
+fission nor supply neutrons to those that do. Where they do supply neutrons, a
+change can take several power iterations to reach a fissile group. In both
+cases that flux can still change after the eigenvalue and the fission sources
+have settled, when a power iteration does not converge the within-group
+iteration or the scattering between groupsets. The test detects this. The
+default is ``1.0e-6``, and ``0`` disables the test. The norm covers all groups
+and cells and is dominated by the largest fluxes. The relative error of the
+flux in one group or region can exceed ``flux_tol`` by up to the ratio of the
+norm of the whole flux to the norm of its part, so tighten ``flux_tol`` for
+results in groups or regions that carry a small part of the flux.
 
 With more than one groupset, each power iteration makes up to
 ``max_ags_iterations`` across-groupset passes, one by default. The fission source of a power iteration is itself only an

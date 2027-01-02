@@ -54,8 +54,7 @@ std::vector<double> ComputeNormalizedCellFissionSources(const LBSProblem& lbs_pr
 
 /**
  * Fraction of the cell fission productions whose sign is the less common one: the smaller of the
- * positive and the negative sums divided by the sum of magnitudes, over all ranks. The fundamental
- * k-eigenvalue mode has one sign everywhere, so a value well above zero means a higher mode. Zero
+ * positive and the negative sums divided by the sum of magnitudes, over all ranks. Zero
  * when no cell has fission production. Collective.
  */
 double ComputeMinoritySignFissionFraction(const LBSProblem& lbs_problem,

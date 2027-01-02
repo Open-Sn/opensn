@@ -728,11 +728,30 @@ for each of these iterative schemes):
 
 .. math:: L\Psi^{\text{(o+1,$i$+1)}} = M\Sigma\Phi^{\text{(o+1,$i$)}} + \frac{1}{k^{\text{(o)}}_\text{eff}} M S_f^{\text{(o)}} \,.
 
+The iteration converges to the fundamental mode only if the starting flux has a component along that
+mode. For a nonnegative fission operator with a simple dominant eigenvalue and a nonnegative
+left eigenvector, a strictly positive starting source has a nonzero projection on that mode.
+OpenSn starts from a flat flux by default. The flux of an earlier
+solve may not have one after a change of the problem. For example, let two groups fission and emit
+only into themselves, without scattering between them. The flux of the group with the smaller
+eigenvalue decays during the iteration, and the other group cannot restore it. If a change of the
+cross sections gives that group the larger eigenvalue, an iteration that continues from the decayed
+flux sees almost no change of :math:`k` and stops at the smaller eigenvalue.
+
+Even with a nonzero projection, finite stopping tolerances can hide a slowly growing component.
+For exact power iteration with a unique dominant eigenvalue, the relative amplitude of a
+subdominant eigenmode changes by a factor :math:`|k_i/k_1|` per step. When this factor is close
+to one, the source distribution can remain far from its limit while the change per step is small.
+A power step with incomplete scattering solves need not apply the exact fission operator.
+Newton's method can also converge to another eigenpair with a small residual. Neither a
+small residual nor the sign of the cell fission production establishes spectral ordering.
+See :ref:`keigen-solution-checks` for comparison runs.
+
 Acceleration of Power Iterations
 --------------------------------
 
 | Power Iterations can be slow to converge when the dominance ratio
-  (ratio of the largest eigenvalue to the second largest eigenvalue) is
+  (magnitude of the second eigenvalue divided by that of the dominant eigenvalue) is
   close to 1 :cite:t:`reed1971effectiveness`. To remedy this,
   acceleration of Power Iterations is necessary. To do so, the
   second-moment method, a linearization of the variable Eddington-tensor
@@ -1267,8 +1286,9 @@ coarse flux: the diffusion coupling is retained in both one-sided currents.
 The closure divides by the restricted coarse scalar fluxes :math:`\Phi_{I,g_c}` and
 :math:`\Phi_{J,g_c}`, the volume averages of the transport scalar flux over the coarse cells and
 coarse groups defined in :ref:`theory_cmfd_restriction`, so it needs them to be nonzero. The
-certificate of the coarse problem described below needs more: every restricted flux must be
-positive. A discontinuous transport discretization can give negative cell fluxes and partial
+checks of the coarse problem described below need more: every restricted flux of an active
+group must be positive. A group is active when a fission chain can supply it, as defined below. A
+discontinuous transport discretization can give negative cell fluxes and partial
 currents in optically thick transport cells, and a restricted flux there can be negative. The
 coarse eigensolve corrects an update only when its coarse problem is certified to have a positive
 fundamental mode. Otherwise the update keeps the unaccelerated transport iterate.
@@ -1334,11 +1354,15 @@ residual is
 
    r_T = L_T\Phi^{\text{HO}} - b_A,
 
-where :math:`L_T` has the same removal and scattering terms as :math:`A` and replaces the face
-terms by the directly restricted transport net currents. OpenSn reports
-:math:`\|r_A\|_2/\|b_A\|_2` and :math:`\|r_T\|_2/\|b_A\|_2` with ``verbose=True``. They differ
-only by the face terms. They are diagnostics: the power iteration decides convergence with its
-eigenvalue and fission-source tests, which do not depend on the coarse mesh.
+where :math:`L_T` has the removal and scattering terms of every group and replaces the face terms of
+:math:`A` by the directly restricted transport net currents. OpenSn reports
+:math:`\|r_A\|_2/\|b_A\|_2` and :math:`\|r_T\|_2/\|b_A\|_2` with ``verbose=True``. Both use the
+complete restricted transport flux and production. They differ only by the face terms when the flux
+of every inactive group, defined below, is zero, as it is after the first applied correction. Until
+then they also differ by the terms of the inactive groups, because :math:`A` has an identity row for
+each of them and omits their scattering into active groups. The residuals are diagnostics: the power
+iteration decides convergence with its eigenvalue, fission-source and flux tests, which do not depend on
+the coarse mesh.
 
 A corrected update and an update whose correction was skipped are steps of two different
 fixed-point maps, the accelerated and the unaccelerated power iteration. The power iteration's
@@ -1365,9 +1389,32 @@ stored contiguously. The spatial off-diagonal entries couple neighboring
 coarse cells in the same coarse group; the cell-local block couples
 coarse groups through scattering and fission production.
 
+CMFD first finds the active coarse energy groups, those that a fission chain can supply. Each
+nonzero scattering entry in a retained moment gives a directed edge from the incident coarse group
+to the outgoing coarse group, and so does each nonzero entry of the fission production matrix,
+including delayed production when enabled. The graph uses the union over materials on the mesh and
+the transposed couplings in adjoint mode. Starting with every group active, CMFD keeps the groups
+that production by the active groups reaches, directly or through a chain of scattering edges, and
+repeats this until the set no longer changes. A group that produces fission neutrons but that no
+active group feeds is therefore inactive. Combining materials and energy ranges can retain extra
+groups. Streaming preserves energy, so this construction cannot miss a source path. If no group
+remains, the problem has no nonzero eigenvalue, and CMFD throws an error.
+
+An inactive group has no source in the eigenproblem: its transport equation is homogeneous, or its
+only sources come from other inactive groups. Its flux in the fundamental mode is therefore zero.
+CMFD solves the principal eigenproblem on the active groups. It retains the full vector layout by
+inserting identity rows with zero right-hand sides for inactive groups and omitting their columns
+from the active equations, so the coarse solution is zero there. The checks of the operator, the
+Collatz-Wielandt bounds and the tests of the correction ratios use only active entries. The
+correction applies the zero coarse solution to the transport iterate. Without this, the starting
+flux of an inactive group would decay only as fast as scattering allows. If that group is fissile,
+its fission neutrons would meanwhile dominate the production ratio that updates :math:`k`, which
+could then stay near its starting value for many iterations. The final unaccelerated verification
+uses all groups.
+
 The coarse eigenproblem is solved only when it is certified to have a positive fundamental mode.
-OpenSn checks that the assembled operator :math:`A` is a nonsingular M-matrix. Every restricted
-flux must be positive, so that every closure coefficient is defined and finite, every
+OpenSn checks that the assembled operator :math:`A` is a nonsingular M-matrix. Every active
+restricted flux must be positive, so that every closure coefficient is defined and finite, every
 off-diagonal entry nonpositive, and every diagonal entry positive: :math:`A` is then a Z-matrix.
 A Z-matrix is a nonsingular M-matrix exactly when some :math:`x > 0` has :math:`Ax > 0`
 (:cite:t:`berman1994nonnegative`, chapter 6). Strict
@@ -1443,25 +1490,22 @@ mode whose :math:`1/k` is nearest :math:`1/k_s`. For :math:`k_s > k_0` the spect
 every iterate stays nonnegative, and the iteration converges to the fundamental mode.
 
 The first iteration is unshifted. It applies :math:`B` to the restricted transport flux, which the
-certificate makes positive, and its Collatz-Wielandt upper bound is the shift :math:`k_s` of all
-further iterations. With an exact solve the shift is therefore at least :math:`k_0` without a
-margin chosen by hand. The computed solve is inexact, so the computed bound can fall below
-:math:`k_0` by the error of that solve. The shifted iteration then still converges to the
-eigenvalue nearest the shift, which is :math:`k_0` unless the gap to :math:`k_1` is as small as
-that error, but its iterates need not stay nonnegative. An iterate whose production is not
-positive ends the coarse eigensolve without a correction, and a coarse value that is not
-positive skips the correction, so such a shift never gives a correction with a negative ratio.
-The closer the transport iterate is to the fundamental mode, the closer the bound is to
-:math:`k_0` and the faster the shifted iteration converges. If the two bounds agree to round-off,
-the start is already an eigenvector, and the shift would make the operator singular, so the
-iteration stays unshifted. The upper bound can also equal :math:`k_0` while the lower bound is
-smaller when :math:`B` is reducible: for :math:`A = I`, :math:`F = \mathrm{diag}(2, 1)` and
-:math:`x = (1, 1)` the bounds are 1 and 2, and :math:`k_0 = 2`. The shifted operator is then
-singular, exactly as in this example or to round-off. A shifted operator near singularity does
-not spoil the iterates: inverse iteration with a backward stable solver gives an accurate
-eigenvector direction however close the shift is :cite:t:`peters1979inverse`,
-:cite:t:`ipsen1997computing`. An exactly singular system can have no solution. Its solve then
-fails the backward-error test described below, and the correction is skipped.
+checks above ensure is positive. The shift :math:`k_s` of all further iterations is its
+Collatz-Wielandt upper bound, raised by a round-off allowance of :math:`100\epsilon`, about
+:math:`2 \times 10^{-14}`, relative to the bound. The bound can equal :math:`k_0`: when the start is
+already an eigenvector, when only one coarse value has fission, and when :math:`B` is reducible.
+For :math:`A = I`, :math:`F = \mathrm{diag}(2, 1)` and :math:`x = (1, 1)` the bounds are 1 and 2, and
+:math:`k_0 = 2`. A shift at such a bound would make the operator singular, and the allowance keeps
+the shift above :math:`k_0`. An inexact solve can still put the computed bound below :math:`k_0` by
+more than the allowance. The shifted iteration then still converges to the eigenvalue nearest the
+shift, which is :math:`k_0` unless the gap to :math:`k_1` is as small as the error of that solve, but
+its iterates need not stay nonnegative. An iterate whose production is not positive ends the coarse
+eigensolve without a correction, and a coarse value that is not positive skips the correction, so
+such a shift never gives a correction with a negative ratio. The closer the transport iterate is to
+the fundamental mode, the closer the bound is to :math:`k_0` and the faster the shifted iteration
+converges. A shifted operator near singularity does not spoil the iterates: inverse iteration with a
+backward stable solver gives an accurate eigenvector direction however close the shift is
+:cite:t:`peters1979inverse`, :cite:t:`ipsen1997computing`.
 
 The coarse eigensolve is an inner iteration of the power iteration. It stops when the change of
 the production-normalized coarse flux, divided by :math:`1-\rho` with :math:`\rho` its estimated
@@ -1493,9 +1537,15 @@ exact solution of a nearby system: its normwise backward error
 :math:`\|r\|_2/(\|A\|_F\,\|x\|_2 + \|b\|_2)`, the smallest relative perturbation of the operator
 and right-hand side that :math:`x` solves exactly :cite:t:`rigal1967compatibility`
 (:cite:t:`higham2002accuracy`, theorem 7.1), must be within the relative tolerance of the linear
-solver. A solve whose true residual norm :math:`\|r\|_2` is within the absolute tolerance of the
+solver. The Frobenius norm :math:`\|A\|_F` is that of the rows of the active groups. The identity
+rows of the inactive groups are not part of the system that is solved, and they would dominate the
+norm of an operator with small coefficients. The residual :math:`r` covers every row. A solve whose
+true residual norm :math:`\|r\|_2` is within the absolute tolerance of the
 linear solver is also accepted. By default that tolerance is :math:`10^{-200}`, so only the
-backward-error test applies unless a larger one is set. PETSc reports success for
+backward-error test applies unless a larger one is set. If
+:math:`\|A\|_F\,\|x\|_2 + \|b\|_2` is zero, the backward error is undefined and the solve is not
+accepted. That happens when the flux is so small that the squares of its values underflow. PETSc
+reports success for
 every direct solve and tests the preconditioned residual of iterative ones, so the test uses the
 true residual. A relative residual :math:`\|r\|/\|b\|` is not used: near the eigenvalue the
 shifted solution grows like :math:`\|b\|` over the distance of the shift from :math:`k_0`, and the
@@ -1562,15 +1612,18 @@ scaled by the ratio of the cell that reads it, in every direction, so that the c
 describes one angular flux. Left unscaled, they would carry the uncorrected flux into the next
 sweep. The scaling does not change the fixed point, where all ratios are one.
 
-The certificate makes every restricted flux positive, and with exact solves the coarse eigensolve
-keeps every coarse iterate nonnegative. A coarse value can still be exactly zero when the coarse operator
-does not connect it to any fission source: for :math:`A = I`, :math:`F = \mathrm{diag}(2, 0)` and
-:math:`x = (1, 1)`, :math:`Bx = (2, 0)`. A ratio that is not positive and finite, from such a
-value or from a coarse solve that was not accurate enough to keep the iterates nonnegative,
-skips the correction. The whole correction is also skipped, keeping the unaccelerated
-transport update for that outer iteration, if it produces a non-finite flux moment, the scalar
-flux or a higher moment, or a non-finite or non-positive k-eigenvalue. The correction is not damped: its fixed point is the
-transport solution, and damping only slows the approach to it.
+The ratio of an inactive group is zero. The checks above ensure that every active restricted flux is
+positive, and with exact solves the coarse eigensolve keeps every coarse iterate nonnegative. An
+active coarse value can still be exactly zero when the coarse operator does not connect it to any
+fission source. An example is one group in two coarse cells that exchange no neutrons, of which only
+the first is fissile: for :math:`A = I`, :math:`F = \mathrm{diag}(2, 0)` and :math:`x = (1, 1)`,
+:math:`Bx = (2, 0)`. The group is active because fission supplies it in the first cell. A ratio of
+an active group that is not positive and finite, from such a value or from a coarse solve that was
+not accurate enough to keep the iterates nonnegative, skips the correction. The whole correction is
+also skipped, keeping the unaccelerated transport update for that outer iteration, if it produces a
+non-finite flux moment, the scalar flux or a higher moment, or a non-finite or non-positive
+k-eigenvalue. The correction is not damped: its fixed point is the transport solution, and damping
+only slows the approach to it.
 
 The eigenvalue returned to the outer power iteration is consistent with the accepted fine-mesh
 scalar flux. Let :math:`k_{\text{old}}` be the eigenvalue of the previous power iteration, and
@@ -1614,7 +1667,7 @@ iteration:
 #. The nonlinear CMFD operator is assembled from the condensed material
    data, TPFA diffusion coupling, boundary leakage treatment, and the
    partial-current closure.
-#. The coarse eigenproblem is certified: the restricted fluxes are positive, the operator is an
+#. The coarse eigenproblem is certified: the active restricted fluxes are positive, the operator is an
    M-matrix, and the production is nonnegative and finite. An update whose coarse problem is not certified
    keeps the unaccelerated transport iterate.
 #. A coarse power iteration, unshifted for one iteration and then shifted to the

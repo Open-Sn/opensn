@@ -2203,10 +2203,138 @@
     ]
   },
   {
+    "file": "cmfd_single_fissile_cell.py",
+    "comment": "CMFD with fission in a single coarse cell: k equals the independently computed eigenvalue of the discrete problem, and no correction is skipped, although the k of the first coarse iteration equals the upper bound that would shift the coarse operator",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "CONVERGED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "K_ERROR", "goldvalue": 0, "abs_tol": 1e-8},
+      {"type": "KeyValuePair", "key": "SKIPPED_CORRECTIONS", "goldvalue": 0, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "cmfd_flux_underflow.py",
+    "comment": "CMFD that does not converge until the squares of the flux underflow: a coarse solve whose norms are zero is not accepted, so the corrections are skipped and the power iteration converges to the independently computed eigenvalue of the discrete problem",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "CONVERGED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "K_RELATIVE_ERROR", "goldvalue": 0, "abs_tol": 1e-8}
+    ]
+  },
+  {
+    "file": "cmfd_inactive_groups.py",
+    "comment": "CMFD accelerates slabs with groups that no fission chain supplies: an adjoint group without a source, fissile groups that nothing feeds, and a group that only scatters",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "CMFD_ONE_WAY_K_ERROR", "goldvalue": 0, "abs_tol": 1e-08},
+      {"type": "KeyValuePair", "key": "CMFD_ONE_WAY_SPECTRUM_ERROR", "goldvalue": 0, "abs_tol": 1e-07},
+      {"type": "KeyValuePair", "key": "CMFD_ONE_WAY_BALANCE", "goldvalue": 0, "abs_tol": 1e-07},
+      {"type": "KeyValuePair", "key": "CMFD_ONE_WAY_ACCELERATED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CMFD_UNFED_K_ERROR", "goldvalue": 0, "abs_tol": 1e-08},
+      {"type": "KeyValuePair", "key": "CMFD_UNFED_MAX_FLUX", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CMFD_SCATTERING_GROUP_CONVERGED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CMFD_SCATTERING_GROUP_K_ERROR", "goldvalue": 0, "abs_tol": 1e-09}
+    ]
+  },
+  {
+    "file": "cmfd_coarse_solve_length_unit.py",
+    "comment": "The acceptance test of the CMFD coarse linear solves does not depend on the unit of length: with an inactive group and a coarse solver limited to two GMRES iterations, every correction is skipped both in cm and in a unit of 1e-6 cm, in which the identity rows of the inactive group would dominate the norm of the whole operator, and the eigenvalues after four power iterations agree to round-off",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "CMFD_LENGTH_UNIT_REFERENCE_SKIPPED", "goldvalue": 4, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CMFD_LENGTH_UNIT_SCALED_SKIPPED", "goldvalue": 4, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CMFD_LENGTH_UNIT_APPLIED", "goldvalue": 0, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "CMFD_LENGTH_UNIT_K_DIFFERENCE", "goldvalue": 0, "abs_tol": 1e-10}
+    ]
+  },
+  {
+    "file": "keigen_flux_convergence.py",
+    "comment": "Power iteration converges the flux of groups that do not fission to flux_tol against the exact infinite-medium flux, when their scattering is split over two groupsets and with one within-group iteration per power iteration, although k and the fission source settle first",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "CONVERGED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "K_ERROR", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "GROUPSETS_FLUX_ERROR_OVER_TOL", "goldvalue": 0, "abs_tol": 2.0},
+      {"type": "KeyValuePair", "key": "INNER_FLUX_ERROR_OVER_TOL", "goldvalue": 0, "abs_tol": 2.0},
+      {"type": "KeyValuePair", "key": "GROUPSETS_FLUX_ERROR_WITHOUT_TEST", "goldvalue": 0.14, "abs_tol": 0.1}
+    ]
+  },
+  {
+    "file": "keigen_guidance.py",
+    "comment": "Check guidance for Newton and continued PI. Flat-start PI gives k = 1 with lagged scattering and recovers the largest eigenvalue k = 1.5 with all groups solved together. Neither flat start prints guidance",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {"type": "StrCompare", "key": "Gap4: Convergence does not guarantee", "count": 1},
+      {"type": "StrCompare", "key": "Gap100: Convergence does not guarantee", "count": 1},
+      {"type": "StrCompare", "key": "GrowingFuel: Convergence does not guarantee", "count": 1},
+      {"type": "StrCompare", "key": "LaggedScattering: Convergence does not guarantee", "count": 0},
+      {"type": "StrCompare", "key": "CoupledScattering: Convergence does not guarantee", "count": 0},
+      {"type": "StrCompare", "key": ": Convergence does not guarantee", "count": 3},
+      {"type": "KeyValuePair", "key": "LAGGED_SCATTERING_K_ERROR", "goldvalue": 0, "abs_tol": 1e-9},
+      {"type": "KeyValuePair", "key": "LAGGED_SCATTERING_CONVERGED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "COUPLED_SCATTERING_K_ERROR", "goldvalue": 0, "abs_tol": 3e-7},
+      {"type": "KeyValuePair", "key": "COUPLED_SCATTERING_CONVERGED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "GROWING_FUEL_MODE_ERROR", "goldvalue": 0, "abs_tol": 5e-6},
+      {"type": "KeyValuePair", "key": "GROWING_FUEL_CONVERGED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "GAP_4_K", "goldvalue": 0.8795895542, "abs_tol": 1e-7},
+      {"type": "KeyValuePair", "key": "GAP_4_CONVERGED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "GAP_100_K", "goldvalue": 0.4848184338, "abs_tol": 1e-7},
+      {"type": "KeyValuePair", "key": "GAP_100_CONVERGED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "ErrorCode", "error_code": 0}
+    ]
+  },
+  {
+    "file": "keigen_starting_flux.py",
+    "comment": "Every k-eigenvalue solve starts from a flat flux by default, so repeated solves after a change of the cross sections find the analytic fundamental eigenvalue. reset_phi0=False and restarts continue from the given flux. A continued power iteration gets comparison guidance once per converged solve. The nonlinear solver is set up again after a change of the boundary conditions",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "CHANGED_XS_K_ERROR", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "CONTINUED_FLUX_STAYS_AT_SMALLER_K", "goldvalue": 1, "abs_tol": 0},
+      {"type": "StrCompare", "key": "continued_power: Convergence does not guarantee", "count": 1},
+      {"type": "StrCompare", "key": "continued_cmfd: Convergence does not guarantee", "count": 1},
+      {"type": "KeyValuePair", "key": "MOVED_FISSION_K_ERROR", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "CHANGED_BOUNDARIES_K_ERROR", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "REPEATED_SOLVE_REPEATS", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "RESET_PHI0_FALSE_CONTINUES", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "RESTART_K_ERROR", "goldvalue": 0, "abs_tol": 1e-09},
+      {"type": "StrCompare", "key": "repeat_power: Convergence does not guarantee", "count": 0},
+      {"type": "StrCompare", "key": "repeat_cmfd: Convergence does not guarantee", "count": 2},
+      {"type": "StrCompare", "key": "fallback_power: Convergence does not guarantee", "count": 1},
+      {"type": "StrCompare", "key": "fallback_cmfd: Convergence does not guarantee", "count": 2},
+      {"type": "StrCompare", "key": "RestartPI: Convergence does not guarantee", "count": 1},
+      {"type": "KeyValuePair", "key": "RESTART_ONLY_FIRST_SOLVE", "goldvalue": 1, "abs_tol": 0}
+    ]
+  },
+  {
+    "file": "keigen_unresolved_flux_warning.py",
+    "comment": "In a leaky three-group slab both continued and flat power iteration find the largest eigenvalue of an independently assembled dense problem. Only the continued solve receives guidance",
+    "num_procs": 2,
+    "weight_class": "short",
+    "checks": [
+      {"type": "KeyValuePair", "key": "REFERENCE_K", "goldvalue": 0.9454074881, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "REFERENCE_SECOND_K", "goldvalue": 0.6270136746, "abs_tol": 1e-09},
+      {"type": "KeyValuePair", "key": "CONTINUED_K_ERROR", "goldvalue": 0, "abs_tol": 5e-08},
+      {"type": "KeyValuePair", "key": "CONTINUED_CONVERGED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "KeyValuePair", "key": "FLAT_K_ERROR", "goldvalue": 0, "abs_tol": 5e-08},
+      {"type": "KeyValuePair", "key": "FLAT_CONVERGED", "goldvalue": 1, "abs_tol": 0},
+      {"type": "StrCompare", "key": "Continued: Convergence does not guarantee", "count": 1},
+      {"type": "StrCompare", "key": "Flat: Convergence does not guarantee", "count": 0}
+    ]
+  },
+  {
     "file": "cmfd_transport_state.py",
     "comment": "One-cell DG eigenvalues, collapsed energy shape, angular moments and leakage. With flux_tol=0 the chain stops at the flat start, which the default flux test prevents",
     "num_procs": 1,
     "checks": [
+      {"type": "KeyValuePair", "key": "CMFD_CHAIN_ACTIVE_K_ERROR", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "CMFD_CHAIN_APPLIED", "goldvalue": 1, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "CMFD_CHAIN_K_ERROR", "goldvalue": 0, "abs_tol": 1e-10},
       {"type": "KeyValuePair", "key": "CMFD_CHAIN_SKIPPED", "goldvalue": 1, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "CMFD_CHAIN_FLUX_TEST_OFF_STOPS_AT_START", "goldvalue": 1, "abs_tol": 0},
@@ -2228,6 +2356,8 @@
     "requires_gpu": true,
     "args": ["use_gpus=True"],
     "checks": [
+      {"type": "KeyValuePair", "key": "CMFD_CHAIN_ACTIVE_K_ERROR", "goldvalue": 0, "abs_tol": 1e-10},
+      {"type": "KeyValuePair", "key": "CMFD_CHAIN_APPLIED", "goldvalue": 1, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "CMFD_CHAIN_K_ERROR", "goldvalue": 0, "abs_tol": 1e-10},
       {"type": "KeyValuePair", "key": "CMFD_CHAIN_SKIPPED", "goldvalue": 1, "abs_tol": 0},
       {"type": "KeyValuePair", "key": "CMFD_CHAIN_FLUX_TEST_OFF_STOPS_AT_START", "goldvalue": 1, "abs_tol": 0},

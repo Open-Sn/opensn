@@ -221,16 +221,22 @@ class KeyValuePairCheck(Check):
 
 class StrCompareCheck(Check):
     """Given a key to identify a line, compares the specific word number against
-       a golden value. The word is expected to be a string"""
+       a golden value. The word is expected to be a string. Without a word
+       number, the check passes if a line contains the key. With "count", it
+       passes if exactly that many lines contain the key, so a count of zero
+       requires that no line contains it. A count of zero also holds for output
+       that ends early, so pair it with a check that the run completed."""
 
     def __init__(self, params: dict, message_prefix: str):
         super().__init__()
         self.key: str = ""
         self.wordnum: int = -1
         self.gold: str = ""
+        self.count: int = -1
         self.skip_lines_until: str = ""
 
-        CheckUnknownFields(params, {"type", "key", "wordnum", "gold", "skip_lines_until"},
+        CheckUnknownFields(params,
+                           {"type", "key", "wordnum", "gold", "count", "skip_lines_until"},
                            message_prefix)
         if "key" not in params:
             warnings.warn(message_prefix + 'Missing "key" field')
@@ -248,6 +254,17 @@ class StrCompareCheck(Check):
                 warnings.warn(message_prefix + '"gold" field must be a string')
                 raise ValueError
 
+        if "count" in params:
+            RequireInteger(params, "count", message_prefix)
+            if params["count"] < 0:
+                warnings.warn(message_prefix + '"count" field must not be negative')
+                raise ValueError
+            if "wordnum" in params or "gold" in params:
+                warnings.warn(message_prefix
+                              + '"count" cannot be combined with "wordnum" or "gold"')
+                raise ValueError
+            self.count = params["count"]
+
         self.key = params["key"]
         if "wordnum" in params:
             self.wordnum = params["wordnum"]
@@ -260,12 +277,47 @@ class StrCompareCheck(Check):
             self.skip_lines_until = val
 
     def __str__(self):
+        if self.count >= 0:
+            return 'type="StrCompare", ' + f'key="{self.key}", ' + f'count={self.count} '
         return 'type="StrCompare", ' + f'key="{self.key}", ' + \
             f'wordnum={self.wordnum}, ' + \
             f'gold={self.gold} '
 
+    def CheckCount(self, filename, verbose: bool):
+        """Compares the number of lines that contain the key with the count."""
+        prefix = f'StrCompare key="{self.key}" expected_count={self.count} '
+        try:
+            with open(filename, "r", encoding='utf-8') as file:
+                lines = file.readlines()
+        except FileNotFoundError as e:
+            print(str(e))
+            self.SetLastResultSummary(prefix + 'result=FAILED reason=file_not_found')
+            return False
+        if self.skip_lines_until != "":
+            # Lines up to the first one that holds the marker are not counted. Output without
+            # the marker never reached the part to check.
+            start = next((i for i, line in enumerate(lines)
+                          if line.find(self.skip_lines_until) >= 0), None)
+            if start is None:
+                self.SetLastResultSummary(prefix + 'result=FAILED reason=skip_marker_not_found')
+                if verbose:
+                    warnings.warn("Check failed : " + self.__str__() + "\n"
+                                  + f'"{self.skip_lines_until}" not found')
+                return False
+            lines = lines[start:]
+        matches = [line for line in lines if line.find(self.key) >= 0]
+        passed = len(matches) == self.count
+        self.SetLastResultSummary(prefix + f'actual_count={len(matches)} '
+                                  + ('result=PASSED' if passed else 'result=FAILED'))
+        if verbose and not passed:
+            warnings.warn("Check failed : " + self.__str__() + "\n"
+                          + f'{len(matches)} line(s) contain the key\n' + "".join(matches))
+        return passed
+
     def PerformCheck(self, filename, errorcode, verbose: bool):
         self.SetLastResultSummary(f'StrCompare key="{self.key}" result=FAILED reason=unknown')
+        if self.count >= 0:
+            return self.CheckCount(filename, verbose)
         try:
             with open(filename, "r", encoding='utf-8') as file:
                 skip_lines = False

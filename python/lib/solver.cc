@@ -3407,7 +3407,9 @@ WrapNLKEigen(py::module& slv)
     l_gmres_breakdown_tol: float, default=0.1
         GMRES breakdown tolerance.
     reset_phi0: bool, default=True
-        If true, reinitializes scalar fluxes to 1.0.
+        If true, every :meth:`Execute` starts from scalar fluxes of 1.0, except the first one after
+        a restart was read. If false, it continues from the flux in the problem, or from fluxes of
+        1.0 if that flux has no fission production.
     num_initial_power_iterations: int, default=0
         Number of initial power iterations before the non-linear solve.
     compute_balance: bool, default=False
@@ -3471,10 +3473,10 @@ WrapNLKEigen(py::module& slv)
     divergence reason, if the solve raised an exception, and before the first :meth:`Execute`
     after :meth:`Initialize`. Also returns False, with a warning, if more than 0.1% of the fission
     production has the opposite sign of the rest: Newton's method can converge to a higher mode, and
-    the fundamental mode has one sign everywhere. The check is a diagnostic. It detects higher modes
-    whose importance varies by less than a factor of 999 over the fissile cells, and it also fires
-    for a fundamental mode whose discontinuous discretization is negative in optically thick cells.
-    The user guide explains how to decide.
+    the fundamental mode has one sign everywhere. The check can miss a higher mode or reject
+    a fundamental mode with negative flux in optically thick cells. On convergence the solver
+    suggests comparing with unaccelerated power iteration from a flat flux without a restart.
+    This message is informational. True does not establish that the eigenvalue is largest.
     )"
   );
   non_linear_k_eigen_solver.def(
@@ -3599,17 +3601,16 @@ WrapPIteration(py::module& slv)
         level ``100 * eps`` (about ``2.2e-14``), which also passes. A cell whose previous
         source is not positive adds nothing to the sum but counts as a cell. This test is applied
         in addition to the ``k_tol`` test, because k can settle while the flux shape still
-        changes. It needs a positive, finite fission production: a starting flux without one,
-        such as a zero flux with ``reset_phi0=False``, raises an error when
-        :meth:`Execute` starts. ``0`` disables the test.
+        changes. A starting flux without a positive, finite fission production, such
+        as a zero flux with ``reset_phi0=False``, is replaced by a flat flux when :meth:`Execute`
+        starts. ``0`` disables the test.
     flux_tol: float, default = 1.0e-6
-        Tolerance on the estimated error of the flux, used only with CMFD acceleration. The
-        relative L2 change of all flux moments, each iterate divided by its total fission
-        production, must be below ``flux_tol * (1 - rho)``, with ``rho`` as for ``k_tol``. With
-        one sweep per update, a change can take several updates to reach a fissile group, which
-        k and the fission sources do not see until it does. The norm is global and dominated by
-        the largest fluxes, so it does not bound the flux of a group or region whose flux is
-        small. ``0`` disables the test.
+        Tolerance on the estimated error of the flux. The relative L2 change of all flux moments,
+        each iterate divided by its total fission production, must be below
+        ``flux_tol * (1 - rho)``, with ``rho`` as for ``k_tol``. The flux of groups and cells that
+        do not fission can still change after k and the fission sources have settled, and this
+        test detects that. The norm is global and dominated by the largest fluxes, so it does not
+        bound the flux of a group or region whose flux is small. ``0`` disables the test.
     sweeps_per_update: int, default = 0
         Maximum number of within-group iterations of each groupset in each across-groupset (AGS)
         pass of a power iteration. A power iteration makes up to ``max_ags_iterations`` AGS
@@ -3621,7 +3622,12 @@ WrapPIteration(py::module& slv)
         costs about as much as a sweep, or when the power iteration oscillates with one. Applies
         only with :class:`pyopensn.solver.CMFDAcceleration`; other acceleration methods reject it.
     reset_phi0: bool, default=True
-        If true, reinitializes scalar fluxes to 1.0.
+        If true, every :meth:`Execute` starts from scalar fluxes of 1.0 and a k-eigenvalue of 1.0,
+        except the first one after a restart was read. If false, it continues from the flux in the
+        problem and the eigenvalue of the solve that computed it. Use false only when the previous
+        solution is a good guess. After a change of the problem that moves the fission to energy
+        groups or regions where the previous flux is negligible, the solve can stop at a smaller
+        eigenvalue even when :meth:`IsConverged` returns True.
     compute_balance: bool, default=False
         If true, print the balance table, with production scaled by ``1/k_eff``, after
         :meth:`Execute` completes.
@@ -3686,19 +3692,18 @@ WrapPIteration(py::module& slv)
     Return True if the last :meth:`Execute` met the convergence criteria.
 
     Convergence requires the k-eigenvalue test on ``k_tol`` and, unless ``fission_source_tol``
-    is ``0``, the fission-source test on ``fission_source_tol`` to pass and, when an acceleration
-    method is attached, its own convergence check to pass. CMFD also requires the flux test on
-    ``flux_tol``, unless it is ``0``, and three consecutive applied or three consecutive skipped
-    corrections. Returns False if ``max_iters`` was reached first, if the solve raised an
-    exception, and before the first :meth:`Execute` after :meth:`Initialize`.
+    is ``0``, the fission-source test on ``fission_source_tol`` to pass and, unless ``flux_tol``
+    is ``0``, the flux test on ``flux_tol`` to pass. When an acceleration method is attached, its
+    own convergence check must also pass. CMFD requires three consecutive applied or three
+    consecutive skipped corrections. Returns False if ``max_iters`` was reached first, if the solve
+    raised an exception, and before the first :meth:`Execute` after :meth:`Initialize`.
 
     With acceleration, one power iteration without acceleration, with as many sweeps as an
     accelerated update and counted in :meth:`GetNumPowerIterations` and against ``max_iters``,
-    must then change ``k_eff`` and the fission source by at most twice ``k_tol`` and
-    ``fission_source_tol``. The limits are never below round-off, the ``k_eff`` limit is at least
-    ``2e-12``, and with ``fission_source_tol=0`` the fission source is not compared. For CMFD,
-    the normalized flux change must also be within twice ``flux_tol`` or round-off, unless
-    ``flux_tol`` is ``0``. A larger
+    must then change ``k_eff``, the fission source and the normalized flux by at most twice
+    ``k_tol``, ``fission_source_tol`` and ``flux_tol``. The limits are never below round-off, and
+    the ``k_eff`` limit is at least ``2e-12``. A quantity whose tolerance is ``0`` is not
+    compared. A larger
     change shows that the accelerated iterate is not a fixed point of the power iteration to the
     tolerances. The iteration then continues from the result of the check, with the tolerances of
     its convergence test divided by the ratio of the change to its limit. The limits of later
@@ -3714,9 +3719,11 @@ WrapPIteration(py::module& slv)
     the solution is a higher mode or a fundamental mode whose discretization does not preserve
     positivity. A failed check warns and returns False. This check is a diagnostic, and the user
     guide explains how to decide which case applies. An unaccelerated solve from a one-signed
-    start is not checked: with a discretization that preserves positivity it cannot converge to a
-    higher mode, and with one that does not, the check would report its fundamental mode as a
-    higher mode.
+    start skips the sign check.
+
+    True does not establish that the eigenvalue is largest. On convergence, accelerated solves
+    and solves that used an earlier flux or restart suggest comparing with unaccelerated power
+    iteration from a flat flux without a restart. This message is informational.
     )"
   );
   pi_k_eigen_solver.def(
@@ -3980,21 +3987,26 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
     partial-current closure, unrelaxed corrections, a Wielandt-shifted coarse power iteration
     converged to a fraction of the transport change, and an automatic coarse linear solver.
 
+    CMFD solves for the active coarse energy groups, those that a fission chain can supply,
+    directly or through scattering, in the current forward or adjoint mode. The flux of every
+    other group is zero in the fundamental mode, and an applied correction sets it to zero.
+    The solve raises an error if no group is active.
+
     A correction is made only when the coarse eigenproblem is certified to have a positive
-    fundamental mode: every restricted transport flux is positive, so that the partial-current
+    fundamental mode: every active restricted transport flux is positive, so that the partial-current
     closure is defined, and the coarse operator is then checked to be an M-matrix (nonpositive
     off-diagonal entries, positive diagonal, and a positive solution ``y`` of ``A y = 1`` with
     ``A y`` positive, which holds exactly for a nonsingular M-matrix), and the coarse production
     is checked to be nonnegative and finite. The Wielandt shift is the Collatz-Wielandt upper bound
     on the coarse eigenvalue from one unshifted iteration. With exact solves it is at or above the
     fundamental eigenvalue and every coarse iterate stays nonnegative. The computed solves are
-    inexact, so a correction whose coarse solution is not positive is skipped. A coarse linear
+    inexact, so a correction with a nonpositive active coarse value is skipped. A coarse linear
     solve is accepted when its normwise backward error is within the linear solver's relative
     tolerance. A correction that is not certified, whose coarse linear solve fails, whose coarse
     eigensolve does not converge within 1000 iterations, or that gives an invalid k or a
     non-finite flux, is skipped and the unaccelerated transport update is used for that power
     iteration. A discontinuous transport discretization can give negative cell fluxes and partial
-    currents in optically thick transport cells, which prevents the certificate. A transport update
+    currents in optically thick transport cells, which prevents the certification. A transport update
     whose fission production is not positive, or whose flux is not finite, cannot be corrected,
     and the power iteration stops without converging.
 
@@ -4067,8 +4079,8 @@ WrapDiscreteOrdinatesKEigenAcceleration(py::module& slv)
     uses FGMRES with an additive Schwarz preconditioner and ILU(0) subdomain solves. A coarse
     solve is accepted if its normwise backward error is within the relative linear tolerance or
     its 2-norm residual is within the absolute linear tolerance, which is ``1e-200`` unless
-    ``petsc_options`` changes it. A correction whose coarse solve is not accepted is skipped
-    instead of applied.
+    ``petsc_options`` changes it. A solve whose solution and right-hand side have zero norms is
+    not accepted. A correction whose coarse solve is not accepted is skipped instead of applied.
 
     **Optically thick coarse cells.** With one sweep per update, the power iteration with CMFD
     converges at a rate that approaches one as the coarse cells become optically thick: about
